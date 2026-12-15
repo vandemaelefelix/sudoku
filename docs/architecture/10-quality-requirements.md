@@ -67,11 +67,13 @@ The reference device is the developer's iPhone. The walking skeleton records its
 | QR-06 | Smoothness | The phone is held still over a page | Each drawn outline corner moves less than 2 screen points between frames, measured by logging the smoothed corners for 5 s |
 | QR-07 | Smoothness | Lock-on to a filled correction screen | ≤ 1.5 s including the animation. Recognition itself ≤ 100 ms |
 | QR-08 | Smoothness | Scanning for 5 minutes | No memory growth, no thermal throttling warning |
-| QR-09 | Offline | Airplane mode, every feature | All of F-01 to F-11 work |
+| QR-09 | Offline | Airplane mode, every feature | All of F-01 to F-11 and F-17 to F-19 work |
 | QR-10 | Privacy | Network inspection during a scan | No requests at all |
 | QR-11 | Everyday game | App killed mid-puzzle | Puzzle resumes at the last move, timer included |
 | QR-12 | Everyday game | Cold start to a playable board, any difficulty | ≤ 2 s, served from the puzzle pool ([ADR-011](adr/adr-011-puzzle-generation-and-hints.md)) |
 | QR-13 | Size | Bundled models | ≤ 1 MB in v1 |
+| QR-14 | Correctness | Tectonic fixture scans, after the confidence gate and the correction step (TF-46) | ≤ 2 corrections per scan on average. ≥ 80 % of scans playable after correction. The share with all digits right is only reported |
+| QR-15 | Everyday game | Tectonic generation of a Hard puzzle, at each size that offers Hard (TF-38, [ADR-036](adr/adr-036-tectonic-second-game.md)) | ≥ 10 of 12 generated puzzles are Hard, inside QR-12 |
 
 ## 10.4 First measurement
 

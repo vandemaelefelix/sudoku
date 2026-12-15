@@ -6,7 +6,7 @@ One branch per issue of the epic #300 (Tectonic as the second game). Each PR has
 | --- | --- | --- | --- | --- | --- |
 | 1 | `docs/301-tectonic-adr` | `develop` | #301 | #343 | Draft |
 | 2 | `docs/302-amend-the-remaining-adrs-and` | `docs/301-tectonic-adr` | #302 | | |
-| 3 | `docs/303-add-the-tectonic-concept-file` | `docs/302-amend-the-remaining-adrs-and` | #303 | | |
+| 3 | `docs/303-add-the-tectonic-concept-file` | `docs/302-amend-the-remaining-adrs-and` | #303 | #345 | Open |
 | 4 | `chore/304-add-an-android-e2e-recipe` | `docs/303-add-the-tectonic-concept-file` | #304 | | |
 | 5 | `chore/305-split-core-into-common-sudoku` | `chore/304-add-an-android-e2e-recipe` | #305 | | |
 | 6 | `chore/306-rename-game-to-sudoku` | `chore/305-split-core-into-common-sudoku` | #306 | | |
