@@ -1,0 +1,44 @@
+import { LEVELS, type Level } from '../common/level'
+import type { Puzzle } from './layout'
+import {
+  applyStep,
+  copyState,
+  isFull,
+  nextStep,
+  propagate,
+  stateFromBoard,
+  TECHNIQUE_LEVEL,
+  type State,
+} from './techniques'
+
+export type Grade = {
+  readonly level: Level
+  /** False when the six techniques do not finish the puzzle. The level is then expert (ADR-036). */
+  readonly solvableByTechnique: boolean
+}
+
+const rank = (level: Level): number => LEVELS.indexOf(level)
+
+/**
+ * Solves the state like a person: the singles in bulk, then the easiest other step, until it ends.
+ * Returns the hardest level that it needed and whether the board is full at the end.
+ */
+export function solveByTechnique(start: State): { level: Level; complete: boolean } {
+  const state = copyState(start)
+  let level: Level = 'easy'
+  for (;;) {
+    if (!propagate(state)) return { level, complete: false }
+    if (isFull(state)) return { level, complete: true }
+    const step = nextStep(state, ['nakedSingle', 'hiddenSingle'])
+    if (step === null || !applyStep(state, step)) return { level, complete: false }
+    if (rank(TECHNIQUE_LEVEL[step.technique]) > rank(level)) level = TECHNIQUE_LEVEL[step.technique]
+  }
+}
+
+/** The level of a puzzle is the level of its hardest technique. A puzzle that no technique solves is expert. */
+export function gradePuzzle(puzzle: Puzzle): Grade {
+  const state = stateFromBoard(puzzle.layout, puzzle.givens)
+  const result = state === null ? null : solveByTechnique(state)
+  if (result?.complete) return { level: result.level, solvableByTechnique: true }
+  return { level: 'expert', solvableByTechnique: false }
+}
