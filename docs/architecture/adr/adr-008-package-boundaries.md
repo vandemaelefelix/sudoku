@@ -58,3 +58,11 @@ The code on `develop` proves this decision. The status moves from Proposed to Ac
 - The scanner is `mobile/src/scanner/`. `mobile/src/scanner/index.ts` is its only entry point.
 - `.dependency-cruiser.cjs` checks SUD-03, SUD-04 and SUD-05. `just boundaries` runs it as part of `just lint`. CI runs
   it on every pull request that changes TypeScript files (#8, #31).
+
+## Amendment 2026-12-15: both games avoid the scanner
+
+[ADR-036](adr-036-tectonic-second-game.md) adds a second game. SUD-03 now names both game folders.
+
+- SUD-03: a game folder (`sudoku/`, `tectonic/`) MUST NOT depend on the scanner. Scanning is an optional way into a puzzle.
+- Only the old words "The game" changed. The rule, its check and its reason stay.
+- Until the rename (#306), the folder `mobile/src/game/` is the Sudoku game. The lint rule `sud-03-game-does-not-use-scanner` then covers `sudoku/` and `tectonic/`.

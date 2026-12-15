@@ -5,3 +5,7 @@ Decisions that no document covers. Agents append rows.
 | Date | Question | Choice | Reason | Alternative |
 | --- | --- | --- | --- | --- |
 | 2026-12-15 | How do the four ADRs get amended? | An amendment section in each old ADR that links to the new ADR-036, as ADR-030 did for ADR-003 | The repo convention for earlier amendments | Four new superseding ADRs (more files, no gain) |
+| 2026-12-15 | Is a Tectonic fixture a promote gate (ADR-007)? | No. An exception. The digit bar is measured and reported only | The model is one file. No Tectonic fixture format exists | Build a Tectonic gate now (a new fixture format for no model change) |
+| 2026-12-15 | What priority does F-13 (Android build) get? | Must | The developer builds and tests on Android | Should |
+| 2026-12-15 | What does one e2e run cost (plan: about 120 minutes)? | About 200 of 2,000 monthly minutes, as ADR-010 amendment (b) says. 120 is the iOS simulator build run | The ADR holds the measured figures | Copy the plan figure |
+| 2026-12-15 | Where do the one-game rules of ADR-012, 023 and 028 get amended? | In the issues that change the code (#313, #318, #316). ADR-036 lists them | The detail depends on the code | Amend all three now without the design |

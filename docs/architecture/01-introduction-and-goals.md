@@ -46,7 +46,7 @@ The system has three parts. The backend runs accounts, the history sync and the 
 | F-10 | Animated transition from the photo to the flattened grid, with digits filling in | Should |
 | F-11 | Share a corrected scan as training data, through a disclosed setting that the player can turn off (ADR-030) | Should |
 | F-12 | Correct strongly curved book pages beyond per-cell flattening | Could |
-| F-13 | Android build | Could |
+| F-13 | Android build | Must |
 | F-14 | Accounts and a cloud sync of the history. A leaderboard later | Should (accounts and sync), Could (leaderboard). Part 3, the backend |
 | F-15 | Read the individual pencil notes inside a notes cell | Won't (now) |
 | F-16 | Ads, tracking or any monetisation | Won't |

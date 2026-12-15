@@ -134,3 +134,12 @@ The data moved to the new layout. No old dataset tree is left. The decision text
 
 - Decision 10 is done. Issue #265 removed `migrate_layout.py`, its test and the `just migrate-layout` recipe.
 - Git keeps the tool. Check out a commit before the removal to run it again.
+
+## Amendment 2026-12-15: where Tectonic labels live
+
+[ADR-036](adr-036-tectonic-second-game.md) adds a second game. The decisions above stay.
+
+1. `ml/dataset/` stays Sudoku only. It holds `cells.csv` and `sudoku-photos.csv`.
+2. No Tectonic labels exist. No model trains on Tectonic scans, because they never leave the device (ADR-036).
+3. The Tectonic research photos stay local and outside git (SUD-08).
+4. If a Tectonic model needs labels, write a new ADR first. It names the table, for example `ml/dataset/tectonic-photos.csv`.
