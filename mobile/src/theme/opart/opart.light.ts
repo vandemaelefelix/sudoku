@@ -6,7 +6,7 @@ import { SHARED_PALETTE as w, type OpartPalette } from './opart.types'
 export type Look = Pick<Theme, 'statusBar' | 'scrollIndicator' | 'colors' | 'elevation' | 'components'>
 
 /** The share of the accent in each region tint, from the faintest to the strongest. */
-const REGION_TINTS = [0.02, 0.05, 0.08, 0.11, 0.14]
+const REGION_TINTS = [0, 0.035, 0.07, 0.105, 0.14]
 
 /** The Light appearance (ADR-025): a white page, one ink colour and coloured content. */
 export function lightLook(p: OpartPalette): Look {

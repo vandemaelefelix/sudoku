@@ -117,8 +117,12 @@ const SHAPE_PAIRS: Pair[] = [
   ],
 ]
 
-/** The smallest contrast ratio between two tints, so a player tells two regions apart by the tint as well as by the border. */
-const TINT_STEP = 1.03
+/**
+ * The smallest contrast ratio between two tints, so a player tells two regions apart by the tint as well as by the
+ * border. Light cannot reach 1.08 : 1: the muted note on the strongest tint of Forest is 4.68 : 1, and a stronger tint
+ * would break the 4.5 : 1 of the note. Colour has more room.
+ */
+const TINT_STEP = { light: 1.05, colour: 1.1 }
 
 describe.each(ALL_THEMES)('$name $appearance', (theme) => {
   describe('region tints (TF-84, TF-85)', () => {
@@ -148,7 +152,8 @@ describe.each(ALL_THEMES)('$name $appearance', (theme) => {
 
     it('keeps every two tints apart', () => {
       tints.forEach((tint, i) => {
-        for (const other of tints.slice(i + 1)) expect(contrastRatio(tint, other)).toBeGreaterThanOrEqual(TINT_STEP)
+        for (const other of tints.slice(i + 1))
+          expect(contrastRatio(tint, other)).toBeGreaterThanOrEqual(TINT_STEP[theme.appearance])
       })
     })
   })
