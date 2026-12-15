@@ -153,8 +153,9 @@ contract does not change ([ADR-028](adr-028-history-sync.md)).
 
 [ADR-036](adr-036-tectonic-second-game.md) adds Tectonic. The rows of both games share one history, so a query without a game would mix their numbers.
 
-- `game` is a required argument of `summary`, `byLevel` and `recentTimes` in `StatsRepository`, and of `bestTimes` in `HistoryRepository`. The code does not compile without it. The SQL tests `game`. The in-memory fake does the same.
-- The best time is per (game, level, size). `bestTimes` takes the grid size. `StatsFilter` has an optional `size`. A Sudoku grid is always 9 by 9, so Sudoku passes no size to the stats and `SUDOKU_SIZE` to `bestTimes`.
+- A `GameKey` is a required argument of `summary`, `byLevel` and `recentTimes` in `StatsRepository`, and of `bestTimes` in `HistoryRepository`. The code does not compile without it. The SQL tests `game`, `rows` and `cols`. The in-memory fake does the same.
+- The best time is per (game, level, size). Sudoku has one size, so the stats need none: the key `{ game: 'sudoku' }` stands for 9 by 9. A Tectonic key must give its size: `{ game: 'tectonic', size }`. A Tectonic caller cannot leave the size out.
+- `GameType` comes from one place, `common/gameType.ts` in `@sudoku/core`. Storage imports it.
 - `bestTimeKey` in `@sudoku/core` is the one key (game, level, rows, columns). The SQL repeats it as the columns `game`, `level`, `rows` and `cols`. The index of migration 6 starts with them.
 - `countsForBestTime` does not change: a won generated game without hints counts. A game with a hint never counts, in either game. The contract suite runs both games with mixed rows against the SQL and the fake.
 - `streak` has no `game` argument. The streak counts a day with a win in either game (TF-78). This is a developer decision. The missing argument shows it in the type.

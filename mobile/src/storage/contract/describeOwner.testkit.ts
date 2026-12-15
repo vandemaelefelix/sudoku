@@ -1,4 +1,4 @@
-import { SUDOKU_SIZE } from '@/storage/storage.types'
+import { SUDOKU } from '@/storage/storage.types'
 import type { GameStorage } from '@/storage/gameStorage.types'
 import {
   ALICE,
@@ -65,9 +65,9 @@ export function describeOwner(open: StorageOpener): void {
       await finishGame(storage, 'easy', wonGame(60_000), 'generated', ALICE)
       await finishGame(storage, 'easy', wonGame(30_000), 'generated', null)
       await finishGame(storage, 'hard', wonGame(90_000), 'generated', BOB)
-      await expect(storage.history.bestTimes('sudoku', ALICE, SUDOKU_SIZE)).resolves.toEqual({ easy: 60_000 })
-      await expect(storage.history.bestTimes('sudoku', null, SUDOKU_SIZE)).resolves.toEqual({ easy: 30_000 })
-      await expect(storage.history.bestTimes('sudoku', BOB, SUDOKU_SIZE)).resolves.toEqual({ hard: 90_000 })
+      await expect(storage.history.bestTimes(SUDOKU, ALICE)).resolves.toEqual({ easy: 60_000 })
+      await expect(storage.history.bestTimes(SUDOKU, null)).resolves.toEqual({ easy: 30_000 })
+      await expect(storage.history.bestTimes(SUDOKU, BOB)).resolves.toEqual({ hard: 90_000 })
     })
 
     it('clears only the entries of one owner', async () => {
@@ -92,20 +92,20 @@ export function describeOwner(open: StorageOpener): void {
       const alice = { includeScanned: true, owner: ALICE }
       const signedOut = { includeScanned: true, owner: null }
 
-      await expect(storage.stats.summary('sudoku', null, alice)).resolves.toMatchObject({
+      await expect(storage.stats.summary(SUDOKU, null, alice)).resolves.toMatchObject({
         played: 2,
         won: 1,
         bestMs: 60_000,
       })
-      await expect(storage.stats.summary('sudoku', null, signedOut)).resolves.toMatchObject({
+      await expect(storage.stats.summary(SUDOKU, null, signedOut)).resolves.toMatchObject({
         played: 1,
         bestMs: 30_000,
       })
-      const byLevel = await storage.stats.byLevel('sudoku', alice)
+      const byLevel = await storage.stats.byLevel(SUDOKU, alice)
       expect(byLevel.easy).toMatchObject({ played: 2 })
       expect(byLevel.hard).toMatchObject({ played: 0 })
-      await expect(storage.stats.recentTimes('sudoku', 'easy', 5, alice)).resolves.toEqual([60_000])
-      await expect(storage.stats.recentTimes('sudoku', 'easy', 5, signedOut)).resolves.toEqual([30_000])
+      await expect(storage.stats.recentTimes(SUDOKU, 'easy', 5, alice)).resolves.toEqual([60_000])
+      await expect(storage.stats.recentTimes(SUDOKU, 'easy', 5, signedOut)).resolves.toEqual([30_000])
       await expect(storage.stats.streak('UTC', alice)).resolves.toMatchObject({ current: 0, longest: 1 })
       await expect(storage.stats.streak('UTC', signedOut)).resolves.toMatchObject({ current: 1 })
     })

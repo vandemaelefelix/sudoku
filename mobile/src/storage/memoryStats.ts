@@ -1,31 +1,29 @@
 import { computeStreak, countsForBestTime, LEVELS } from '@sudoku/core'
 import type { LevelSummary, StatsFilter, StatsRepository } from './StatsRepository'
-import type { GameType, HistoryRecord, Level, StorageDeps } from './storage.types'
+import { sizeOf, type GameKey, type HistoryRecord, type Level, type StorageDeps } from './storage.types'
 
 function mean(values: readonly number[]): number | null {
   return values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length
 }
 
-function counted(
-  entries: readonly HistoryRecord[],
-  game: GameType,
-  { includeScanned, size }: StatsFilter,
-): HistoryRecord[] {
+function counted(entries: readonly HistoryRecord[], key: GameKey, { includeScanned }: StatsFilter): HistoryRecord[] {
+  const { rows, cols } = sizeOf(key)
   return entries.filter(
     (entry) =>
-      entry.game === game &&
-      (includeScanned || entry.source === 'generated') &&
-      (size === undefined || (entry.rows === size.rows && entry.cols === size.cols)),
+      entry.game === key.game &&
+      entry.rows === rows &&
+      entry.cols === cols &&
+      (includeScanned || entry.source === 'generated'),
   )
 }
 
 function summarize(
   entries: readonly HistoryRecord[],
-  game: GameType,
+  key: GameKey,
   level: Level | null,
   filter: StatsFilter,
 ): LevelSummary {
-  const rows = counted(entries, game, filter).filter((entry) => level === null || entry.level === level)
+  const rows = counted(entries, key, filter).filter((entry) => level === null || entry.level === level)
   const won = rows.filter((entry) => entry.result === 'won')
   const finished = rows.filter((entry) => entry.result === 'won' || entry.result === 'lost')
   const times = won.filter(countsForBestTime).map((entry) => entry.playedMs)
@@ -49,17 +47,17 @@ export function createMemoryStatsRepository(
   deps: StorageDeps,
 ): StatsRepository {
   return {
-    async summary(game, level, filter) {
-      return summarize(entries(filter.owner), game, level, filter)
+    async summary(key, level, filter) {
+      return summarize(entries(filter.owner), key, level, filter)
     },
-    async byLevel(game, filter) {
+    async byLevel(key, filter) {
       return Object.fromEntries(
-        LEVELS.map((level) => [level, summarize(entries(filter.owner), game, level, filter)]),
+        LEVELS.map((level) => [level, summarize(entries(filter.owner), key, level, filter)]),
       ) as Record<Level, LevelSummary>
     },
-    async recentTimes(game, level, count, filter) {
+    async recentTimes(key, level, count, filter) {
       // The entries run newest first.
-      const wins = counted(entries(filter.owner), game, filter).filter(
+      const wins = counted(entries(filter.owner), key, filter).filter(
         (entry) => entry.level === level && entry.result === 'won',
       )
       return wins

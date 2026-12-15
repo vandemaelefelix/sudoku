@@ -1,5 +1,5 @@
 import type { GameStorage } from '@/storage/gameStorage.types'
-import { SUDOKU_SIZE } from '@/storage/storage.types'
+import { SUDOKU } from '@/storage/storage.types'
 import {
   ALICE,
   GENERATED,
@@ -51,8 +51,8 @@ export function describeStats(open: StorageOpener): void {
     }
 
     it('has no numbers before the first game', async () => {
-      await expect(storage.stats.summary('sudoku', null, GENERATED)).resolves.toEqual(NOTHING)
-      await expect(storage.stats.summary('sudoku', 'easy', GENERATED)).resolves.toEqual(NOTHING)
+      await expect(storage.stats.summary(SUDOKU, null, GENERATED)).resolves.toEqual(NOTHING)
+      await expect(storage.stats.summary(SUDOKU, 'easy', GENERATED)).resolves.toEqual(NOTHING)
     })
 
     it('counts the games of a level by the rules of ADR-023', async () => {
@@ -60,7 +60,7 @@ export function describeStats(open: StorageOpener): void {
       await finishGame(storage, 'easy', wonWithMistake(90_000))
       await finishGame(storage, 'easy', wonWithHint(30_000))
       await finishGame(storage, 'easy', lostGame(20_000))
-      await expect(storage.stats.summary('sudoku', 'easy', GENERATED)).resolves.toEqual({
+      await expect(storage.stats.summary(SUDOKU, 'easy', GENERATED)).resolves.toEqual({
         played: 4,
         won: 3,
         lost: 1,
@@ -78,15 +78,15 @@ export function describeStats(open: StorageOpener): void {
       await finishGame(storage, 'easy', wonWithHint(30_000))
       await finishGame(storage, 'hard', wonGame(10_000), 'scanned')
       const [easy, hard] = await Promise.all([
-        storage.stats.summary('sudoku', 'easy', WITH_SCANNED),
-        storage.stats.summary('sudoku', 'hard', WITH_SCANNED),
+        storage.stats.summary(SUDOKU, 'easy', WITH_SCANNED),
+        storage.stats.summary(SUDOKU, 'hard', WITH_SCANNED),
       ])
       for (const summary of [easy, hard]) expect(summary).toMatchObject({ bestMs: null, averageMs: null })
     })
 
     it('gives a win rate of 0 for a level with only lost games', async () => {
       await finishGame(storage, 'hard', lostGame(20_000))
-      await expect(storage.stats.summary('sudoku', 'hard', GENERATED)).resolves.toMatchObject({ played: 1, winRate: 0 })
+      await expect(storage.stats.summary(SUDOKU, 'hard', GENERATED)).resolves.toMatchObject({ played: 1, winRate: 0 })
     })
 
     it('counts an abandoned game apart from the win rate', async () => {
@@ -106,7 +106,7 @@ export function describeStats(open: StorageOpener): void {
         game: newGame(),
         owner: null,
       })
-      await expect(storage.stats.summary('sudoku', 'easy', GENERATED)).resolves.toMatchObject({
+      await expect(storage.stats.summary(SUDOKU, 'easy', GENERATED)).resolves.toMatchObject({
         played: 1,
         won: 1,
         abandoned: 1,
@@ -117,23 +117,23 @@ export function describeStats(open: StorageOpener): void {
     it('counts one level or all levels', async () => {
       await finishGame(storage, 'easy', wonGame(10_000))
       await finishGame(storage, 'hard', lostGame(20_000))
-      await expect(storage.stats.summary('sudoku', null, GENERATED)).resolves.toMatchObject({
+      await expect(storage.stats.summary(SUDOKU, null, GENERATED)).resolves.toMatchObject({
         played: 2,
         won: 1,
         lost: 1,
       })
-      await expect(storage.stats.summary('sudoku', 'hard', GENERATED)).resolves.toMatchObject({ played: 1, won: 0 })
+      await expect(storage.stats.summary(SUDOKU, 'hard', GENERATED)).resolves.toMatchObject({ played: 1, won: 0 })
     })
 
     it('counts a scanned game only when the filter says so, and never for the best time', async () => {
       await finishGame(storage, 'easy', wonGame(60_000))
       await finishGame(storage, 'easy', wonGame(10_000), 'scanned')
-      await expect(storage.stats.summary('sudoku', 'easy', GENERATED)).resolves.toMatchObject({
+      await expect(storage.stats.summary(SUDOKU, 'easy', GENERATED)).resolves.toMatchObject({
         played: 1,
         averageMs: 60_000,
         bestMs: 60_000,
       })
-      await expect(storage.stats.summary('sudoku', 'easy', WITH_SCANNED)).resolves.toMatchObject({
+      await expect(storage.stats.summary(SUDOKU, 'easy', WITH_SCANNED)).resolves.toMatchObject({
         played: 2,
         averageMs: 60_000,
         bestMs: 60_000,
@@ -142,7 +142,7 @@ export function describeStats(open: StorageOpener): void {
 
     it('gives the summary of each of the four levels', async () => {
       await finishGame(storage, 'medium', wonGame(10_000))
-      const levels = await storage.stats.byLevel('sudoku', GENERATED)
+      const levels = await storage.stats.byLevel(SUDOKU, GENERATED)
       expect(Object.keys(levels)).toEqual(['easy', 'medium', 'hard', 'expert'])
       expect(levels.medium).toMatchObject({ played: 1, won: 1 })
       expect(levels.expert).toEqual(NOTHING)
@@ -153,45 +153,44 @@ export function describeStats(open: StorageOpener): void {
       await finishGame(storage, 'easy', wonGame(20_000))
       await finishGame(storage, 'easy', wonGame(30_000))
       await finishGame(storage, 'easy', lostGame(5_000))
-      await expect(storage.stats.recentTimes('sudoku', 'easy', 2, GENERATED)).resolves.toEqual([20_000, 30_000])
-      await expect(storage.stats.recentTimes('sudoku', 'hard', 5, GENERATED)).resolves.toEqual([])
+      await expect(storage.stats.recentTimes(SUDOKU, 'easy', 2, GENERATED)).resolves.toEqual([20_000, 30_000])
+      await expect(storage.stats.recentTimes(SUDOKU, 'hard', 5, GENERATED)).resolves.toEqual([])
     })
 
     describe('two games', () => {
       const alice = { includeScanned: false, owner: ALICE }
-      const BIG = { rows: 8, cols: 7 }
-      const SMALL = { rows: 5, cols: 4 }
+      const BIGKEY = { game: 'tectonic', size: { rows: 8, cols: 7 } } as const
+      const SMALLKEY = { game: 'tectonic', size: { rows: 5, cols: 4 } } as const
 
       it('counts the rows of one game only', async () => {
         await seed(storage, ...mixed())
-        await expect(storage.stats.summary('sudoku', null, alice)).resolves.toMatchObject({ played: 1, bestMs: 90_000 })
-        await expect(storage.stats.summary('tectonic', null, alice)).resolves.toMatchObject({ played: 3, lost: 1 })
-        await expect(storage.stats.summary('tectonic', 'hard', alice)).resolves.toMatchObject({ played: 1, won: 0 })
-        const byLevel = await storage.stats.byLevel('sudoku', alice)
+        await expect(storage.stats.summary(SUDOKU, null, alice)).resolves.toMatchObject({ played: 1, bestMs: 90_000 })
+        await expect(storage.stats.summary(BIGKEY, null, alice)).resolves.toMatchObject({ played: 2, lost: 1 })
+        await expect(storage.stats.summary(BIGKEY, 'hard', alice)).resolves.toMatchObject({ played: 1, won: 0 })
+        await expect(storage.stats.summary(SMALLKEY, null, alice)).resolves.toMatchObject({ played: 1, lost: 0 })
+        const byLevel = await storage.stats.byLevel(SUDOKU, alice)
         expect(byLevel.easy).toMatchObject({ played: 1 })
         expect(byLevel.hard).toEqual(NOTHING)
-        await expect(storage.stats.recentTimes('sudoku', 'easy', 5, alice)).resolves.toEqual([90_000])
-        await expect(storage.stats.recentTimes('tectonic', 'easy', 5, alice)).resolves.toHaveLength(2)
+        await expect(storage.stats.recentTimes(SUDOKU, 'easy', 5, alice)).resolves.toEqual([90_000])
+        await expect(storage.stats.recentTimes(BIGKEY, 'easy', 5, alice)).resolves.toEqual([60_000])
       })
 
       it('gives a best time for each size of a game', async () => {
         await seed(storage, ...mixed())
-        await expect(storage.stats.summary('tectonic', 'easy', { ...alice, size: BIG })).resolves.toMatchObject({
+        await expect(storage.stats.summary(BIGKEY, 'easy', alice)).resolves.toMatchObject({
           played: 1,
           bestMs: 60_000,
         })
-        await expect(storage.stats.summary('tectonic', 'easy', { ...alice, size: SMALL })).resolves.toMatchObject({
+        await expect(storage.stats.summary(SMALLKEY, 'easy', alice)).resolves.toMatchObject({
           bestMs: 30_000,
         })
-        await expect(storage.stats.summary('tectonic', 'easy', { ...alice, size: SUDOKU_SIZE })).resolves.toEqual(
-          NOTHING,
-        )
-        await expect(storage.stats.recentTimes('tectonic', 'easy', 5, { ...alice, size: BIG })).resolves.toEqual([
-          60_000,
-        ])
-        await expect(storage.history.bestTimes('tectonic', ALICE, BIG)).resolves.toEqual({ easy: 60_000 })
-        await expect(storage.history.bestTimes('tectonic', ALICE, SMALL)).resolves.toEqual({ easy: 30_000 })
-        await expect(storage.history.bestTimes('sudoku', ALICE, SUDOKU_SIZE)).resolves.toEqual({ easy: 90_000 })
+        await expect(
+          storage.stats.summary({ game: 'tectonic', size: { rows: 9, cols: 9 } }, 'easy', alice),
+        ).resolves.toEqual(NOTHING)
+        await expect(storage.stats.recentTimes(BIGKEY, 'easy', 5, alice)).resolves.toEqual([60_000])
+        await expect(storage.history.bestTimes(BIGKEY, ALICE)).resolves.toEqual({ easy: 60_000 })
+        await expect(storage.history.bestTimes(SMALLKEY, ALICE)).resolves.toEqual({ easy: 30_000 })
+        await expect(storage.history.bestTimes(SUDOKU, ALICE)).resolves.toEqual({ easy: 90_000 })
       })
 
       it('lets a hint, a scan and a loss of the other game change no best time', async () => {
@@ -202,12 +201,12 @@ export function describeStats(open: StorageOpener): void {
           remote(3, { game: 'tectonic', rows: 8, cols: 7, playedMs: 2_000, source: 'scanned' }),
           remote(4, { game: 'tectonic', rows: 8, cols: 7, playedMs: 3_000, result: 'lost' }),
         )
-        await expect(storage.stats.summary('tectonic', 'easy', { ...alice, size: BIG })).resolves.toMatchObject({
+        await expect(storage.stats.summary(BIGKEY, 'easy', alice)).resolves.toMatchObject({
           bestMs: null,
           averageMs: null,
         })
-        await expect(storage.history.bestTimes('tectonic', ALICE, BIG)).resolves.toEqual({})
-        await expect(storage.history.bestTimes('sudoku', ALICE, SUDOKU_SIZE)).resolves.toEqual({ easy: 90_000 })
+        await expect(storage.history.bestTimes(BIGKEY, ALICE)).resolves.toEqual({})
+        await expect(storage.history.bestTimes(SUDOKU, ALICE)).resolves.toEqual({ easy: 90_000 })
       })
 
       it('shares one streak between the games', async () => {

@@ -1,4 +1,4 @@
-import { SUDOKU_SIZE } from '@/storage/storage.types'
+import { SUDOKU } from '@/storage/storage.types'
 import type { GameStorage } from '@/storage/gameStorage.types'
 import { countsForBestTime, place, select, tick, type Game } from '@sudoku/core'
 import {
@@ -265,7 +265,7 @@ export function describePuzzles(open: StorageOpener): void {
       game: newGame(),
       owner: null,
     })
-    await expect(storage.history.bestTimes('sudoku', null, SUDOKU_SIZE)).resolves.toEqual({})
+    await expect(storage.history.bestTimes(SUDOKU, null)).resolves.toEqual({})
   })
 
   it('refuses to start a won or a lost game', async () => {
@@ -390,7 +390,7 @@ export function describePuzzles(open: StorageOpener): void {
   })
 
   it('gives the best time per level from won games without hints', async () => {
-    await expect(storage.history.bestTimes('sudoku', null, SUDOKU_SIZE)).resolves.toEqual({})
+    await expect(storage.history.bestTimes(SUDOKU, null)).resolves.toEqual({})
     const finish = async (level: 'easy' | 'hard', game: Game) => {
       const { id } = await storage.puzzles.start({
         gameType: 'sudoku',
@@ -405,7 +405,7 @@ export function describePuzzles(open: StorageOpener): void {
     await finish('easy', wonGame(60_000))
     await finish('easy', lostGame(30_000))
     await finish('hard', wonGame(200_000))
-    await expect(storage.history.bestTimes('sudoku', null, SUDOKU_SIZE)).resolves.toEqual({
+    await expect(storage.history.bestTimes(SUDOKU, null)).resolves.toEqual({
       easy: 60_000,
       hard: 200_000,
     })
@@ -423,10 +423,10 @@ export function describePuzzles(open: StorageOpener): void {
       await storage.puzzles.save(id, game, null)
     }
     await finish(wonWithHint(10_000))
-    await expect(storage.history.bestTimes('sudoku', null, SUDOKU_SIZE)).resolves.toEqual({})
+    await expect(storage.history.bestTimes(SUDOKU, null)).resolves.toEqual({})
     await finish(wonGame(60_000))
     await finish(wonWithHint(20_000))
-    await expect(storage.history.bestTimes('sudoku', null, SUDOKU_SIZE)).resolves.toEqual({ easy: 60_000 })
+    await expect(storage.history.bestTimes(SUDOKU, null)).resolves.toEqual({ easy: 60_000 })
     await expect(storage.history.list(null)).resolves.toHaveLength(3)
   })
 
@@ -469,10 +469,10 @@ export function describePuzzles(open: StorageOpener): void {
       await storage.puzzles.save(id, game, null)
     }
     await finish('scanned', wonGame(10_000))
-    await expect(storage.history.bestTimes('sudoku', null, SUDOKU_SIZE)).resolves.toEqual({})
+    await expect(storage.history.bestTimes(SUDOKU, null)).resolves.toEqual({})
     await finish('generated', wonGame(60_000))
     await finish('scanned', wonGame(20_000))
-    await expect(storage.history.bestTimes('sudoku', null, SUDOKU_SIZE)).resolves.toEqual({ easy: 60_000 })
+    await expect(storage.history.bestTimes(SUDOKU, null)).resolves.toEqual({ easy: 60_000 })
   })
 
   it('counts the best and the average time by countsForBestTime', async () => {
@@ -502,9 +502,9 @@ export function describePuzzles(open: StorageOpener): void {
     })
 
     const entries = await storage.history.list(null)
-    const best = await storage.history.bestTimes('sudoku', null, SUDOKU_SIZE)
+    const best = await storage.history.bestTimes(SUDOKU, null)
     const levels = ['easy', 'medium', 'hard'] as const
-    const summaries = await Promise.all(levels.map((level) => storage.stats.summary('sudoku', level, WITH_SCANNED)))
+    const summaries = await Promise.all(levels.map((level) => storage.stats.summary(SUDOKU, level, WITH_SCANNED)))
     for (const [index, level] of levels.entries()) {
       const times = entries
         .filter((entry) => entry.level === level && countsForBestTime(entry))

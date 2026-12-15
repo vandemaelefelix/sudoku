@@ -1,4 +1,4 @@
-import { bestTimeKey, countsForBestTime } from '@sudoku/core'
+import { bestTimeKey, countsForBestTime, GAME_TYPES } from '@sudoku/core'
 import type { BestTimes, HistoryRepository } from './HistoryRepository'
 import { createMemoryStatsRepository } from './memoryStats'
 import { createMemorySyncStateRepository, forgetMemoryOwnerState, writeMemoryCursor } from './SyncStateRepository'
@@ -20,9 +20,8 @@ import type {
   PuzzleSource,
   StorageDeps,
 } from './storage.types'
+import { sizeOf } from './storage.types'
 import { devWarn, errorMessage } from '@/utils/log.utils'
-
-const GAME_TYPES: readonly GameType[] = ['sudoku', 'tectonic']
 
 type Progress = { id: string; level: Level; source: PuzzleSource; seed: number | null; saved: string }
 
@@ -246,13 +245,14 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
     async list(owner) {
       return visible(owner)
     },
-    async bestTimes(game, owner, { rows: rowCount, cols }) {
+    async bestTimes(key, owner) {
+      const { rows: rowCount, cols } = sizeOf(key)
       const best: BestTimes = {}
       for (const record of liveRecords(owner)) {
         const time = best[record.level]
-        const key = bestTimeKey({ game, level: record.level, rows: rowCount, cols })
+        const wanted = bestTimeKey({ game: key.game, level: record.level, rows: rowCount, cols })
         if (
-          bestTimeKey(record) === key &&
+          bestTimeKey(record) === wanted &&
           countsForBestTime(record) &&
           (time === undefined || record.playedMs < time)
         ) {

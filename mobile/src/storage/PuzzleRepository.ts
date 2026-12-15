@@ -1,4 +1,4 @@
-import type { Game, TectonicSession } from '@sudoku/core'
+import { GAME_TYPES, type Game, type TectonicSession } from '@sudoku/core'
 import { devWarn, errorMessage } from '@/utils/log.utils'
 import { insertHistoryEntry } from './historySql'
 import { decodeGame, encodeGame, gameTypeOf, gridOf, hasPlayed } from './savedGameCodec'
@@ -63,8 +63,6 @@ type StoredPuzzles = {
   save(id: string, game: AnyGame, owner: string | null): Promise<void>
   discard(id: string): Promise<void>
 }
-
-const GAME_TYPES: readonly GameType[] = ['sudoku', 'tectonic']
 
 /**
  * Adds start() and peek() to a repository that stores the games. A current() that resolves after a later write

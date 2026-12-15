@@ -1,7 +1,7 @@
-import type { Game, TectonicSession } from '@sudoku/core'
+import type { Game, GameType, TectonicSession } from '@sudoku/core'
 
 /** One live game exists per game type (ADR-036). */
-export type GameType = 'sudoku' | 'tectonic'
+export type { GameType }
 export type Level = 'easy' | 'medium' | 'hard' | 'expert'
 export type PuzzleSource = 'generated' | 'scanned'
 export type GameResult = 'won' | 'lost' | 'abandoned'
@@ -26,6 +26,18 @@ export type GridSize = { readonly rows: number; readonly cols: number }
 
 /** A Sudoku grid is always 9 by 9. */
 export const SUDOKU_SIZE: GridSize = { rows: 9, cols: 9 }
+
+/**
+ * The game and the grid that a stats query counts. Sudoku has one size, so the key needs none. A Tectonic key must
+ * give its size, so a caller cannot mix the sizes (ADR-023, amendment 2026-12-15).
+ */
+export type GameKey = { readonly game: 'sudoku' } | { readonly game: 'tectonic'; readonly size: GridSize }
+
+export const SUDOKU: GameKey = { game: 'sudoku' }
+
+export function sizeOf(key: GameKey): GridSize {
+  return key.game === 'sudoku' ? SUDOKU_SIZE : key.size
+}
 
 export type HistoryEntry = {
   /** The id of the game in progress that finished. */

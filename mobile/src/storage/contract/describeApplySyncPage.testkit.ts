@@ -1,3 +1,4 @@
+import { SUDOKU } from '@/storage/storage.types'
 import type { GameStorage } from '@/storage/gameStorage.types'
 import { toWireEntry } from '@/storage/wireEntry'
 import {
@@ -154,7 +155,7 @@ export function describeApplySyncPage(open: StorageOpener): void {
         await storage.history.applySyncPage(sending(ALICE, [remote(1, { updatedAt: later, deletedAt: later })]))
         await expect(storage.history.list(ALICE)).resolves.toEqual([])
         await expect(
-          storage.stats.summary('sudoku', null, { includeScanned: true, owner: ALICE }),
+          storage.stats.summary(SUDOKU, null, { includeScanned: true, owner: ALICE }),
         ).resolves.toMatchObject({
           played: 0,
         })

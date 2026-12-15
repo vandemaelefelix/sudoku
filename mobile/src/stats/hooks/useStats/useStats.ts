@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LEVELS, type Streak } from '@sudoku/core'
 import { TIMES_COUNT } from '@/stats/constants/stats.constants'
-import type { Level, LevelSummary } from '@/storage'
+import { SUDOKU, type Level, type LevelSummary } from '@/storage'
 import { useGameStorage } from '@/storage/hooks/useGameStorage'
 import { useOwner } from '@/storage/hooks/useOwner'
 import { deviceTimeZone } from '@/utils/timeZone.utils'
@@ -29,10 +29,10 @@ export function useStats(includeScanned: boolean, reloadKey = 0): StatsState {
     let live = true
     const filter = { includeScanned, owner }
     Promise.all([
-      stats.summary('sudoku', null, filter),
-      stats.byLevel('sudoku', filter),
+      stats.summary(SUDOKU, null, filter),
+      stats.byLevel(SUDOKU, filter),
       stats.streak(deviceTimeZone(), filter),
-      Promise.all(LEVELS.map((level) => stats.recentTimes('sudoku', level, TIMES_COUNT, filter))),
+      Promise.all(LEVELS.map((level) => stats.recentTimes(SUDOKU, level, TIMES_COUNT, filter))),
     ])
       .then(([overall, levels, streak, recent]) => {
         if (!live) return
