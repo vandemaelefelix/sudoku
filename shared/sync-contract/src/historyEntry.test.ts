@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { historyEntrySchema } from './historyEntry'
+import { historyEntrySchema as oldHistoryEntrySchema } from './oldContract.testfixture'
 import { validEntry } from './testData'
 
 function accepts(value: unknown): boolean {
   return historyEntrySchema.safeParse(value).success
 }
+
+const tectonic = () => validEntry({ game: 'tectonic', rows: 8, cols: 7 })
 
 describe('historyEntrySchema', () => {
   it('accepts a won generated game', () => {
@@ -84,5 +87,39 @@ describe('historyEntrySchema', () => {
 
   it('strips an unknown key', () => {
     expect(historyEntrySchema.parse({ ...validEntry(), syncedAt: 'x' })).toEqual(validEntry())
+  })
+
+  describe('game, rows and cols', () => {
+    it('accepts a Tectonic entry', () => {
+      expect(historyEntrySchema.parse(tectonic())).toEqual(tectonic())
+    })
+
+    it('reads an entry without game, rows and cols as a 9 by 9 Sudoku', () => {
+      const { game: _game, rows: _rows, cols: _cols, ...old } = validEntry()
+      expect(historyEntrySchema.parse(old)).toEqual(validEntry())
+    })
+
+    it.each([
+      ['game', 'chess'],
+      ['rows', 0],
+      ['cols', 0],
+      ['rows', 33],
+      ['cols', 4.5],
+      ['rows', null],
+    ])('refuses %s of %s', (field, value) => {
+      expect(accepts({ ...validEntry(), [field]: value })).toBe(false)
+    })
+
+    // The stripping risk: an API that still has the old contract drops the three keys without an error, so a
+    // Tectonic entry would come back as a 9 by 9 Sudoku. The API goes out before the app (the guardrail).
+    it('loses game, rows and cols in the old contract', () => {
+      const stripped = oldHistoryEntrySchema.parse(tectonic())
+      expect(stripped).not.toHaveProperty('game')
+      expect(stripped).not.toHaveProperty('rows')
+      expect(stripped).not.toHaveProperty('cols')
+      const { game: _game, rows: _rows, cols: _cols, ...kept } = tectonic()
+      expect(stripped).toEqual(kept)
+      expect(historyEntrySchema.parse(stripped)).toEqual(validEntry())
+    })
   })
 })

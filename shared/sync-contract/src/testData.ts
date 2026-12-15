@@ -4,6 +4,9 @@ export function validEntry(overrides: Partial<HistoryEntry> = {}): HistoryEntry 
   return {
     schemaVersion: 1,
     id: '3f2b8c1e-6a4d-4e2f-9b7a-1c5d8e9f0a2b',
+    game: 'sudoku',
+    rows: 9,
+    cols: 9,
     level: 'medium',
     source: 'generated',
     result: 'won',

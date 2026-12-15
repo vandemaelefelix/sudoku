@@ -66,7 +66,7 @@ keeps the network, the retries and the pause. The details are in the amendment o
 
 | Schema | Holds | Limits |
 | --- | --- | --- |
-| History entry | `schemaVersion`, `id`, `level`, `source`, `result`, `seed`, `playedMs`, `mistakes`, `hintsUsed`, `finishedAt`, `createdAt`, `updatedAt`, `deletedAt` | `schemaVersion` is `1`. `id` is a UUID. Numbers are integers, 0 or more. `seed` is null or at most 4294967295. Times are UTC ISO 8601 with 3 decimals |
+| History entry | `schemaVersion`, `id`, `game`, `rows`, `cols`, `level`, `source`, `result`, `seed`, `playedMs`, `mistakes`, `hintsUsed`, `finishedAt`, `createdAt`, `updatedAt`, `deletedAt` | `schemaVersion` is `1`. `id` is a UUID. `game` is `sudoku` or `tectonic`. `rows` and `cols` are 1 to 32. An entry without them is a 9 by 9 Sudoku. Numbers are integers, 0 or more. `seed` is null or at most 4294967295. Times are UTC ISO 8601 with 3 decimals |
 | Sync request | `entries`, `cursor` | At most 100 history entries. The cursor is null or 1 to 1024 characters |
 | Sync response | `acceptedIds`, `changes`, `cursor`, `more` | At most 100 accepted ids and 500 changes |
 | Error body | `code`, `message` | The message has 1 to 500 characters. It never repeats the request or personal data |

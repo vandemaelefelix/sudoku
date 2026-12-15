@@ -11,7 +11,15 @@ import {
   WAITING_WHERE,
 } from './historySql'
 import type { SqlDatabase, SqlExecutor } from './sql.types'
-import type { GameResult, HistoryEntry, HistoryRecord, Level, PuzzleSource, StorageDeps } from './storage.types'
+import type {
+  GameResult,
+  GameType,
+  HistoryEntry,
+  HistoryRecord,
+  Level,
+  PuzzleSource,
+  StorageDeps,
+} from './storage.types'
 import { adoptKey, forgetOwnerState, readState, writeCursor, writeState } from './syncStateSql'
 import { readWaitingBatch } from './waitingBatch'
 import { parseChanges } from './wireEntry'
@@ -107,7 +115,14 @@ type HistoryRow = {
   finished_at: string
 }
 
-type RecordRow = HistoryRow & { created_at: string; updated_at: string; deleted_at: string | null }
+type RecordRow = HistoryRow & {
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+  game: GameType
+  rows: number
+  cols: number
+}
 
 function entryOf(row: HistoryRow): HistoryEntry {
   return {
@@ -154,7 +169,7 @@ export function createSqliteHistoryRepository(
 ): HistoryRepository {
   const readWaiting = async (owner: string, limit: number) => {
     const rows = await db.getAllAsync<RecordRow>(
-      `SELECT ${ENTRY_COLUMNS}, created_at, updated_at, deleted_at FROM game_history
+      `SELECT ${ENTRY_COLUMNS}, created_at, updated_at, deleted_at, game, rows, cols FROM game_history
         WHERE ${WAITING_WHERE} ORDER BY updated_at ASC, rowid ASC LIMIT ?`,
       [owner, limit],
     )
@@ -163,6 +178,9 @@ export function createSqliteHistoryRepository(
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       deletedAt: row.deleted_at,
+      game: row.game,
+      rows: row.rows,
+      cols: row.cols,
     }))
   }
   return {

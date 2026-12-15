@@ -38,6 +38,10 @@ export type HistoryEntry = {
 
 /** A history entry with the timestamps that the sync compares (ADR-028). All times are ISO 8601, UTC. */
 export type HistoryRecord = HistoryEntry & {
+  /** The game and the grid size of the entry. The sync carries them (ADR-036). */
+  readonly game: GameType
+  readonly rows: number
+  readonly cols: number
   readonly createdAt: string
   readonly updatedAt: string
   /** Null for a live entry. A deleted entry still syncs, so other devices delete it too. */

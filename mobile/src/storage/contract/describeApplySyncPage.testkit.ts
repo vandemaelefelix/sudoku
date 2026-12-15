@@ -85,11 +85,31 @@ export function describeApplySyncPage(open: StorageOpener): void {
           createdAt: _createdAt,
           updatedAt: _updatedAt,
           deletedAt: _deletedAt,
+          game: _game,
+          rows: _rows,
+          cols: _cols,
           ...entry
         } = remote(1, { seed: 412_077 })
         await expect(storage.history.list(ALICE)).resolves.toEqual([entry])
         await expect(storage.history.hasWaiting(ALICE)).resolves.toBe(false)
         await expect(storage.history.list(null)).resolves.toEqual([])
+      })
+
+      it('stores the game and the size of a Tectonic entry, so a later push sends them', async () => {
+        const tectonic = remote(1, { game: 'tectonic', rows: 8, cols: 7 })
+        await storage.history.applySyncPage(sending(ALICE, [tectonic]))
+        await storage.history.clear(ALICE)
+        const waiting = single(await storage.history.nextBatch(ALICE))
+        expect([waiting.game, waiting.rows, waiting.cols]).toEqual(['tectonic', 8, 7])
+      })
+
+      it('replaces the game and the size when a newer change has other ones', async () => {
+        await storage.history.applySyncPage(sending(ALICE, [remote(1)]))
+        const newer = remote(1, { game: 'tectonic', rows: 5, cols: 4, updatedAt: '2026-10-02T09:00:00.000Z' })
+        await storage.history.applySyncPage(sending(ALICE, [newer]))
+        await storage.history.clear(ALICE)
+        const waiting = single(await storage.history.nextBatch(ALICE))
+        expect([waiting.game, waiting.rows, waiting.cols]).toEqual(['tectonic', 5, 4])
       })
 
       it('replaces an entry with a newer change', async () => {

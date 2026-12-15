@@ -37,6 +37,9 @@ describeGameStorage('the SQLite storage', async (deps) => (await openStorage(und
 const REMOTE_AT = '2026-10-01T09:00:00.000Z'
 const record = (n: number, playedMs: number): HistoryRecord => ({
   id: uuid(900 + n),
+  game: 'sudoku',
+  rows: 9,
+  cols: 9,
   level: 'easy',
   source: 'generated',
   seed: null,

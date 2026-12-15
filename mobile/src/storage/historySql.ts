@@ -47,8 +47,8 @@ export const CLEAR_SQL = `UPDATE game_history
 // A row of another owner never changes: the WHERE of the DO UPDATE also compares the owner.
 export const UPSERT_SQL = `INSERT INTO game_history
     (id, level, source, seed, result, played_ms, mistakes, hints_used, finished_at,
-      created_at, updated_at, deleted_at, owner_id, pushed_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      created_at, updated_at, deleted_at, owner_id, pushed_at, game, rows, cols)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   ON CONFLICT (id) DO UPDATE SET
     level = excluded.level,
     source = excluded.source,
@@ -61,7 +61,10 @@ export const UPSERT_SQL = `INSERT INTO game_history
     created_at = excluded.created_at,
     updated_at = excluded.updated_at,
     deleted_at = excluded.deleted_at,
-    pushed_at = excluded.pushed_at
+    pushed_at = excluded.pushed_at,
+    game = excluded.game,
+    rows = excluded.rows,
+    cols = excluded.cols
   WHERE excluded.updated_at > game_history.updated_at
     AND game_history.owner_id IS excluded.owner_id`
 
@@ -80,7 +83,7 @@ export const SAME_CHANGE_SQL = `UPDATE game_history SET pushed_at = updated_at
 export const WAITING_WHERE = 'owner_id = ? AND (pushed_at IS NULL OR pushed_at <> updated_at)'
 
 /**
- * The 14 values of UPSERT_SQL for one downloaded entry, in the order of its columns. The server has this change, so
+ * The 17 values of UPSERT_SQL for one downloaded entry, in the order of its columns. The server has this change, so
  * pushed_at is the updatedAt: the entry is off the waiting list (ADR-028).
  */
 export function recordParams(record: HistoryRecord, owner: string): (string | number | null)[] {
@@ -99,6 +102,9 @@ export function recordParams(record: HistoryRecord, owner: string): (string | nu
     record.deletedAt,
     owner,
     record.updatedAt,
+    record.game,
+    record.rows,
+    record.cols,
   ]
 }
 
