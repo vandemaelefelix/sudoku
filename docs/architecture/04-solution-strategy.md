@@ -37,5 +37,6 @@ status: DRAFT
 5. **M4 Backend.** Accounts, the history sync and the scan collection on AWS (ADR-027, ADR-028,
    ADR-030). The backend runs in `production`. #111 holds the last release checks. The game
    and the scanner still need no network (SUD-01).
-6. **Only if needed.** An ML model for grid intersections (F-12), a leaderboard
+6. **M5 Tectonic.** The second game. Android is the local build and test platform (TC-1, ADR-036).
+7. **Only if needed.** An ML model for grid intersections (F-12), a leaderboard
    (F-14).

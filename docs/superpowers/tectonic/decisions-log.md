@@ -9,3 +9,4 @@ Decisions that no document covers. Agents append rows.
 | 2026-12-15 | What priority does F-13 (Android build) get? | Must | The developer builds and tests on Android | Should |
 | 2026-12-15 | What does one e2e run cost (plan: about 120 minutes)? | About 200 of 2,000 monthly minutes, as ADR-010 amendment (b) says. 120 is the iOS simulator build run | The ADR holds the measured figures | Copy the plan figure |
 | 2026-12-15 | Where do the one-game rules of ADR-012, 023 and 028 get amended? | In the issues that change the code (#313, #318, #316). ADR-036 lists them | The detail depends on the code | Amend all three now without the design |
+| 2026-12-15 | How are the deferred amendments tracked? | One acceptance criterion added to #313 (ADR-012), #316 (ADR-028), #318 (ADR-023) and #306 (SUD-03 cruiser rule), with `gh issue edit` | The developer approved issue amendments | A note in ADR-036 only |

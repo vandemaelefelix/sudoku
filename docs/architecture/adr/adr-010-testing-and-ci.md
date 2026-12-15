@@ -272,6 +272,7 @@ The flows still run on iOS 26. Only the reason changes.
 3. The Android e2e recipe, beside the iOS one, and the choice of Android CI are the work of the Android e2e issue (#304). It also names the reference device.
 4. macOS minutes are limited. One e2e run costs about 200 of the 2,000 monthly minutes (amendment (b)). Do not add a second macOS run for each Tectonic flow. Add the Tectonic flows to the run that exists.
 5. A local Android run does not replace the iOS run in CI. iOS stays checked there.
+6. One `ios-simulator.yml` run (about 120 minutes) plus one `e2e.yml` run (about 200 minutes) cost about 320 of the 2,000 monthly minutes.
 
 ### Reassessment Triggers of the amendment
 

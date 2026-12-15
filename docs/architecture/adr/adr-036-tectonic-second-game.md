@@ -91,10 +91,10 @@ The ADRs and constraints below got an additive amendment section of 2026-12-15, 
 | ADR-014 | No change. The effects get the lock-on progress and the lock time only |
 | ADR-019 | No change. Lock-on follows a tracked 4-corner quad. The grid shape does not matter |
 | ADR-015, 021, 025, 026 | No change. Region tints are new tokens in the existing tiers (a later issue) |
-| ADR-016 | No change. The Tectonic routes follow the same rules (thin route files, URL-string params) |
+| ADR-016 | Amended. The text "iOS only" no longer holds. The Tectonic routes follow the same rules (thin route files, URL-string params) |
 | ADR-024 | No change. The splash does not show a game |
 | ADR-031 | No change. A Tectonic display grid has at most 99 cells (11 × 9), more than 81. Measure it when it is built |
 | ADR-033 | No change. Tectonic texts need an English and a Dutch entry. Their ids start with `tectonic.` |
 | ADR-012 | One-game rule found. Decision 2 ("One game in progress") becomes one game per game type. Storage migration issue #313 amends it |
-| ADR-023 | One-game rule found. Best time and stats take a `game` argument. The stats issue #318 amends it |
+| ADR-023 | One-game rule found. Best time and stats take a `game` argument. The stats issue #318 amends it (best time per game, level and size) |
 | ADR-028 | One-game rule found. The sync record has no `game` field. The API issue #316 amends it |
