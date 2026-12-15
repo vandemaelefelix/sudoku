@@ -48,7 +48,7 @@ Details in [scan-pipeline](../00-concepts/scan-pipeline.md).
 - Grid-exact accuracy on book-page fixtures stays well below newspaper fixtures after tuning.
   Start the intersection model.
 
-## Amendment 2026-12-15: the live lattice
+## Amendment 2026-12-15: the lattice
 
 [ADR-036](adr-036-tectonic-second-game.md) amends the Decision for a second game.
 

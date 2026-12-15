@@ -326,3 +326,5 @@ status: DRAFT
 | Wall | A thick line between two Tectonic cells that belong to different regions |
 | Lattice | The grid of (rows + 1) × (columns + 1) intersections that the Tectonic scanner finds. The Sudoku grid has 100 |
 | Game type | Sudoku or Tectonic. Each has one live game, its own best times and its own sizes |
+| Size | The rows × columns of a Tectonic grid: Small 5 × 4, Medium 8 × 7, Large 11 × 9. ADR-036 |
+| Pair | A size and a level that the Tectonic generator offers together, such as 8 × 7 and Expert. ADR-036 |

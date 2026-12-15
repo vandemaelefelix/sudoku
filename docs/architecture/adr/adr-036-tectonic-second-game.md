@@ -47,20 +47,20 @@ at 8 × 7 and 6 of 12 at 11 × 9. The numbers say nothing about the speed on a p
    | 8 × 7 | yes | yes | only if proven | yes |
    | 11 × 9 | yes | yes | only if proven | yes |
 
-   Hard is on only where the improved generator hits Hard in at least 10 of 12 puzzles, inside the time of QR-12.
+   Hard is on only where the improved generator hits Hard in at least 10 of 12 puzzles, inside QR-12, where the cold start includes generation until the pool of ADR-011 exists, measured on the Android reference device.
    The bar of 10 of 12 is a proposal of the plan.
 4. **Generator miss.** The rule is the same as for Sudoku (ADR-011). When the puzzle is too hard, the generator
    reveals givens. When it is too easy, the generator takes the nearest lower level and shows the real level. The
    generator never fails.
 5. **Separate scanners.** The Sudoku scanner files stay as they are. A new `scanner/tectonic/` reads the lattice,
    the digits and the region walls. Both scanners are exported only through `scanner/index.ts` (SUD-05). The scan
-   is graded with the Tectonic grader. A puzzle without a technique solution is Expert. A scan never counts for a
+   is graded with the Tectonic grader. A puzzle without a technique solution (not solvable by technique) is Expert. A scan never counts for a
    best time.
 6. **No upload.** A Tectonic scan, its photo and its cells never leave the device (SUD-02). The scan upload and the
    labelling app stay Sudoku only (ADR-030).
-7. **Amendments.** This ADR amends ADR-004 (the live lattice), ADR-011 (the level rule for two games), ADR-013
+7. **Amendments.** This ADR amends ADR-004 (the lattice), ADR-011 (the level rule for two games), ADR-013
    (Tectonic fixtures and the privacy labels) and ADR-020 (the walls in the model input). Each of the four has an
-   amendment section that links here, as for ADR-030 and ADR-003.
+   amendment section that links here, as for ADR-030 and ADR-003. These are additive amendments. No old decision is replaced, so nothing is superseded.
 
 ## Consequences
 
@@ -69,6 +69,7 @@ at 8 × 7 and 6 of 12 at 11 × 9. The numbers say nothing about the speed on a p
 - The generator port needs a timing task on a device. The Python numbers do not count for Hermes.
 - The history, the stats and the sync contract get a `game` field. Other issues of the epic decide the details.
 - Android is the device for the build. iOS is verified only in CI.
+- QR-12 needs a named Android reference device.
 
 ## Reassessment Triggers
 
