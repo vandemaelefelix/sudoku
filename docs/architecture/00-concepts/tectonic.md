@@ -47,7 +47,7 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | TF-03 | The app selects Sudoku on the first launch | Clear the app state. Open home. Sudoku is selected | #320 |
 | TF-04 | The app keeps one live game per game type | Start one game of each type. Both resume | #314 |
 | TF-05 | Continue opens the live game of the selected side | With both live, select each side. Continue opens that side | #320 |
-| TF-06 | A new game asks for confirmation only when it replaces the live game of the same type | Start a Tectonic game over a live Tectonic game. The prompt names Tectonic. The live Sudoku game stays | #320 |
+| TF-06 | A new game asks for confirmation only when it replaces the live game of the same type | Start a Tectonic game over a live Tectonic game. The prompt names Tectonic. The live Sudoku game stays | #320, #323 |
 | TF-07 | The level buttons, the stats card and the scan link act on the selected side | Switch the side. The levels, the card and the scan target change | #320, #330, #338 |
 | TF-08 | After a level tap on the Tectonic side, a size picker shows Small, Medium and Large. It lists only sizes that have a proven pair with that level | Tap Hard. Only sizes with proven Hard show. Tap Easy. All three show | #323 |
 | TF-09 | The Tectonic play route is `/tectonic` (A: name). `/game` stays Sudoku. The scan route reads the selected side and starts the matching scan flow | Open the scan link on each side. The matching camera opens. The Sudoku scan test passes unchanged | #322, #338 |
@@ -82,7 +82,7 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | --- | --- | --- | --- |
 | TF-24 | The hint names the easiest technique that applies, among the six Tectonic techniques | A fixture board gives the expected technique | #309, #327 |
 | TF-25 | The hint uses four rungs: look, technique, why, answer (ADR-032). Trial and error shows the answer rung only | Ask for a hint on a trial and error board. Only the answer shows. On a single, four rungs show | #327 |
-| TF-26 | Tectonic technique ids, hint texts and Learn routes are separate from the Sudoku ids (`tectonic.technique.*`, `/tectonic/techniques/[id]`) | No Sudoku id is reused. Routes resolve | #327, #328 |
+| TF-26 | Tectonic technique ids, hint texts and Learn routes are separate from the Sudoku ids (`tectonic.technique.*`, `/tectonic/techniques/[id]`) | No Sudoku id is reused. Routes resolve | #309, #327, #328 |
 | TF-27 | The app gives one Learn list per game, opened from the selected side | Select each side. The Learn list changes | #328 |
 | TF-28 | (Should) A Learn page shows the definition and an example on a small layout | Open each of the six pages. An example draws | #328 |
 | TF-29 | The solver solves every Tectonic puzzle that has a unique solution, generated or scanned | The solver passes the parity fixtures | #307 |
@@ -102,7 +102,7 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | TF-38 | The generator is improved for Hard. Spike 2 hit rate for Hard: 0 of 12 at 5 × 4, 4 of 12 at 8 × 7, 6 of 12 at 11 × 9. Pass bar: at least 10 of 12 at each size that offers Hard, inside TF-36 (A: bar proposed) | Run the spike again on the TypeScript generator. The table meets the bar | #311 |
 | TF-39 | The TypeScript generator is timed on a device (Hermes). The Python numbers do not count | A timing table per (size, level) from a real device | #312 |
 | TF-40 | (Should) The same seed, rows, cols and level give the same puzzle. No generator version exists | Two runs match | #310 |
-| TF-41 | (Should) The Python and TypeScript graders agree on the parity fixtures | The parity test passes | #310 |
+| TF-41 | (Should) The Python and TypeScript graders agree on the parity fixtures | The parity test passes | #308, #310 |
 
 #### Scan
 
@@ -119,9 +119,9 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | TF-50 | The player taps an edge to toggle a wall. After each tap the app checks only that regions stay connected and that no region has more than 9 cells. It does not run the solver per tap | Toggle a wall that splits a region wrongly. The check flags it. No solver call per tap | #336 |
 | TF-51 | The Play gate uses the four blocks of `checkPlay`: conflict, full, none, several. It checks uniqueness there only. Each block shows its reason | One fixture per block cannot start. The reason shows | #337 |
 | TF-52 | The app grades a scan. A puzzle that no technique solves is Expert | A fixture grades as expected | #337 |
-| TF-53 | A scan never counts for best time | Win a scanned game. No best time changes | #337 |
+| TF-53 | A scan never counts for best time | Win a scanned game. No best time changes | #329, #337 |
 | TF-54 | A scan plays at any size whose largest region is 9 or less | A region of 10 cells is refused with a reason | #337 |
-| TF-55 | The app offers no manual puzzle entry in either game | No entry screen exists | #338 |
+| TF-55 | The app offers no manual puzzle entry in either game | No entry screen exists | #337 |
 | TF-56 | A Tectonic scan makes no network request and does not call `scanShare` (SUD-02) | Network inspection shows none. A test proves no call | #338 |
 | TF-57 | The Sudoku scanner files, the upload setting, `/v1/scans` and `scan-contract` stay Sudoku only and unchanged | The Sudoku scan tests pass untouched | #338 |
 | TF-58 | The Tectonic scanner loads the model on Android like the Sudoku scanner | A scan runs on an Android build | #332 |
@@ -133,12 +133,12 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | ID | Requirement | Acceptance check | Slice |
 | --- | --- | --- | --- |
 | TF-61 | The app saves the live game after each move, per game, with its layout | Kill the app mid-puzzle. It resumes at the last move, with the timer | #314 |
-| TF-62 | The saved game has a type and a version for each game | A Tectonic row cannot load as Sudoku | #313 |
+| TF-62 | The saved game has a type and a version for each game | A Tectonic row cannot load as Sudoku | #314 |
 | TF-63 | Migration 6 keeps every existing row, including `owner_id` and `pushed_at`. It adds `game TEXT NOT NULL DEFAULT 'sudoku'`, `rows` and `cols`. No CHECK value changes | A seeded version 5 database migrates. Every row matches | #313 |
 | TF-64 | Migration 6 drops and recreates the indexes `game_history_owner` and `game_history_best_time` with `game`. It adds `game` to `game_in_progress`. The slice verifies that nothing more is needed there | The index list matches. The live row loads | #313 |
 | TF-65 | `PuzzleRepository.start()` soft-deletes and records as abandoned only the live row of the same game. `current()` takes a game | Start a Tectonic game with a live Sudoku game. The Sudoku row stays live | #314 |
 | TF-66 | `memoryStorage.ts` and `memoryStats.ts` follow the same contract, with the game filter. The contract suite runs on all implementations | The suite passes on SQLite and memory | #314 |
-| TF-67 | Storage and the typed saved game exist before the Tectonic UI ships | The slice order holds | #313 |
+| TF-67 | Storage and the typed saved game exist before the Tectonic UI ships | The slice order holds | #314 |
 | TF-68 | The whole game works offline | Airplane mode. Play, hint, scan | #322 |
 
 #### History, sync and stats
@@ -157,7 +157,7 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | TF-78 | The streak counts a day with a win in either game | Win one game each day. The streak grows | #318 |
 | TF-79 | (Should) The finish card shows the best time for the same level and size | Beat a time. The card says so | #329 |
 | TF-80 | The stats screen shows the selected game | Switch the side. The numbers change | #330 |
-| TF-81 | (Should) History seeding for tests holds `rows` and `cols` for Tectonic. It holds no generator version | The seed helper sets them | #318 |
+| TF-81 | (Should) History seeding for tests holds `rows` and `cols` for Tectonic. It holds no generator version | The seed helper sets them | #315 |
 | TF-82 | (Should) ResetStats resets per game or all. The next sync soft-deletes the rows | Reset one game. The other stays. The next sync soft-deletes | #319 |
 
 #### Settings, themes, i18n, accessibility, privacy
@@ -168,7 +168,7 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | TF-84 | Region tints are new theme tokens in every theme and appearance | Each theme defines them | #321 |
 | TF-85 | A contrast test covers tint against digit, note and selection in all colourways | The test passes | #321 |
 | TF-86 | Every Tectonic text exists in en and nl | `just lint` passes | #331 |
-| TF-87 | The cell label names the region and its size | A screen reader reads it | #322 |
+| TF-87 | The cell label names the region and its size | A screen reader reads it | #322, #331 |
 | TF-88 | (Should) Tectonic reuses the haptics, language and account settings | One setting each | #325 |
 | TF-89 | `docs/privacy/privacy-policy.md` says that a Tectonic scan never leaves the device. The section "Scans that help improve the app" covers Sudoku only | The policy has the statement before the release | #340 |
 
@@ -178,14 +178,14 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | --- | --- | --- | --- |
 | TF-90 | The app builds and tests on Android on the Windows dev machine | `just` recipes run there | #304 |
 | TF-91 | An Android e2e recipe exists. The `e2e` recipe uses `xcrun` only. The plan says if Android CI is added (ADR-010) | `just` runs a Maestro flow on an Android emulator | #304 |
-| TF-92 | iOS keeps working. The iOS workflows run only on native-path changes, by manual dispatch or with the label `run: e2e` | The iOS build is green on the slice pull requests that need it | all |
+| TF-92 | iOS keeps working. The iOS workflows run only on native-path changes, by manual dispatch or with the label `run: e2e` | The iOS build is green on the slice pull requests that need it | #304 |
 | TF-93 | TC-1 is amended: Android local build and test, iOS through CI. The priority of F-13 rises with it | The ADR is accepted | #302 |
 | TF-94 | A reference device for Android is named. The measurements of QR-05 to QR-08 and QR-10 to QR-12 say how they run there | [The measurement guide](../../operations/measure-quality.md) has an Android section with the steps | #304 |
 | TF-95 | The rename `game` to `sudoku` keeps the route `/game`, the key `game.assists` and every testID | The e2e flows pass unchanged | #306 |
 | TF-96 | The cruiser rules fail on a deliberate cross import. The module count is pinned | The canary fails, then is removed | #305, #306 |
 | TF-97 | The Sudoku e2e flows find Sudoku as the default side after `clearState` | `levels.yaml` passes | #320 |
 | TF-98 | (Should) The Tectonic e2e flows use `tectonic-*` testIDs and their own finish count | The flow plays a small puzzle to the end | #341 |
-| TF-99 | The app builds for Hermes (ES2022) | The bundle step passes | all |
+| TF-99 | The app builds for Hermes (ES2022) | The bundle step passes | #322, #332 |
 | TF-100 | Research photos stay out of git (SUD-08) | The repository has none | all |
 
 ## Open questions
@@ -205,4 +205,5 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | SUD-02 | Camera frames and cell images MUST NOT leave the device. A Tectonic scan never uploads (ADR-036). |
 | SUD-03 | A game folder (`sudoku/`, `tectonic/`) MUST NOT depend on the scanner. |
 | SUD-04 | `@sudoku/core` MUST NOT depend on React Native, Expo or any I/O. |
+| SUD-05 | The app MUST reach the scanner only through `src/scanner/index.ts`. |
 | SUD-08 | Training images and private fixtures MUST NOT be committed. |
