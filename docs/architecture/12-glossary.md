@@ -329,3 +329,4 @@ status: DRAFT
 | Size | The rows × columns of a Tectonic grid: Small 5 × 4, Medium 8 × 7, Large 11 × 9. ADR-036 |
 | Pair | A size and a level that the Tectonic generator offers together, such as 8 × 7 and Expert. ADR-036 |
 | Tectonic techniques | The six techniques of Tectonic: naked single, hidden single, shared neighbour, naked subset, hidden subset and trial and error. Trial and error is Expert. ADR-036 |
+| Region tint | The fill of a Tectonic region. A theme holds five of them in `components.cell.regionTints`. The colouring function gives no two touching regions the same tint (TF-10) |

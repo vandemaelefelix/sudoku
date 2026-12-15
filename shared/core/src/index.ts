@@ -64,6 +64,7 @@ export {
 export type { Layout as TectonicLayout, Puzzle as TectonicPuzzle } from './tectonic/layout'
 export { findConflicts as findTectonicConflicts, isComplete as isTectonicComplete } from './tectonic/rules'
 export type { Conflict as TectonicConflict } from './tectonic/rules'
+export { colourRegions as colourTectonicRegions, TINT_COUNT as TECTONIC_TINT_COUNT } from './tectonic/colouring'
 export { generate as generateTectonic } from './tectonic/generator'
 export type {
   GeneratedPuzzle as TectonicGeneratedPuzzle,

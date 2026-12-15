@@ -1,3 +1,4 @@
+import { TECTONIC_TINT_COUNT } from '@sudoku/core'
 import { contrastRatio } from './contrast.utils'
 import { mixHex } from './opart/opart.colour.utils'
 import type { Theme } from './theme.types'
@@ -116,7 +117,42 @@ const SHAPE_PAIRS: Pair[] = [
   ],
 ]
 
+/** The smallest contrast ratio between two tints, so a player tells two regions apart by the tint as well as by the border. */
+const TINT_STEP = 1.03
+
 describe.each(ALL_THEMES)('$name $appearance', (theme) => {
+  describe('region tints (TF-84, TF-85)', () => {
+    const tints = theme.components.cell.regionTints
+
+    it('has as many tints as the colouring function can use', () => {
+      expect(tints).toHaveLength(TECTONIC_TINT_COUNT)
+    })
+
+    it.each(['given', 'entry', 'note', 'selectedNote'] as const)(
+      'keeps the %s digit at 4.5 : 1 on every tint',
+      (role) => {
+        for (const tint of tints) expect(contrastRatio(theme.components.cell[role], tint)).toBeGreaterThanOrEqual(4.5)
+      },
+    )
+
+    it('keeps the wrong digit at 3 : 1 on every tint', () => {
+      for (const tint of tints) expect(contrastRatio(theme.components.cell.conflict, tint)).toBeGreaterThanOrEqual(3)
+    })
+
+    it('keeps the selection ring at 3 : 1 on every tint, and the selection tile apart from every tint', () => {
+      for (const tint of tints) {
+        expect(contrastRatio(theme.components.cell.ring, tint)).toBeGreaterThanOrEqual(3)
+        expect(contrastRatio(theme.components.cell.selectedTile, tint)).toBeGreaterThanOrEqual(1.15)
+      }
+    })
+
+    it('keeps every two tints apart', () => {
+      tints.forEach((tint, i) => {
+        for (const other of tints.slice(i + 1)) expect(contrastRatio(tint, other)).toBeGreaterThanOrEqual(TINT_STEP)
+      })
+    })
+  })
+
   it.each(TEXT_PAIRS)('%s meets WCAG AA (4.5 : 1)', (_label, foreground, background) => {
     expect(contrastRatio(foreground(theme), background(theme))).toBeGreaterThanOrEqual(4.5)
   })
@@ -157,6 +193,11 @@ describe('the six themes', () => {
       'forest/colour',
       'bordeaux/colour',
     ])
+  })
+
+  it('recolour the region tints when the colourway or the appearance changes (TF-83)', () => {
+    const sets = ALL_THEMES.map((theme) => theme.components.cell.regionTints.join())
+    expect(new Set(sets).size).toBe(ALL_THEMES.length)
   })
 
   it('keep the conflict amber and the check ring apart in Colour', () => {
