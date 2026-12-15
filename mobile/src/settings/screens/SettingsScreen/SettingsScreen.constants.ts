@@ -1,4 +1,4 @@
-import type { AssistName } from '@/game/constants/assists.constants'
+import type { AssistName } from '@/sudoku/constants/assists.constants'
 import type { MessageId } from '@/i18n/messages'
 
 /** The switch rows in the canvas order. label and description: message ids. */

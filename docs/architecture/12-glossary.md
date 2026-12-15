@@ -156,7 +156,7 @@ status: DRAFT
 | Support digit | A digit that the pattern uses to prove the step |
 | Struck candidate | A candidate that the technique removes. It shows only on a note that the player wrote |
 | Target cell | The cell where the hint ends. It gets the digit |
-| Hint highlight | The cells that an open hint marks on the grid: the focus units, the pattern cells, the support cells, the struck candidates and the target cells. A `Step` is a hint highlight as it is. `HintHighlight` in `src/game/utils/cell.utils.ts` |
+| Hint highlight | The cells that an open hint marks on the grid: the focus units, the pattern cells, the support cells, the struck candidates and the target cells. A `Step` is a hint highlight as it is. `HintHighlight` in `src/sudoku/utils/cell.utils.ts` |
 | Techniques screen | The screen that lists every technique that a hint teaches, easiest first. Settings and "Learn more" on the hint card open it |
 | Technique page | The page of one technique: its definition, an explanation of at most four sentences, the first level where it appears and an example board. `TECHNIQUE_PAGES` in `@sudoku/core` holds the example. The catalogues hold the text (ADR-033) |
 | Catalogue | The messages of one language: `mobile/src/i18n/messages/en.ts` or `nl.ts`. English is the source. Each message has an id and ICU syntax (ADR-033) |
@@ -209,8 +209,8 @@ status: DRAFT
 | Route | One screen that the app can show, at one path, such as `/game`. A file in `src/app/` defines it (ADR-016) |
 | Route file | A file in `src/app/` that renders one screen from a feature folder and nothing else (ADR-016) |
 | Native stack | The stack of screens that uses the iOS screen stack: the push animation and the swipe back. Expo Router gives it (ADR-016) |
-| Game session | One game in progress, as plain TypeScript without React: `createGameSession` in `mobile/src/game/utils/gameSession.utils.ts`. It owns the session reducer, the clock, the pause when the app leaves the foreground and the save snapshot. `useGameSession` reads it and gives it the one `AppState` listener |
-| Puzzle start | The one way to start a game, as plain TypeScript without React: `createPuzzleStart` in `mobile/src/game/utils/puzzleStart.utils.ts`. It owns the busy guard, the Replace question, the seed, the level of a scanned grid, the start in the right order and the retry. The home, scan and game screens call it through `usePuzzleStart` and keep only their navigation |
+| Game session | One game in progress, as plain TypeScript without React: `createGameSession` in `mobile/src/sudoku/utils/gameSession.utils.ts`. It owns the session reducer, the clock, the pause when the app leaves the foreground and the save snapshot. `useGameSession` reads it and gives it the one `AppState` listener |
+| Puzzle start | The one way to start a game, as plain TypeScript without React: `createPuzzleStart` in `mobile/src/sudoku/utils/puzzleStart.utils.ts`. It owns the busy guard, the Replace question, the seed, the level of a scanned grid, the start in the right order and the retry. The home, scan and game screens call it through `usePuzzleStart` and keep only their navigation |
 | Retry | Try this puzzle again on the game over sheet. It starts the same puzzle from its first state as a new game in progress, with a new id and the same seed. The lost game stays one history entry |
 | Save queue | The queue in front of `PuzzleRepository.save`. One write runs at a time, and only the newest game waits |
 | Pause layer | The layer over the grid while a game is paused. It says "Paused" and "Tap to resume". It hides every digit and note |

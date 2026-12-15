@@ -39,7 +39,7 @@ The finish card reads `useAnimatedSensor(SensorType.ROTATION, { interval: 'auto'
 ## Consequences
 
 - No new dependency and no new build.
-- The tilt math is a set of worklets in `src/game/utils/tilt.utils.ts`, with Jest tests.
+- The tilt math is a set of worklets in `src/sudoku/utils/tilt.utils.ts`, with Jest tests.
 - The sensor stops when the card unmounts.
 
 ## Reassessment Triggers
@@ -52,5 +52,5 @@ The finish card reads `useAnimatedSensor(SensorType.ROTATION, { interval: 'auto'
 
 The code on `develop` proves this decision. The status moves from Proposed to Accepted. The decision does not change.
 
-- `mobile/src/game/hooks/useCardTilt/useCardTilt.ts` reads `useAnimatedSensor` with `SensorType.ROTATION` (#71).
+- `mobile/src/sudoku/hooks/useCardTilt/useCardTilt.ts` reads `useAnimatedSensor` with `SensorType.ROTATION` (#71).
 - `useCardTilt.test.tsx` covers the rest position. `FinishCard.test.tsx` covers Reduce Motion.

@@ -1,7 +1,7 @@
 import { act, render, renderHook, screen } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
-import { DEFAULT_ASSISTS, type AssistName } from '@/game/constants/assists.constants'
-import { useAssists } from '@/game/hooks/useAssists'
+import { DEFAULT_ASSISTS, type AssistName } from '@/sudoku/constants/assists.constants'
+import { useAssists } from '@/sudoku/hooks/useAssists'
 import { cobalt } from '@/theme/themes/cobalt'
 import { AssistPreview } from './AssistPreview'
 

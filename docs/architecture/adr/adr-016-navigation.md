@@ -44,7 +44,7 @@ ADR decides the navigation.
    root layout `src/app/_layout.tsx` renders one `Stack`: Home (`index`), `game`, `scan` and
    `settings`. Home is the first route.
 2. **A route file is thin.** Its default export renders one screen from `src/home/`,
-   `src/game/`, `src/scan/` or `src/settings/`, and nothing else. A layout file holds the
+   `src/sudoku/`, `src/scan/` or `src/settings/`, and nothing else. A layout file holds the
    `Stack` and app-wide providers only. Tests live outside `src/app/`.
 3. **Params are URL strings. Data comes from the repositories.** No game goes into a route.
    The game screen reads the game in progress from `PuzzleRepository` (ADR-012).

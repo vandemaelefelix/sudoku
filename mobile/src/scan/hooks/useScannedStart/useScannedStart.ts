@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useCallback } from 'react'
-import { usePuzzleStart } from '@/game/hooks/usePuzzleStart'
+import { usePuzzleStart } from '@/sudoku/hooks/usePuzzleStart'
 import type { ScannedStart } from '@/scan/utils/play.utils'
 
 /** Starts a scanned puzzle as the game in progress (source scanned), then shows the game in place of the scan. */

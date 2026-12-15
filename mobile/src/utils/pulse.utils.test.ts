@@ -3,8 +3,8 @@ import { NO_PULSE, POP_PEAK_AT, WAVE_PEAK_AT } from '@/constants/pulse.constants
 import { cobalt } from '@/theme/themes/cobalt'
 import { forest } from '@/theme/themes/forest'
 import { popScale, pulseDelays, pulseDuration, pulseLook, solvePulseDuration, waveOpacity } from './pulse.utils'
-import { sampleStart } from '@/game/utils/sample.utils'
-import { reduceSession, startSession, type Session } from '@/game/utils/session.utils'
+import { sampleStart } from '@/sudoku/utils/sample.utils'
+import { reduceSession, startSession, type Session } from '@/sudoku/utils/session.utils'
 
 // Cell 2 (row 0, column 2) is empty in the canvas puzzle. Its solution is 4.
 const LAST = 2

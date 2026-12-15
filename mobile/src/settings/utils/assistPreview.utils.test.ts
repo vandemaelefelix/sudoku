@@ -1,5 +1,5 @@
-import { DEFAULT_ASSISTS } from '@/game/constants/assists.constants'
-import { cellViews } from '@/game/utils/cell.utils'
+import { DEFAULT_ASSISTS } from '@/sudoku/constants/assists.constants'
+import { cellViews } from '@/sudoku/utils/cell.utils'
 import { previewBoard } from './assistPreview.utils'
 
 it('selects cell 39 of a game in play', () => {
