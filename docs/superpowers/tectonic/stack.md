@@ -11,7 +11,7 @@ One branch per issue of the epic #300 (Tectonic as the second game). Each PR has
 | 5 | `chore/305-split-core-into-common-sudoku` | `chore/304-add-an-android-e2e-recipe` | #305 | #347 | Open |
 | 6 | `chore/306-rename-game-to-sudoku` | `chore/305-split-core-into-common-sudoku` | #306 | #348 | Open |
 | 7 | `feat/307-add-the-tectonic-rules-layout` | `chore/306-rename-game-to-sudoku` | #307 | #349 | Open |
-| 8 | `feat/308-add-the-six-tectonic-techniques` | `feat/307-add-the-tectonic-rules-layout` | #308 | | |
+| 8 | `feat/308-add-the-six-tectonic-techniques` | `feat/307-add-the-tectonic-rules-layout` | #308 | #350 | Open |
 | 9 | `feat/309-add-the-tectonic-hint-engine` | `feat/308-add-the-six-tectonic-techniques` | #309 | | |
 | 10 | `feat/310-port-the-tectonic-generator-to` | `feat/309-add-the-tectonic-hint-engine` | #310 | | |
 | 11 | `feat/311-improve-hard-targeting-in-the` | `feat/310-port-the-tectonic-generator-to` | #311 | | |
