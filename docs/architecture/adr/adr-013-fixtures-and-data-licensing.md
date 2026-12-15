@@ -109,3 +109,10 @@ camera text of decision 5.
    ([ADR-030](adr-030-scan-collection.md)). The old text "The photos never leave your iPhone" was not true with that
    setting on.
 3. **The privacy labels do not change.** The amendment of 2026-10-16 still holds for them.
+
+## Amendment 2026-12-15: Tectonic fixtures and the privacy labels
+
+[ADR-036](adr-036-tectonic-second-game.md) amends this ADR for Tectonic.
+
+1. Tectonic fixtures follow the same rules: public-safe fixtures in git, real photos outside git (SUD-08), a licence per source.
+2. A Tectonic scan never leaves the device. The privacy labels do not change for it (SUD-02).

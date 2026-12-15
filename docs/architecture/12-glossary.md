@@ -321,3 +321,8 @@ status: DRAFT
 | Support cell | A cell with a digit on the board that causes a step, such as the cell that blocks a digit in a hidden single |
 | Test kit | A file named `<name>.testkit.ts` or `<name>.testkit.tsx`. It holds fixtures and fakes that more than one test file uses. Jest does not collect it. Only a test or another test kit imports it |
 | Service module | A module without UI that sits at the root of a feature folder: a repository, a store, a queue or an API client. A hook never counts as one |
+| Tectonic | The second game. A grid of regions of 1 to 9 cells. A region of size n holds each digit 1 to n once. Cells that touch, also on the diagonal, never hold the same digit. ADR-036 |
+| Region | A group of 1 to 9 connected cells in a Tectonic grid. Thick walls mark its edge |
+| Wall | A thick line between two Tectonic cells that belong to different regions |
+| Lattice | The grid of (rows + 1) × (columns + 1) intersections that the Tectonic scanner finds. The Sudoku grid has 100 |
+| Game type | Sudoku or Tectonic. Each has one live game, its own best times and its own sizes |
