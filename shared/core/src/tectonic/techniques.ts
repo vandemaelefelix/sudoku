@@ -34,7 +34,7 @@ export const TECHNIQUE_LEVEL: Record<TechniqueId, Level> = {
 export type CellDigit = { readonly cell: number; readonly digit: number }
 
 /**
- * One deduction. A step has at least one placement or one elimination. Every list is sorted by cell.
+ * One deduction. A step has at least one placement or one elimination. The lists are sorted: placements and eliminations by cell, then digit, and the pattern by cell.
  * The hint engine explains a step from `region`, `pattern` and `digits`.
  */
 export type Step = {
@@ -159,7 +159,7 @@ export function propagate(state: State): boolean {
 
 export type Finder = (state: State) => Step | null
 
-export const findNakedSingle: Finder = (state) => {
+const rawNakedSingle: Finder = (state) => {
   for (let cell = 0; cell < state.cands.length; cell++) {
     const mask = state.cands[cell]!
     if (state.values[cell] === 0 && (mask & (mask - 1)) === 0) {
@@ -176,7 +176,7 @@ export const findNakedSingle: Finder = (state) => {
   return null
 }
 
-export const findHiddenSingle: Finder = (state) => {
+const rawHiddenSingle: Finder = (state) => {
   for (let region = 0; region < state.layout.regions.length; region++) {
     const cells = state.layout.regions[region]!
     const { once, twice } = tally(state, cells)
@@ -198,7 +198,7 @@ export const findHiddenSingle: Finder = (state) => {
 }
 
 /** A digit that fits only in cells of one region, and all of them touch another cell. That cell loses the digit. */
-export const findSharedNeighbour: Finder = (state) => {
+const rawSharedNeighbour: Finder = (state) => {
   const { regions } = state.layout
   for (let region = 0; region < regions.length; region++) {
     const open = openCells(state, regions[region]!)
@@ -234,7 +234,7 @@ function* combinations<T>(items: readonly T[], size: number, start = 0, head: T[
 }
 
 /** Two or three cells of a region that hold only as many digits between them. The other cells lose those digits. */
-export const findNakedSubset: Finder = (state) => {
+const rawNakedSubset: Finder = (state) => {
   const { regions } = state.layout
   for (let region = 0; region < regions.length; region++) {
     const open = openCells(state, regions[region]!)
@@ -263,7 +263,7 @@ export const findNakedSubset: Finder = (state) => {
 }
 
 /** Two or three digits of a region that fit only in as many cells. Those cells lose every other digit. */
-export const findHiddenSubset: Finder = (state) => {
+const rawHiddenSubset: Finder = (state) => {
   const { regions } = state.layout
   for (let region = 0; region < regions.length; region++) {
     const open = openCells(state, regions[region]!)
@@ -287,7 +287,7 @@ export const findHiddenSubset: Finder = (state) => {
 }
 
 /** A digit in a cell that leads to a contradiction after the singles. The cell loses the digit. One step deep. */
-export const findTrialAndError: Finder = (state) => {
+const rawTrialAndError: Finder = (state) => {
   const open: number[] = []
   state.values.forEach((value, cell) => {
     if (value === 0) open.push(cell)
@@ -309,6 +309,35 @@ export const findTrialAndError: Finder = (state) => {
   }
   return null
 }
+
+const byCell = (a: CellDigit, b: CellDigit) => a.cell - b.cell || a.digit - b.digit
+const byNumber = (a: number, b: number) => a - b
+
+function sortedCopy<T>(list: readonly T[], compare: (a: T, b: T) => number): T[] {
+  const copy = [...list]
+  copy.sort(compare)
+  return copy
+}
+
+const tidy =
+  (finder: Finder): Finder =>
+  (state) => {
+    const step = finder(state)
+    if (step === null) return null
+    return {
+      ...step,
+      placements: sortedCopy(step.placements, byCell),
+      eliminations: sortedCopy(step.eliminations, byCell),
+      pattern: sortedCopy(step.pattern, byNumber),
+    }
+  }
+
+export const findNakedSingle: Finder = tidy(rawNakedSingle)
+export const findHiddenSingle: Finder = tidy(rawHiddenSingle)
+export const findSharedNeighbour: Finder = tidy(rawSharedNeighbour)
+export const findNakedSubset: Finder = tidy(rawNakedSubset)
+export const findHiddenSubset: Finder = tidy(rawHiddenSubset)
+export const findTrialAndError: Finder = tidy(rawTrialAndError)
 
 const FINDERS: Record<TechniqueId, Finder> = {
   nakedSingle: findNakedSingle,

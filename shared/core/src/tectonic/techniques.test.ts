@@ -11,11 +11,12 @@ import {
   findSharedNeighbour,
   findTrialAndError,
   nextStep,
+  propagate,
   stateFromBoard,
   TECHNIQUE_LEVEL,
   TECHNIQUE_ORDER,
   type State,
-  type TechniqueId,
+  type Step,
 } from './techniques'
 import { cases } from './grade.fixture'
 
@@ -57,6 +58,8 @@ describe('the six techniques on a small board', () => {
   it('naked single places the only candidate', () => {
     const step = findNakedSingle(smallState({ 4: bits(5) }))!
     expect(step.placements).toEqual([{ cell: 4, digit: 5 }])
+    expect(step.pattern).toEqual([4])
+    expect(step.digits).toEqual([5])
   })
 
   it('hidden single places a digit that fits in one cell of the region', () => {
@@ -123,9 +126,39 @@ describe('the six techniques on a small board', () => {
     // sees it. Putting 1 in cell 0 makes cell 1 and cell 2 share the digit 2, and the singles then fail.
     const state = smallState({ 0: bits(1, 2), 1: bits(1, 2), 2: bits(1, 2) })
     const step = findTrialAndError(state)!
-    expect(step.technique).toBe('trialAndError')
-    expect(step.placements).toEqual([])
-    expect(step.eliminations).toHaveLength(1)
+    expect(step).toEqual({
+      technique: 'trialAndError',
+      placements: [],
+      eliminations: [{ cell: 0, digit: 1 }],
+      pattern: [0],
+      digits: [1],
+    })
+  })
+})
+
+describe('propagate and nextStep', () => {
+  it('places the singles', () => {
+    const state = smallState({ 4: bits(5) })
+    expect(propagate(state)).toBe(true)
+    expect(state.values[4]).toBe(5)
+  })
+
+  it('fails on a contradiction', () => {
+    expect(propagate(smallState({ 0: bits(1), 1: bits(1) }))).toBe(false)
+  })
+
+  it('leaves out the skipped techniques', () => {
+    const state = smallState({ 4: bits(5) })
+    expect(nextStep(state)!.technique).toBe('nakedSingle')
+    expect(nextStep(state, ['nakedSingle'])?.technique).not.toBe('nakedSingle')
+  })
+
+  it('gives null when a guess two steps deep is needed', () => {
+    const item = cases.find((c) => !c.solvableByTechnique)!
+    const state = stateFromBoard(item.layout, item.givens)!
+    for (let step = nextStep(state); step !== null; step = nextStep(state)) expect(applyStep(state, step)).toBe(true)
+    expect(nextStep(state)).toBeNull()
+    expect(state.values).toContain(0)
   })
 })
 
@@ -142,32 +175,39 @@ describe('the technique levels', () => {
   })
 })
 
+const solvable = cases.filter((item) => item.solvableByTechnique)
+
+// Runs every finder on every state of the puzzle, not only the easiest one that fires.
+function walk(item: (typeof cases)[number], visit: (step: Step, solution: readonly number[]) => void) {
+  const puzzle = makePuzzle(item.layout, item.givens)
+  const { count, solution } = solve(puzzle)
+  expect(count).toBe(1)
+  const state = stateFromBoard(puzzle.layout, puzzle.givens)!
+  for (let guard = 0; guard < 2000 && state.values.includes(0); guard++) {
+    const step = nextStep(state)
+    if (step === null) break
+    for (const finder of FINDERS) {
+      const found = finder(state)
+      if (found !== null) visit(found, solution!)
+    }
+    expect(applyStep(state, step)).toBe(true)
+  }
+  expect(state.values).toEqual(solution)
+}
+
 // Each step has to agree with the unique solution: a placement is the solution digit, and an elimination is not.
 describe('every step is sound on the graded puzzles', () => {
-  const seen = new Set<TechniqueId>()
-  it.each(cases.filter((item) => item.solvableByTechnique))('$name', (item) => {
-    const puzzle = makePuzzle(item.layout, item.givens)
-    const { count, solution } = solve(puzzle)
-    expect(count).toBe(1)
-    const state = stateFromBoard(puzzle.layout, puzzle.givens)!
-    for (let guard = 0; guard < 2000 && !state.values.every((v) => v !== 0); guard++) {
-      const step = nextStep(state)
-      if (step === null) break
-      // Every finder runs on every state, not only the easiest one that fires.
-      for (const finder of FINDERS) {
-        const found = finder(state)
-        if (found === null) continue
-        seen.add(found.technique)
-        expect(found.placements.length + found.eliminations.length).toBeGreaterThan(0)
-        for (const { cell, digit } of found.placements) expect(solution![cell]).toBe(digit)
-        for (const { cell, digit } of found.eliminations) expect(solution![cell]).not.toBe(digit)
-      }
-      expect(applyStep(state, step)).toBe(true)
-    }
-    expect(state.values).toEqual(solution)
+  it.each(solvable)('$name', (item) => {
+    walk(item, (found, solution) => {
+      expect(found.placements.length + found.eliminations.length).toBeGreaterThan(0)
+      for (const { cell, digit } of found.placements) expect(solution[cell]).toBe(digit)
+      for (const { cell, digit } of found.eliminations) expect(solution[cell]).not.toBe(digit)
+    })
   })
 
-  it('met every technique', () => {
+  it('meets every technique', () => {
+    const seen = new Set<string>()
+    for (const item of solvable) walk(item, (found) => seen.add(found.technique))
     expect(seen).toEqual(new Set(TECHNIQUE_ORDER))
   })
 })
