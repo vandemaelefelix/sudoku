@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
 import type { Level } from '@sudoku/core'
-import { usePuzzleStart } from '@/game/hooks/usePuzzleStart'
+import { usePuzzleStart } from '@/sudoku/hooks/usePuzzleStart'
 import { HomeMenu } from '@/home/components/HomeMenu'
 import { loadHomeStats, type HomeStats } from '@/home/utils/homeStats.utils'
 import { useIncludeScanned } from '@/stats/hooks/useIncludeScanned'

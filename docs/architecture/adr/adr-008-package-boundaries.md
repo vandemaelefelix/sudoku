@@ -65,4 +65,4 @@ The code on `develop` proves this decision. The status moves from Proposed to Ac
 
 - SUD-03: a game folder (`sudoku/`, `tectonic/`) MUST NOT depend on the scanner. Scanning is an optional way into a puzzle.
 - Only the old words "The game" changed. The rule, its check and its reason stay.
-- Until the rename (#306), the folder `mobile/src/game/` is the Sudoku game. The lint rule `sud-03-game-does-not-use-scanner` then covers `sudoku/` and `tectonic/`.
+- The folder `mobile/src/sudoku/` is the Sudoku game. The lint rule `sud-03-game-does-not-use-scanner` covers `sudoku/` and `tectonic/`.

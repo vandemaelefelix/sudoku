@@ -146,7 +146,7 @@ The code on `develop` proves this decision. The status moves from Proposed to Ac
   `StatsRepository` (#60, #97). `mobile/src/settings/SettingsRepository.ts` holds the settings.
 - `mobile/src/storage/migrations.ts` holds the numbered migrations. Each row has a UUID, `updated_at` and
   `deleted_at`.
-- `mobile/src/game/utils/gameSession.utils.ts` saves the progress after every move that changes the game (#60,
+- `mobile/src/sudoku/utils/gameSession.utils.ts` saves the progress after every move that changes the game (#60,
   #176).
 - #118 and #181 built the amendments for the sync.
 - The pool of point 1 is not built. [ADR-011](adr-011-puzzle-generation-and-hints.md) decides it.

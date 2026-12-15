@@ -2,19 +2,19 @@
 // Remove a line when the code moves to src/components/, src/hooks/, src/preferences/, src/utils/ or src/constants/.
 const CROSS_FEATURE_ALLOWLIST = [
   // techniques/TechniqueExample and settings/AssistPreview draw the real grid.
-  '^mobile/src/game/components/Grid/index\\.ts$',
-  '^mobile/src/game/components/DisplayGameProvider/index\\.ts$',
+  '^mobile/src/sudoku/components/Grid/index\\.ts$',
+  '^mobile/src/sudoku/components/DisplayGameProvider/index\\.ts$',
   // settings/assistPreview.utils builds the preview board from a session.
-  '^mobile/src/game/utils/session\\.utils\\.ts$',
-  '^mobile/src/game/utils/sample\\.utils\\.ts$',
+  '^mobile/src/sudoku/utils/session\\.utils\\.ts$',
+  '^mobile/src/sudoku/utils/sample\\.utils\\.ts$',
   // settings/SettingsScreen reads and shows the assists.
-  '^mobile/src/game/hooks/useAssists/index\\.ts$',
-  '^mobile/src/game/constants/assists\\.constants\\.ts$',
+  '^mobile/src/sudoku/hooks/useAssists/index\\.ts$',
+  '^mobile/src/sudoku/constants/assists\\.constants\\.ts$',
   // scan/useScannedStart and home/HomeScreen start a game. scan/useCorrectionSession reads newGame.utils.
-  '^mobile/src/game/hooks/usePuzzleStart/index\\.ts$',
-  '^mobile/src/game/utils/newGame\\.utils\\.ts$',
+  '^mobile/src/sudoku/hooks/usePuzzleStart/index\\.ts$',
+  '^mobile/src/sudoku/utils/newGame\\.utils\\.ts$',
   // scan/CorrectionCell draws the conflict hatch.
-  '^mobile/src/game/components/ConflictHatch/index\\.ts$',
+  '^mobile/src/sudoku/components/ConflictHatch/index\\.ts$',
   // home/HomeScreen and home/HomeMenu show the stats.
   '^mobile/src/stats/hooks/useIncludeScanned/index\\.ts$',
   '^mobile/src/stats/components/StatsCard/index\\.ts$',
@@ -78,10 +78,18 @@ module.exports = {
     },
     {
       name: 'sud-03-game-does-not-use-scanner',
-      comment: 'SUD-03: the game must not depend on the scanner.',
+      comment: 'SUD-03: the games (sudoku and tectonic) must not depend on the scanner.',
       severity: 'error',
-      from: { path: '^mobile/src/game/' },
+      from: { path: '^mobile/src/(sudoku|tectonic)/' },
       to: { path: '^mobile/src/scanner/' },
+    },
+    {
+      name: 'mobile-games-do-not-import-each-other',
+      comment:
+        'ADR-036: mobile/src/sudoku and mobile/src/tectonic share code only through src/components/, src/hooks/, src/utils/ and src/constants/. Neither imports the other.',
+      severity: 'error',
+      from: { path: '^mobile/src/(sudoku|tectonic)/' },
+      to: { path: '^mobile/src/(sudoku|tectonic)/', pathNot: '^mobile/src/$1/' },
     },
     {
       name: 'sud-05-scanner-has-one-entry-point',
@@ -102,7 +110,7 @@ module.exports = {
       name: 'adr-028-game-and-stats-do-not-use-account',
       comment: 'ADR-028: the game and the stats read the owner from storage, never from the account or the sync.',
       severity: 'error',
-      from: { path: '^mobile/src/(game|stats)/' },
+      from: { path: '^mobile/src/(sudoku|tectonic|stats)/' },
       to: { path: '^mobile/src/(account|sync)/' },
     },
     {
@@ -159,9 +167,9 @@ module.exports = {
       comment:
         'ADR-029 (amendment): code that two features use lives in src/components/, src/hooks/, src/preferences/, src/utils/ or src/constants/. The allowlist names the imports that remain. Remove a line when the code moves.',
       severity: 'error',
-      from: { path: '^mobile/src/(home|game|settings|stats|techniques|scan)/', pathNot: '\\.test\\.tsx?$' },
+      from: { path: '^mobile/src/(home|sudoku|tectonic|settings|stats|techniques|scan)/', pathNot: '\\.test\\.tsx?$' },
       to: {
-        path: '^mobile/src/(home|game|settings|stats|techniques|scan)/',
+        path: '^mobile/src/(home|sudoku|tectonic|settings|stats|techniques|scan)/',
         pathNot: ['^mobile/src/$1/', ...CROSS_FEATURE_ALLOWLIST],
       },
     },
@@ -171,7 +179,9 @@ module.exports = {
         'ADR-029 (amendment): src/components/, src/hooks/ and src/preferences/ serve every feature, so they import no feature folder. A test may use a feature fixture.',
       severity: 'error',
       from: { path: '^mobile/src/(components|hooks|preferences)/', pathNot: '\\.test\\.tsx?$' },
-      to: { path: '^mobile/src/(home|game|settings|stats|techniques|scan|storage|splash|account|sync|scanShare)/' },
+      to: {
+        path: '^mobile/src/(home|sudoku|tectonic|settings|stats|techniques|scan|storage|splash|account|sync|scanShare)/',
+      },
     },
     {
       name: 'no-production-import-of-a-testkit',
