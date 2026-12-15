@@ -21,6 +21,8 @@ Several accepted decisions assume one game and a 9 × 9 grid. A Python study (sp
 level) showed the generator reaches Easy, Medium and Expert at every size. It reached Hard 0 of 12 at 5 × 4, 4 of 12
 at 8 × 7 and 6 of 12 at 11 × 9. The numbers say nothing about the speed on a phone.
 
+The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 to TF-100 of this decision.
+
 ## Alternatives Evaluated
 
 | Option | For | Against |

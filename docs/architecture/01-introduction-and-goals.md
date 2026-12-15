@@ -50,6 +50,10 @@ The system has three parts. The backend runs accounts, the history sync and the 
 | F-14 | Accounts and a cloud sync of the history. A leaderboard later | Should (accounts and sync), Could (leaderboard). Part 3, the backend |
 | F-15 | Read the individual pencil notes inside a notes cell | Won't (now) |
 | F-16 | Ads, tracking or any monetisation | Won't |
+| F-17 | A game switch on the home screen: Sudoku or Tectonic, each with its own live game ([Tectonic](00-concepts/tectonic.md), ADR-036) | Must |
+| F-18 | Play Tectonic: generated puzzles at several levels and sizes, notes, hints and a timer | Must |
+| F-19 | Scan a printed Tectonic puzzle on the device, correct it and load it | Must |
+| F-20 | Statistics and best times per game and size | Should |
 
 ## 1.2 Quality Goals
 

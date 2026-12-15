@@ -72,6 +72,8 @@ The reference device is the developer's iPhone. The walking skeleton records its
 | QR-11 | Everyday game | App killed mid-puzzle | Puzzle resumes at the last move, timer included |
 | QR-12 | Everyday game | Cold start to a playable board, any difficulty | ≤ 2 s, served from the puzzle pool ([ADR-011](adr/adr-011-puzzle-generation-and-hints.md)) |
 | QR-13 | Size | Bundled models | ≤ 1 MB in v1 |
+| QR-14 | Correctness | Tectonic fixture scans, after the confidence gate and the correction step (TF-46) | ≤ 2 corrections per scan on average. ≥ 80 % of scans playable after correction. The share with all digits right is only reported |
+| QR-15 | Everyday game | Tectonic generation of a Hard puzzle, at each size that offers Hard (TF-38, [ADR-036](adr/adr-036-tectonic-second-game.md)) | ≥ 10 of 12 generated puzzles are Hard, inside QR-12 |
 
 ## 10.4 First measurement
 
