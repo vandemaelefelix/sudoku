@@ -23,7 +23,7 @@ React Native API:
 | Build the development variant in Release on a device, to measure the quality scenarios | `just ios-measure <UDID>`. It logs `[measure]` lines. See `docs/operations/measure-quality.md` |
 | Build for the iOS Simulator | `just ios-simulator`. A Release build of the development variant, without code signing and without Metro (ADR-010). CI runs the same build |
 | Check the native build in CI | `gh workflow run ios-simulator.yml --ref <branch>`. Start it before a pull request with a native change merges. A push to an open pull request starts no build (ADR-010) |
-| Run the end-to-end flows | `just ios-simulator`, then `just e2e`. One flow: `just e2e mobile/e2e/resume.yaml`. In CI: add the label `run: e2e` to the pull request, or run `gh workflow run e2e.yml --ref <branch>`. See "End-to-end flows" below |
+| Run the end-to-end flows | `just ios-simulator`, then `just e2e`. One flow: `just e2e mobile/e2e/resume.yaml`. On Android: `just android-release <device> development`, then `just android-e2e`. In CI: add the label `run: e2e` to the pull request, or run `gh workflow run e2e.yml --ref <branch>`. See "End-to-end flows" below |
 | Render the app icons | `just icons`. Change the design in `tools/icons/geometry.mjs`, not in the PNGs |
 | Check the Expo setup | `pnpm dlx expo-doctor` |
 | Lint, typecheck, test | `just lint`, `just typecheck`, `just test-ts` from the repository root |
@@ -63,7 +63,7 @@ Run lint, typecheck and tests before you say a task is done.
 
 ## Android build
 
-Android is possible but not tested in v1 (TC-1). `just android-release` needs these tools:
+Android is possible but not tested in v1 (TC-1). `just android-release <device> [variant]` takes the variant `development` or `production` (default `production`) and refuses another value. The recipe needs these tools:
 
 1. JDK 17. React Native 0.86 compiles with the Java 17 toolchain. Set `JAVA_HOME` to it.
 2. The Android SDK with platform-tools. Set `ANDROID_HOME` to it. Gradle downloads the platform and the NDK.

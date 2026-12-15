@@ -121,3 +121,24 @@ The time from the tap leaves out the wait for the replace question. The generati
 3. Swipe the app away in the app switcher.
 4. Open the app. Tap Continue.
 5. Target: the board has the three numbers. The clock shows the noted time, within one second.
+
+## Measure on the Android phone
+
+The scenarios and targets stay the same. The reference Android phone is the OnePlus 6T (chapter 10, section 10.3). Use the steps above and replace the tools as follows. Write each result into the same record, with the phone name, its Android version and the commit of the build.
+
+1. Connect the phone with a cable. Turn on USB debugging. Check the phone: `adb devices -l`.
+2. Install the model: `just install-model <run>`.
+3. Build the development variant in Release: `just android-release <device> development`. The device is the `model:` value of `adb devices -l`. The app needs no Metro.
+4. Do the setup steps 4 and 5 above (camera permission, "Help improve the app" off).
+5. Read the logs: `adb logcat -s ReactNativeJS:I | grep "\[measure\]"`. This replaces Console.app.
+
+| Scenario | Android tool | Note |
+| --- | --- | --- |
+| QR-05, QR-06, QR-07 | The `[measure]` lines in `adb logcat` | The same lines and targets as on the iPhone |
+| QR-08 memory | `adb shell dumpsys meminfo com.vandemaelefelix.sudoku.dev`, once a minute for 5 minutes | Target: no growth after the first minute. The Android Studio Profiler also works |
+| QR-08 heat | `adb shell dumpsys thermalservice`, and the `detection … fps` lines | Target: no thermal warning, no falling frame rate |
+| QR-10 | The Network Inspector of the Android Studio Profiler during two scans | Target: no connection from the app |
+| QR-12 | `adb shell am force-stop com.vandemaelefelix.sudoku.dev`, then `adb shell am start -W -n com.vandemaelefelix.sudoku.dev/com.vandemaelefelix.sudoku.MainActivity`. Add `TotalTime` to `home shown` and the time from the tap to the board | Target: 2 s or less for each level. The activity name comes from the namespace in `build.gradle`. It is not run |
+| QR-11 | `adb shell am kill com.vandemaelefelix.sudoku.dev` after you leave the app, then open it again | The same checks as on the iPhone |
+
+The tool commands are not verified on the OnePlus 6T. No Android device was connected when this section was written. Correct this section after the first session.
