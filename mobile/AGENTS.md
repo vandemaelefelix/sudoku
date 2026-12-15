@@ -19,6 +19,7 @@ React Native API:
 | Start the dev server | `just app` |
 | Build the development variant on a device | `just ios-dev <UDID>`. The app is "Sudoku Dev" with a DEV ribbon (ADR-022) |
 | Build the production variant on a device | `just ios-release <UDID>`. The app is "Sudoku", a Release build (ADR-022) |
+| Build the production variant on an Android device | `just android-release <device>`. The device is the `model:` value of `adb devices -l`. Android is possible but not tested in v1 (TC-1). See "Android build" below |
 | Build the development variant in Release on a device, to measure the quality scenarios | `just ios-measure <UDID>`. It logs `[measure]` lines. See `docs/operations/measure-quality.md` |
 | Build for the iOS Simulator | `just ios-simulator`. A Release build of the development variant, without code signing and without Metro (ADR-010). CI runs the same build |
 | Check the native build in CI | `gh workflow run ios-simulator.yml --ref <branch>`. Start it before a pull request with a native change merges. A push to an open pull request starts no build (ADR-010) |
@@ -59,6 +60,24 @@ Run lint, typecheck and tests before you say a task is done.
   from a feature folder. `_layout.tsx` holds the `Stack` and app-wide providers. Do not put logic,
   state, styles or tests in `src/app/`. A route param is a URL string. Load data from a
   repository, not from a param.
+
+## Android build
+
+Android is possible but not tested in v1 (TC-1). `just android-release` needs these tools:
+
+1. JDK 17. React Native 0.86 compiles with the Java 17 toolchain. Set `JAVA_HOME` to it.
+2. The Android SDK with platform-tools. Set `ANDROID_HOME` to it. Gradle downloads the platform and the NDK.
+3. On Windows, an SDK CMake of 3.31 or later, and long paths turned on. The ninja of CMake 3.22 fails on the long pnpm
+   paths with "build.ninja still dirty". `just android-release` uses the newest SDK CMake.
+
+Android needs these settings in `app.json`:
+
+- `minSdkVersion` 26 through `expo-build-properties`. The resizer of VisionCamera needs API 26.
+- A transparent splash image for Android. Without an image, `expo-splash-screen` points the theme at a logo that it
+  does not make, and the build fails.
+
+`src/scanner/model.ts` copies the model to a file on Android first. A release build bundles it as a raw resource, and
+the Android loader of fast-tflite 3.0.1 reads only a URL.
 
 ## End-to-end flows
 

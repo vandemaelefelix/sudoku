@@ -24,6 +24,7 @@
     "@sudoku/scan-contract": "workspace:*",
     "@sudoku/sync-contract": "workspace:*",
     "expo": "~57.0.27",
+    "expo-asset": "~57.0.22",
     "expo-auth-session": "~57.0.15",
     "expo-build-properties": "~57.0.22",
     "expo-constants": "~57.0.21",

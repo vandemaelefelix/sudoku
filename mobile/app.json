@@ -37,7 +37,7 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      ["expo-build-properties", { "ios": { "enableSceneSupport": true } }],
+      ["expo-build-properties", { "ios": { "enableSceneSupport": true }, "android": { "minSdkVersion": 26 } }],
       [
         "@clerk/expo",
         {
@@ -57,7 +57,8 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#ffffff",
+          "android": { "image": "./assets/splash/android-blank.png" }
         }
       ],
       [

@@ -15,6 +15,8 @@ animation in the style of the app. It ends on the home screen without a jump.
 
 The native splash shows only the **splash ground**: white for every look.
 The native layer cannot read the saved theme, so it cannot match the look of the player.
+On Android 12 and later, a splash without an image shows the app icon. So Android gets a transparent image, and its
+splash shows the plain ground too.
 
 A **splash overlay** above the app draws the same ground. After its first frame, the ground fades to the page colour of the saved look (ADR-026). Its first frame equals the native splash.
 The overlay then plays the animation "Soft wave, softer".
@@ -53,7 +55,6 @@ ready.
 | Question | Decided by |
 | --- | --- |
 | The intro adds about 0.9 s on a fast phone. Is that acceptable? The hold of 250 ms is the first part to cut | The developer, after the iPhone check of #93 |
-| Android 12 and later draw the app icon on a splash with no image. A transparent image may be needed | The first Android build |
 | Should the menu items rise one by one as the wave passes? The menu fades in today | The developer, after the iPhone check of #93 |
 
 ## Constraints
