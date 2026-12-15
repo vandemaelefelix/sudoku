@@ -55,7 +55,7 @@ are reported but do not gate.
 
 ## 10.3 Quality Scenarios
 
-The reference device is the developer's iPhone. The walking skeleton records its model in ADR-002.
+The reference device for iOS is the developer's iPhone. The walking skeleton records its model in ADR-002. The reference device for Android is the OnePlus 6T ([ADR-010](adr/adr-010-testing-and-ci.md), amendment 2026-12-15). The [measurement guide](../operations/measure-quality.md) says how QR-05 to QR-08 and QR-10 to QR-12 run on it.
 
 | ID | Quality | Scenario | Target |
 | --- | --- | --- | --- |

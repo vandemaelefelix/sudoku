@@ -267,9 +267,9 @@ The flows still run on iOS 26. Only the reason changes.
 
 [ADR-036](adr-036-tectonic-second-game.md) makes Android the local build and test platform. Amendment (b) and amendment 2026-10-22 describe iOS only.
 
-1. No Android end-to-end recipe exists. The Maestro flows run on the iOS Simulator only.
-2. No Android CI exists. Both macOS workflows (`ios-simulator.yml` and `e2e.yml`) stay the only mobile build in CI.
-3. The Android e2e recipe, beside the iOS one, and the choice of Android CI are the work of the Android e2e issue (#304). It also names the reference device.
+1. The recipe `just android-e2e` runs the Maestro flows on the Android device that `adb` finds. It sits beside `just e2e`. Install the app first with `just android-release <device> development`.
+2. No Android CI is added now. Both macOS workflows (`ios-simulator.yml` and `e2e.yml`) stay the only mobile build in CI. The reason: one developer, a local phone, and a Linux Android job needs an emulator or a build farm that the project has no use for yet.
+3. The reference Android device is the OnePlus 6T. [Chapter 10](../10-quality-requirements.md) and the [measurement guide](../../operations/measure-quality.md) use it for QR-05 to QR-08 and QR-10 to QR-12.
 4. macOS minutes are limited. One e2e run costs about 200 of the 2,000 monthly minutes (amendment (b)). Do not add a second macOS run for each Tectonic flow. Add the Tectonic flows to the run that exists.
 5. A local Android run does not replace the iOS run in CI. iOS stays checked there.
 6. One `ios-simulator.yml` run (about 120 minutes) plus one `e2e.yml` run (about 200 minutes) cost about 320 of the 2,000 monthly minutes.
