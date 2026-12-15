@@ -17,19 +17,19 @@ export const nl: Record<MessageId, string> = {
   // Stats
   'stats.title': 'Statistieken',
   'stats.loadFailed': 'De statistieken laden niet.',
-  'stats.reset.title': 'Statistieken wissen',
+  'stats.reset.title': 'Statistieken verwijderen',
   'stats.reset.note': 'Alleen in de ontwikkelversie.',
-  'stats.reset.sudoku': 'Sudoku-statistieken wissen',
-  'stats.reset.tectonic': 'Tectonic-statistieken wissen',
-  'stats.reset.all': 'Alle statistieken wissen',
-  'stats.reset.confirmTitle': 'Statistieken wissen?',
+  'stats.reset.sudoku': 'Sudoku-statistieken verwijderen',
+  'stats.reset.tectonic': 'Tectonic-statistieken verwijderen',
+  'stats.reset.all': 'Alle statistieken verwijderen',
+  'stats.reset.confirmTitle': 'Statistieken verwijderen?',
   'stats.reset.confirmSudoku':
-    'Dit verwijdert de geschiedenis van alle uitgespeelde en gestopte sudoku-spellen op dit toestel. Een spel dat bezig is blijft staan. Je kunt dit niet ongedaan maken.',
+    'Dit verwijdert de geschiedenis van alle uitgespeelde en gestopte Sudoku-spellen op dit toestel. Een spel dat bezig is blijft staan. Je kunt dit niet ongedaan maken.',
   'stats.reset.confirmTectonic':
     'Dit verwijdert de geschiedenis van alle uitgespeelde en gestopte Tectonic-spellen op dit toestel. Een spel dat bezig is blijft staan. Je kunt dit niet ongedaan maken.',
   'stats.reset.confirmAll':
     'Dit verwijdert de geschiedenis van alle uitgespeelde en gestopte spellen op dit toestel. Een spel dat bezig is blijft staan. Je kunt dit niet ongedaan maken.',
-  'stats.reset.confirm': 'Wissen',
+  'stats.reset.confirm': 'Verwijderen',
   'stats.streak.title': 'Reeks',
   'stats.streak.note': 'alle niveaus',
   'stats.streak.current': 'Huidige',
