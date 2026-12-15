@@ -63,7 +63,7 @@ Run lint, typecheck and tests before you say a task is done.
 
 ## Android build
 
-Android is possible but not tested in v1 (TC-1). `just android-release` needs these tools:
+Android is possible but not tested in v1 (TC-1). `just android-release <device> [variant]` takes the variant `development` or `production` (default `production`) and refuses another value. The recipe needs these tools:
 
 1. JDK 17. React Native 0.86 compiles with the Java 17 toolchain. Set `JAVA_HOME` to it.
 2. The Android SDK with platform-tools. Set `ANDROID_HOME` to it. Gradle downloads the platform and the NDK.
