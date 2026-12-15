@@ -112,6 +112,19 @@ ios-release device:
     cd mobile && APP_VARIANT=production pnpm exec expo prebuild --platform ios --clean
     cd mobile && APP_VARIANT=production pnpm exec expo run:ios --device "{{device}}" --configuration Release
 
+# Build the production variant in Release and install it on an Android device (TC-1: possible, not tested). The device is the model: value of adb devices -l
+android-release device:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    test -f mobile/assets/models/cell-classifier.tflite || { echo "The model is missing. Run: just install-model <run>" >&2; exit 1; }
+    sdk="${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK}"
+    cd mobile
+    APP_VARIANT=production pnpm exec expo prebuild --platform android --clean
+    # The ninja of the default CMake 3.22 fails on the long pnpm paths on Windows. A newer SDK CMake, if installed, wins.
+    cmake=$({ ls -d "$sdk"/cmake/*/ 2>/dev/null || true; } | sort -V | tail -1)
+    if [ -n "$cmake" ]; then echo "cmake.dir=$(echo "${cmake%/}" | tr '\\' '/')" >> android/local.properties; fi
+    APP_VARIANT=production pnpm exec expo run:android --device "{{device}}" --variant release
+
 # Build the development variant in Release and install it on a device, to measure the quality scenarios (ADR-022). It needs no Metro
 ios-measure device:
     test -f mobile/assets/models/cell-classifier.tflite || { echo "The model is missing. Run: just install-model <run>" >&2; exit 1; }
