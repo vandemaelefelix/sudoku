@@ -17,7 +17,7 @@ describe('makeLayout', () => {
   })
 
   it('rejects a gap in the region ids', () => {
-    expect(() => makeLayout(1, 2, [0, 2])).toThrow(/skip 1/)
+    expect(() => makeLayout(1, 3, [0, 2, 2])).toThrow(/skip 1/)
   })
 
   it('rejects a region of more than 9 cells and accepts one of exactly 9', () => {
@@ -35,6 +35,10 @@ describe('makeLayout', () => {
       const regionOf = Array.from({ length: rows * cols }, (_, cell) => Math.floor(cell / cols))
       expect(makeLayout(rows, cols, regionOf).regions).toHaveLength(rows)
     }
+  })
+
+  it('rejects a region id above the cell count', () => {
+    expect(() => makeLayout(1, 2, [0, 1_000_000_000])).toThrow(RangeError)
   })
 
   it('rejects an empty grid and a wrong cell count', () => {

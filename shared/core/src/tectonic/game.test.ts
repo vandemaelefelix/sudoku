@@ -25,6 +25,13 @@ describe('createGame', () => {
     )
   })
 
+  it('throws when the solution breaks a rule', () => {
+    // Cells 2 and 5 touch and hold 3 in two regions.
+    expect(() =>
+      createGame({ layout, givens: Array.from({ length: 9 }, () => 0), solution: [1, 2, 3, 4, 5, 3, 1, 2, 4] }),
+    ).toThrow(/breaks/)
+  })
+
   it('finds the solution of a puzzle, and rejects a puzzle without one solution', () => {
     expect(createGameFromPuzzle(layout, SMALL_GIVENS).solution).toEqual(SMALL_SOLUTION)
     expect(() =>
@@ -125,6 +132,12 @@ describe('erase and undo', () => {
     expect(back.entries[3]).toBe(0)
     expect(back.mistakes).toBe(1)
     expect(undo(fresh())).toEqual(fresh())
+  })
+
+  it('does not undo after the game is lost', () => {
+    let game = on(3)
+    for (let k = 0; k < MAX_MISTAKES; k++) game = place(game, k % 2 === 0 ? 4 : 3)
+    expect(undo(game)).toBe(game)
   })
 
   it('keeps at most 100 undo steps', () => {

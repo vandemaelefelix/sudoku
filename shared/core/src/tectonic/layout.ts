@@ -86,7 +86,8 @@ export function makeLayout(rows: number, cols: number, regionOf: readonly number
   }
   let count = 0
   for (const id of regionOf) {
-    if (!Number.isInteger(id) || id < 0) throw new RangeError(`The region id ${id} is not valid`)
+    if (!Number.isInteger(id) || id < 0 || id >= regionOf.length)
+      throw new RangeError(`The region id ${id} is not valid`)
     count = Math.max(count, id + 1)
   }
   const regions: number[][] = Array.from({ length: count }, () => [])

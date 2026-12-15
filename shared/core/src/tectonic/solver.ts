@@ -71,11 +71,12 @@ function propagate(state: State, layout: Layout, peers: readonly number[][]): bo
 }
 
 /**
- * Counts the solutions of the puzzle, up to `limit`, and returns the first one. The default limit 2
+ * Counts the solutions of the puzzle, up to `limit` (1 or more, else a RangeError), and returns the first one. The default limit 2
  * tells a unique puzzle from one with several solutions. The search branches on the open cell with
  * the fewest candidates and tries the small digits first, as the Python solver does.
  */
 export function solve(puzzle: Puzzle, limit = 2): SolveResult {
+  if (!Number.isInteger(limit) || limit < 1) throw new RangeError(`The limit ${limit} is below 1`)
   const { layout, givens } = puzzle
   const peers = peersOf(layout)
   const root: State = {

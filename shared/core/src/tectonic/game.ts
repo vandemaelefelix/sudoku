@@ -1,5 +1,6 @@
 import { MAX_MISTAKES, UNDO_LIMIT } from '../common/constants'
 import { peersOf, regionSizeOf, type Layout } from './layout'
+import { findConflicts } from './rules'
 import { solve } from './solver'
 
 /** `lost` follows the third mistake. `won` follows the last correct number. */
@@ -33,7 +34,7 @@ export type NewGame = {
   readonly solution: readonly number[]
 }
 
-/** Throws a RangeError when the arrays do not fit the layout or a given differs from the solution. */
+/** Throws a RangeError when the arrays do not fit the layout, a given differs from the solution or the solution breaks a rule. */
 export function createGame({ layout, givens, solution }: NewGame): Game {
   const total = layout.rows * layout.cols
   if (givens.length !== total || solution.length !== total) {
@@ -48,6 +49,7 @@ export function createGame({ layout, givens, solution }: NewGame): Game {
       throw new RangeError(`The given ${givens[cell]} in cell ${cell} differs from the solution`)
     }
   }
+  if (findConflicts(layout, solution).length > 0) throw new RangeError('The solution breaks a rule')
   return {
     layout,
     givens: [...givens],
@@ -106,7 +108,7 @@ function withNumber(game: Game, cell: number, digit: number): Pick<Game, 'entrie
   }
 }
 
-/** The same game when the cell is outside the grid or the game is over. */
+/** Throws a RangeError for a cell outside the grid. Returns the same game when the game is over. */
 export function select(game: Game, cell: number | null): Game {
   if (cell !== null && (!Number.isInteger(cell) || cell < 0 || cell >= game.solution.length)) {
     throw new RangeError(`Cell ${cell} is outside the grid`)

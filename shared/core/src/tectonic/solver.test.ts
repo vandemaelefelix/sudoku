@@ -38,4 +38,20 @@ describe('solve', () => {
     const layout = makeLayout(2, 2, [0, 1, 0, 1])
     expect(solve(makePuzzle(layout, [0, 0, 0, 0]), 10)).toEqual({ count: 0 })
   })
+
+  it('throws for a limit below 1', () => {
+    expect(() => solve(makePuzzle(smallLayout(), SMALL_GIVENS), 0)).toThrow(RangeError)
+  })
+
+  it('solves regions of one cell: each holds 1, and touching cells then clash', () => {
+    expect(solve(makePuzzle(makeLayout(1, 1, [0]), [0]))).toEqual({ count: 1, solution: [1] })
+    expect(solve(makePuzzle(makeLayout(1, 2, [0, 1]), [0, 0]))).toEqual({ count: 0 })
+  })
+
+  it('solves regions that meet at a border', () => {
+    // Two regions of 2 cells side by side. Cells 1 and 2 touch, so they differ.
+    const result = solve(makePuzzle(makeLayout(1, 4, [0, 0, 1, 1]), [0, 0, 0, 0]), 5)
+    expect(result.count).toBe(2)
+    expect(result.solution).toEqual([1, 2, 1, 2])
+  })
 })
