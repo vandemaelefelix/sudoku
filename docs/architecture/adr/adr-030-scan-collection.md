@@ -190,3 +190,12 @@ contributor (issue #254) can add a signal.
 - Deletion requests grow past what an email can handle. Then add a delete button in Settings.
 - The upload cost threatens SUD-11.
 - The model needs scans of digital fonts. Then reassess the rule for imported images (amendment 2026-10-22).
+
+## Amendment 2026-12-15: scan collection stays Sudoku only
+
+[ADR-036](adr-036-tectonic-second-game.md) adds a second game. Scan collection does not follow.
+
+1. The upload, the setting "Help improve the app", the route `POST /v1/scans` and the labelling app handle Sudoku scans only.
+2. A Tectonic scan, its photo and its cells never leave the device (SUD-02). A test shows that the Tectonic flow never calls `scanShare`.
+3. The Tectonic correction screen shows no upload notice.
+4. Reassess when a Tectonic model needs its own data. That needs a new ADR (ADR-036).

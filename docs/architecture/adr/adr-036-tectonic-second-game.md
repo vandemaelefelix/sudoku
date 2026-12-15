@@ -76,3 +76,25 @@ at 8 × 7 and 6 of 12 at 11 × 9. The numbers say nothing about the speed on a p
 - The improved generator does not reach 10 of 12 Hard puzzles. Then Hard stays off at that size.
 - A Tectonic model needs its own training data. Then reconsider the upload of Tectonic scans, with a new ADR.
 - The timing on a device fails QR-12. Then reconsider the sizes or add a pool.
+
+## Other amendments and checks
+
+The ADRs and constraints below got an additive amendment section of 2026-12-15, as in decision 7: ADR-007, 008, 010,
+018, 022, 029, 030 and 032. TC-1 and F-13 changed in place. The other items were only checked.
+
+| Item | Result |
+| --- | --- |
+| TC-1, F-13 | Amended. Android is the local build and test platform. iOS runs through CI. F-13 is Must |
+| SUD-03 | Amended in ADR-008. Both game folders avoid the scanner |
+| SUD-02, 04, 05 | No change. A Tectonic photo stays on the device (point 6). `@sudoku/core` keeps no I/O in `common/`, `sudoku/` and `tectonic/`. Both scanners use the one entry `scanner/index.ts` (point 5) |
+| ADR-006 | No change. Both games use the one model. A second model would put QR-13 (1 MB) at risk |
+| ADR-014 | No change. The effects get the lock-on progress and the lock time only |
+| ADR-019 | No change. Lock-on follows a tracked 4-corner quad. The grid shape does not matter |
+| ADR-015, 021, 025, 026 | No change. Region tints are new tokens in the existing tiers (a later issue) |
+| ADR-016 | Amended. The text "iOS only" no longer holds. The Tectonic routes follow the same rules (thin route files, URL-string params) |
+| ADR-024 | No change. The splash does not show a game |
+| ADR-031 | No change. A Tectonic display grid has at most 99 cells (11 × 9), more than 81. Measure it when it is built |
+| ADR-033 | No change. Tectonic texts need an English and a Dutch entry. Their ids start with `tectonic.` |
+| ADR-012 | One-game rule found. Decision 2 ("One game in progress") becomes one game per game type. Storage migration issue #313 amends it |
+| ADR-023 | One-game rule found. Best time and stats take a `game` argument. The stats issue #318 amends it (best time per game, level and size) |
+| ADR-028 | One-game rule found. The sync record has no `game` field. The API issue #316 amends it |

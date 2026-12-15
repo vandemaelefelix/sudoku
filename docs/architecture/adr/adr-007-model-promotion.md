@@ -88,3 +88,12 @@ fixture photo. The capture stage is tested separately, on the device ([ADR-010](
 
 - A model grows past a few MB. Move to LFS or Release assets.
 - The backend exists and over-the-air model updates are wanted.
+
+## Amendment 2026-12-15: Tectonic fixtures
+
+[ADR-036](adr-036-tectonic-second-game.md) adds a second game. The gate does not change.
+
+1. `just promote-model` scores the model on the Sudoku fixtures only. They hold 81 cells and a `truth.json` of 81 digits.
+2. Tectonic uses the same model file. No second model exists. The gate still guards every promoted model.
+3. Tectonic fixtures are an exception for now. They are not a promote gate. The digit bar of the Tectonic scan (at most 2 corrections on average, and at least 80 % of fixture scans playable after correction) is measured and reported. It does not block a promotion.
+4. A Tectonic fixture has a lattice, a size and region walls. The Sudoku format has none of them. Add a gate only when a Tectonic fixture format exists.

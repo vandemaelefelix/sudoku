@@ -71,3 +71,14 @@ The folder layout of `mobile/src/` changes. Decisions 1 to 8 stay.
 - The features are `home`, `game`, `settings`, `stats`, `techniques` and `scan`.
 - Consequence: ADR-012 names `src/settings/SettingsRepository.ts`. The file is now `src/preferences/SettingsRepository.ts`.
 - Reassessment: remove a line of the allowlist when the code moves to a shared folder. Delete the allowlist when it is empty.
+
+## Amendment 2026-12-15: feature names for two games
+
+[ADR-036](adr-036-tectonic-second-game.md) adds a second game. Decisions 1 to 8 stay. The root does not change, so SUD-12 holds.
+
+- `mobile/src/game/` becomes `mobile/src/sudoku/`. The new `mobile/src/tectonic/` has the usual folder shape.
+- The route `/game`, the setting key `game.assists` and every `testID` do not change. `/game` is the Sudoku game. Tectonic has its own routes.
+- `shared/core/src/` holds three folders: `common/`, `sudoku/` and `tectonic/`. `sudoku/` and `tectonic/` do not import each other. `common/` imports neither.
+- The folders `sudoku/` and `tectonic/` of the app do not import each other. Shared UI stays in `src/components/` (amendment 2026-10-23).
+- `scanner/` keeps its flat Sudoku files. The Tectonic scanner is `scanner/tectonic/`.
+- `.dependency-cruiser.cjs` follows in the rename issue (#306) and in the issues that add the rules.
