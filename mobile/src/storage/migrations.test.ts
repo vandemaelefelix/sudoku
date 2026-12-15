@@ -137,7 +137,7 @@ describe('migration 2', () => {
     )
 
     await migrate(db)
-    const current = await createSqliteStorage(db, testDeps()).puzzles.current()
+    const current = await createSqliteStorage(db, testDeps()).puzzles.current('sudoku')
 
     expect(current?.id).toBe('old')
     expect(current?.game).toEqual(played)
@@ -190,7 +190,7 @@ describe('migration 3', () => {
       [JSON.stringify(toSavedGame(newGame())), at, at],
     )
     await migrate(db)
-    await expect(createSqliteStorage(db, testDeps()).puzzles.current()).resolves.toMatchObject({
+    await expect(createSqliteStorage(db, testDeps()).puzzles.current('sudoku')).resolves.toMatchObject({
       id: 'old',
       seed: null,
     })
@@ -318,7 +318,7 @@ describe('migration 5: the owner and the waiting list', () => {
 
   it('keeps the game in progress', async () => {
     await migrateFromVersion4()
-    await expect(createSqliteStorage(db, testDeps()).puzzles.current()).resolves.toMatchObject({
+    await expect(createSqliteStorage(db, testDeps()).puzzles.current('sudoku')).resolves.toMatchObject({
       id: 'playing',
       level: 'medium',
       seed: 7,
@@ -442,7 +442,9 @@ describe('migration 6: the game, rows and cols', () => {
       [],
     )
     expect(after).toEqual(before.progress.map((row) => ({ ...row, game: 'sudoku' })))
-    await expect(createSqliteStorage(db, testDeps()).puzzles.current()).resolves.toMatchObject({ id: 'playing' })
+    await expect(createSqliteStorage(db, testDeps()).puzzles.current('sudoku')).resolves.toMatchObject({
+      id: 'playing',
+    })
   })
 
   it('has the indexes with the game in the best time index', async () => {

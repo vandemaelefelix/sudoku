@@ -29,7 +29,13 @@ async function answer(label: string) {
 
 it('asks before it deletes, and deletes nothing when the player cancels', async () => {
   const { storage, onReset } = renderReset()
-  const { id } = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+  const { id } = await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'easy',
+    source: 'generated',
+    game: newGame(),
+    owner: null,
+  })
   await storage.puzzles.save(id, wonGame(60_000), null)
   await answer('Cancel')
   await expect(storage.history.list(null)).resolves.toHaveLength(1)
@@ -38,7 +44,13 @@ it('asks before it deletes, and deletes nothing when the player cancels', async 
 
 it('deletes the history and tells the screen when the player confirms', async () => {
   const { storage, onReset } = renderReset()
-  const { id } = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+  const { id } = await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'easy',
+    source: 'generated',
+    game: newGame(),
+    owner: null,
+  })
   await storage.puzzles.save(id, wonGame(60_000), null)
   await answer('Reset')
   await expect(storage.history.list(null)).resolves.toEqual([])
@@ -49,7 +61,13 @@ it('deletes only the history of the signed-in owner', async () => {
   const { storage } = renderReset(jest.fn(), 'user-alice')
   for (const owner of ['user-alice', null]) {
     // oxlint-disable-next-line no-await-in-loop -- the fake gives ids in call order, so the games start one by one.
-    const { id } = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner })
+    const { id } = await storage.puzzles.start({
+      gameType: 'sudoku',
+      level: 'easy',
+      source: 'generated',
+      game: newGame(),
+      owner,
+    })
     // oxlint-disable-next-line no-await-in-loop -- the save belongs to the start above.
     await storage.puzzles.save(id, wonGame(60_000), owner)
   }

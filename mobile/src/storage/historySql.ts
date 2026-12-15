@@ -1,14 +1,23 @@
 import type { SqlExecutor } from './sql.types'
-import type { HistoryEntry, HistoryRecord } from './storage.types'
+import type { GameType, HistoryEntry, HistoryRecord } from './storage.types'
 
 export const ENTRY_COLUMNS = 'id, level, source, seed, result, played_ms, mistakes, hints_used, finished_at'
 
+/** The columns `game`, `rows` and `cols` of a history row (migration 6). */
+export type HistoryShape = { gameType: GameType; rows: number; cols: number }
+
 /** Call inside the transaction of the last save, so the game and its history entry change together. */
-export async function insertHistoryEntry(txn: SqlExecutor, entry: HistoryEntry, owner: string | null): Promise<void> {
+export async function insertHistoryEntry(
+  txn: SqlExecutor,
+  entry: HistoryEntry,
+  owner: string | null,
+  shape: HistoryShape,
+): Promise<void> {
   await txn.runAsync(
     `INSERT INTO game_history
-      (id, level, source, seed, result, played_ms, mistakes, hints_used, finished_at, created_at, updated_at, owner_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, level, source, seed, result, played_ms, mistakes, hints_used, finished_at, created_at, updated_at, owner_id,
+        game, rows, cols)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       entry.id,
       entry.level,
@@ -22,6 +31,9 @@ export async function insertHistoryEntry(txn: SqlExecutor, entry: HistoryEntry, 
       entry.finishedAt,
       entry.finishedAt,
       owner,
+      shape.gameType,
+      shape.rows,
+      shape.cols,
     ],
   )
 }

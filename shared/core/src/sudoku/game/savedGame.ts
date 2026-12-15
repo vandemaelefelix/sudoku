@@ -75,6 +75,9 @@ export function toSavedGame(game: Game): SavedGame {
 /** Throws a RangeError when `value` is not a valid saved game of this version. */
 export function fromSavedGame(value: unknown): Game {
   const saved = record(value, 'The saved game')
+  if (saved.game !== undefined && saved.game !== 'sudoku') {
+    throw new RangeError(`The saved game is of the game ${String(saved.game)}, not sudoku`)
+  }
   if (saved.version !== SAVED_GAME_VERSION) {
     throw new RangeError(`The saved game version ${String(saved.version)} is not ${SAVED_GAME_VERSION}`)
   }

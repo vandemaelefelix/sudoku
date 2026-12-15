@@ -15,7 +15,14 @@ function setup(answer = true, owner: string | null = null) {
 }
 
 async function begin(storage: GameStorage, level: Level = 'easy', source: 'generated' | 'scanned' = 'generated') {
-  return storage.puzzles.start({ level, source, seed: 9, game: createGame(generate(level, 9)), owner: null })
+  return storage.puzzles.start({
+    gameType: 'sudoku',
+    level,
+    source,
+    seed: 9,
+    game: createGame(generate(level, 9)),
+    owner: null,
+  })
 }
 
 /** A game with one wrong entry, one tick of time and so a move to record. */
@@ -46,7 +53,7 @@ describe('newGame', () => {
     const started = await start.newGame('hard')
     expect(started).toMatchObject({ level: 'hard', source: 'generated', seed: 500_000 })
     expect(started?.game.givens).toEqual(generate('hard', 500_000).givens)
-    expect(await storage.puzzles.current()).toEqual(started)
+    expect(await storage.puzzles.current('sudoku')).toEqual(started)
   })
 
   it('marks the tap and the generation time for QR-12', async () => {
@@ -99,7 +106,7 @@ describe('newGame', () => {
     expect(confirmReplace).toHaveBeenCalledTimes(1)
     expect(spy).not.toHaveBeenCalled()
     expect(opened).not.toHaveBeenCalled()
-    expect(await storage.puzzles.current()).toEqual(first)
+    expect(await storage.puzzles.current('sudoku')).toEqual(first)
   })
 
   it('replaces the game in progress on New game', async () => {
@@ -107,7 +114,7 @@ describe('newGame', () => {
     const first = await begin(storage)
     const started = await start.newGame('hard')
     expect(started?.id).not.toBe(first.id)
-    expect(await storage.puzzles.current()).toMatchObject({ level: 'hard' })
+    expect(await storage.puzzles.current('sudoku')).toMatchObject({ level: 'hard' })
   })
 
   it('asks from current() when the repository does not know the game yet', async () => {
@@ -149,7 +156,7 @@ describe('newGame', () => {
       return started
     })
     const order: string[] = []
-    const starting = start.newGame('easy', () => order.push(`opened, peek ${storage.puzzles.peek()?.level}`))
+    const starting = start.newGame('easy', () => order.push(`opened, peek ${storage.puzzles.peek('sudoku')?.level}`))
     await settle()
     expect(order).toEqual(['opened, peek easy'])
     held.resolve()
@@ -163,7 +170,7 @@ describe('newGame', () => {
       throw new Error('no route')
     })
     expect(started).toMatchObject({ level: 'easy' })
-    expect(await storage.puzzles.current()).toEqual(started)
+    expect(await storage.puzzles.current('sudoku')).toEqual(started)
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('The game screen does not open'))
     warn.mockRestore()
   })
@@ -209,7 +216,7 @@ describe('newGame', () => {
     const first = await begin(storage)
     jest.spyOn(storage.puzzles, 'start').mockRejectedValueOnce(new Error('disk full'))
     await expect(start.newGame('hard')).resolves.toBeNull()
-    expect(await storage.puzzles.current()).toEqual(first)
+    expect(await storage.puzzles.current('sudoku')).toEqual(first)
     await expect(start.newGame('hard')).resolves.toMatchObject({ level: 'hard' })
   })
 })
@@ -235,7 +242,7 @@ describe('playScan', () => {
     await begin(storage)
     await expect(start.playScan({ givens, solution, entries })).resolves.toBeNull()
     expect(confirmReplace).toHaveBeenCalledTimes(1)
-    expect(await storage.puzzles.current()).toMatchObject({ source: 'generated' })
+    expect(await storage.puzzles.current('sudoku')).toMatchObject({ source: 'generated' })
   })
 
   it('calls opened when the start runs', async () => {
@@ -262,7 +269,7 @@ describe('after a game is over', () => {
     expect(started?.id).not.toBe(over.id)
     expect(started?.game).toEqual(createGame({ givens: over.game.givens, solution: over.game.solution }))
     expect(confirmReplace).not.toHaveBeenCalled()
-    expect(await storage.puzzles.current()).toEqual(started)
+    expect(await storage.puzzles.current('sudoku')).toEqual(started)
     expect(await storage.history.list(null)).toEqual([expect.objectContaining({ id: over.id, result: 'lost' })])
   })
 
@@ -272,6 +279,7 @@ describe('after a game is over', () => {
     const open = givens.findIndex((digit) => digit === 0)
     const entries = givens.map((_, cell) => (cell === open ? ((solution[open] ?? 0) % 9) + 1 : 0))
     const scanned = await storage.puzzles.start({
+      gameType: 'sudoku',
       level: 'hard',
       source: 'scanned',
       game: createGame({ givens, solution, entries }),

@@ -59,6 +59,7 @@ function renderPlay(storage: GameStorage) {
 async function withGame(): Promise<GameStorage> {
   const storage = createMemoryStorage()
   await storage.puzzles.start({
+    gameType: 'sudoku',
     level: 'easy',
     source: 'generated',
     game: createGame(generate('easy', 3)),
@@ -107,7 +108,7 @@ it('keeps the newest game when the owner changes during a save', async () => {
     },
   })
   await act(async () => undefined)
-  const start = (await storage.puzzles.current())?.game as Game
+  const start = (await storage.puzzles.current('sudoku'))?.game as Game
   const move = (playedMs: number): Game => ({ ...start, playedMs })
 
   mockSave?.(move(1))
@@ -123,12 +124,12 @@ it('keeps the newest game when the owner changes during a save', async () => {
   await act(async () => undefined)
   await act(async () => undefined)
   await act(async () => undefined)
-  expect((await storage.puzzles.current())?.game.playedMs).toBe(3)
+  expect((await storage.puzzles.current('sudoku'))?.game.playedMs).toBe(3)
 })
 
 async function renderOver(result: 'won' | 'lost') {
   const storage = await withGame()
-  const first = (await storage.puzzles.current()) as SavedProgress
+  const first = (await storage.puzzles.current('sudoku')) as SavedProgress
   const over: Game = { ...first.game, status: result, playedMs: 30_000, mistakes: result === 'lost' ? 3 : 0 }
   renderPlay(storage)
   await act(async () => undefined)
@@ -141,7 +142,7 @@ describe('after the game is over', () => {
   it('Try this puzzle again starts the same puzzle as a new game in progress', async () => {
     const { storage, first } = await renderOver('lost')
     await act(async () => mockProps?.onRetry())
-    const current = await storage.puzzles.current()
+    const current = await storage.puzzles.current('sudoku')
     expect(current?.id).not.toBe(first.id)
     expect(current).toMatchObject({ level: 'easy', source: 'generated', seed: first.seed })
     expect(current?.game).toMatchObject({ givens: first.game.givens, status: 'playing', mistakes: 0, playedMs: 0 })
@@ -159,7 +160,7 @@ describe('after the game is over', () => {
     const alert = jest.spyOn(Alert, 'alert')
     const { storage, first } = await renderOver('lost')
     await act(async () => mockProps?.onNewPuzzle?.())
-    const current = await storage.puzzles.current()
+    const current = await storage.puzzles.current('sudoku')
     expect(current?.id).not.toBe(first.id)
     expect(current).toMatchObject({ level: 'easy', source: 'generated' })
     expect(alert).not.toHaveBeenCalled()

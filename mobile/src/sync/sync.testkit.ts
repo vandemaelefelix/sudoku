@@ -21,7 +21,13 @@ export function createTestStorage(): GameStorage {
 }
 
 export async function finishGame(storage: GameStorage, owner: string | null): Promise<string> {
-  const { id } = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner })
+  const { id } = await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'easy',
+    source: 'generated',
+    game: newGame(),
+    owner,
+  })
   await storage.puzzles.save(id, wonGame(60_000), owner)
   return id
 }

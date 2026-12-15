@@ -76,9 +76,21 @@ export function describeStats(open: StorageOpener): void {
 
     it('counts an abandoned game apart from the win rate', async () => {
       await finishGame(storage, 'easy', wonGame(60_000))
-      const { id } = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+      const { id } = await storage.puzzles.start({
+        gameType: 'sudoku',
+        level: 'easy',
+        source: 'generated',
+        game: newGame(),
+        owner: null,
+      })
       await storage.puzzles.save(id, movedGame(), null)
-      await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+      await storage.puzzles.start({
+        gameType: 'sudoku',
+        level: 'easy',
+        source: 'generated',
+        game: newGame(),
+        owner: null,
+      })
       await expect(storage.stats.summary('easy', GENERATED)).resolves.toMatchObject({
         played: 1,
         won: 1,

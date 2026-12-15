@@ -1,5 +1,7 @@
-import type { Game } from '@sudoku/core'
+import type { Game, TectonicSession } from '@sudoku/core'
 
+/** One live game exists per game type (ADR-036). */
+export type GameType = 'sudoku' | 'tectonic'
 export type Level = 'easy' | 'medium' | 'hard' | 'expert'
 export type PuzzleSource = 'generated' | 'scanned'
 export type GameResult = 'won' | 'lost' | 'abandoned'
@@ -12,6 +14,12 @@ export type SavedProgress = {
   readonly seed: number | null
   readonly game: Game
 }
+
+/** The game in progress of Tectonic. The saved game of Tectonic is a placeholder until its screen exists. */
+export type TectonicProgress = Omit<SavedProgress, 'game'> & { readonly game: TectonicSession }
+
+export type GameOf<T extends GameType> = T extends 'tectonic' ? TectonicSession : Game
+export type ProgressOf<T extends GameType> = T extends 'tectonic' ? TectonicProgress : SavedProgress
 
 export type HistoryEntry = {
   /** The id of the game in progress that finished. */
