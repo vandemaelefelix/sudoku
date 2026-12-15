@@ -213,7 +213,7 @@ The app code in `src/sync/` follows these rules. They do not change decisions 1 
 | Topic | Rule |
 | --- | --- |
 | The service | `SyncService` runs one sync at a time. A trigger during a run asks for one more run. A burst makes one extra run |
-| Triggers | A game end, the foreground, the network back and the sign-in. The storage tells the service about a game end through `GameStorage.subscribe`, so `game/` and `stats/` import nothing from `sync/` |
+| Triggers | A game end, the foreground, the network back and the sign-in. The storage tells the service about a game end through `GameStorage.subscribe`, so `sudoku/`, `tectonic/` and `stats/` import nothing from `sync/` |
 | A start | The sync starts only when Clerk has loaded signed in. A cached owner has no token |
 | The run | It pushes batches of 100 and pulls every page. It saves the cursor after each stored page. It stops after 20 requests with the result `partial`, which is not a failure and has no backoff. The service then starts at most 5 follow-up runs at once. After that, the next trigger continues |
 | A 401 | The run retries once at once with a token that skips the Clerk cache. A second 401 in a row is a failure with the normal backoff |

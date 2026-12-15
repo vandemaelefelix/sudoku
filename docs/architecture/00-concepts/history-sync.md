@@ -161,7 +161,7 @@ flowchart TD
 ```mermaid
 flowchart LR
   subgraph Phone["iPhone app"]
-    game["game/ and stats/"]
+    game["sudoku/, tectonic/ and stats/"]
     account["account/"]
     sync["sync/"]
     storage["storage/ (SQLite)"]
@@ -199,4 +199,4 @@ flowchart LR
 | SUD-11 | The AWS bill MUST stay below €10 a month. A kill switch stops every stage at the budget. |
 | Owner | The sync and the stats MUST use only the history entries of the signed-in owner, or of no owner when signed out. |
 | Player from the token | The Lambda MUST take the player from the verified token, never from the path or the body. |
-| Boundaries | `game/` and `stats/` MUST NOT import `account/` or `sync/`. |
+| Boundaries | `sudoku/`, `tectonic/` and `stats/` MUST NOT import `account/` or `sync/`. |

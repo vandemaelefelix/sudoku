@@ -86,7 +86,7 @@ module.exports = {
     {
       name: 'mobile-games-do-not-import-each-other',
       comment:
-        'ADR-036: mobile/src/sudoku and mobile/src/tectonic share code only through src/components/, src/hooks/, src/utils/ and src/constants/. Neither imports the other.',
+        'ADR-029 (amendment 2026-12-15): mobile/src/sudoku and mobile/src/tectonic share code only through src/components/, src/hooks/, src/utils/ and src/constants/. Neither imports the other.',
       severity: 'error',
       from: { path: '^mobile/src/(sudoku|tectonic)/' },
       to: { path: '^mobile/src/(sudoku|tectonic)/', pathNot: '^mobile/src/$1/' },
