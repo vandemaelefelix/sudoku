@@ -32,6 +32,9 @@ export type GeneratedPuzzle = {
 export type GenerateOptions = {
   /** The attempts for the requested level. The default is MAX_ATTEMPTS. At least 1. */
   readonly maxAttempts?: number
+}
+
+type CarveOption = {
   /**
    * The level whose techniques may remove givens. It defaults to the requested level. A test sets a higher one
    * to get a puzzle that is too hard, which the miss rule must then fix.
@@ -276,7 +279,7 @@ export function generateAtLevel(
   rows: number,
   cols: number,
   requested: Level,
-  { maxAttempts = MAX_ATTEMPTS, carveLevel = requested }: GenerateOptions = {},
+  { maxAttempts = MAX_ATTEMPTS, carveLevel = requested }: GenerateOptions & CarveOption = {},
 ): GeneratedPuzzle {
   const random = createRandom(seed)
   let best: Attempt | undefined
@@ -302,9 +305,10 @@ export function generateAtLevel(
 }
 
 /**
- * The puzzle for a seed, a size and a level. The same input gives the same puzzle on every device. It never fails
- * to give a puzzle with one solution, but `level` can differ from the request. Throws a RangeError for an unknown
- * level, a seed that is not an integer from 0 to 0xffffffff, or a size that is not a whole number of 1 or more.
+ * The puzzle for a seed, a size and a level. The same input gives the same puzzle on every device. It gives a puzzle
+ * with one solution, but `level` can differ from the request. Throws a RangeError for an unknown level, a seed that is
+ * not an integer from 0 to 0xffffffff, or a size that is not a whole number of 1 or more. It also throws when no
+ * layout is found after 20 tries in every attempt. That did not happen at the offered sizes (ADR-036).
  */
 export function generate(
   seed: number,
@@ -320,5 +324,11 @@ export function generate(
   if (!Number.isInteger(rows) || !Number.isInteger(cols) || rows < 1 || cols < 1) {
     throw new RangeError(`A grid of ${rows} x ${cols} cells is not possible`)
   }
-  return generateAtLevel(seed, rows, cols, level, options)
+  return generateAtLevel(
+    seed,
+    rows,
+    cols,
+    level,
+    options?.maxAttempts === undefined ? {} : { maxAttempts: options.maxAttempts },
+  )
 }

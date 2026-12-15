@@ -3,8 +3,8 @@ import type { Level } from '../src/common/level'
 import { generate } from '../src/tectonic/generator'
 import { isAllowedPair, TECTONIC_SIZES } from '../src/tectonic/sizes'
 
-// QR-12: the app generates at the tap. This bench prints the times per size and level for the quality record. It
-// sets no bar: Node on a desktop gives no number for a phone. Hard is not offered, so the bench shows it too.
+// TF-36: the app generates at the tap. This bench prints the times per size and level for the quality record.
+// It sets no bar: Node on a desktop gives no number for a phone. It also times the levels that are not offered.
 const SEEDS = 12
 const LEVELS_TO_TIME: readonly Level[] = ['easy', 'medium', 'hard', 'expert']
 
@@ -16,8 +16,8 @@ function percentile(sorted: readonly number[], share: number): number {
 
 test('one generated puzzle per size and level, time for each seed', () => {
   const lines = [
-    '| Size | Level | Offered | Seeds | Hit | Median | p90 | Slowest |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Size | Level | Offered | Seeds | Hit | Median | p90 | p95 | Slowest |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   ]
   for (const { rows, cols } of TECTONIC_SIZES) {
     for (const level of LEVELS_TO_TIME) {
@@ -33,7 +33,7 @@ test('one generated puzzle per size and level, time for each seed', () => {
       // oxlint-disable-next-line unicorn/no-array-sort -- sorts the fresh array of this size and level
       const sorted = times.sort((a, b) => a - b)
       lines.push(
-        `| ${rows} x ${cols} | ${level} | ${isAllowedPair(rows, cols, level) ? 'yes' : 'no'} | ${SEEDS} | ${hits}/${SEEDS} | ${ms(percentile(sorted, 0.5))} | ${ms(percentile(sorted, 0.9))} | ${ms(sorted.at(-1)!)} |`,
+        `| ${rows} x ${cols} | ${level} | ${isAllowedPair(rows, cols, level) ? 'yes' : 'no'} | ${SEEDS} | ${hits}/${SEEDS} | ${ms(percentile(sorted, 0.5))} | ${ms(percentile(sorted, 0.9))} | ${ms(percentile(sorted, 0.95))} | ${ms(sorted.at(-1)!)} |`,
       )
     }
   }

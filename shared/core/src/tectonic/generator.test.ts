@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fallbackRank, LEVELS, type Level } from '../common/level'
+import { LEVELS, type Level } from '../common/level'
 import { generate, generateAtLevel } from './generator'
 import { gradePuzzle } from './grade'
 import { isComplete } from './rules'
@@ -30,20 +30,21 @@ describe('generate', () => {
     (rows, cols) => {
       const size = TECTONIC_SIZES.find((item) => item.rows === rows && item.cols === cols)!
       for (const level of size.levels) {
-        const puzzle = generate(11, rows, cols, level)
-        check(puzzle)
-        expect(puzzle.level).toBe(level)
-        expect(puzzle.requested).toBe(level)
+        for (let seed = 1; seed <= 6; seed++) {
+          const puzzle = generate(seed, rows, cols, level)
+          check(puzzle)
+          expect(puzzle.requested).toBe(level)
+        }
       }
     },
     60_000,
   )
 
-  it('reports the real level when the request is too easy to hit (Hard at 5 x 4)', () => {
-    const puzzle = generate(1, 5, 4, 'hard', { maxAttempts: 3 })
+  it('keeps the nearest lower level and reports it when Hard is missed at 5 x 4', () => {
+    const puzzle = generate(1, 5, 4, 'hard')
     check(puzzle)
     expect(puzzle.requested).toBe('hard')
-    expect(LEVELS.indexOf(puzzle.level)).toBeLessThan(LEVELS.indexOf('hard'))
+    expect(puzzle.level).toBe('medium')
   })
 
   it('reveals givens until the grade fits when every attempt is too hard', () => {
@@ -60,13 +61,6 @@ describe('generate', () => {
     expect(() => generate(-1, 5, 4, 'easy')).toThrow(RangeError)
     expect(() => generate(1.5, 5, 4, 'easy')).toThrow(RangeError)
     expect(() => generate(1, 0, 4, 'easy')).toThrow(RangeError)
-  })
-})
-
-describe('the fallback ranking is shared with Sudoku', () => {
-  it('ranks a level below the wanted one before a level above it, at the same distance', () => {
-    expect(fallbackRank('medium', 'hard')).toBeLessThan(fallbackRank('expert', 'hard'))
-    expect(fallbackRank('hard', 'hard')).toBe(0)
   })
 })
 

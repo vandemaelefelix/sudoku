@@ -62,6 +62,13 @@ export {
 export type { Layout as TectonicLayout, Puzzle as TectonicPuzzle } from './tectonic/layout'
 export { findConflicts as findTectonicConflicts, isComplete as isTectonicComplete } from './tectonic/rules'
 export type { Conflict as TectonicConflict } from './tectonic/rules'
+export { generate as generateTectonic } from './tectonic/generator'
+export type {
+  GeneratedPuzzle as TectonicGeneratedPuzzle,
+  GenerateOptions as TectonicGenerateOptions,
+} from './tectonic/generator'
+export { isAllowedPair as isTectonicPairAllowed, TECTONIC_SIZES } from './tectonic/sizes'
+export type { TectonicSize } from './tectonic/sizes'
 export { computeCandidates as computeTectonicCandidates } from './tectonic/candidates'
 export { gradePuzzle as gradeTectonic, solveByTechnique as solveTectonicByTechnique } from './tectonic/grade'
 export type { Grade as TectonicGrade } from './tectonic/grade'
