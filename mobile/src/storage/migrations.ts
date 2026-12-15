@@ -83,7 +83,7 @@ export const MIGRATIONS: readonly string[] = [
   DROP INDEX game_history_owner;
   DROP INDEX game_history_best_time;
   CREATE INDEX game_history_owner ON game_history (owner_id, updated_at);
-  CREATE INDEX game_history_best_time ON game_history (game, level, result, played_ms) WHERE deleted_at IS NULL;`,
+  CREATE INDEX game_history_best_time ON game_history (game, level, rows, cols, result, played_ms) WHERE deleted_at IS NULL;`,
 ]
 
 /**

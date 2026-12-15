@@ -158,5 +158,5 @@ The code on `develop` proves this decision. The status moves from Proposed to Ac
 - `game_history` has the new columns `game` (default `'sudoku'`), `rows` and `cols` (default 9). One table holds the history of both games.
 - `game_in_progress` has the new column `game` (default `'sudoku'`). It needs no other change. Its key is `id`, and it has no unique rule on the live rows.
 - The player has one live game for each game type. A new Sudoku game replaces the live Sudoku game only. A new Tectonic game replaces the live Tectonic game only. The repository enforces this rule, not the schema.
-- The best time index `game_history_best_time` starts with `game`. The index `game_history_owner` keeps its columns.
+- The best time index `game_history_best_time` starts with `game`, `level`, `rows` and `cols`. The index `game_history_owner` keeps its columns.
 - No CHECK value changes. Every old row becomes a 9 by 9 Sudoku row.

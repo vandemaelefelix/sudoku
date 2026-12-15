@@ -406,6 +406,11 @@ describe('migration 6: the game, rows and cols', () => {
         VALUES ('playing', 'medium', 'generated', 7, ?, ?, ?)`,
       [saved, secondAt(7), secondAt(7)],
     )
+    await db.runAsync(
+      `INSERT INTO game_in_progress (id, level, source, seed, saved_game, created_at, updated_at, deleted_at)
+        VALUES ('replaced', 'hard', 'scanned', NULL, ?, ?, ?, ?)`,
+      [saved, secondAt(1), secondAt(2), secondAt(2)],
+    )
     const before = {
       history: await db.getAllAsync<Record<string, unknown>>(
         `SELECT ${HISTORY_COLUMNS} FROM game_history ORDER BY rowid`,
@@ -448,7 +453,7 @@ describe('migration 6: the game, rows and cols', () => {
     )
     expect(indexes.map((index) => index.name)).toEqual(['game_history_best_time', 'game_history_owner'])
     const bestTime = await db.getAllAsync<{ name: string }>('PRAGMA index_info(game_history_best_time)', [])
-    expect(bestTime.map((column) => column.name)).toEqual(['game', 'level', 'result', 'played_ms'])
+    expect(bestTime.map((column) => column.name)).toEqual(['game', 'level', 'rows', 'cols', 'result', 'played_ms'])
     const owner = await db.getAllAsync<{ name: string }>('PRAGMA index_info(game_history_owner)', [])
     expect(owner.map((column) => column.name)).toEqual(['owner_id', 'updated_at'])
     const partial = await db.getFirstAsync<{ sql: string }>(
