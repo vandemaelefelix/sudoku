@@ -61,11 +61,14 @@ export function HomeScreen() {
   // The game screen opens on peek() while the write runs, so the push follows the tap at once.
   const newGame = (level: Level) => puzzleStart.newGame(level, () => router.push('/game'))
 
+  // The Tectonic play screen does not exist yet, so a Tectonic Continue has nowhere to go. undefined still waits for the store.
+  const tectonicContinue = continueLevel === undefined ? undefined : null
+  const shownContinue = game === 'sudoku' ? continueLevel : tectonicContinue
+
   return (
     <HomeMenu
       game={game}
-      // The Tectonic play screen does not exist yet, so a Tectonic Continue has nowhere to go.
-      continueLevel={game === 'sudoku' ? continueLevel : continueLevel === undefined ? undefined : null}
+      continueLevel={shownContinue}
       stats={homeStats}
       onGameChange={setGame}
       onNewGame={newGame}
