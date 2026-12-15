@@ -12,7 +12,7 @@ import { SyncProvider } from '@/sync/components/SyncProvider'
 import { ScreenShowLayout } from '@/theme/decorations/ScreenShow'
 import { SystemAppearanceFollower } from '@/theme/system'
 import { ThemeTransitionProvider } from '@/theme/transition'
-import { runTectonicBench } from '@/utils/tectonicBench.utils'
+import { isTectonicBenchOn, runTectonicBench } from '@/utils/tectonicBench.utils'
 
 /**
  * Each screen draws its own themed header and background, so the stack shows no native header (ADR-016).
@@ -26,6 +26,7 @@ import { runTectonicBench } from '@/utils/tectonicBench.utils'
  */
 export default function RootLayout() {
   useEffect(() => {
+    if (!isTectonicBenchOn()) return
     const timer = setTimeout(runTectonicBench, 3000)
     return () => clearTimeout(timer)
   }, [])

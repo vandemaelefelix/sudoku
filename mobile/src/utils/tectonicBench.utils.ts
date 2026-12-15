@@ -20,13 +20,18 @@ export function summarise(times: readonly number[], hits: number): PairTiming {
   return { hits, median: percentile(sorted, 0.5), p95: percentile(sorted, 0.95), slowest: sorted.at(-1)! }
 }
 
+/** True when the bundle has EXPO_PUBLIC_TECTONIC_BENCH=1 in the development variant. */
+export function isTectonicBenchOn(): boolean {
+  return process.env.EXPO_PUBLIC_TECTONIC_BENCH === '1' && isMeasuring()
+}
+
 /**
  * Times the generation of 12 puzzles for each size and level, and logs one `[measure]` line for each pair (QR-12).
  * It runs only in a development build that was bundled with EXPO_PUBLIC_TECTONIC_BENCH=1, so it needs a rebuild
- * and never runs in the production variant. The bundler replaces the variable at build time.
+ * and never runs in the production variant. The bundler replaces the variable at build time. The UI freezes while it runs.
  */
 export function runTectonicBench(): void {
-  if (process.env.EXPO_PUBLIC_TECTONIC_BENCH !== '1' || !isMeasuring()) return
+  if (!isTectonicBenchOn()) return
   for (const { rows, cols } of TECTONIC_SIZES) {
     for (const level of LEVELS) {
       const times: number[] = []
