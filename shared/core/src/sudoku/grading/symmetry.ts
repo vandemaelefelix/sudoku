@@ -1,4 +1,4 @@
-import { shuffled } from '../random'
+import { shuffled } from '../../common/random'
 import type { Random } from '../game/types'
 
 export type TransformKind = 'relabel' | 'rows-in-band' | 'columns-in-stack' | 'bands' | 'stacks' | 'transpose'

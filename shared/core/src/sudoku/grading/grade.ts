@@ -1,4 +1,4 @@
-import { LEVELS, type Level } from '../level'
+import { LEVELS, type Level } from '../../common/level'
 import { computeCandidates } from '../technique/candidates'
 import { bitOf } from '../technique/masks'
 import { nextSteps } from '../technique/nextSteps'

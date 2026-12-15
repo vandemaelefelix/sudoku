@@ -1,5 +1,5 @@
 import { GRID_CELLS } from '../grid'
-import { MAX_MISTAKES, UNDO_LIMIT } from './constants'
+import { MAX_MISTAKES, UNDO_LIMIT } from '../../common/constants'
 import { createGame } from './createGame'
 import type { Digit, Game, GameStatus, UndoStep } from './types'
 

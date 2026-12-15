@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { generate } from '../src/generator'
-import { LEVELS } from '../src/level'
+import { generate } from '../src/sudoku/generator'
+import { LEVELS } from '../src/common/level'
 
 // QR-12: a cold start reaches a playable board within 2 s, and the app generates the puzzle at the tap. This bench
 // only prints the times for the quality record. It sets no bar: the load of the machine moves the numbers a lot.

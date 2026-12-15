@@ -46,5 +46,4 @@ export type MoveResult = {
   readonly completed: Completion
 }
 
-/** Returns a number in [0, 1), as Math.random does. */
-export type Random = () => number
+export type { Random } from '../../common/random'

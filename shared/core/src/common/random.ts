@@ -1,4 +1,5 @@
-import type { Random } from './game/types'
+/** Returns a number in [0, 1), as Math.random does. */
+export type Random = () => number
 
 /**
  * Mulberry32. The same seed gives the same sequence on every device, so a seed names a puzzle.

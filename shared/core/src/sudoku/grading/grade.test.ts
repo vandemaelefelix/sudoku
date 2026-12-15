@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { generateWithTarget, LEVELS } from '../generator'
-import { createRandom } from '../random'
+import { createRandom } from '../../common/random'
 import { TECHNIQUE_ORDER } from '../technique/order'
 import { playThrough } from '../technique/playThrough'
 import type { TechniqueId } from '../technique/types'

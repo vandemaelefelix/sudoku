@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fullGrid, generateWithTarget, LEVELS, type Level } from '../generator'
-import { createRandom, shuffled } from '../random'
+import { createRandom, shuffled } from '../../common/random'
 import { solve } from '../solver'
 import { TECHNIQUE_ORDER } from '../technique/order'
 import { playThrough } from '../technique/playThrough'

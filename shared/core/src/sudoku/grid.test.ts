@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createEmptyGrid, GRID_CELLS } from './index'
+import { createEmptyGrid, GRID_CELLS } from '../index'
 
 describe('createEmptyGrid', () => {
   it('has 81 cells', () => {
