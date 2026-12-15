@@ -78,6 +78,23 @@ export type {
   Step as TectonicStep,
   TechniqueId as TectonicTechniqueId,
 } from './tectonic/techniques'
+export {
+  HINT_MESSAGE_IDS as TECTONIC_HINT_MESSAGE_IDS,
+  HINT_TECHNIQUE_ID as TECTONIC_HINT_TECHNIQUE_ID,
+  hintMessage as tectonicHintMessage,
+  MAX_HINT_STEPS as TECTONIC_MAX_HINT_STEPS,
+  planHint as planTectonicHint,
+  rungsOf as tectonicRungsOf,
+} from './tectonic/hint'
+export type {
+  HintMessage as TectonicHintMessage,
+  HintMessageId as TectonicHintMessageId,
+  HintPart as TectonicHintPart,
+  HintPlan as TectonicHintPlan,
+  HintRung as TectonicHintRung,
+  HintTechniqueId as TectonicHintTechniqueId,
+  HintValue as TectonicHintValue,
+} from './tectonic/hint'
 export { solve as solveTectonic } from './tectonic/solver'
 export type { SolveResult as TectonicSolveResult } from './tectonic/solver'
 export {
