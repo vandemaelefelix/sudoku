@@ -20,12 +20,17 @@ One branch per issue of the epic #300 (Tectonic as the second game). Each PR has
 | 14 | `feat/314-filter-puzzlerepository-and-the-memory` | `feat/313-add-storage-migration-6-with` | #314 | #355 | Open |
 | 15 | `feat/315-add-game-rows-and-cols` | `feat/314-filter-puzzlerepository-and-the-memory` | #315 | #356 | Open |
 <<<<<<< HEAD
+<<<<<<< HEAD
 | 16 | `feat/316-update-the-api-for-the` | `feat/315-add-game-rows-and-cols` | #316 | #357 | Open |
 | 17 | `chore/317-add-one-test-that-compares` | `feat/316-update-the-api-for-the` | #317 | | |
 =======
 | 16 | `feat/316-update-the-api-for-the` | `feat/315-add-game-rows-and-cols` | #316 | | Pushed (fbd0b8b). PR not opened: auto mode denied the commit/push/PR of the review fixes. Fixes saved in C:\src\tectonic-plan\pending-316-review-fixes.patch and git stash. Needs the developer. |
 | 17 | `chore/317-add-one-test-that-compares` | `feat/316-update-the-api-for-the` | #317 | | Pushed. PR not opened (the base has no PR yet). |
 >>>>>>> af82eb1 (chore: compare the level list in seven places with one test (#317))
+=======
+| 16 | `feat/316-update-the-api-for-the` | `feat/315-add-game-rows-and-cols` | #316 | #357 | Open |
+| 17 | `chore/317-add-one-test-that-compares` | `feat/316-update-the-api-for-the` | #317 | #358 | Open |
+>>>>>>> 7be5105 (docs: record PRs 357 and 358 in the stack table (#317))
 | 18 | `feat/318-give-every-stats-query-a` | `chore/317-add-one-test-that-compares` | #318 | | |
 | 19 | `feat/319-reset-stats-per-game-or` | `feat/318-give-every-stats-query-a` | #319 | | |
 | 20 | `feat/320-add-the-sudoku-tectonic-slider` | `feat/319-reset-stats-per-game-or` | #320 | | |
