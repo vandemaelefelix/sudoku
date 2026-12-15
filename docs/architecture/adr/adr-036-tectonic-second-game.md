@@ -52,20 +52,29 @@ The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 
    Hard is on only where the improved generator hits Hard in at least 10 of 12 puzzles, inside QR-12, where the cold start includes generation until the pool of ADR-011 exists, measured on the Android reference device.
    The bar of 10 of 12 is a proposal of the plan.
 
-   Result of issue 311 on a desktop with Node, with the plain carve and 30 attempts, seeds 1 to 12 and 1 to 50. Hard hits 5 of 12 and
-   22 of 50 at 8 × 7 (median 211 ms, p95 310 ms). It hits 7 of 12 and 39 of 50 at 11 × 9 (median 383 ms, p95 858 ms). The
-   bar is not met, so Hard stays off at both sizes. A carve that first reaches the Medium minimum, then drops one more
-   given, did not raise the hit rate. Neither did a swap of one given, a larger region limit or a fill back from an
-   Expert carve. About 2 of 100 carves give a Hard puzzle, because few puzzles need a subset technique. A hit rate of 10
-   of 12 needs about 150 attempts, which is more than 1 second at 8 × 7. The grades come from issue 308 and did not change.
+   Result of issue 311. Every number is from a desktop with Node, not from the phone. The plain carve uses 30
+   attempts. On seeds 1 to 12, Hard hits 5 of 12 at 8 × 7 and 7 of 12 at 11 × 9. On seeds 1 to 50, it hits 22 of 50 at
+   8 × 7 (median 211 ms, p95 310 ms) and 39 of 50 at 11 × 9 (median 383 ms, p95 858 ms). The bar is not met.
+   Seeds 1 to 12 is a small sample.
 
-   A second attempt tried three more ideas, with seeds 1 to 12. A guided carve keeps, from a sample of removals, the one
-   that stalls the Medium solver earliest. It hits 8 of 12 at 8 × 7 (median 737 ms) and 10 of 12 at 11 × 9 (median
-   1197 ms). A targeted swap removes one given of the plain carve and adds one cell that is open where the solver
-   stalls. It hits 10 of 12 at 8 × 7 (p95 513 ms) and 12 of 12 at 11 × 9 (p95 1710 ms). The same swap only after a
-   subset step hits 8 of 12 at 8 × 7 (p95 398 ms) and 11 of 12 at 11 × 9 (p95 1097 ms). No variant meets both the hit
-   rate and a desktop p95 well under 500 ms, so Hard stays off. A faster check helps: a puzzle is Hard exactly when
-   the Hard techniques solve it and the Medium techniques do not, which skips trial and error.
+   The cause is that few puzzles need a subset technique. A plain carve gives a Hard puzzle in about 2 of 100 carves at
+   8 × 7 and about 5 of 100 at 11 × 9. A hit rate of 10 of 12 then needs about 100 to 150 attempts at 8 × 7 and about
+   35 to 40 attempts at 11 × 9. A carve that first reaches the Medium minimum, a one-given swap, a larger region limit
+   and a fill back from an Expert carve did not help. The grades come from issue 308 and did not change.
+
+   A second attempt tried guided carves and swaps. All numbers are desktop Node, seeds 1 to 12.
+   - A guided carve keeps, from a sample of removals, the one that stalls the Medium solver earliest. It hits 8 of 12 at
+     8 × 7 (median 737 ms) and 10 of 12 at 11 × 9 (median 1197 ms).
+   - A targeted swap removes one given and adds one open cell where the solver stalls. It hits 10 of 12 at 8 × 7
+     (p95 513 ms) and 12 of 12 at 11 × 9 (p95 1710 ms).
+   - The same swap only after a subset step hits 8 of 12 at 8 × 7 (p95 398 ms) and 11 of 12 at 11 × 9 (p95 1097 ms).
+   - Any swap of up to 3 cells is the best variant. The code of these variants is not kept.
+
+   The bar is QR-12: 2 s or less on the reference device (the OnePlus 6T). A desktop is faster than the phone. A
+   desktop p95 of 513 ms at 8 × 7 and 1710 ms at 11 × 9 leaves little or no room. Hard stays off until issue 312 times
+   a swap variant on the phone. This is a judgement call. It is not a proof that no variant passes. A faster check is a
+   lead for later: a puzzle is Hard exactly when the Hard techniques solve it and the Medium techniques do not. That
+   check skips trial and error.
 4. **Generator miss.** The rule is the same as for Sudoku (ADR-011). When the puzzle is too hard, the generator
    reveals givens. When it is too easy, the generator takes the nearest lower level and shows the real level. The
    generator always returns a puzzle once a layout exists. A layout can fail. The generator then retries up to 20 times
