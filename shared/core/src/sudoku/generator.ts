@@ -1,12 +1,12 @@
 import { DIGITS } from './game/completion'
 import { grade, gradesAs } from './grading/grade'
 import { GRID_CELLS } from './grid'
-import { LEVELS, type Level } from '../common/level'
+import { fallbackRank, LEVELS, type Level } from '../common/level'
 import { createRandom, shuffled } from '../common/random'
 import type { Grid } from './types'
 import { BOX_OF, COL_OF, ROW_OF } from './units'
 
-export { LEVELS, type Level }
+export { fallbackRank, LEVELS, type Level }
 
 /**
  * One removal pass reaches 25 givens for about 4 grids in 5, so 50 attempts never run out in
@@ -186,15 +186,6 @@ export function generateWithTarget(target: number, seed: number): { givens: Grid
     if (!best || givensCount(givens) < givensCount(best.givens)) best = { givens, solution }
   }
   return best!
-}
-
-/**
- * Lower is better. The rank is the distance in levels. At the same distance, a level below the
- * wanted one beats a level above it, because a puzzle that is too easy is safer than one that is too hard.
- */
-export function fallbackRank(graded: Level, wanted: Level): number {
-  const gap = LEVELS.indexOf(graded) - LEVELS.indexOf(wanted)
-  return Math.abs(gap) + (gap > 0 ? 0.5 : 0)
 }
 
 type Attempt = { givens: Grid; solution: Grid }

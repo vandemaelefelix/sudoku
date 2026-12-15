@@ -8,7 +8,9 @@ import {
   propagate,
   stateFromBoard,
   TECHNIQUE_LEVEL,
+  TECHNIQUE_ORDER,
   type State,
+  type TechniqueId,
 } from './techniques'
 
 export type Grade = {
@@ -22,14 +24,15 @@ const rank = (level: Level): number => LEVELS.indexOf(level)
 /**
  * Solves the state like a person: the singles in bulk, then the easiest other step, until it ends.
  * Returns the hardest level that it needed and whether the board is full at the end.
+ * `skip` lists techniques that it may not use.
  */
-export function solveByTechnique(start: State): { level: Level; complete: boolean } {
+export function solveByTechnique(start: State, skip: readonly TechniqueId[] = []): { level: Level; complete: boolean } {
   const state = copyState(start)
   let level: Level = 'easy'
   for (;;) {
     if (!propagate(state)) return { level, complete: false }
     if (isFull(state)) return { level, complete: true }
-    const step = nextStep(state, ['nakedSingle', 'hiddenSingle'])
+    const step = nextStep(state, ['nakedSingle', 'hiddenSingle', ...skip])
     if (step === null || !applyStep(state, step)) return { level, complete: false }
     if (rank(TECHNIQUE_LEVEL[step.technique]) > rank(level)) level = TECHNIQUE_LEVEL[step.technique]
   }
@@ -41,4 +44,12 @@ export function gradePuzzle(puzzle: Puzzle): Grade {
   const result = state === null ? null : solveByTechnique(state)
   if (result?.complete) return { level: result.level, solvableByTechnique: true }
   return { level: 'expert', solvableByTechnique: false }
+}
+
+/** True when the techniques of `level` and the levels below it solve the puzzle. A sound solve proves a unique solution. */
+export function solvableUpTo(puzzle: Puzzle, level: Level): boolean {
+  const state = stateFromBoard(puzzle.layout, puzzle.givens)
+  if (state === null) return false
+  const tooHard = TECHNIQUE_ORDER.filter((technique) => rank(TECHNIQUE_LEVEL[technique]) > rank(level))
+  return solveByTechnique(state, tooHard).complete
 }
