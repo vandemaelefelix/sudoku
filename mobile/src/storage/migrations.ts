@@ -74,6 +74,16 @@ export const MIGRATIONS: readonly string[] = [
     key TEXT PRIMARY KEY NOT NULL,
     value TEXT
   );`,
+  // One history table holds both games (ADR-036). An old row is a 9 by 9 sudoku, so the defaults fill it.
+  // game_in_progress needs only the game: it has no unique rule, and the repository keeps one live row per game.
+  `ALTER TABLE game_history ADD COLUMN game TEXT NOT NULL DEFAULT 'sudoku';
+  ALTER TABLE game_history ADD COLUMN rows INTEGER NOT NULL DEFAULT 9;
+  ALTER TABLE game_history ADD COLUMN cols INTEGER NOT NULL DEFAULT 9;
+  ALTER TABLE game_in_progress ADD COLUMN game TEXT NOT NULL DEFAULT 'sudoku';
+  DROP INDEX game_history_owner;
+  DROP INDEX game_history_best_time;
+  CREATE INDEX game_history_owner ON game_history (owner_id, updated_at);
+  CREATE INDEX game_history_best_time ON game_history (game, level, result, played_ms) WHERE deleted_at IS NULL;`,
 ]
 
 /**
