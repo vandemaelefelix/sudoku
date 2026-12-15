@@ -371,3 +371,5 @@ This change is additive. It does not change an earlier rule.
    `fromGameItem` applies the defaults to a row that was written before this change. No migration is needed.
 5. **Deploy the API before the app.** An old API drops the three fields. A new app build must not send a Tectonic entry
    before the API accepts it. See "Deploy the API before the app" in `backend/infra/README.md`.
+6. **An old app build loses the fields on a pull.** Its schema strips `game`, `rows` and `cols`. It shows a Tectonic entry as a
+   Sudoku entry. No released build exists, so only development builds carry this risk.

@@ -106,6 +106,11 @@ describe('openapi.yaml against the zod contracts', () => {
     expect(CreateScanBody.safeParse(record).success).toBe(true)
   })
 
+  it('POST /v1/sync request: the defaults of an entry without the fields match', () => {
+    const body = { entries: [withoutGrid], cursor: null }
+    expect(SyncBody.parse(body)).toEqual(syncRequestSchema.parse(body))
+  })
+
   // OpenAPI cannot state that a Sudoku entry is 9 by 9. Only the zod contract refuses it.
   it('POST /v1/sync request: a Sudoku entry of 5 by 5 is a known gap', () => {
     const body = { entries: [{ ...entry, rows: 5, cols: 5 }], cursor: null }

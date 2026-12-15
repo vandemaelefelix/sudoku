@@ -8,7 +8,7 @@ import type { SyncDeps } from '../../src/deps'
 import type { LogFields } from '../../src/log'
 import { logLine } from '../../src/log'
 import { route } from '../../src/route'
-import { countSk, identityKey, userPk } from '../../src/tableDesign'
+import { countSk, gameSk, identityKey, userPk } from '../../src/tableDesign'
 import { dayKey } from '../../src/dailyCount'
 import { entryWithId, validEntry } from '../fixtures'
 import { syncEvent } from './event'
@@ -62,11 +62,16 @@ describe('POST /v1/sync', () => {
     expect(syncResponseSchema.parse(pulled.body).changes).toEqual([entry])
   })
 
-  it('reads an old entry without game, rows and cols as a 9 by 9 Sudoku', async () => {
-    const { game: _game, rows: _rows, cols: _cols, ...old } = validEntry()
+  it('pulls a stored row without game, rows and cols as a 9 by 9 Sudoku', async () => {
+    const { game: _game, rows: _rows, cols: _cols, id, ...old } = validEntry()
     const sub = newSub()
-    const pushed = await call({ entries: [old], cursor: null }, { sub })
-    expect(pushed.status).toBe(200)
+    const userId = await findOrCreateUserId(deps(), sub)
+    await table.db.send(
+      new PutCommand({
+        TableName: table.tableName,
+        Item: { pk: userPk(userId), sk: gameSk(id), ...old, syncedAt: NOW.toISOString() },
+      }),
+    )
     const pulled = await call({ entries: [], cursor: null }, { sub })
     expect(syncResponseSchema.parse(pulled.body).changes).toEqual([validEntry()])
   })
