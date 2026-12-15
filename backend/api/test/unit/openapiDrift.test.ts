@@ -13,6 +13,9 @@ const scanFixture = (name: string): unknown => JSON.parse(readFileSync(join(FIXT
 const entry = {
   schemaVersion: 1,
   id: '3f2b8c1e-6a4d-4e2f-9b7a-1c5d8e9f0a2b',
+  game: 'sudoku',
+  rows: 9,
+  cols: 9,
   level: 'medium',
   source: 'generated',
   result: 'won',
@@ -25,6 +28,8 @@ const entry = {
   updatedAt: '2026-10-15T09:12:34.600Z',
   deletedAt: null,
 }
+
+const { game: _game, rows: _rows, cols: _cols, ...withoutGrid } = entry
 
 interface Parser {
   safeParse: (value: unknown) => { success: boolean }
@@ -57,6 +62,12 @@ describe('openapi.yaml against the zod contracts', () => {
     ['cursor of 1025 characters', { entries: [], cursor: 'a'.repeat(1025) }, false],
     ['id is not a uuid', { entries: [{ ...entry, id: 'x' }], cursor: null }, false],
     ['negative hintsUsed', { entries: [{ ...entry, hintsUsed: -1 }], cursor: null }, false],
+    ['Tectonic entry of 5 by 7', { entries: [{ ...entry, game: 'tectonic', rows: 5, cols: 7 }], cursor: null }, true],
+    ['entry without game, rows and cols', { entries: [withoutGrid], cursor: null }, true],
+    ['unknown game', { entries: [{ ...entry, game: 'kakuro' }], cursor: null }, false],
+    ['zero rows', { entries: [{ ...entry, game: 'tectonic', rows: 0 }], cursor: null }, false],
+    ['33 columns', { entries: [{ ...entry, game: 'tectonic', cols: 33 }], cursor: null }, false],
+    ['fractional rows', { entries: [{ ...entry, game: 'tectonic', rows: 5.5 }], cursor: null }, false],
     ['wrong schema version', { entries: [{ ...entry, schemaVersion: 2 }], cursor: null }, false],
   ]
 
@@ -93,6 +104,13 @@ describe('openapi.yaml against the zod contracts', () => {
     const record = scanFixture(name)
     expect(validateScanRecord(record).ok).toBe(false)
     expect(CreateScanBody.safeParse(record).success).toBe(true)
+  })
+
+  // OpenAPI cannot state that a Sudoku entry is 9 by 9. Only the zod contract refuses it.
+  it('POST /v1/sync request: a Sudoku entry of 5 by 5 is a known gap', () => {
+    const body = { entries: [{ ...entry, rows: 5, cols: 5 }], cursor: null }
+    expect(syncRequestSchema.safeParse(body).success).toBe(false)
+    expect(SyncBody.safeParse(body).success).toBe(true)
   })
 
   it('POST /v1/scans response', () => {

@@ -23,6 +23,18 @@ describe('fromGameItem', () => {
     expect(fromGameItem(toGameItem('u-1', entry, SYNCED_AT))).toEqual(entry)
   })
 
+  it('keeps game, rows and cols of a Tectonic entry', () => {
+    const entry = validEntry({ game: 'tectonic', rows: 5, cols: 7, seed: null })
+    const item = toGameItem('u-1', entry, SYNCED_AT)
+    expect(item).toMatchObject({ game: 'tectonic', rows: 5, cols: 7 })
+    expect(fromGameItem(item)).toEqual(entry)
+  })
+
+  it('reads an old row without game, rows and cols as a 9 by 9 Sudoku', () => {
+    const { game: _game, rows: _rows, cols: _cols, ...old } = toGameItem('u-1', validEntry(), SYNCED_AT)
+    expect(fromGameItem(old)).toEqual(validEntry())
+  })
+
   it('never sends the server fields on the wire', () => {
     const wire = fromGameItem({ ...toGameItem('u-1', validEntry(), SYNCED_AT), expiresAt: 1 })
     for (const key of ['pk', 'sk', 'syncedAt', 'expiresAt']) expect(wire).not.toHaveProperty(key)

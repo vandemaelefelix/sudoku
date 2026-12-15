@@ -53,6 +53,24 @@ describe('POST /v1/sync', () => {
     })
   })
 
+  it('pushes a Tectonic entry and pulls it back with game, rows and cols', async () => {
+    const entry = validEntry({ game: 'tectonic', rows: 5, cols: 7, seed: null })
+    const sub = newSub()
+    const pushed = await call({ entries: [entry], cursor: null }, { sub })
+    expect(syncResponseSchema.parse(pushed.body).changes).toEqual([entry])
+    const pulled = await call({ entries: [], cursor: null }, { sub })
+    expect(syncResponseSchema.parse(pulled.body).changes).toEqual([entry])
+  })
+
+  it('reads an old entry without game, rows and cols as a 9 by 9 Sudoku', async () => {
+    const { game: _game, rows: _rows, cols: _cols, ...old } = validEntry()
+    const sub = newSub()
+    const pushed = await call({ entries: [old], cursor: null }, { sub })
+    expect(pushed.status).toBe(200)
+    const pulled = await call({ entries: [], cursor: null }, { sub })
+    expect(syncResponseSchema.parse(pulled.body).changes).toEqual([validEntry()])
+  })
+
   it('sends a cursor string also for an empty full pull', async () => {
     const { body } = await call({ entries: [], cursor: null }, { sub: newSub() })
     expect(body).toEqual({
