@@ -1,4 +1,4 @@
-import { createGame, type Game, type Level, type NewGame, type Random } from '@sudoku/core'
+import { createGame, type Game, type GameType, type Level, type NewGame, type Random } from '@sudoku/core'
 import type { PuzzleRepository, PuzzleSource, SavedProgress } from '@/storage'
 import { devWarn, errorMessage } from '@/utils/log.utils'
 import { startMeasures } from '@/utils/measure.utils'
@@ -9,7 +9,7 @@ type PuzzleStartDeps = {
   /** The Clerk user ID at the start, or null when signed out. The replaced game, when abandoned, gets it (ADR-028). */
   owner: string | null
   /** The question before a new game ends the game in progress. It resolves true for New game. */
-  confirmReplace(): Promise<boolean>
+  confirmReplace(game: GameType): Promise<boolean>
   random?: Random
 }
 
@@ -67,7 +67,7 @@ export function createPuzzleStart({
         const known = puzzles.peek('sudoku')
         const current = known === undefined ? await puzzles.current('sudoku') : known
         if (current !== null) {
-          if (!(await confirmReplace())) return null
+          if (!(await confirmReplace('sudoku'))) return null
           startMeasures.replaceConfirmed()
         }
       }

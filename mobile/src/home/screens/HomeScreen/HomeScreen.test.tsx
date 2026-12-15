@@ -99,3 +99,31 @@ it('a double tap on a level starts one game', async () => {
   await waitFor(() => expect(screen).toHavePathname('/game'))
   expect(start).toHaveBeenCalledTimes(1)
 })
+
+describe('the game slider', () => {
+  afterEach(async () => {
+    // The choice lives in one store for the whole file, so each test goes back to Sudoku.
+    const sudoku = screen.queryByTestId('home-game-sudoku')
+    if (sudoku) await act(async () => fireEvent.press(sudoku))
+  })
+
+  it('selects Sudoku on the first launch', async () => {
+    renderHome()
+    expect(await screen.findByRole('tab', { name: 'Sudoku', selected: true })).toBeTruthy()
+    expect(screen.getByTestId('new-game-easy')).toBeTruthy()
+  })
+
+  it('switches to Tectonic and keeps the live Sudoku game', async () => {
+    const storage = createMemoryStorage()
+    await startEasy(storage)
+    renderHome(storage)
+    expect(await screen.findByTestId('continue')).toBeTruthy()
+    await act(async () => fireEvent.press(screen.getByTestId('home-game-tectonic')))
+    expect(screen.getByRole('tab', { name: 'Tectonic', selected: true })).toBeTruthy()
+    expect(screen.queryByTestId('new-game-easy')).toBeNull()
+    expect(screen.queryByTestId('continue')).toBeNull()
+    expect(await storage.puzzles.current('sudoku')).toMatchObject({ level: 'easy' })
+    await act(async () => fireEvent.press(screen.getByTestId('home-game-sudoku')))
+    expect(screen.getByTestId('continue')).toBeTruthy()
+  })
+})

@@ -13,12 +13,23 @@ afterEach(() => jest.restoreAllMocks())
 it('asks before the game in progress ends', async () => {
   const alert = answerAlert('New game')
   const { result } = renderHook(() => useConfirmReplace())
-  await expect(result.current()).resolves.toBe(true)
-  expect(alert).toHaveBeenCalledWith('Start a new game?', 'Your current game ends.', expect.any(Array))
+  await expect(result.current('sudoku')).resolves.toBe(true)
+  expect(alert).toHaveBeenCalledWith('Start a new Sudoku game?', 'Your current Sudoku game ends.', expect.any(Array))
 })
 
 it('resolves false on Cancel', async () => {
   answerAlert('Cancel')
   const { result } = renderHook(() => useConfirmReplace())
-  await expect(result.current()).resolves.toBe(false)
+  await expect(result.current('sudoku')).resolves.toBe(false)
+})
+
+it('names the game that the new game replaces', async () => {
+  const alert = answerAlert('New game')
+  const { result } = renderHook(() => useConfirmReplace())
+  await result.current('tectonic')
+  expect(alert).toHaveBeenCalledWith(
+    'Start a new Tectonic game?',
+    'Your current Tectonic game ends.',
+    expect.any(Array),
+  )
 })
