@@ -50,3 +50,35 @@ export { TECHNIQUE_PAGES, techniqueExample } from './sudoku/hint/pages'
 export type { TechniqueExample, TechniquePage } from './sudoku/hint/pages'
 export type { HintTechnique, HintTechniqueId } from './sudoku/hint/techniques'
 export type { HintPlan, HintRung } from './sudoku/hint/types'
+export {
+  layoutFromRegions as tectonicLayoutFromRegions,
+  makeLayout as makeTectonicLayout,
+  makePuzzle as makeTectonicPuzzle,
+  MAX_REGION_SIZE as TECTONIC_MAX_REGION_SIZE,
+  peersOf as tectonicPeersOf,
+  regionSizeOf as tectonicRegionSizeOf,
+  touching as tectonicTouching,
+} from './tectonic/layout'
+export type { Layout as TectonicLayout, Puzzle as TectonicPuzzle } from './tectonic/layout'
+export { findConflicts as findTectonicConflicts, isComplete as isTectonicComplete } from './tectonic/rules'
+export type { Conflict as TectonicConflict } from './tectonic/rules'
+export { computeCandidates as computeTectonicCandidates } from './tectonic/candidates'
+export { solve as solveTectonic } from './tectonic/solver'
+export type { SolveResult as TectonicSolveResult } from './tectonic/solver'
+export {
+  createGame as createTectonicGame,
+  createGameFromPuzzle as createTectonicGameFromPuzzle,
+  erase as eraseTectonic,
+  isSolved as isTectonicSolved,
+  place as placeTectonic,
+  select as selectTectonic,
+  toggleNote as toggleTectonicNote,
+  undo as undoTectonic,
+  valueAt as tectonicValueAt,
+} from './tectonic/game'
+export type {
+  Game as TectonicGame,
+  GameStatus as TectonicGameStatus,
+  NewGame as NewTectonicGame,
+  UndoStep as TectonicUndoStep,
+} from './tectonic/game'
