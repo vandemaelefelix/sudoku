@@ -1,0 +1,78 @@
+---
+status: DRAFT
+---
+
+# ADR-036: Tectonic as the second game
+
+| Field   | Value      |
+| ------- | ---------- |
+| Project | Sudoku     |
+| Status  | Proposed   |
+| Date    | 2026-12-15 |
+| Contact | Felix      |
+
+## Context
+
+The app plays one game. A second puzzle, Tectonic (also called Suguru), reuses the camera, the history, the stats and
+the themes. A Tectonic grid has regions of 1 to 9 cells. A region of size n holds each digit from 1 to n once. Two
+cells that touch, also on the diagonal, never hold the same digit.
+
+Several accepted decisions assume one game and a 9 × 9 grid. A Python study (spike 2, Mac, 12 puzzles per size and
+level) showed the generator reaches Easy, Medium and Expert at every size. It reached Hard 0 of 12 at 5 × 4, 4 of 12
+at 8 × 7 and 6 of 12 at 11 × 9. The numbers say nothing about the speed on a phone.
+
+## Alternatives Evaluated
+
+| Option | For | Against |
+| --- | --- | --- |
+| **One app, a slider on Home, one `@sudoku/core` with folders `common/`, `sudoku/`, `tectonic/`** | One build, shared history, stats and themes | The Sudoku code moves once |
+| A second app | No risk for Sudoku | Two builds. No shared streak. Double the upkeep |
+| One scanner for both games | Less code | The Sudoku scanner gets risky changes. The two grids differ (lattice, walls, size) |
+| Upload Tectonic scans like Sudoku scans | Training data | No model trains on them. It widens the privacy scope |
+
+## Decision
+
+1. **Scope.** The app has two games: Sudoku and Tectonic. Home has a Sudoku | Tectonic slider. The app keeps the
+   last choice. The first launch shows Sudoku. One live game exists per game type.
+2. **Level rule.** The level of a puzzle is the level of the hardest technique that a human-style solver needs. The
+   levels are Easy, Medium, Hard and Expert. Tectonic has six techniques: naked single, hidden single, shared
+   neighbour, naked subset, hidden subset and trial and error. Trial and error goes one step deep and is Expert.
+   The identity of a puzzle is seed, rows, cols and level. There is no generator version.
+3. **Sizes and pairs.** The sizes (rows × columns) are Small 5 × 4, Medium 8 × 7 and Large 11 × 9. A scan keeps the size
+   that it finds. The largest region has at most 9 cells. The pairs of size and level start as follows:
+
+   | Size | Easy | Medium | Hard | Expert |
+   | --- | --- | --- | --- | --- |
+   | 5 × 4 | yes | yes | no | no, until proven |
+   | 8 × 7 | yes | yes | only if proven | yes |
+   | 11 × 9 | yes | yes | only if proven | yes |
+
+   Hard is on only where the improved generator hits Hard in at least 10 of 12 puzzles, inside QR-12, where the cold start includes generation until the pool of ADR-011 exists, measured on the Android reference device.
+   The bar of 10 of 12 is a proposal of the plan.
+4. **Generator miss.** The rule is the same as for Sudoku (ADR-011). When the puzzle is too hard, the generator
+   reveals givens. When it is too easy, the generator takes the nearest lower level and shows the real level. The
+   generator never fails.
+5. **Separate scanners.** The Sudoku scanner files stay as they are. A new `scanner/tectonic/` reads the lattice,
+   the digits and the region walls. Both scanners are exported only through `scanner/index.ts` (SUD-05). The scan
+   is graded with the Tectonic grader. A puzzle without a technique solution (not solvable by technique) is Expert. A scan never counts for a
+   best time.
+6. **No upload.** A Tectonic scan, its photo and its cells never leave the device (SUD-02). The scan upload and the
+   labelling app stay Sudoku only (ADR-030).
+7. **Amendments.** This ADR amends ADR-004 (the lattice), ADR-011 (the level rule for two games), ADR-013
+   (Tectonic fixtures and the privacy labels) and ADR-020 (the walls in the model input). Each of the four has an
+   amendment section that links here, as for ADR-030 and ADR-003. These are additive amendments. No old decision is replaced, so nothing is superseded.
+
+## Consequences
+
+- The Sudoku files do not change in their behaviour. The scanner of Sudoku keeps working.
+- Hard is missing at some sizes until the generator improves. The app offers only the proven pairs.
+- The generator port needs a timing task on a device. The Python numbers do not count for Hermes.
+- The history, the stats and the sync contract get a `game` field. Other issues of the epic decide the details.
+- Android is the device for the build. iOS is verified only in CI.
+- QR-12 needs a named Android reference device.
+
+## Reassessment Triggers
+
+- The improved generator does not reach 10 of 12 Hard puzzles. Then Hard stays off at that size.
+- A Tectonic model needs its own training data. Then reconsider the upload of Tectonic scans, with a new ADR.
+- The timing on a device fails QR-12. Then reconsider the sizes or add a pool.

@@ -47,3 +47,11 @@ Details in [scan-pipeline](../00-concepts/scan-pipeline.md).
 
 - Grid-exact accuracy on book-page fixtures stays well below newspaper fixtures after tuning.
   Start the intersection model.
+
+## Amendment 2026-12-15: the lattice
+
+[ADR-036](adr-036-tectonic-second-game.md) amends the Decision for a second game.
+
+1. The words "100 intersections" describe a 9 × 9 Sudoku grid only.
+2. The Tectonic scanner finds a lattice of (rows + 1) × (columns + 1) intersections. It has its own folder `scanner/tectonic/`.
+3. The two stages stay the same: 4 corners live, a flatten per cell on capture.
