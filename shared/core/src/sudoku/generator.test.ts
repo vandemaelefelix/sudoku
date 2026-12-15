@@ -9,8 +9,8 @@ import {
   removeGivens,
 } from './generator'
 import { EASY_MIN_CHOICE, grade, gradesAs } from './grading/grade'
-import { generate, LEVELS, solve, type Level } from './index'
-import { createRandom, shuffled } from './random'
+import { generate, LEVELS, solve, type Level } from '../index'
+import { createRandom, shuffled } from '../common/random'
 
 const givensCount = (grid: readonly number[]): number => grid.filter((digit) => digit !== 0).length
 const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1)

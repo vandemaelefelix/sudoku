@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { ungradedPuzzle } from './testKit'
-import { LEVELS } from '../level'
+import { LEVELS } from '../../common/level'
 import { playThrough } from './playThrough'
 
 // The target of #201 is 50 ms for the slowest solve on a Mac. The limit here is wider so that a slow

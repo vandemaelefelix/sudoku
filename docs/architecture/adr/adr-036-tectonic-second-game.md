@@ -63,6 +63,7 @@ The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 
 7. **Amendments.** This ADR amends ADR-004 (the lattice), ADR-011 (the level rule for two games), ADR-013
    (Tectonic fixtures and the privacy labels) and ADR-020 (the walls in the model input). Each of the four has an
    amendment section that links here, as for ADR-030 and ADR-003. These are additive amendments. No old decision is replaced, so nothing is superseded.
+8. **One barrel.** `@sudoku/core` keeps the one `.` export, `src/index.ts`. The app imports stay the same. The folder rule is a dependency-cruiser rule on the files, not on the exports. `MAX_MISTAKES`, `UNDO_LIMIT`, the level list, the seeded random, the clock format and the stats helpers live in `common/`.
 
 ## Consequences
 

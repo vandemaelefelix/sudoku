@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { solve } from './index'
+import { solve } from '../index'
 
 const grid = (digits: string): number[] => digits.split('').map(Number)
 

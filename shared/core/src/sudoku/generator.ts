@@ -1,8 +1,8 @@
 import { DIGITS } from './game/completion'
 import { grade, gradesAs } from './grading/grade'
 import { GRID_CELLS } from './grid'
-import { LEVELS, type Level } from './level'
-import { createRandom, shuffled } from './random'
+import { LEVELS, type Level } from '../common/level'
+import { createRandom, shuffled } from '../common/random'
 import type { Grid } from './types'
 import { BOX_OF, COL_OF, ROW_OF } from './units'
 

@@ -24,6 +24,7 @@ test-ts:
     node --test 'tools/oxlint/*.test.mjs'
     node --test 'tools/icons/*.test.mjs'
     node --test 'tools/layout/*.test.mjs'
+    node --test 'tools/boundaries/*.test.mjs'
     node --test 'tools/delete-scans/*.test.mjs'
     node --test 'backend/infra/*.test.ts'
 
@@ -79,6 +80,7 @@ format-check:
 # SUD-03, SUD-04, SUD-05, the sync contract and the account boundary (ADR-028) and the backend boundaries (ADR-027)
 boundaries:
     pnpm boundaries
+    node tools/boundaries/check-rules-match.mjs
 
 # SUD-12: the root holds only the folders and files of ADR-029
 check-layout:

@@ -1,4 +1,4 @@
-import { LEVELS } from '../level'
+import { LEVELS } from '../../common/level'
 import { ungradedPuzzle } from './testKit'
 import { TIER_1_ORDER } from './order'
 import { playThrough, type Position } from './playThrough'

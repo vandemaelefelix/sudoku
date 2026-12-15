@@ -41,6 +41,21 @@ module.exports = {
       },
     },
     {
+      name: 'core-games-do-not-import-each-other',
+      comment: 'ADR-036: core/sudoku and core/tectonic share code only through core/common. Neither imports the other.',
+      severity: 'error',
+      from: { path: '^shared/core/src/(sudoku|tectonic)/' },
+      to: { path: '^shared/core/src/(sudoku|tectonic)/', pathNot: '^shared/core/src/$1/' },
+    },
+    {
+      name: 'core-common-imports-no-game',
+      comment:
+        'ADR-036: core/common holds the code that both games use. It imports neither core/sudoku nor core/tectonic.',
+      severity: 'error',
+      from: { path: '^shared/core/src/common/' },
+      to: { path: '^shared/core/src/(sudoku|tectonic)/' },
+    },
+    {
       name: 'sync-contract-needs-only-zod',
       comment:
         'ADR-028: the app and the sync Lambda both import @sudoku/sync-contract, so it may depend on zod only. No React Native, no AWS SDK, no Node I/O.',

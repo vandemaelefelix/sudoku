@@ -1,4 +1,4 @@
-import { LEVELS, type Level } from '../level'
+import { LEVELS, type Level } from '../../common/level'
 import { TECHNIQUE_ORDER } from '../technique/order'
 import type { TechniqueId, TechniqueRank } from '../technique/types'
 

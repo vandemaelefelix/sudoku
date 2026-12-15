@@ -1,6 +1,6 @@
 # Research: the techniques of the solver, their ratings and their coverage
 
-Date: 2026-10-21. Done for the technique solver in `shared/core/src/technique/`. It covers tier 1, tier 2 and the full solver (colouring, unique rectangle and chains). The numbers come from
+Date: 2026-10-21. Done for the technique solver in `shared/core/src/sudoku/technique/`. It covers tier 1, tier 2 and the full solver (colouring, unique rectangle and chains). The numbers come from
 `just technique-coverage`. The decisions that follow from this record are in the epic "hints that
 teach" and in ADR-032.
 

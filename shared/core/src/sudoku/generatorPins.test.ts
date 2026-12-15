@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { generate, type Level } from './index'
+import { generate, type Level } from '../index'
 
 // The generator keeps a puzzle only when its grade is the level (ADR-011, amendment "generation by
 // technique"). The attempts, the floors and the accept rule decide which puzzle a seed gives, so a change

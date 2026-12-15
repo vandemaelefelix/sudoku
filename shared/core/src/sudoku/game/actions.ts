@@ -1,7 +1,7 @@
 import { GRID_CELLS } from '../grid'
 import { peersOf } from '../units'
 import { completeDigits, completedBetween, DIGITS, isSolved, NOTHING_COMPLETED, valueAt } from './completion'
-import { MAX_MISTAKES, UNDO_LIMIT } from './constants'
+import { MAX_MISTAKES, UNDO_LIMIT } from '../../common/constants'
 import type { HintPlan } from '../hint/types'
 import type { CellDigit } from '../technique/types'
 import type { Digit, Game, MoveResult, UndoStep } from './types'
