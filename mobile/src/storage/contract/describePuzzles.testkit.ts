@@ -653,6 +653,15 @@ export function describePuzzles(open: StorageOpener): void {
       await expect(storage.puzzles.current('sudoku')).resolves.toEqual(sudoku)
     })
 
+    it('gives no game for a saved game that does not load, and a new start replaces it without an entry', async () => {
+      const { id } = await startTectonic()
+      await storage.puzzles.save(id, { ...tectonicMoved(), entries: [0, 9] }, null)
+      await expect(storage.puzzles.current('tectonic')).resolves.toBeNull()
+      const next = await startTectonic()
+      await expect(storage.history.list(null)).resolves.toEqual([])
+      await expect(storage.puzzles.current('tectonic')).resolves.toEqual(next)
+    })
+
     it('discards only the game with the id', async () => {
       const sudoku = await startSudoku()
       const tectonic = await startTectonic()

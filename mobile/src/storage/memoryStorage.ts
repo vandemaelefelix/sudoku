@@ -7,11 +7,19 @@ import { readWaitingBatch } from './waitingBatch'
 import { parseChanges } from './wireEntry'
 import { withChangeNotice } from './changeNotice'
 import { resultOf, type PuzzleRepository } from './PuzzleRepository'
-import type { AnyProgress } from './PuzzleRepository'
+import type { AnyProgress, StartInput } from './PuzzleRepository'
 import type { GameStorage } from './gameStorage.types'
 import { decodeGame, encodeGame, gameTypeOf, gridOf, hasPlayed } from './savedGameCodec'
-import type { GameType, HistoryEntry, HistoryRecord, Level, PuzzleSource, StorageDeps } from './storage.types'
-import { devWarn } from '@/utils/log.utils'
+import type {
+  GameType,
+  HistoryEntry,
+  ProgressOf,
+  HistoryRecord,
+  Level,
+  PuzzleSource,
+  StorageDeps,
+} from './storage.types'
+import { devWarn, errorMessage } from '@/utils/log.utils'
 
 const GAME_TYPES: readonly GameType[] = ['sudoku', 'tectonic']
 
@@ -77,20 +85,26 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
 
   const unowned = () => rows.filter((row) => row.owner === null && row.record.deletedAt === null)
 
-  const load = (gameType: GameType) => {
+  /** A saved game that does not load gives null and stays, as in the SQL repository. */
+  const load = (gameType: GameType): AnyProgress | null => {
     const stored = progress[gameType]
     if (stored === null) return null
     const { id, level, source, seed, saved } = stored
-    return { id, level, source, seed, game: decodeGame(gameType, saved) } as never
+    try {
+      return { id, level, source, seed, game: decodeGame(gameType, saved) } as AnyProgress
+    } catch (error) {
+      devWarn('storage', `The saved game ${id} does not load: ${errorMessage(error)}`)
+      return null
+    }
   }
 
   const puzzles: PuzzleRepository = {
-    async start({ level, source, seed = null, gameType, game, owner }) {
+    async start<T extends GameType>({ level, source, seed = null, gameType, game, owner }: StartInput<T>) {
       if (gameTypeOf(game) !== gameType) {
         throw new RangeError(`A ${gameTypeOf(game)} game cannot start as a ${gameType} game`)
       }
       if (resultOf(game) !== null) throw new RangeError(`A ${game.status} game cannot start`)
-      const replaced = load(gameType) as AnyProgress | null
+      const replaced = load(gameType)
       if (replaced !== null && hasPlayed(replaced.game)) {
         insert(
           {
@@ -110,10 +124,10 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
       }
       const id = deps.newId()
       progress[gameType] = { id, level, source, seed, saved: encodeGame(game) }
-      return { id, level, source, seed, game } as never
+      return { id, level, source, seed, game } as ProgressOf<T>
     },
-    async current(gameType) {
-      return load(gameType)
+    async current<T extends GameType>(gameType: T) {
+      return load(gameType) as ProgressOf<T> | null
     },
     async save(id, game, owner) {
       const gameType = GAME_TYPES.find((type) => progress[type]?.id === id)
@@ -149,7 +163,7 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
         if (progress[gameType]?.id === id) progress[gameType] = null
       }
     },
-    peek: load,
+    peek: <T extends GameType>(gameType: T) => load(gameType) as ProgressOf<T> | null,
   }
 
   const history: HistoryRepository = {

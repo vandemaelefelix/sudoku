@@ -1,6 +1,6 @@
 import { MAX_MISTAKES, UNDO_LIMIT } from '../common/constants'
-import type { Game, GameStatus } from './game'
-import { makeLayout } from './layout'
+import { createGame, isSolved, type Game, type GameStatus } from './game'
+import { makeLayout, regionSizeOf } from './layout'
 
 export const TECTONIC_SAVED_GAME_VERSION = 1
 
@@ -73,11 +73,13 @@ export function fromTectonicSavedGame(value: unknown): TectonicSession {
     if (found.length !== total) throw new RangeError(`The ${name} have ${found.length} cells, not ${total}`)
     return found
   }
-  const cellNotes = (name: string, items: unknown) => {
-    const found = list(items, name)
-    if (found.length !== total) throw new RangeError(`The ${name} have ${found.length} cells, not ${total}`)
-    return found.map((item) => numbers(item, name))
-  }
+  // createGame checks the solution against the regions and the rules, and the givens against the solution.
+  const base = createGame({
+    layout,
+    givens: cells('givens', saved.givens),
+    solution: cells('solution', saved.solution),
+  })
+  const entries = entriesOf('entries', saved.entries)
   const steps = list(saved.undoSteps, 'undoSteps')
   if (steps.length > UNDO_LIMIT) throw new RangeError(`More than ${UNDO_LIMIT} undo steps`)
   const status = STATUSES.find((item) => item === saved.status)
@@ -86,24 +88,62 @@ export function fromTectonicSavedGame(value: unknown): TectonicSession {
   if (typeof playedMs !== 'number' || !Number.isFinite(playedMs) || playedMs < 0) {
     throw new RangeError(`The time played ${String(playedMs)} is not a duration`)
   }
-  return {
-    layout,
-    givens: cells('givens', saved.givens),
-    solution: cells('solution', saved.solution),
-    entries: cells('entries', saved.entries),
-    notes: cellNotes('notes', saved.notes),
+  const mistakes = whole(saved.mistakes, 'mistakes', 0, MAX_MISTAKES)
+  const game: TectonicSession = {
+    ...base,
+    entries,
+    notes: notesOf('notes', saved.notes, entries),
     selected: saved.selected === null ? null : whole(saved.selected, 'selected', 0, total - 1),
-    mistakes: whole(saved.mistakes, 'mistakes', 0, MAX_MISTAKES),
+    mistakes,
     hintsUsed: whole(saved.hintsUsed, 'hintsUsed', 0, Number.MAX_SAFE_INTEGER),
     playedMs,
     status,
     undoSteps: steps.map((item, index) => {
       const step = record(item, `Undo step ${index}`)
-      return {
-        entries: cells(`undo step ${index} entries`, step.entries),
-        notes: cellNotes(`undo step ${index} notes`, step.notes),
-      }
+      const stepEntries = entriesOf(`undo step ${index} entries`, step.entries)
+      return { entries: stepEntries, notes: notesOf(`undo step ${index} notes`, step.notes, stepEntries) }
     }),
+  }
+  if ((status === 'lost') !== (mistakes === MAX_MISTAKES)) {
+    throw new RangeError(`The status ${status} does not fit ${mistakes} mistakes`)
+  }
+  if ((status === 'won') !== isSolved(game)) throw new RangeError(`The status ${status} does not fit the grid`)
+  return game
+
+  /** One digit per cell: 0, or 1 to the size of the region. A cell with a given has 0. */
+  function entriesOf(name: string, items: unknown): number[] {
+    const found = cells(name, items)
+    found.forEach((digit, cell) => {
+      if (
+        !Number.isInteger(digit) ||
+        digit < 0 ||
+        digit > regionSizeOf(layout, cell) ||
+        (digit !== 0 && base.givens[cell] !== 0)
+      ) {
+        throw new RangeError(`The ${name} hold ${digit} in cell ${cell}, which is not possible`)
+      }
+    })
+    return found
+  }
+
+  /** Sorted digits 1 to the size of the region, without repeats, only on a cell without a given or an entry. */
+  function notesOf(name: string, items: unknown, filled: readonly number[]): number[][] {
+    const found = list(items, name)
+    if (found.length !== total) throw new RangeError(`The ${name} have ${found.length} cells, not ${total}`)
+    return found.map((item, cell) => {
+      const digits = numbers(item, name)
+      const sorted = digits.every(
+        (digit, index) =>
+          Number.isInteger(digit) &&
+          digit >= 1 &&
+          digit <= regionSizeOf(layout, cell) &&
+          (index === 0 || digit > digits[index - 1]!),
+      )
+      if (!sorted || (digits.length > 0 && (base.givens[cell] !== 0 || filled[cell] !== 0))) {
+        throw new RangeError(`The ${name} hold notes that are not possible in cell ${cell}`)
+      }
+      return digits
+    })
   }
 }
 
