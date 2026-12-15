@@ -5,6 +5,9 @@ import { deviceTimeZone } from '@/utils/timeZone.utils'
 export type HomeStats = { winRate: number | null; played: number; streak: number }
 
 export async function loadHomeStats(stats: StatsRepository, filter: StatsFilter): Promise<HomeStats> {
-  const [summary, streak] = await Promise.all([stats.summary(null, filter), stats.streak(deviceTimeZone(), filter)])
+  const [summary, streak] = await Promise.all([
+    stats.summary('sudoku', null, filter),
+    stats.streak(deviceTimeZone(), filter),
+  ])
   return { winRate: summary.winRate, played: summary.played, streak: streak.current }
 }

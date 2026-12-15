@@ -1,4 +1,4 @@
-import { countsForBestTime } from '@sudoku/core'
+import { bestTimeKey, countsForBestTime } from '@sudoku/core'
 import type { BestTimes, HistoryRepository } from './HistoryRepository'
 import { createMemoryStatsRepository } from './memoryStats'
 import { createMemorySyncStateRepository, forgetMemoryOwnerState, writeMemoryCursor } from './SyncStateRepository'
@@ -89,12 +89,15 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
     })
   }
 
-  /** The live entries of one owner, newest first, as `list` gives them. */
-  const visible = (owner: string | null): HistoryEntry[] =>
+  /** The live records of one owner, newest first. The stats read the game and the size from them. */
+  const liveRecords = (owner: string | null): HistoryRecord[] =>
     rows
       .filter((row) => row.record.deletedAt === null && row.owner === owner)
       .sort((a, b) => b.record.finishedAt.localeCompare(a.record.finishedAt) || b.seq - a.seq)
-      .map((row) => entryOf(row.record))
+      .map((row) => row.record)
+
+  /** The live entries of one owner, newest first, as `list` gives them. */
+  const visible = (owner: string | null): HistoryEntry[] => liveRecords(owner).map(entryOf)
 
   const unowned = () => rows.filter((row) => row.owner === null && row.record.deletedAt === null)
 
@@ -243,12 +246,17 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
     async list(owner) {
       return visible(owner)
     },
-    async bestTimes(owner) {
+    async bestTimes(game, owner, { rows: rowCount, cols }) {
       const best: BestTimes = {}
-      for (const entry of visible(owner)) {
-        const time = best[entry.level]
-        if (countsForBestTime(entry) && (time === undefined || entry.playedMs < time)) {
-          best[entry.level] = entry.playedMs
+      for (const record of liveRecords(owner)) {
+        const time = best[record.level]
+        const key = bestTimeKey({ game, level: record.level, rows: rowCount, cols })
+        if (
+          bestTimeKey(record) === key &&
+          countsForBestTime(record) &&
+          (time === undefined || record.playedMs < time)
+        ) {
+          best[record.level] = record.playedMs
         }
       }
       return best
@@ -258,7 +266,7 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
   return withChangeNotice({
     puzzles,
     history,
-    stats: createMemoryStatsRepository(visible, deps),
+    stats: createMemoryStatsRepository(liveRecords, deps),
     sync: createMemorySyncStateRepository(state),
   })
 }

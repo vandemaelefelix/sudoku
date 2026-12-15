@@ -13,3 +13,16 @@ export type CountedGameFacts = {
 export function countsForBestTime(game: CountedGameFacts): boolean {
   return game.result === 'won' && game.source === 'generated' && game.hintsUsed === 0
 }
+
+/** The key of one best time: the game, the level and the grid size (ADR-023, amendment 2026-12-15). Two sizes of Tectonic never share a best time. */
+export type BestTimeKeyFacts = {
+  readonly game: 'sudoku' | 'tectonic'
+  readonly level: string
+  readonly rows: number
+  readonly cols: number
+}
+
+/** The SQL repeats this key as `game`, `level`, `rows` and `cols` (ADR-023). */
+export function bestTimeKey({ game, level, rows, cols }: BestTimeKeyFacts): string {
+  return `${game}:${level}:${rows}x${cols}`
+}

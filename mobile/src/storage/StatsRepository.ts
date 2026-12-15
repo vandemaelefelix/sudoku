@@ -1,12 +1,14 @@
 import { computeStreak, LEVELS, type Streak } from '@sudoku/core'
 import type { SqlExecutor } from './sql.types'
-import type { Level, StorageDeps } from './storage.types'
+import type { GameType, GridSize, Level, StorageDeps } from './storage.types'
 
 /**
  * The stats that depend on which games count. Scanned games count only when `includeScanned` is true (ADR-023).
  * Only the entries of `owner` count: a Clerk user ID, or null for the games finished while signed out (ADR-028).
+ * `size` limits the numbers to one grid size, so a best time is per (game, level, size). Without it every size of the game counts.
+ * A Sudoku grid always has one size, so Sudoku needs no `size`.
  */
-export type StatsFilter = { includeScanned: boolean; owner: string | null }
+export type StatsFilter = { includeScanned: boolean; owner: string | null; size?: GridSize }
 
 export type LevelSummary = {
   /** Won and lost games. An abandoned game is not played. */
@@ -29,12 +31,15 @@ export type LevelSummary = {
 
 /** The counted stats of the history (ADR-023). Screens use this interface, never SQL. */
 export type StatsRepository = {
-  /** `level` null counts all levels. */
-  summary(level: Level | null, filter: StatsFilter): Promise<LevelSummary>
-  byLevel(filter: StatsFilter): Promise<Record<Level, LevelSummary>>
+  /** `level` null counts all levels. Every method but `streak` counts the games of one `game` only (ADR-023, amendment 2026-12-15). */
+  summary(game: GameType, level: Level | null, filter: StatsFilter): Promise<LevelSummary>
+  byLevel(game: GameType, filter: StatsFilter): Promise<Record<Level, LevelSummary>>
   /** The times of the last `count` won games of a level, oldest first. */
-  recentTimes(level: Level, count: number, filter: StatsFilter): Promise<number[]>
-  /** `timeZone` is an IANA name. Rejects with a RangeError for a name that does not exist. */
+  recentTimes(game: GameType, level: Level, count: number, filter: StatsFilter): Promise<number[]>
+  /**
+   * Has no `game` argument on purpose: the streak counts a day with a win in either game (TF-78, developer decision).
+   * `timeZone` is an IANA name. Rejects with a RangeError for a name that does not exist.
+   */
   streak(timeZone: string, filter: StatsFilter): Promise<Streak>
 }
 
@@ -49,6 +54,7 @@ type SummaryRow = {
   average_hints: number | null
 }
 
+// `game`, `level` and the size make the best-time key (bestTimeKey in @sudoku/core). The index game_history_best_time of migration 6 starts with them.
 // One row for every call: an aggregate without GROUP BY always returns a row, with NULL or 0 when no game matches.
 // The best and the average time read the same games: the games that countsForBestTime accepts, whatever the filter says (ADR-012, amendment).
 const SUMMARY_SQL = `SELECT
@@ -61,20 +67,34 @@ const SUMMARY_SQL = `SELECT
     AVG(CASE WHEN result IN ('won', 'lost') THEN mistakes END) AS average_mistakes,
     AVG(CASE WHEN result IN ('won', 'lost') THEN hints_used END) AS average_hints
   FROM game_history
-  WHERE deleted_at IS NULL AND owner_id IS ? AND (? IS NULL OR level = ?) AND (? = 1 OR source = 'generated')`
+  WHERE deleted_at IS NULL AND game = ? AND owner_id IS ? AND (? IS NULL OR level = ?)
+    AND (? IS NULL OR (rows = ? AND cols = ?)) AND (? = 1 OR source = 'generated')`
 
 const RECENT_SQL = `SELECT played_ms FROM (
     SELECT played_ms, finished_at, rowid AS row_id FROM game_history
-    WHERE result = 'won' AND level = ? AND deleted_at IS NULL AND owner_id IS ? AND (? = 1 OR source = 'generated')
+    WHERE result = 'won' AND game = ? AND level = ? AND deleted_at IS NULL AND owner_id IS ?
+      AND (? IS NULL OR (rows = ? AND cols = ?)) AND (? = 1 OR source = 'generated')
     ORDER BY finished_at DESC, rowid DESC LIMIT ?
   ) ORDER BY finished_at ASC, row_id ASC`
 
 const WINS_SQL = `SELECT finished_at FROM game_history
   WHERE result = 'won' AND deleted_at IS NULL AND owner_id IS ? AND (? = 1 OR source = 'generated')`
 
+/** The three parameters of the size clause: the test for no size, then the rows and the columns. */
+function sizeParams(size: GridSize | undefined): [number | null, number | null, number | null] {
+  return size === undefined ? [null, null, null] : [size.rows, size.rows, size.cols]
+}
+
 export function createSqliteStatsRepository(db: SqlExecutor, deps: StorageDeps): StatsRepository {
-  const summary: StatsRepository['summary'] = async (level, { includeScanned, owner }) => {
-    const row = await db.getFirstAsync<SummaryRow>(SUMMARY_SQL, [owner, level, level, includeScanned ? 1 : 0])
+  const summary: StatsRepository['summary'] = async (game, level, { includeScanned, owner, size }) => {
+    const row = await db.getFirstAsync<SummaryRow>(SUMMARY_SQL, [
+      game,
+      owner,
+      level,
+      level,
+      ...sizeParams(size),
+      includeScanned ? 1 : 0,
+    ])
     // The query always gives a row.
     const counts = row ?? {
       won: 0,
@@ -103,14 +123,16 @@ export function createSqliteStatsRepository(db: SqlExecutor, deps: StorageDeps):
 
   return {
     summary,
-    async byLevel(filter) {
-      const summaries = await Promise.all(LEVELS.map((level) => summary(level, filter)))
+    async byLevel(game, filter) {
+      const summaries = await Promise.all(LEVELS.map((level) => summary(game, level, filter)))
       return Object.fromEntries(LEVELS.map((level, index) => [level, summaries[index]])) as Record<Level, LevelSummary>
     },
-    recentTimes: async (level, count, { includeScanned, owner }) => {
+    recentTimes: async (game, level, count, { includeScanned, owner, size }) => {
       const rows = await db.getAllAsync<{ played_ms: number }>(RECENT_SQL, [
+        game,
         level,
         owner,
+        ...sizeParams(size),
         includeScanned ? 1 : 0,
         count,
       ])

@@ -29,10 +29,10 @@ export function useStats(includeScanned: boolean, reloadKey = 0): StatsState {
     let live = true
     const filter = { includeScanned, owner }
     Promise.all([
-      stats.summary(null, filter),
-      stats.byLevel(filter),
+      stats.summary('sudoku', null, filter),
+      stats.byLevel('sudoku', filter),
       stats.streak(deviceTimeZone(), filter),
-      Promise.all(LEVELS.map((level) => stats.recentTimes(level, TIMES_COUNT, filter))),
+      Promise.all(LEVELS.map((level) => stats.recentTimes('sudoku', level, TIMES_COUNT, filter))),
     ])
       .then(([overall, levels, streak, recent]) => {
         if (!live) return

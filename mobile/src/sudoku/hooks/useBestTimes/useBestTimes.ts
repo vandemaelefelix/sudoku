@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FinishInfo } from '@/sudoku/utils/finish.utils'
-import type { BestTimes, SavedProgress } from '@/storage'
+import { SUDOKU_SIZE, type BestTimes, type SavedProgress } from '@/storage'
 import { useGameStorage } from '@/storage/hooks/useGameStorage'
 import { useOwner } from '@/storage/hooks/useOwner'
 import { devWarn, errorMessage } from '@/utils/log.utils'
@@ -18,7 +18,7 @@ export function useBestTimes(progress: SavedProgress | null) {
   useEffect(() => {
     let live = true
     history
-      .bestTimes(owner)
+      .bestTimes('sudoku', owner, SUDOKU_SIZE)
       .then((times) => live && setBest(times))
       .catch((error: unknown) => {
         devWarn('storage', `The best times do not load: ${errorMessage(error)}`)
@@ -33,7 +33,7 @@ export function useBestTimes(progress: SavedProgress | null) {
   // start() runs after the save of the finished game, so a read after the start includes that game.
   const reload = useCallback(async () => {
     try {
-      setBest(await history.bestTimes(owner))
+      setBest(await history.bestTimes('sudoku', owner, SUDOKU_SIZE))
     } catch (error) {
       devWarn('storage', `The best times do not load: ${errorMessage(error)}`)
     }

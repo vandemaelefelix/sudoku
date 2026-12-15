@@ -21,6 +21,12 @@ export type TectonicProgress = Omit<SavedProgress, 'game'> & { readonly game: Te
 export type GameOf<T extends GameType> = T extends 'tectonic' ? TectonicSession : Game
 export type ProgressOf<T extends GameType> = T extends 'tectonic' ? TectonicProgress : SavedProgress
 
+/** The grid of a history entry. The best time is per (game, level, size) (ADR-023). */
+export type GridSize = { readonly rows: number; readonly cols: number }
+
+/** A Sudoku grid is always 9 by 9. */
+export const SUDOKU_SIZE: GridSize = { rows: 9, cols: 9 }
+
 export type HistoryEntry = {
   /** The id of the game in progress that finished. */
   readonly id: string

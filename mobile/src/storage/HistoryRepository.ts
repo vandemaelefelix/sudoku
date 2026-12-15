@@ -14,6 +14,7 @@ import type { SqlDatabase, SqlExecutor } from './sql.types'
 import type {
   GameResult,
   GameType,
+  GridSize,
   HistoryEntry,
   HistoryRecord,
   Level,
@@ -36,7 +37,8 @@ export type BestTimes = Partial<Record<Level, number>>
 export type HistoryRepository = {
   /** Newest first. */
   list(owner: string | null): Promise<HistoryEntry[]>
-  bestTimes(owner: string | null): Promise<BestTimes>
+  /** The best time of each level of one game and one grid size (ADR-023, amendment 2026-12-15). */
+  bestTimes(game: GameType, owner: string | null, size: GridSize): Promise<BestTimes>
   /**
    * Removes every entry of the owner from the list and the stats. The rows stay as soft deletes (ADR-012),
    * and the game in progress stays. The development variant offers it to reset the stats while testing.
@@ -197,13 +199,14 @@ export function createSqliteHistoryRepository(
       )
       return rows.map(entryOf)
     },
-    async bestTimes(owner) {
+    async bestTimes(game, owner, { rows: rowCount, cols }) {
       // The WHERE clause is countsForBestTime in SQL (ADR-023). The contract suite keeps both equal.
       const rows = await db.getAllAsync<{ level: Level; best: number }>(
         `SELECT level, MIN(played_ms) AS best FROM game_history
           WHERE result = 'won' AND hints_used = 0 AND source = 'generated' AND deleted_at IS NULL AND owner_id IS ?
+            AND game = ? AND rows = ? AND cols = ?
           GROUP BY level`,
-        [owner],
+        [owner, game, rowCount, cols],
       )
       const best: BestTimes = {}
       for (const row of rows) best[row.level] = row.best
