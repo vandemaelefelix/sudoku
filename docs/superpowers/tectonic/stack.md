@@ -16,7 +16,7 @@ One branch per issue of the epic #300 (Tectonic as the second game). Each PR has
 | 10 | `feat/310-port-the-tectonic-generator-to` | `feat/309-add-the-tectonic-hint-engine` | #310 | #352 | Open |
 | 11 | `feat/311-improve-hard-targeting-in-the` | `feat/310-port-the-tectonic-generator-to` | #311 | #353 | Open |
 | 12 | `chore/312-time-the-tectonic-generator-on` | `feat/311-improve-hard-targeting-in-the` | #312 | | Deferred: needs the phone; will stack on top later |
-| 13 | `feat/313-add-storage-migration-6-with` | `feat/311-improve-hard-targeting-in-the` | #313 | | Pushed, no PR yet. The base is #311, because #312 is deferred |
+| 13 | `feat/313-add-storage-migration-6-with` | `feat/311-improve-hard-targeting-in-the` | #313 | #354 | Open. The base is #311, because #312 is deferred |
 | 14 | `feat/314-filter-puzzlerepository-and-the-memory` | `feat/313-add-storage-migration-6-with` | #314 | | |
 | 15 | `feat/315-add-game-rows-and-cols` | `feat/314-filter-puzzlerepository-and-the-memory` | #315 | | |
 | 16 | `feat/316-update-the-api-for-the` | `feat/315-add-game-rows-and-cols` | #316 | | |
