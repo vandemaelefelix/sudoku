@@ -40,9 +40,10 @@ export async function insertHistoryEntry(
 
 // A change from a device with a clock ahead can leave updated_at after now. The clear still moves it forward
 // by 1 ms, so the deleted entry goes back on the waiting list and wins on the server (ADR-028).
+// The scope is 'all' or one game. The last two parameters of the statement are both the scope.
 export const CLEAR_SQL = `UPDATE game_history
   SET deleted_at = ?, updated_at = MAX(?, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'))
-  WHERE deleted_at IS NULL AND owner_id IS ?`
+  WHERE deleted_at IS NULL AND owner_id IS ? AND (? = 'all' OR game = ?)`
 
 // A row of another owner never changes: the WHERE of the DO UPDATE also compares the owner.
 export const UPSERT_SQL = `INSERT INTO game_history

@@ -82,7 +82,7 @@ describe('push', () => {
     const id = await finishGame(storage, ALICE)
     const { api, requests } = scriptedApi([
       async () => {
-        await storage.history.clear(ALICE)
+        await storage.history.clear(ALICE, 'all')
         return OK({ acceptedIds: [id] })
       },
       OK(),

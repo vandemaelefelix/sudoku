@@ -51,7 +51,7 @@ export function describeApplySyncPage(open: StorageOpener): void {
       it('keeps an entry that changed after the push', async () => {
         const id = await finishGame(storage, 'easy', wonGame(60_000), 'generated', ALICE)
         const sent = single(await storage.history.nextBatch(ALICE))
-        await storage.history.clear(ALICE)
+        await storage.history.clear(ALICE, 'all')
         await storage.history.applySyncPage(accepting(ALICE, [sent]))
         const left = single(await storage.history.nextBatch(ALICE))
         expect(left).toMatchObject({ id, deletedAt: expect.any(String) })
@@ -63,7 +63,7 @@ export function describeApplySyncPage(open: StorageOpener): void {
         await storage.history.applySyncPage(accepting(ALICE, [sent]))
         await storage.history.applySyncPage(accepting(ALICE, [sent]))
         await expect(storage.history.hasWaiting(ALICE)).resolves.toBe(false)
-        await storage.history.clear(ALICE)
+        await storage.history.clear(ALICE, 'all')
         const deleted = single(await storage.history.nextBatch(ALICE))
         await storage.history.applySyncPage(accepting(ALICE, [sent]))
         await expect(storage.history.nextBatch(ALICE)).resolves.toEqual([deleted])
@@ -99,7 +99,7 @@ export function describeApplySyncPage(open: StorageOpener): void {
       it('stores the game and the size of a Tectonic entry, so a later push sends them', async () => {
         const tectonic = remote(1, { game: 'tectonic', rows: 8, cols: 7 })
         await storage.history.applySyncPage(sending(ALICE, [tectonic]))
-        await storage.history.clear(ALICE)
+        await storage.history.clear(ALICE, 'all')
         const waiting = single(await storage.history.nextBatch(ALICE))
         expect([waiting.game, waiting.rows, waiting.cols]).toEqual(['tectonic', 8, 7])
       })
@@ -108,7 +108,7 @@ export function describeApplySyncPage(open: StorageOpener): void {
         await storage.history.applySyncPage(sending(ALICE, [remote(1)]))
         const newer = remote(1, { game: 'tectonic', rows: 5, cols: 4, updatedAt: '2026-10-02T09:00:00.000Z' })
         await storage.history.applySyncPage(sending(ALICE, [newer]))
-        await storage.history.clear(ALICE)
+        await storage.history.clear(ALICE, 'all')
         const waiting = single(await storage.history.nextBatch(ALICE))
         expect([waiting.game, waiting.rows, waiting.cols]).toEqual(['tectonic', 5, 4])
       })
@@ -212,7 +212,7 @@ export function describeApplySyncPage(open: StorageOpener): void {
       it('clears an entry with a change from a clock ahead of this one, and puts it on the waiting list', async () => {
         const future = '2030-01-01T00:00:00.000Z'
         await storage.history.applySyncPage(sending(ALICE, [remote(1, { updatedAt: future })]))
-        await storage.history.clear(ALICE)
+        await storage.history.clear(ALICE, 'all')
         const deleted = single(await storage.history.nextBatch(ALICE))
         expect(deleted).toMatchObject({ id: remote(1).id, deletedAt: expect.any(String) })
         expect(deleted.updatedAt > future).toBe(true)

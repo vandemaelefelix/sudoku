@@ -7,6 +7,7 @@ export type {
   GameResult,
   GameType,
   GameKey,
+  ClearScope,
   GridSize,
   HistoryEntry,
   HistoryRecord,

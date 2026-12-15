@@ -31,6 +31,9 @@ export const SUDOKU_SIZE: GridSize = { rows: 9, cols: 9 }
  * The game and the grid that a stats query counts. Sudoku has one size, so the key needs none. A Tectonic key must
  * give its size, so a caller cannot mix the sizes (ADR-023, amendment 2026-12-15).
  */
+/** What a reset removes: the history of one game, or of all games. */
+export type ClearScope = GameType | 'all'
+
 export type GameKey = { readonly game: 'sudoku' } | { readonly game: 'tectonic'; readonly size: GridSize }
 
 export const SUDOKU: GameKey = { game: 'sudoku' }
