@@ -58,6 +58,14 @@ The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 
    given, did not raise the hit rate. Neither did a swap of one given, a larger region limit or a fill back from an
    Expert carve. About 2 of 100 carves give a Hard puzzle, because few puzzles need a subset technique. A hit rate of 10
    of 12 needs about 150 attempts, which is more than 1 second at 8 × 7. The grades come from issue 308 and did not change.
+
+   A second attempt tried three more ideas, with seeds 1 to 12. A guided carve keeps, from a sample of removals, the one
+   that stalls the Medium solver earliest. It hits 8 of 12 at 8 × 7 (median 737 ms) and 10 of 12 at 11 × 9 (median
+   1197 ms). A targeted swap removes one given of the plain carve and adds one cell that is open where the solver
+   stalls. It hits 10 of 12 at 8 × 7 (p95 513 ms) and 12 of 12 at 11 × 9 (p95 1710 ms). The same swap only after a
+   subset step hits 8 of 12 at 8 × 7 (p95 398 ms) and 11 of 12 at 11 × 9 (p95 1097 ms). No variant meets both the hit
+   rate and a desktop p95 well under 500 ms, so Hard stays off. A faster check helps: a puzzle is Hard exactly when
+   the Hard techniques solve it and the Medium techniques do not, which skips trial and error.
 4. **Generator miss.** The rule is the same as for Sudoku (ADR-011). When the puzzle is too hard, the generator
    reveals givens. When it is too easy, the generator takes the nearest lower level and shows the real level. The
    generator always returns a puzzle once a layout exists. A layout can fail. The generator then retries up to 20 times
