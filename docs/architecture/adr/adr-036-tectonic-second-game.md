@@ -45,15 +45,24 @@ The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 
 
    | Size | Easy | Medium | Hard | Expert |
    | --- | --- | --- | --- | --- |
-   | 5 × 4 | yes | yes | no | no, until proven |
-   | 8 × 7 | yes | yes | only if proven | yes |
-   | 11 × 9 | yes | yes | only if proven | yes |
+   | 5 × 4 | yes | yes | no (decided) | no, until proven |
+   | 8 × 7 | yes | yes | not yet proven | yes |
+   | 11 × 9 | yes | yes | not yet proven | yes |
 
    Hard is on only where the improved generator hits Hard in at least 10 of 12 puzzles, inside QR-12, where the cold start includes generation until the pool of ADR-011 exists, measured on the Android reference device.
    The bar of 10 of 12 is a proposal of the plan.
+
+   Result of issue 311 on a desktop with Node, with the plain carve and 30 attempts, seeds 1 to 12 and 1 to 50. Hard hits 5 of 12 and
+   22 of 50 at 8 × 7 (median 211 ms, p95 310 ms). It hits 7 of 12 and 39 of 50 at 11 × 9 (median 383 ms, p95 858 ms). The
+   bar is not met, so Hard stays off at both sizes. A carve that first reaches the Medium minimum, then drops one more
+   given, did not raise the hit rate. Neither did a swap of one given, a larger region limit or a fill back from an
+   Expert carve. About 2 of 100 carves give a Hard puzzle, because few puzzles need a subset technique. A hit rate of 10
+   of 12 needs about 150 attempts, which is more than 1 second at 8 × 7. The grades come from issue 308 and did not change.
 4. **Generator miss.** The rule is the same as for Sudoku (ADR-011). When the puzzle is too hard, the generator
    reveals givens. When it is too easy, the generator takes the nearest lower level and shows the real level. The
-   generator never fails.
+   generator always returns a puzzle once a layout exists. A layout can fail. The generator then retries up to 20 times
+   in each attempt. When every try fails, `generate` throws a RangeError. Measured per single try over 200 seeds: 2
+   failures at 5 × 4, 6 at 8 × 7 and 0 at 11 × 9. With the retries, no throw occurred at the offered sizes.
 5. **Separate scanners.** The Sudoku scanner files stay as they are. A new `scanner/tectonic/` reads the lattice,
    the digits and the region walls. Both scanners are exported only through `scanner/index.ts` (SUD-05). The scan
    is graded with the Tectonic grader. A puzzle without a technique solution (not solvable by technique) is Expert. A scan never counts for a
@@ -76,7 +85,7 @@ The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 
 
 ## Reassessment Triggers
 
-- The improved generator does not reach 10 of 12 Hard puzzles. Then Hard stays off at that size.
+- The improved generator does not reach 10 of 12 Hard puzzles. Then Hard stays off at that size. This is the case at 8 × 7 and 11 × 9 (issue 311). Retry when the grader changes (issue 308) or when a new carve is found.
 - A Tectonic model needs its own training data. Then reconsider the upload of Tectonic scans, with a new ADR.
 - The timing on a device fails QR-12. Then reconsider the sizes or add a pool.
 
