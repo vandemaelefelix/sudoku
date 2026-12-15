@@ -145,6 +145,7 @@ export function remote(n: number, changes: Partial<HistoryRecord> = {}): History
     createdAt: at,
     updatedAt: at,
     deletedAt: null,
+    ...(changes.game === 'tectonic' ? { rows: 8, cols: 7 } : {}),
     ...changes,
   }
 }

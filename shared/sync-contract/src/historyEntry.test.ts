@@ -100,6 +100,13 @@ describe('historyEntrySchema', () => {
     })
 
     it.each([
+      ['rows', 8],
+      ['cols', 7],
+    ])('refuses a Sudoku entry with %s of %s', (field, value) => {
+      expect(accepts({ ...validEntry(), [field]: value })).toBe(false)
+    })
+
+    it.each([
       ['game', 'chess'],
       ['rows', 0],
       ['cols', 0],

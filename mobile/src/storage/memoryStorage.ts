@@ -79,7 +79,7 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
         createdAt: at,
         updatedAt: at,
         deletedAt: null,
-        game: shape.gameType,
+        game: shape.game,
         rows: shape.rows,
         cols: shape.cols,
       },
@@ -132,7 +132,7 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
             finishedAt: deps.now(),
           },
           owner,
-          { gameType, ...gridOf(replaced.game) },
+          { game: gameType, ...gridOf(replaced.game) },
         )
       }
       const id = deps.newId()
@@ -167,7 +167,7 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
           finishedAt: deps.now(),
         },
         owner,
-        { gameType, ...gridOf(game) },
+        { game: gameType, ...gridOf(game) },
       )
       progress[gameType] = null
     },

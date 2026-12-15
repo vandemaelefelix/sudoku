@@ -167,7 +167,7 @@ async function recordAbandoned(txn: SqlExecutor, row: ProgressRow, now: string, 
       finishedAt: now,
     },
     owner,
-    { gameType: row.gameType, ...gridOf(game) },
+    { game: row.gameType, ...gridOf(game) },
   )
 }
 
@@ -251,7 +251,7 @@ export function createSqlitePuzzleRepository(
                   finishedAt: now,
                 },
                 owner,
-                { gameType: row.gameType, ...gridOf(game) },
+                { game: row.gameType, ...gridOf(game) },
               )
             }
           }),

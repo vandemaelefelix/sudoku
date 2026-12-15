@@ -4,7 +4,7 @@ import type { GameType, HistoryEntry, HistoryRecord } from './storage.types'
 export const ENTRY_COLUMNS = 'id, level, source, seed, result, played_ms, mistakes, hints_used, finished_at'
 
 /** The columns `game`, `rows` and `cols` of a history row (migration 6). */
-export type HistoryShape = { gameType: GameType; rows: number; cols: number }
+export type HistoryShape = { game: GameType; rows: number; cols: number }
 
 /** Call inside the transaction of the last save, so the game and its history entry change together. */
 export async function insertHistoryEntry(
@@ -31,7 +31,7 @@ export async function insertHistoryEntry(
       entry.finishedAt,
       entry.finishedAt,
       owner,
-      shape.gameType,
+      shape.game,
       shape.rows,
       shape.cols,
     ],
