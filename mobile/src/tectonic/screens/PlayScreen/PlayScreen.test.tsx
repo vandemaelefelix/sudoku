@@ -104,3 +104,34 @@ it('starts a new puzzle of the same size', async () => {
   await act(async () => mockProps?.onNewPuzzle())
   expect((await storage.puzzles.current('tectonic'))?.game.layout).toMatchObject({ rows: 5, cols: 4 })
 })
+
+it('resumes the game exactly as the session saved it', async () => {
+  const storage = await withGame()
+  const first = sampleSession()
+  const cell = first.givens.findIndex((given) => given === 0)
+  const wrong = first.solution[cell] === 1 ? 2 : 1
+  // Play through the real session, then take its save payload.
+  const { createGameSession } = jest.requireActual<typeof import('@/tectonic/utils/gameSession.utils')>(
+    '@/tectonic/utils/gameSession.utils',
+  )
+  const session = createGameSession(first)
+  const saved: SaveGame = jest.fn()
+  session.attach(saved)
+  session.actions.select(cell)
+  session.actions.digit(wrong)
+  session.actions.digit(first.solution[cell]!)
+  session.actions.select(cell)
+  session.background()
+  const payload = { ...(saved as jest.Mock).mock.calls.at(-1)![0], playedMs: 4200 }
+  expect(payload).toMatchObject({ mistakes: 1, entries: expect.any(Array) })
+
+  const id = (await storage.puzzles.current('tectonic'))!.id
+  await storage.puzzles.save(id, payload, null)
+  // A new screen reads the game from the repository, as a restart of the app does.
+  renderPlay(storage)
+  const resumed = mockProps!.start
+  expect(resumed).toEqual(payload)
+  expect(resumed).toMatchObject({ mistakes: 1, selected: cell, playedMs: 4200 })
+  expect(resumed.entries[cell]).toBe(first.solution[cell])
+  expect(resumed.undoSteps.length).toBeGreaterThan(0)
+})

@@ -126,3 +126,13 @@ it('calls back from the header', () => {
   press('tectonic-back')
   expect(onBack).toHaveBeenCalledTimes(1)
 })
+
+it('turns off the keys above the size of the selected region', () => {
+  renderScreen()
+  const cell = empties.find((candidate) => layout.regions[layout.regionOf[candidate]!]!.length < largest) ?? empties[0]!
+  const size = layout.regions[layout.regionOf[cell]!]!.length
+  press(`tectonic-cell-${cell}`)
+  for (let digit = 1; digit <= largest; digit++) {
+    expect(screen.getByTestId(`tectonic-key-${digit}`).props.accessibilityState.disabled).toBe(digit > size)
+  }
+})
