@@ -1,7 +1,7 @@
 import { View } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated'
 import { useUnistyles } from 'react-native-unistyles'
-import type { TectonicLayout } from '@sudoku/core'
+import type { TectonicHintTechniqueId, TectonicLayout } from '@sudoku/core'
 import { useEased } from '@/hooks/useEased'
 import { HintCard } from '@/tectonic/components/HintCard'
 import { Keypad } from '@/tectonic/components/Keypad'
@@ -15,7 +15,12 @@ import { styles } from './Dock.styles'
  * keypad stay in the layout under the card, so the dock keeps its height and the grid does not move. They sink and fade
  * while the card rises. With Reduce Motion, both only fade.
  */
-export function Dock({ layout }: { layout: TectonicLayout }) {
+type DockProps = {
+  layout: TectonicLayout
+  onLearn?: ((technique: TectonicHintTechniqueId) => void) | undefined
+}
+
+export function Dock({ layout, onLearn }: DockProps) {
   const { hint } = useGameState()
   const { theme } = useUnistyles()
   const reduceMotion = useReducedMotion()
@@ -38,7 +43,7 @@ export function Dock({ layout }: { layout: TectonicLayout }) {
         <Tools />
         <Keypad layout={layout} />
       </Animated.View>
-      {hint !== null && <HintCard hint={hint} cols={layout.cols} />}
+      {hint !== null && <HintCard hint={hint} cols={layout.cols} onLearn={onLearn} />}
     </View>
   )
 }

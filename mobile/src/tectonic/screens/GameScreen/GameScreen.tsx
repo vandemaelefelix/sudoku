@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native'
-import type { Level, TectonicSession } from '@sudoku/core'
+import type { Level, TectonicHintTechniqueId, TectonicSession } from '@sudoku/core'
 import { ThemeStatusBar } from '@/components/ThemeStatusBar'
 import { LEVEL_LABELS } from '@/constants/level.constants'
 import { useIntl } from '@/i18n/hooks/useIntl'
@@ -19,10 +19,12 @@ type GameScreenProps = {
   onNewPuzzle(): void | Promise<void>
   /** Give the screen a new React key in this callback: a retry is a new game. */
   onRetry(): void | Promise<void>
+  /** Opens the page of a technique from the hint card. Without it, the card has no "Learn more". */
+  onLearnTechnique?: ((technique: TectonicHintTechniqueId) => void) | undefined
 }
 
 /** The Tectonic game screen. GameProvider reads start once. Give the screen a new React key for a new puzzle. */
-export function GameScreen({ start, level, onBack, onNewPuzzle, onRetry }: GameScreenProps) {
+export function GameScreen({ start, level, onBack, onNewPuzzle, onRetry, onLearnTechnique }: GameScreenProps) {
   const intl = useIntl()
   return (
     <GameProvider start={start}>
@@ -40,7 +42,7 @@ export function GameScreen({ start, level, onBack, onNewPuzzle, onRetry }: GameS
           )}
         </Text>
         <Board layout={start.layout} />
-        <Dock layout={start.layout} />
+        <Dock layout={start.layout} onLearn={onLearnTechnique} />
         <GameOverSheet onRetry={onRetry} onNewPuzzle={onNewPuzzle} onHome={onBack} />
       </View>
     </GameProvider>

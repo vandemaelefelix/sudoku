@@ -46,3 +46,7 @@ export function tectonicHintText(intl: Formatter, cols: number, hint: TectonicHi
   }
   return capitalised(intl.formatMessage({ id: hint.id }, values))
 }
+
+export function techniqueDefinition(intl: Formatter, id: string): string {
+  return intl.formatMessage({ id: `${id}.definition` as 'tectonic.technique.nakedSingle.definition' })
+}

@@ -13,13 +13,14 @@ const { layout } = session
 const empties = session.givens.flatMap((given, cell) => (given === 0 ? [cell] : []))
 const largest = Math.max(...layout.regions.map((cells) => cells.length))
 
-const renderScreen = () => {
+const renderScreen = (extra: { onLearnTechnique?: jest.Mock } = {}) => {
   const props = {
     start: session,
     level: 'medium' as const,
     onBack: jest.fn(),
     onNewPuzzle: jest.fn(),
     onRetry: jest.fn(),
+    ...extra,
   }
   render(<GameScreen {...props} />)
   // The board draws the grid after it knows its size.
@@ -333,6 +334,23 @@ describe('the hint (TF-24)', () => {
     expect(screen.getByTestId('tectonic-hint-text').props.children).not.toBe(first)
     press('tectonic-hint-close')
     expect(screen.queryByTestId('tectonic-hint-card')).toBeNull()
+  })
+
+  it('offers "Learn more" from rung 2 on, with the namespaced id of the technique', () => {
+    const onLearnTechnique = jest.fn()
+    renderScreen({ onLearnTechnique })
+    press('tectonic-tool-hint')
+    expect(screen.queryByTestId('tectonic-hint-learn')).toBeNull()
+    press('tectonic-hint-more')
+    press('tectonic-hint-learn')
+    expect(onLearnTechnique).toHaveBeenCalledWith(expect.stringMatching(/^tectonic\.technique\.[a-zA-Z]+$/))
+  })
+
+  it('has no "Learn more" without a handler', () => {
+    renderScreen()
+    press('tectonic-tool-hint')
+    press('tectonic-hint-more')
+    expect(screen.queryByTestId('tectonic-hint-learn')).toBeNull()
   })
 
   it('marks the cells of the hint on the grid', () => {

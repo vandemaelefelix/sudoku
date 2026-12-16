@@ -18,6 +18,8 @@ import ScanRoute from '@/app/scan'
 import SettingsRoute from '@/app/settings'
 import TechniqueRoute from '@/app/techniques/[technique]'
 import TechniquesRoute from '@/app/techniques/index'
+import TectonicTechniqueRoute from '@/app/tectonic/techniques/[id]'
+import TectonicTechniquesRoute from '@/app/tectonic/techniques/index'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
 import { OwnerContext } from '@/storage/hooks/useOwner'
 
@@ -45,6 +47,8 @@ function renderApp(storage: GameStorage = createMemoryStorage(), owner: string |
     settings: SettingsRoute,
     'techniques/index': TechniquesRoute,
     'techniques/[technique]': TechniqueRoute,
+    'tectonic/techniques/index': TectonicTechniquesRoute,
+    'tectonic/techniques/[id]': TectonicTechniqueRoute,
   })
   return storage
 }
@@ -490,6 +494,24 @@ describe('the techniques screen', () => {
     fireEvent.press(screen.getByRole('button', { name: 'X-wing' }))
     await waitFor(() => expect(screen).toHavePathname('/techniques/xWing'))
     expect(screen.getByRole('header', { name: 'X-wing' })).toBeTruthy()
+  })
+
+  it('opens the Tectonic list from Settings when home shows Tectonic, and a page from the list', async () => {
+    renderApp()
+    fireEvent.press(await screen.findByTestId('home-game-tectonic'))
+    fireEvent.press(await screen.findByRole('button', { name: 'Settings' }))
+    fireEvent.press(await screen.findByRole('button', { name: 'Techniques' }))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic/techniques'))
+    expect(screen.getByTestId('tectonic-learn-list')).toBeTruthy()
+    fireEvent.press(screen.getByRole('button', { name: 'Hidden subset' }))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic/techniques/tectonic.technique.hiddenSubset'))
+    expect(screen.getByRole('header', { name: 'Hidden subset' })).toBeTruthy()
+    expect(screen.getByTestId('tectonic-learn-example')).toBeTruthy()
+    // The side is a saved setting: put it back for the next test.
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.press(await screen.findByTestId('home-game-sudoku'))
   })
 
   it('opens the page of the hint technique from the card, and Back returns to the open hint', async () => {

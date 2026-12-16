@@ -11,6 +11,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated'
+import type { TectonicHintTechniqueId } from '@sudoku/core'
 import { useUnistyles } from 'react-native-unistyles'
 import { PanelButton } from '@/components/PanelButton'
 import { Icon } from '@/components/Icon'
@@ -28,6 +29,8 @@ type HintCardProps = {
   hint: OpenHint
   /** The number of columns of the grid, for the names of the cells. */
   cols: number
+  /** Opens the page of the technique. Without it, the card has no "Learn more". */
+  onLearn?: ((technique: TectonicHintTechniqueId) => void) | undefined
 }
 
 /** tectonic-hint-<action>, such as tectonic-hint-more for hintMore. */
@@ -36,15 +39,17 @@ const testIdOf = (action: string) => `tectonic-hint-${action.slice('hint'.length
 /**
  * The hint card, in place of the tool row and the keypad (ADR-032, amendment of 2026-10-22). It is not modal: the grid
  * stays live. It covers the whole dock, so its edges line up with the grid and do not move between rungs. It rises in
- * and sinks out, and the text cross-fades. The card has no "Learn more": the technique pages come with the Tectonic learn list. With Reduce Motion, only the fades stay. VoiceOver focus moves to the title when the card opens, because the Hint tool that had it is now
+ * and sinks out, and the text cross-fades. From rung 2 on, the text ends with the link "Learn more" to the technique page. With Reduce Motion, only the fades stay. VoiceOver focus moves to the title when the card opens, because the Hint tool that had it is now
  * hidden. VoiceOver reads each new text through an announcement: iOS has no live region.
  */
-export function HintCard({ hint, cols }: HintCardProps) {
+export function HintCard({ hint, cols, onLearn }: HintCardProps) {
   const { hintCard } = useGameActions()
   const intl = useIntl()
   const { theme } = useUnistyles()
   const reduceMotion = useReducedMotion()
-  const { title, text, rung, stepLabel, buttons } = hintCardView(intl, cols, hint)
+  const { title, text, rung, stepLabel, buttons, technique } = hintCardView(intl, cols, hint)
+  const learn = technique !== null && onLearn !== undefined
+  const learnLabel = intl.formatMessage({ id: 'hint.button.learnMoreLabel' }, { technique: title })
   const spoken = stepLabel === null ? text : `${stepLabel}. ${text}`
   const titleRef = useRef<Text>(null)
   useEffect(() => {
@@ -102,8 +107,27 @@ export function HintCard({ hint, cols }: HintCardProps) {
       </View>
       <ScrollView style={styles.textBox}>
         <Animated.View key={text} entering={fadeIn} exiting={fadeOut}>
-          <Text testID="tectonic-hint-text" style={styles.text}>
+          <Text
+            testID="tectonic-hint-text"
+            // VoiceOver reaches the inline link as an action of the text, with the name of the technique.
+            accessibilityActions={learn ? [{ name: 'learnMore', label: learnLabel }] : undefined}
+            onAccessibilityAction={() => learn && onLearn(technique)}
+            style={styles.text}
+          >
             {text}
+            {learn && (
+              <>
+                {' '}
+                <Text
+                  testID="tectonic-hint-learn"
+                  accessibilityRole="link"
+                  onPress={() => onLearn(technique)}
+                  style={styles.link}
+                >
+                  {intl.formatMessage({ id: 'hint.button.learnMore' })}
+                </Text>
+              </>
+            )}
           </Text>
         </Animated.View>
       </ScrollView>
