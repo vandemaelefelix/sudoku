@@ -16,6 +16,7 @@ export function regionNeighbours(layout: Layout): number[][] {
       if (otherRegion !== region) result[region]!.add(otherRegion)
     }
   })
+  // oxlint-disable-next-line unicorn/no-array-sort -- The spread copy is sorted, and the es2022 lib has no toSorted.
   return result.map((set) => [...set].sort((a, b) => a - b))
 }
 
