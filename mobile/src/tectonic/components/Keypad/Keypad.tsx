@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import Animated, { useAnimatedStyle } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated'
 import { useUnistyles } from 'react-native-unistyles'
 import type { TectonicLayout } from '@sudoku/core'
 import { useEased } from '@/hooks/useEased'
@@ -21,12 +21,15 @@ type KeyProps = {
 function Key({ digit, notesMode, complete, disabled, onPress }: KeyProps) {
   const intl = useIntl()
   const { theme } = useUnistyles()
-  const fade = useEased(complete ? theme.opacity.disabled : 1)
-  const fadeStyle = useAnimatedStyle(() => ({ opacity: fade.get() }))
+  const reduceMotion = useReducedMotion()
+  // With Reduce Motion the key changes at once.
+  const target = complete ? theme.opacity.disabled : 1
+  const fade = useEased(target)
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: reduceMotion ? target : fade.get() }))
   const name = intl.formatMessage({ id: notesMode ? 'game.key.note' : 'game.key.enter' }, { digit })
   const off = disabled || complete
   return (
-    <Animated.View style={fadeStyle}>
+    <Animated.View testID={`tectonic-key-${digit}-fade`} style={fadeStyle}>
       <Pressable
         testID={`tectonic-key-${digit}`}
         accessibilityRole="button"

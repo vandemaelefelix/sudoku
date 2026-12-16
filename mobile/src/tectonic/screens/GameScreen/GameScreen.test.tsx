@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import * as Haptics from 'expo-haptics'
 import { AccessibilityInfo } from 'react-native'
+import { useReducedMotion } from 'react-native-reanimated'
+import { UnistylesRuntime } from 'react-native-unistyles'
 import { MAX_MISTAKES } from '@sudoku/core'
 import { sampleSession } from '@/tectonic/sample.testkit'
 import { GameScreen } from './GameScreen'
@@ -260,6 +262,20 @@ describe('the keypad marks complete digits (TF-16)', () => {
     press('tectonic-tool-undo')
     expect(screen.getByTestId(`tectonic-key-${digit}`).props.accessibilityLabel).not.toContain('all placed')
   })
+})
+
+it('fades a complete key at once with Reduce Motion (TF-16)', () => {
+  jest.mocked(useReducedMotion).mockReturnValue(true)
+  try {
+    renderScreen()
+    const digit = session.solution[empties[0]!]!
+    withSolution(digit).forEach(fill)
+    expect(screen.getByTestId(`tectonic-key-${digit}-fade`)).toHaveStyle({
+      opacity: UnistylesRuntime.getTheme().opacity.disabled,
+    })
+  } finally {
+    jest.mocked(useReducedMotion).mockReturnValue(false)
+  }
 })
 
 describe('a completed region pulses (TF-17)', () => {
