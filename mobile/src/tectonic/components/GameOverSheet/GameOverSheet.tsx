@@ -41,7 +41,7 @@ function Sheet({ onRetry, onNewPuzzle, onHome }: GameOverSheetProps) {
   const { board } = useGameState()
   const time = formatClock(useGameTime())
   return (
-    <Animated.View testID="tectonic-game-over" entering={FadeIn} style={styles.scrim} accessibilityViewIsModal>
+    <Animated.View testID="tectonic-gameover" entering={FadeIn} style={styles.scrim} accessibilityViewIsModal>
       <Animated.View style={styles.sheet}>
         <Text accessibilityRole="header" style={styles.title}>
           {intl.formatMessage({ id: 'game.over.title' })}
@@ -53,21 +53,21 @@ function Sheet({ onRetry, onNewPuzzle, onHome }: GameOverSheetProps) {
           )}
         </Text>
         <SheetButton
-          testID="tectonic-retry"
+          testID="tectonic-gameover-retry"
           label={intl.formatMessage({ id: 'game.over.retry' })}
           onPress={onRetry}
           style={styles.retry}
           textStyle={styles.retryText}
         />
         <SheetButton
-          testID="tectonic-new-puzzle"
+          testID="tectonic-gameover-new-puzzle"
           label={intl.formatMessage({ id: 'game.newPuzzle' })}
           onPress={onNewPuzzle}
           style={styles.newPuzzle}
           textStyle={styles.newPuzzleText}
         />
         <SheetButton
-          testID="tectonic-home"
+          testID="tectonic-gameover-home"
           label={intl.formatMessage({ id: 'common.backHome' })}
           onPress={onHome}
           style={styles.home}

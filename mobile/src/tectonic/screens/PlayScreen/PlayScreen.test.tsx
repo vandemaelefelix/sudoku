@@ -2,7 +2,7 @@ import { Stack } from 'expo-router'
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import type { ComponentProps } from 'react'
 import { Text } from 'react-native'
-import { createMemoryStorage, type GameStorage } from '@/storage'
+import { createMemoryStorage, SUDOKU, type GameStorage } from '@/storage'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
 import { OwnerContext } from '@/storage/hooks/useOwner'
 import { sampleSession } from '@/tectonic/sample.testkit'
@@ -139,4 +139,50 @@ it('resumes the game exactly as the session saved it', async () => {
   expect(resumed).toMatchObject({ mistakes: 1, selected: cell, playedMs: 4200 })
   expect(resumed.entries[cell]).toBe(first.solution[cell])
   expect(resumed.undoSteps.length).toBeGreaterThan(0)
+})
+
+const tectonicKey = (rows: number, cols: number) => ({ game: 'tectonic', size: { rows, cols } }) as const
+
+describe('the history (TF-18, TF-76)', () => {
+  const filter = { includeScanned: true, owner: null }
+
+  it('records a won game under the game and the size of the puzzle', async () => {
+    const storage = await withGame('medium')
+    renderPlay(storage)
+    await act(async () => mockSave?.({ ...sampleSession(), status: 'won', playedMs: 9000 }))
+    await act(async () => undefined)
+    expect(await storage.stats.summary(tectonicKey(5, 4), 'medium', filter)).toMatchObject({ won: 1, bestMs: 9000 })
+    expect(await storage.stats.summary(tectonicKey(4, 4), 'medium', filter)).toMatchObject({ won: 0 })
+    expect(await storage.stats.summary(SUDOKU, null, filter)).toMatchObject({ played: 0 })
+  })
+
+  it('records a lost game under the same key', async () => {
+    const storage = await withGame()
+    renderPlay(storage)
+    await act(async () => mockSave?.({ ...sampleSession(), status: 'lost', mistakes: 3 }))
+    await act(async () => undefined)
+    expect(await storage.stats.summary(tectonicKey(5, 4), 'easy', filter)).toMatchObject({ lost: 1, won: 0 })
+  })
+
+  it('gives the best time of the same level and size, and a hinted win never counts', async () => {
+    const storage = await withGame('medium')
+    renderPlay(storage)
+    await act(async () => mockSave?.({ ...sampleSession(), status: 'won', playedMs: 9000 }))
+    await act(async () => undefined)
+    await act(async () => mockProps?.onNewPuzzle())
+    await act(async () => mockSave?.({ ...sampleSession(2), status: 'won', playedMs: 1000, hintsUsed: 1 }))
+    await act(async () => undefined)
+    const key = { game: 'tectonic', size: { rows: 5, cols: 4 } } as const
+    expect(await storage.history.bestTimes(key, null)).toEqual({ medium: 9000 })
+    await waitFor(() => expect(mockProps?.finish?.bestBeforeMs).toBe(9000))
+  })
+
+  it('starts a new puzzle of the same level and size', async () => {
+    const storage = await withGame('medium')
+    renderPlay(storage)
+    await act(async () => mockProps?.onNewPuzzle())
+    const next = await storage.puzzles.current('tectonic')
+    expect(next?.level).toBe('medium')
+    expect(next?.game.layout).toMatchObject({ rows: 5, cols: 4 })
+  })
 })
