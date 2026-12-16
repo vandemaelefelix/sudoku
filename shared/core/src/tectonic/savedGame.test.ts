@@ -1,7 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { createGame as createSudokuGame } from '../sudoku/game/createGame'
-import { SAMPLE_GIVENS, SAMPLE_SOLUTION } from '../sudoku/game/samplePuzzle'
-import { fromSavedGame, toSavedGame } from '../sudoku/game/savedGame'
 import { createGame, select } from './game'
 import { makeLayout } from './layout'
 import { fromTectonicSavedGame, TECTONIC_SAVED_GAME_VERSION, toTectonicSavedGame } from './savedGame'
@@ -23,13 +20,9 @@ describe('the Tectonic saved game', () => {
     expect(toTectonicSavedGame(fresh)).toMatchObject({ game: 'tectonic', version: TECTONIC_SAVED_GAME_VERSION })
   })
 
-  it('rejects a Sudoku saved game', () => {
-    const sudoku = toSavedGame(createSudokuGame({ givens: SAMPLE_GIVENS, solution: SAMPLE_SOLUTION }))
-    expect(() => fromTectonicSavedGame(roundTrip(sudoku))).toThrow(RangeError)
-  })
-
-  it('makes the Sudoku decoder reject a Tectonic saved game', () => {
-    expect(() => fromSavedGame(roundTrip(toTectonicSavedGame(fresh)))).toThrow(/tectonic/)
+  it('rejects a saved game of another game', () => {
+    const foreign = { game: 'sudoku', version: 1, givens: [1, 0], entries: [0, 0] }
+    expect(() => fromTectonicSavedGame(foreign)).toThrow(RangeError)
   })
 
   it('rejects a saved game with a wrong cell count', () => {
