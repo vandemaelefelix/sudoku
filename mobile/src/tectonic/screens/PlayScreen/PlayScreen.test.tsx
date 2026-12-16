@@ -47,11 +47,11 @@ function renderPlay(storage: GameStorage) {
   )
 }
 
-async function withGame(): Promise<GameStorage> {
+async function withGame(level: 'easy' | 'medium' = 'easy'): Promise<GameStorage> {
   const storage = createMemoryStorage()
   await storage.puzzles.start({
     gameType: 'tectonic',
-    level: 'easy',
+    level,
     source: 'generated',
     seed: 1,
     game: sampleSession(),
@@ -64,6 +64,11 @@ it('draws the game in its first render when the repository knows the game', asyn
   renderPlay(await withGame())
   expect(screen.getByTestId('tectonic-game-screen')).toBeOnTheScreen()
   expect(mockProps?.start).toEqual(sampleSession())
+})
+
+it('gives the stored level to the screen, which is the real level of the puzzle', async () => {
+  renderPlay(await withGame('medium'))
+  expect(mockProps?.level).toBe('medium')
 })
 
 it('waits for current() when the repository does not know the game yet', async () => {

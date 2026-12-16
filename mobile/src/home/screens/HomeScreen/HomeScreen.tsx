@@ -10,6 +10,7 @@ import { loadHomeStats, type HomeStats } from '@/home/utils/homeStats.utils'
 import { useIncludeScanned } from '@/stats/hooks/useIncludeScanned'
 import { useGameStorage } from '@/storage/hooks/useGameStorage'
 import { useOwner } from '@/storage/hooks/useOwner'
+import { afterPaint } from '@/utils/frame.utils'
 import { devWarn, errorMessage } from '@/utils/log.utils'
 import { startMeasures } from '@/utils/measure.utils'
 
@@ -30,6 +31,7 @@ export function HomeScreen() {
     const known = puzzles.peek('tectonic')
     return known === undefined ? undefined : (known?.level ?? null)
   })
+  const [starting, setStarting] = useState(false)
   const [pickedLevel, setPickedLevel] = useState<Level | null>(null)
   const [homeStats, setHomeStats] = useState<HomeStats | null | undefined>(undefined)
 
@@ -78,11 +80,21 @@ export function HomeScreen() {
   // The game screen opens on peek() while the write runs, so the push follows the tap at once.
   const newGame = (level: Level) => puzzleStart.newGame(level, () => router.push('/game'))
 
-  // The sheet closes at the pick. The replace question, when a game is live, follows on its own.
-  const newTectonic = (size: { rows: number; cols: number }) => {
+  // The sheet shows its busy state first. The generator blocks the JS thread, so it starts after the next paint (issue #359: 11x9 Expert takes 1 to 2 s).
+  const newTectonic = async (size: { rows: number; cols: number }) => {
     const level = pickedLevel
-    setPickedLevel(null)
-    if (level !== null) void tectonicStart.newGame(size, level, () => router.push('/tectonic'))
+    if (level === null || starting) return
+    setStarting(true)
+    await afterPaint()
+    try {
+      await tectonicStart.newGame(size, level, () => {
+        setPickedLevel(null)
+        router.push('/tectonic')
+      })
+    } finally {
+      setPickedLevel(null)
+      setStarting(false)
+    }
   }
 
   const shownContinue = game === 'sudoku' ? continueLevel : tectonicLevel
@@ -104,7 +116,7 @@ export function HomeScreen() {
         // navigate, like Continue: a second tap finds the open screen and pushes no second copy.
         onStats={() => router.navigate('/stats')}
       />
-      <SizePicker level={pickedLevel} onPick={newTectonic} onClose={() => setPickedLevel(null)} />
+      <SizePicker level={pickedLevel} busy={starting} onPick={newTectonic} onClose={() => setPickedLevel(null)} />
     </>
   )
 }

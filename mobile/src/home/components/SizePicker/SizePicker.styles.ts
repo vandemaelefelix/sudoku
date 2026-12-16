@@ -27,6 +27,13 @@ export const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.surface,
   },
   label: { ...roleSized(theme.type.button), color: theme.colors.text },
+  busy: {
+    minHeight: theme.size.touch,
+    flexDirection: 'row',
+    gap: theme.space.sm,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   cancel: { minHeight: theme.size.touch, justifyContent: 'center', alignItems: 'center' },
   cancelLabel: { ...roleSized(theme.type.caption), color: theme.colors.textMuted },
 }))

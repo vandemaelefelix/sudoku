@@ -9,7 +9,13 @@ const empties = session.givens.flatMap((given, cell) => (given === 0 ? [cell] : 
 const largest = Math.max(...layout.regions.map((cells) => cells.length))
 
 const renderScreen = () => {
-  const props = { start: session, onBack: jest.fn(), onNewPuzzle: jest.fn(), onRetry: jest.fn() }
+  const props = {
+    start: session,
+    level: 'medium' as const,
+    onBack: jest.fn(),
+    onNewPuzzle: jest.fn(),
+    onRetry: jest.fn(),
+  }
   render(<GameScreen {...props} />)
   // The board draws the grid after it knows its size.
   fireEvent(screen.getByTestId('tectonic-board'), 'layout', { nativeEvent: { layout: { width: 358, height: 480 } } })
@@ -22,6 +28,11 @@ const makeMistake = (cell: number) => {
   press(`tectonic-cell-${cell}`)
   press(`tectonic-key-${wrongDigit(cell)}`)
 }
+
+it('names the real level and the size of the game', () => {
+  renderScreen()
+  expect(screen.getByTestId('tectonic-caption')).toHaveTextContent(`Medium · ${layout.rows} by ${layout.cols}`)
+})
 
 it('shows the header, the grid, the tools and the keypad', () => {
   renderScreen()

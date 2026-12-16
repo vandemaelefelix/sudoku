@@ -404,6 +404,8 @@ export const en = {
   'tectonic.size.small': 'Small',
   'tectonic.size.medium': 'Medium',
   'tectonic.size.large': 'Large',
+  'tectonic.size.busy': 'Making your puzzle',
+  'tectonic.game.caption': '{level} · {rows} by {cols}',
   'tectonic.size.option': '{name}, {rows} by {cols}',
   'tectonic.cell.place':
     'Row {row}, column {column}, region {region} of {regions}, {size, plural, one {# cell} other {# cells}}',

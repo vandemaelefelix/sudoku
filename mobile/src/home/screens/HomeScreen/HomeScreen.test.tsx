@@ -131,11 +131,21 @@ describe('the game slider', () => {
     const storage = renderHome()
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
     await act(async () => fireEvent.press(await screen.findByTestId('tectonic-level-medium')))
-    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-small')))
+    fireEvent.press(await screen.findByTestId('tectonic-size-small'))
     await waitFor(() => expect(screen).toHavePathname('/tectonic'))
     const progress = await storage.puzzles.current('tectonic')
     expect(progress).toMatchObject({ level: 'medium', source: 'generated', game: { layout: { rows: 5, cols: 4 } } })
     expect(await storage.puzzles.current('sudoku')).toBeNull()
+  })
+
+  it('shows the busy state before it generates the puzzle', async () => {
+    const storage = renderHome()
+    await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-level-easy')))
+    fireEvent.press(await screen.findByTestId('tectonic-size-small'))
+    expect(screen.getByText('Making your puzzle')).toBeTruthy()
+    expect(await storage.puzzles.current('tectonic')).toBeNull()
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
   })
 
   it('offers only the sizes that allow Expert', async () => {
@@ -168,8 +178,10 @@ describe('the game slider', () => {
     renderHome(storage)
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
     await act(async () => fireEvent.press(await screen.findByTestId('tectonic-level-easy')))
-    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-medium')))
-    expect(alert).toHaveBeenCalledWith('Start a new Tectonic game?', expect.any(String), expect.any(Array))
+    fireEvent.press(await screen.findByTestId('tectonic-size-medium'))
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith('Start a new Tectonic game?', expect.any(String), expect.any(Array)),
+    )
     expect(await storage.puzzles.current('tectonic')).toMatchObject({ game: { layout: { rows: 5, cols: 4 } } })
     expect(screen).not.toHavePathname('/tectonic')
     alert.mockRestore()
