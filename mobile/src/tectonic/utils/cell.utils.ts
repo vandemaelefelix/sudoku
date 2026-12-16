@@ -1,4 +1,5 @@
 import { findTectonicConflicts, tectonicTouching, tectonicValueAt, type TectonicGame } from '@sudoku/core'
+import { hintFillOf, type HintFill, type HintHighlight } from './hint.utils'
 import { DEFAULT_TECTONIC_ASSISTS, type TectonicAssists } from '@/tectonic/constants/assists.constants'
 
 /** A wall (thick) lies between two regions. A line (thin) lies inside one region. */
@@ -23,6 +24,8 @@ export type CellView = {
   fill: CellFill
   selected: boolean
   shade: Shade
+  /** The fill of a hint role over the tint. */
+  hintFill: HintFill
   tint: number
   right: Edge
   bottom: Edge
@@ -66,6 +69,7 @@ export function cellViews(
   tints: readonly number[],
   paused: boolean,
   assists: TectonicAssists = DEFAULT_TECTONIC_ASSISTS,
+  highlight: HintHighlight | null = null,
 ): CellView[] {
   const { layout } = game
   const conflicts = paused ? new Set<number>() : conflictCells(game)
@@ -81,6 +85,7 @@ export function cellViews(
       fill: wrong ? 'conflict' : 'plain',
       selected: !paused && game.selected === cell,
       shade: shade[cell]!,
+      hintFill: paused ? 'none' : hintFillOf(cell, highlight),
       tint: tints[layout.regionOf[cell]!]!,
       right: edge(col < layout.cols - 1, layout.regionOf[cell] !== layout.regionOf[cell + 1]),
       bottom: edge(row < layout.rows - 1, layout.regionOf[cell] !== layout.regionOf[cell + layout.cols]),

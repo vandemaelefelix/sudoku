@@ -1,11 +1,19 @@
 import { memo } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated'
+import { easeOut } from '@/utils/motion.utils'
+import { HINT_FADE_MS } from '@/tectonic/constants/hint.constants'
 import { ConflictHatch } from '@/tectonic/components/ConflictHatch'
 import { CellPulse } from './CellPulse'
 import type { CellView } from '@/tectonic/utils/cell.utils'
 import { ASSIST_SHADE_OPACITY } from '@/tectonic/constants/assists.constants'
 import { DIGIT_SHARE, NOTE_PLACES, NOTE_SHARE } from './Cell.constants'
 import { styles } from './Cell.styles'
+
+// A hint role fades in and out. A layout animation follows the system setting, so with Reduce Motion a role shows at once.
+const ROLE_IN = FadeIn.duration(HINT_FADE_MS).easing(easeOut)
+const ROLE_OUT = FadeOut.duration(HINT_FADE_MS).easing(easeOut)
+const HINT_FILL_STYLE = { focus: 'hintFocusFill', pattern: 'hintPatternFill', target: 'hintTargetFill' } as const
 
 // The tint shows through the shade. The style rule keeps constants out of the style files.
 const SHADE_OPACITY = { opacity: ASSIST_SHADE_OPACITY }
@@ -30,6 +38,7 @@ export const Cell = memo(function Cell({
   fill,
   selected,
   shade,
+  hintFill,
   tint,
   right,
   bottom,
@@ -48,6 +57,15 @@ export const Cell = memo(function Cell({
     >
       {shade !== 'none' && (
         <View testID={`tectonic-cell-${cell}-shade`} style={[styles.overlay, styles[shade], SHADE_OPACITY]} />
+      )}
+      {hintFill !== 'none' && (
+        <Animated.View
+          key={hintFill}
+          testID={`tectonic-cell-${cell}-hint-${hintFill}`}
+          entering={ROLE_IN}
+          exiting={ROLE_OUT}
+          style={[styles.overlay, styles[HINT_FILL_STYLE[hintFill]]]}
+        />
       )}
       {fill === 'conflict' && (
         <View testID={`tectonic-cell-${cell}-conflict`} style={[styles.overlay, styles.conflict]} />

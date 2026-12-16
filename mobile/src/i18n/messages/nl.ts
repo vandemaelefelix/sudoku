@@ -411,6 +411,46 @@ export const nl: Record<MessageId, string> = {
   'tectonic.size.option': '{name}, {rows} bij {cols}',
   'tectonic.cell.place':
     'Rij {row}, kolom {column}, gebied {region} van {regions}, {size, plural, one {# vakje} other {# vakjes}}',
+  'tectonic.hint.part.region': 'gebied {region}',
+  'tectonic.hint.mistake': '{cell} bevat een fout cijfer. Wis het eerst.',
+  'tectonic.hint.fallback':
+    'Geen techniek past op dit bord. Zet {digit} in {cell}, het vakje met de minste mogelijke cijfers.',
+  'tectonic.hint.technique': '{name}: {definition}',
+  'tectonic.hint.put': 'Zet {digit} in {cell}.',
+  'tectonic.hint.remove': 'Haal {digits} weg uit {cells}.',
+  'tectonic.hint.trialAndError.answer':
+    'Geen techniek past. Probeer {digit} in {cell}: dat leidt tot een conflict. Dus {cell} kan geen {digit} bevatten.',
+  'tectonic.hint.nakedSingle.look': 'Kijk naar {cell}.',
+  'tectonic.hint.nakedSingle.why':
+    'De cijfers van zijn gebied en van de vakjes die het raken sluiten elk cijfer uit behalve {digit}. Dus {cell} bevat {digit}.',
+  'tectonic.hint.hiddenSingle.look': 'Kijk waar {digit} past in {region}.',
+  'tectonic.hint.hiddenSingle.why':
+    'In {region} past {digit} alleen in {cell}. Elk ander vakje van het gebied kan geen {digit} bevatten.',
+  'tectonic.hint.sharedNeighbour.look': 'Kijk waar {digit} past in {region}.',
+  'tectonic.hint.sharedNeighbour.why':
+    'In {region} past {digit} alleen in {cells}. Die vakjes raken allemaal {targets}. Dus {digit} past niet in {targets}.',
+  'tectonic.hint.nakedSubset.look': 'Kijk naar de vakjes van {region} die maar enkele cijfers kunnen bevatten.',
+  'tectonic.hint.nakedSubset.why':
+    'In {region} kunnen {cells} alleen {digits} bevatten. Dus deze cijfers horen in deze vakjes, en geen ander vakje van {region} bevat ze.',
+  'tectonic.hint.hiddenSubset.look': 'Kijk welke cijfers in {region} maar in enkele vakjes passen.',
+  'tectonic.hint.hiddenSubset.why':
+    'In {region} passen {digits} alleen in {cells}. Dus deze vakjes bevatten geen ander cijfer.',
+  'tectonic.technique.nakedSingle.name': 'Naakte single',
+  'tectonic.technique.nakedSingle.definition': 'een vakje waar maar één cijfer in past.',
+  'tectonic.technique.hiddenSingle.name': 'Verborgen single',
+  'tectonic.technique.hiddenSingle.definition': 'een cijfer dat in maar één vakje van een gebied past.',
+  'tectonic.technique.sharedNeighbour.name': 'Gedeelde buur',
+  'tectonic.technique.sharedNeighbour.definition':
+    'een cijfer dat alleen past in vakjes die hetzelfde vakje raken. Dat vakje kan het cijfer niet bevatten.',
+  'tectonic.technique.nakedSubset.name': 'Naakte groep',
+  'tectonic.technique.nakedSubset.definition':
+    'enkele vakjes van een gebied die alleen dezelfde cijfers kunnen bevatten. De andere vakjes van het gebied bevatten ze niet.',
+  'tectonic.technique.hiddenSubset.name': 'Verborgen groep',
+  'tectonic.technique.hiddenSubset.definition':
+    'enkele cijfers die in een gebied alleen in dezelfde vakjes passen. Die vakjes bevatten geen ander cijfer.',
+  'tectonic.technique.trialAndError.name': 'Proberen',
+  'tectonic.technique.trialAndError.definition':
+    'een cijfer dat je in een vakje probeert. Leidt het tot een conflict, dan past het daar niet.',
   // The game
   'common.backHome': 'Terug naar het startscherm',
   'game.newPuzzle': 'Nieuwe puzzel',

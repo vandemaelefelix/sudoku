@@ -7,8 +7,7 @@ import { Board } from '@/tectonic/components/Board'
 import { GameOverSheet } from '@/tectonic/components/GameOverSheet'
 import { GameProvider } from '@/tectonic/components/GameProvider'
 import { Header } from '@/tectonic/components/Header'
-import { Keypad } from '@/tectonic/components/Keypad'
-import { Tools } from '@/tectonic/components/Tools'
+import { Dock } from '@/tectonic/components/Dock'
 import { styles } from './GameScreen.styles'
 
 type GameScreenProps = {
@@ -41,8 +40,7 @@ export function GameScreen({ start, level, onBack, onNewPuzzle, onRetry }: GameS
           )}
         </Text>
         <Board layout={start.layout} />
-        <Tools />
-        <Keypad layout={start.layout} />
+        <Dock layout={start.layout} />
         <GameOverSheet onRetry={onRetry} onNewPuzzle={onNewPuzzle} onHome={onBack} />
       </View>
     </GameProvider>

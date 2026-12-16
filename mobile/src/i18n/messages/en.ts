@@ -409,6 +409,45 @@ export const en = {
   'tectonic.size.option': '{name}, {rows} by {cols}',
   'tectonic.cell.place':
     'Row {row}, column {column}, region {region} of {regions}, {size, plural, one {# cell} other {# cells}}',
+  'tectonic.hint.part.region': 'region {region}',
+  'tectonic.hint.mistake': '{cell} holds a wrong digit. Erase it first.',
+  'tectonic.hint.fallback':
+    'No technique fits this board. Put {digit} in {cell}, the cell with the fewest possible digits.',
+  'tectonic.hint.technique': '{name}: {definition}',
+  'tectonic.hint.put': 'Put {digit} in {cell}.',
+  'tectonic.hint.remove': 'Remove {digits} from {cells}.',
+  'tectonic.hint.trialAndError.answer':
+    'No technique fits. Try {digit} in {cell}: it leads to a conflict. So {cell} cannot hold {digit}.',
+  'tectonic.hint.nakedSingle.look': 'Look at {cell}.',
+  'tectonic.hint.nakedSingle.why':
+    'The digits of its region and of the cells that touch it rule out every digit but {digit}. So {cell} holds {digit}.',
+  'tectonic.hint.hiddenSingle.look': 'Look where {digit} fits in {region}.',
+  'tectonic.hint.hiddenSingle.why':
+    'In {region}, {digit} fits only in {cell}. Every other cell of the region cannot hold {digit}.',
+  'tectonic.hint.sharedNeighbour.look': 'Look where {digit} fits in {region}.',
+  'tectonic.hint.sharedNeighbour.why':
+    'In {region}, {digit} fits only in {cells}. These cells all touch {targets}. So {digit} does not fit in {targets}.',
+  'tectonic.hint.nakedSubset.look': 'Look at the cells of {region} that can hold only a few digits.',
+  'tectonic.hint.nakedSubset.why':
+    'In {region}, {cells} can hold only {digits}. So these digits go in these cells, and no other cell of {region} holds them.',
+  'tectonic.hint.hiddenSubset.look': 'Look where some digits fit in only a few cells of {region}.',
+  'tectonic.hint.hiddenSubset.why': 'In {region}, {digits} fit only in {cells}. So these cells hold no other digit.',
+  'tectonic.technique.nakedSingle.name': 'Naked single',
+  'tectonic.technique.nakedSingle.definition': 'a cell where only one digit fits.',
+  'tectonic.technique.hiddenSingle.name': 'Hidden single',
+  'tectonic.technique.hiddenSingle.definition': 'a digit that fits in only one cell of a region.',
+  'tectonic.technique.sharedNeighbour.name': 'Shared neighbour',
+  'tectonic.technique.sharedNeighbour.definition':
+    'a digit that fits only in cells that all touch the same cell. That cell cannot hold the digit.',
+  'tectonic.technique.nakedSubset.name': 'Naked subset',
+  'tectonic.technique.nakedSubset.definition':
+    'a few cells of a region that can hold only the same few digits. The other cells of the region cannot hold them.',
+  'tectonic.technique.hiddenSubset.name': 'Hidden subset',
+  'tectonic.technique.hiddenSubset.definition':
+    'a few digits that fit in only the same few cells of a region. Those cells cannot hold other digits.',
+  'tectonic.technique.trialAndError.name': 'Trial and error',
+  'tectonic.technique.trialAndError.definition':
+    'a digit that you try in a cell. When it leads to a conflict, the cell cannot hold that digit.',
   // The game
   'common.backHome': 'Back to home',
   'game.newPuzzle': 'New puzzle',

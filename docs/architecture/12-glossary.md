@@ -329,6 +329,7 @@ status: DRAFT
 | Size | The rows × columns of a Tectonic grid: Small 5 × 4, Medium 8 × 7, Large 11 × 9. ADR-036 |
 | Pair | A size and a level that the Tectonic generator offers together, such as 8 × 7 and Expert. ADR-036 |
 | Tectonic techniques | The six techniques of Tectonic: naked single, hidden single, shared neighbour, naked subset, hidden subset and trial and error. Trial and error is Expert. ADR-036 |
+| Tectonic hint | The hint of a Tectonic game. It has the four rungs of the Sudoku hint: look, technique, why and answer. Trial and error has the answer rung only. The core gives message ids with region parts, the app writes the text (ADR-032, ADR-033, TF-24, TF-25) |
 | Tectonic assists | The three shades of a Tectonic game: region, neighbours and same numbers. They have their own setting key `tectonic.assists`. The Sudoku key `game.assists` does not change (TF-22) |
 | Neighbours | The 8 cells that touch a Tectonic cell, also on the diagonal. The neighbours assist shades them |
 | Region tint | The fill of a Tectonic region. A theme holds five of them in `components.cell.regionTints`. The colouring function gives no two touching regions the same tint (TF-10) |

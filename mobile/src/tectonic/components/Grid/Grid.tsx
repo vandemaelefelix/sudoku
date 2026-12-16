@@ -6,6 +6,7 @@ import { Cell } from '@/tectonic/components/Cell'
 import { useRegionPulse, type RegionPulse } from '@/tectonic/hooks/useRegionPulse'
 import { useTectonicAssists } from '@/tectonic/hooks/useTectonicAssists'
 import { useGameActions, useGameState } from '@/tectonic/hooks/useTectonicGame'
+import { hintHighlight } from '@/tectonic/utils/hint.utils'
 import { cellViews, type CellView } from '@/tectonic/utils/cell.utils'
 import { cellLabel } from '@/tectonic/utils/cellLabel.utils'
 import { styles } from './Grid.styles'
@@ -56,12 +57,17 @@ type GridProps = {
 
 /** The rows x cols cells. The tints come from the colouring function, so no two touching regions share one (TF-10). */
 export function Grid({ layout, cellSize }: GridProps) {
-  const { board, paused } = useGameState()
+  const { board, paused, hint } = useGameState()
   const { select } = useGameActions()
   const { assists } = useTectonicAssists()
   const intl = useIntl()
   const tints = useMemo(() => colourTectonicRegions(layout, TECTONIC_TINT_COUNT), [layout])
-  const views = useMemo(() => cellViews(board, tints, paused, assists), [board, tints, paused, assists])
+  // The highlight keeps its identity while the hint does, so a selection makes no new highlight.
+  const highlight = useMemo(() => hintHighlight(hint), [hint])
+  const views = useMemo(
+    () => cellViews(board, tints, paused, assists, highlight),
+    [board, tints, paused, assists, highlight],
+  )
   const pulse = useRegionPulse(board)
   return (
     <CellRows
