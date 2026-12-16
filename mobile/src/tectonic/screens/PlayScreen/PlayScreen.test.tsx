@@ -177,6 +177,27 @@ describe('the history (TF-18, TF-76)', () => {
     await waitFor(() => expect(mockProps?.finish?.bestBeforeMs).toBe(9000))
   })
 
+  it('compares the next game with the win that was saved just before it', async () => {
+    const storage = await withGame('medium')
+    renderPlay(storage)
+    // No wait between the win and New puzzle: the start must follow the write of the win.
+    await act(async () => {
+      mockSave?.({ ...sampleSession(), status: 'won', playedMs: 9000 })
+      await mockProps?.onNewPuzzle()
+    })
+    await waitFor(() => expect(mockProps?.finish?.bestBeforeMs).toBe(9000))
+  })
+
+  it('starts one game when New puzzle is pressed twice', async () => {
+    const storage = await withGame('medium')
+    const start = jest.spyOn(storage.puzzles, 'start')
+    renderPlay(storage)
+    await act(async () => {
+      await Promise.all([mockProps?.onNewPuzzle(), mockProps?.onNewPuzzle()])
+    })
+    expect(start).toHaveBeenCalledTimes(1)
+  })
+
   it('starts a new puzzle of the same level and size', async () => {
     const storage = await withGame('medium')
     renderPlay(storage)

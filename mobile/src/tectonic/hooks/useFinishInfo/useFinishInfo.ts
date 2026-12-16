@@ -16,10 +16,13 @@ export function useFinishInfo(progress: TectonicProgress | null) {
   const { history, stats, subscribe } = useGameStorage()
   const owner = useOwner()
   const { includeScanned } = useIncludeScanned()
-  const [best, setBest] = useState<BestTimes | null>(null)
+  // The times belong to a size. After a size change they are stale, and the card waits for the new ones.
+  const [loaded, setLoaded] = useState<{ size: string; times: BestTimes } | null>(null)
   const [streak, setStreak] = useState<number | null>(null)
   const rows = progress?.game.layout.rows
   const cols = progress?.game.layout.cols
+  const size = `${rows}x${cols}`
+  const best = loaded !== null && loaded.size === size ? loaded.times : null
   const key = useMemo<GameKey | null>(
     () => (rows === undefined || cols === undefined ? null : { game: 'tectonic', size: { rows, cols } }),
     [rows, cols],
@@ -28,27 +31,27 @@ export function useFinishInfo(progress: TectonicProgress | null) {
   const reload = useCallback(async () => {
     if (key === null) return
     try {
-      setBest(await history.bestTimes(key, owner))
+      setLoaded({ size, times: await history.bestTimes(key, owner) })
     } catch (error) {
       devWarn('storage', `The best times do not load: ${errorMessage(error)}`)
     }
-  }, [history, owner, key])
+  }, [history, owner, key, size])
 
   useEffect(() => {
     if (key === null) return
     let live = true
     history
       .bestTimes(key, owner)
-      .then((times) => live && setBest(times))
+      .then((times) => live && setLoaded({ size, times }))
       .catch((error: unknown) => {
         devWarn('storage', `The best times do not load: ${errorMessage(error)}`)
         // Without best times the card still shows. It then knows no best time before this game.
-        if (live) setBest({})
+        if (live) setLoaded({ size, times: {} })
       })
     return () => {
       live = false
     }
-  }, [history, owner, key])
+  }, [history, owner, key, size])
 
   useEffect(() => {
     let live = true

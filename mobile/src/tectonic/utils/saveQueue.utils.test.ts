@@ -47,3 +47,18 @@ it('reports a failure', async () => {
   await turns()
   expect(failed).toHaveBeenCalledWith(error)
 })
+
+it('idle waits for the write of a finished game', async () => {
+  let finish: () => void = () => undefined
+  const write = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)))
+  const save = createSaveQueue(write, jest.fn())
+  save({ ...game, status: 'won' })
+  await turns()
+  let idle = false
+  void save.idle().then(() => (idle = true))
+  await turns()
+  expect(idle).toBe(false)
+  finish()
+  await turns()
+  expect(idle).toBe(true)
+})

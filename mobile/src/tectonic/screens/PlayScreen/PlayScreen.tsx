@@ -36,11 +36,16 @@ export function PlayScreen() {
     [router],
   )
   const newPuzzle = useCallback(async () => {
-    if (progress !== null) await show(await start.newPuzzle(progress))
-  }, [start, show, progress])
+    if (progress === null) return
+    // The start discards the game in progress. The win or loss must reach the history first (ADR-012).
+    await save?.idle()
+    await show(await start.newPuzzle(progress))
+  }, [start, show, progress, save])
   const retry = useCallback(async () => {
-    if (progress !== null) await show(await start.retry(progress))
-  }, [start, show, progress])
+    if (progress === null) return
+    await save?.idle()
+    await show(await start.retry(progress))
+  }, [start, show, progress, save])
 
   if (progress === null || save === null) return <View testID="tectonic-loading" style={styles.loading} />
   return (
