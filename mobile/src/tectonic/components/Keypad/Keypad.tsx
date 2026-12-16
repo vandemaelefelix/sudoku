@@ -9,7 +9,7 @@ import { styles } from './Keypad.styles'
 /** The keys 1 to the largest region size (TF-11). A key above the size of the selected region is off. */
 export function Keypad({ layout }: { layout: TectonicLayout }) {
   const intl = useIntl()
-  const { board, paused } = useGameState()
+  const { board, paused, notesMode } = useGameState()
   const { digit: enter } = useGameActions()
   const rows = useMemo(() => keyRows(layout), [layout])
   const { selected, layout: shape } = board
@@ -24,7 +24,7 @@ export function Keypad({ layout }: { layout: TectonicLayout }) {
               key={digit}
               testID={`tectonic-key-${digit}`}
               accessibilityRole="button"
-              accessibilityLabel={intl.formatMessage({ id: 'game.key.enter' }, { digit })}
+              accessibilityLabel={intl.formatMessage({ id: notesMode ? 'game.key.note' : 'game.key.enter' }, { digit })}
               accessibilityState={{ disabled: locked || digit > regionSize }}
               disabled={locked || digit > regionSize}
               onPress={() => enter(digit)}

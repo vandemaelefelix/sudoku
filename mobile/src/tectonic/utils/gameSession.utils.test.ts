@@ -70,3 +70,15 @@ it('saves a lost game at once', () => {
   session.actions.digit(wrong.digit)
   expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'lost' }))
 })
+
+it('saves a note, and does not save a switch of the notes mode', () => {
+  const save = jest.fn()
+  const session = createGameSession(start)
+  session.attach(save)
+  session.actions.select(right.cell)
+  session.actions.toggleNotesMode()
+  expect(save).not.toHaveBeenCalled()
+  session.actions.digit(1)
+  expect(save).toHaveBeenCalledTimes(1)
+  expect(save.mock.calls[0]![0].notes[right.cell]).toEqual([1])
+})

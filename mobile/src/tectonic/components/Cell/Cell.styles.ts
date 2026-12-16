@@ -28,5 +28,22 @@ export const styles = StyleSheet.create((theme) => {
     given: { ...roleFont(theme.type.given), color: theme.components.cell.given },
     entry: { ...roleFont(theme.type.entry), color: theme.components.cell.entry },
     wrong: { ...roleFont(theme.type.entry), color: theme.components.cell.conflict },
+    notes: {
+      position: 'absolute' as const,
+      top: theme.size.noteInset,
+      right: theme.size.noteInset,
+      bottom: theme.size.noteInset,
+      left: theme.size.noteInset,
+      flexDirection: 'row' as const,
+      flexWrap: 'wrap' as const,
+    },
+    noteSlot: {
+      width: '33.33%' as const,
+      height: '33.33%' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+    },
+    note: { ...roleFont(theme.type.note), color: theme.components.cell.note },
+    noteSelected: { color: theme.components.cell.selectedNote },
   }
 })

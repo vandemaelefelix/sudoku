@@ -147,3 +147,50 @@ it('turns off the keys above the size of the selected region', () => {
     expect(screen.getByTestId(`tectonic-key-${digit}`).props.accessibilityState.disabled).toBe(digit > size)
   }
 })
+
+describe('notes (TF-19, TF-20)', () => {
+  const small = empties.find((cell) => layout.regions[layout.regionOf[cell]!]!.length < largest) ?? empties[0]!
+  const smallSize = layout.regions[layout.regionOf[small]!]!.length
+
+  it('starts with the notes mode off and no notes (TF-20)', () => {
+    renderScreen()
+    expect(screen.getByTestId('tectonic-tool-notes').props.accessibilityState.selected).toBe(false)
+    expect(screen.queryAllByTestId(/^tectonic-cell-\d+-notes$/)).toHaveLength(0)
+    expect(screen.getByLabelText('Enter 1')).toBeTruthy()
+  })
+
+  it('writes a note in notes mode, shows it in the cell and the label, and undoes it', () => {
+    renderScreen()
+    press(`tectonic-cell-${small}`)
+    press('tectonic-tool-notes')
+    expect(screen.getByTestId('tectonic-tool-notes').props.accessibilityState.selected).toBe(true)
+    expect(screen.getByLabelText('Note 1')).toBeTruthy()
+    press('tectonic-key-1')
+    press('tectonic-key-2')
+    const cell = screen.getByTestId(`tectonic-cell-${small}`)
+    expect(within(cell).getByTestId('tectonic-note-1')).toBeTruthy()
+    expect(within(cell).getByTestId('tectonic-note-2')).toBeTruthy()
+    expect(cell.props.accessibilityLabel).toContain('empty, notes 1 2')
+    press('tectonic-tool-undo')
+    expect(within(cell).queryByTestId('tectonic-note-2')).toBeNull()
+    expect(within(cell).getByTestId('tectonic-note-1')).toBeTruthy()
+  })
+
+  it('keeps the keys above the region size off in notes mode', () => {
+    renderScreen()
+    press(`tectonic-cell-${small}`)
+    press('tectonic-tool-notes')
+    for (let digit = 1; digit <= largest; digit++) {
+      expect(screen.getByTestId(`tectonic-key-${digit}`).props.accessibilityState.disabled).toBe(digit > smallSize)
+    }
+  })
+
+  it('places a digit again after notes mode is off', () => {
+    renderScreen()
+    press(`tectonic-cell-${small}`)
+    press('tectonic-tool-notes')
+    press('tectonic-tool-notes')
+    press(`tectonic-key-${session.solution[small]}`)
+    expect(within(screen.getByTestId(`tectonic-cell-${small}`)).getByText(String(session.solution[small]))).toBeTruthy()
+  })
+})
