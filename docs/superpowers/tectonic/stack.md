@@ -25,7 +25,7 @@ One branch per issue of the epic #300 (Tectonic as the second game). Each PR has
 | 19 | `feat/319-reset-stats-per-game-or` | `feat/318-give-every-stats-query-a` | #319 | #362 | Open |
 | 20 | `feat/320-add-the-sudoku-tectonic-slider` | `feat/319-reset-stats-per-game-or` | #320 | #363 | Open |
 | 21 | `feat/321-add-region-tint-tokens-to` | `feat/320-add-the-sudoku-tectonic-slider` | #321 | #364 | Open |
-| 22 | `feat/322-add-the-tectonic-play-screen` | `feat/321-add-region-tint-tokens-to` | #322 | | |
+| 22 | `feat/322-add-the-tectonic-play-screen` | `feat/321-add-region-tint-tokens-to` | #322 | #366 | Open |
 | 23 | `feat/323-add-the-size-picker-for` | `feat/322-add-the-tectonic-play-screen` | #323 | | |
 | 24 | `feat/324-add-notes-to-the-tectonic` | `feat/323-add-the-size-picker-for` | #324 | | |
 | 25 | `feat/325-add-assists-and-their-settings` | `feat/324-add-notes-to-the-tectonic` | #325 | | |
