@@ -1,4 +1,4 @@
-import { colourTectonicRegions, TECTONIC_TINT_COUNT } from '@sudoku/core'
+import { colourTectonicRegions, TECTONIC_TINT_COUNT, tectonicTouching } from '@sudoku/core'
 import { sampleSession } from '@/tectonic/sample.testkit'
 import { cellViews, conflictCells } from './cell.utils'
 
@@ -70,5 +70,51 @@ describe('notes (TF-19)', () => {
     expect(cellViews(noted, tints, true)[empty]!.notes).toBe('')
     const filled = { ...noted, entries: noted.entries.map((digit, cell) => (cell === empty ? 1 : digit)) }
     expect(cellViews(filled, tints, false)[empty]!.notes).toBe('')
+  })
+})
+
+const cellsWith = (shades: string[], shade: string) => shades.flatMap((value, cell) => (value === shade ? [cell] : []))
+
+describe('assist shades (TF-21)', () => {
+  const ALL = { region: true, neighbours: true, sameNumbers: true }
+  const NONE = { region: false, neighbours: false, sameNumbers: false }
+  // A given whose digit sits in another cell too, so the same-number shade has a target.
+  const selected = session.givens.findIndex(
+    (digit, cell) => digit !== 0 && session.givens.some((other, mate) => mate !== cell && other === digit),
+  )
+  const game = { ...session, selected }
+  const region = layout.regions[layout.regionOf[selected]!]!.filter((cell) => cell !== selected)
+  const near = tectonicTouching(layout.rows, layout.cols)[selected]!
+  const twins = session.givens.flatMap((digit, cell) =>
+    cell !== selected && digit === session.givens[selected] ? [cell] : [],
+  )
+  const shadesOf = (assists: typeof ALL) => cellViews(game, tints, false, assists).map((view) => view.shade)
+
+  it('has a selected cell with a twin for these tests', () => {
+    expect(selected).toBeGreaterThanOrEqual(0)
+    expect(twins.length).toBeGreaterThan(0)
+  })
+
+  it('shades the region and the 8 touching cells as peers, and the same number as same', () => {
+    const shades = shadesOf(ALL)
+    expect(cellsWith(shades, 'same')).toEqual(twins)
+    expect(cellsWith(shades, 'peer')).toEqual(
+      [...new Set([...region, ...near])].filter((cell) => !twins.includes(cell)).sort((a, b) => a - b),
+    )
+    expect(shades[selected]).toBe('none')
+  })
+
+  it('shades each group on its own switch', () => {
+    expect(cellsWith(shadesOf({ ...NONE, region: true }), 'peer')).toEqual([...region].sort((a, b) => a - b))
+    expect(cellsWith(shadesOf({ ...NONE, neighbours: true }), 'peer')).toEqual([...near].sort((a, b) => a - b))
+    expect(cellsWith(shadesOf({ ...NONE, sameNumbers: true }), 'same')).toEqual(twins)
+  })
+
+  it('shades nothing with every assist off, with nothing selected or while paused', () => {
+    expect(new Set(shadesOf(NONE))).toEqual(new Set(['none']))
+    const unselected = cellViews({ ...session, selected: null }, tints, false, ALL)
+    expect(new Set(unselected.map((view) => view.shade))).toEqual(new Set(['none']))
+    const paused = cellViews(game, tints, true, ALL)
+    expect(new Set(paused.map((view) => view.shade))).toEqual(new Set(['none']))
   })
 })

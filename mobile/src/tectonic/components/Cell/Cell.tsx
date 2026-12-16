@@ -2,8 +2,12 @@ import { memo } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { ConflictHatch } from '@/tectonic/components/ConflictHatch'
 import type { CellView } from '@/tectonic/utils/cell.utils'
+import { ASSIST_SHADE_OPACITY } from '@/tectonic/constants/assists.constants'
 import { DIGIT_SHARE, NOTE_PLACES, NOTE_SHARE } from './Cell.constants'
 import { styles } from './Cell.styles'
+
+// The tint shows through the shade. The style rule keeps constants out of the style files.
+const SHADE_OPACITY = { opacity: ASSIST_SHADE_OPACITY }
 
 type CellProps = CellView & {
   cell: number
@@ -22,6 +26,7 @@ export const Cell = memo(function Cell({
   notes,
   fill,
   selected,
+  shade,
   tint,
   right,
   bottom,
@@ -37,6 +42,9 @@ export const Cell = memo(function Cell({
       onPress={() => onSelect(cell)}
       style={styles.cell(size, tint, right, bottom)}
     >
+      {shade !== 'none' && (
+        <View testID={`tectonic-cell-${cell}-shade`} style={[styles.overlay, styles[shade], SHADE_OPACITY]} />
+      )}
       {fill === 'conflict' && (
         <View testID={`tectonic-cell-${cell}-conflict`} style={[styles.overlay, styles.conflict]} />
       )}

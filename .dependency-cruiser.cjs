@@ -10,6 +10,10 @@ const CROSS_FEATURE_ALLOWLIST = [
   // settings/SettingsScreen reads and shows the assists.
   '^mobile/src/sudoku/hooks/useAssists/index\\.ts$',
   '^mobile/src/sudoku/constants/assists\\.constants\\.ts$',
+  // settings/SettingsScreen shows and reads the Tectonic assists, with their preview.
+  '^mobile/src/tectonic/components/AssistPreview/index\\.ts$',
+  '^mobile/src/tectonic/hooks/useTectonicAssists/index\\.ts$',
+  '^mobile/src/tectonic/constants/assists\\.constants\\.ts$',
   // scan/useScannedStart and home/HomeScreen start a game. scan/useCorrectionSession reads newGame.utils.
   '^mobile/src/sudoku/hooks/usePuzzleStart/index\\.ts$',
   '^mobile/src/sudoku/utils/newGame\\.utils\\.ts$',

@@ -194,3 +194,23 @@ describe('notes (TF-19, TF-20)', () => {
     expect(within(screen.getByTestId(`tectonic-cell-${small}`)).getByText(String(session.solution[small]))).toBeTruthy()
   })
 })
+
+describe('assists (TF-21)', () => {
+  it('shades the region, the touching cells and the same number of the selected cell', () => {
+    renderScreen()
+    const cell = session.givens.findIndex(
+      (digit, index) => digit !== 0 && session.givens.some((d, i) => i !== index && d === digit),
+    )
+    press(`tectonic-cell-${cell}`)
+    const shaded = screen.getAllByTestId(/^tectonic-cell-\d+-shade$/)
+    const region = layout.regions[layout.regionOf[cell]!]!.filter((mate) => mate !== cell)
+    for (const mate of region) expect(screen.getByTestId(`tectonic-cell-${mate}-shade`)).toBeTruthy()
+    expect(screen.queryByTestId(`tectonic-cell-${cell}-shade`)).toBeNull()
+    expect(shaded.length).toBeGreaterThanOrEqual(region.length)
+  })
+
+  it('shades nothing before a cell is selected', () => {
+    renderScreen()
+    expect(screen.queryAllByTestId(/^tectonic-cell-\d+-shade$/)).toHaveLength(0)
+  })
+})

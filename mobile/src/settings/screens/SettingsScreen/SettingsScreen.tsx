@@ -5,6 +5,8 @@ import { Screen } from '@/components/Screen'
 import { ScreenHeader } from '@/components/ScreenHeader'
 import { SectionHeading } from '@/components/SectionHeading'
 import { useAssists } from '@/sudoku/hooks/useAssists'
+import { AssistPreview as TectonicAssistPreview } from '@/tectonic/components/AssistPreview'
+import { useTectonicAssists } from '@/tectonic/hooks/useTectonicAssists'
 import { AssistPreview } from '@/settings/components/AssistPreview'
 import { AppearancePicker } from '@/settings/components/AppearancePicker'
 import { LanguagePicker } from '@/settings/components/LanguagePicker'
@@ -16,7 +18,7 @@ import { useHaptics } from '@/preferences/hooks/useHaptics'
 import { useThemePreference } from '@/settings/hooks/useThemePreference'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { useLanguage } from '@/i18n/hooks/useLanguage'
-import { ASSIST_ROWS } from './SettingsScreen.constants'
+import { ASSIST_ROWS, TECTONIC_ASSIST_ROWS } from './SettingsScreen.constants'
 
 type SettingsScreenProps = { onBack(): void; onSignIn(): void; onTechniques(): void }
 
@@ -26,6 +28,7 @@ type SettingsScreenProps = { onBack(): void; onSignIn(): void; onTechniques(): v
  */
 export function SettingsScreen({ onBack, onSignIn, onTechniques }: SettingsScreenProps) {
   const { assists, setAssist } = useAssists()
+  const tectonic = useTectonicAssists()
   const { preference, appearance, choose, chooseAppearance } = useThemePreference()
   const haptics = useHaptics()
   const language = useLanguage()
@@ -53,6 +56,27 @@ export function SettingsScreen({ onBack, onSignIn, onTechniques }: SettingsScree
             onChange={(on) => {
               haptics.play('tick')
               setAssist(name, on)
+            }}
+          />
+        ))}
+      </FramedCard>
+      <SectionHeading
+        title={intl.formatMessage({ id: 'settings.tectonicAssists.title' })}
+        hint={intl.formatMessage({ id: 'settings.tectonicAssists.hint' })}
+      />
+      <FramedCard testID="tectonic-assist-card">
+        <TectonicAssistPreview />
+        {TECTONIC_ASSIST_ROWS.map(({ name, label, description }) => (
+          <AssistRow
+            key={name}
+            testID={`tectonic-assist-row-${name}`}
+            toggleTestID={`tectonic-assist-${name}`}
+            label={intl.formatMessage({ id: label })}
+            description={intl.formatMessage({ id: description })}
+            value={tectonic.assists[name]}
+            onChange={(on) => {
+              haptics.play('tick')
+              tectonic.setAssist(name, on)
             }}
           />
         ))}
