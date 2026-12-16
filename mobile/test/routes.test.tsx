@@ -2,11 +2,21 @@
 // useReducedMotion. Jest keeps a module that is already loaded, so the mock of jest.setup.ts stays.
 // oxlint-disable-next-line import/no-unassigned-import -- the import loads the jest.setup.ts mock before expo-router/testing-library.
 import 'react-native-reanimated'
-import { Stack } from 'expo-router'
+import { router, Stack } from 'expo-router'
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library'
 import { Alert, type AlertButton } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
-import { createGame, generate, grade, hintMessage, planHint, type Game } from '@sudoku/core'
+import {
+  createGame,
+  generate,
+  grade,
+  hintMessage,
+  planHint,
+  planTectonicHint,
+  TECTONIC_HINT_TECHNIQUE_ID,
+  type Game,
+} from '@sudoku/core'
+import { sampleSession } from '@/tectonic/sample.testkit'
 import { createAppIntl } from '@/i18n/utils/intl.utils'
 import { hintText } from '@/utils/hintText.utils'
 import { formatPuzzleNumber } from '@/sudoku/utils/finish.utils'
@@ -16,6 +26,7 @@ import GameRoute from '@/app/game'
 import HomeRoute from '@/app/index'
 import ScanRoute from '@/app/scan'
 import SettingsRoute from '@/app/settings'
+import TectonicRoute from '@/app/tectonic'
 import TechniqueRoute from '@/app/techniques/[technique]'
 import TechniquesRoute from '@/app/techniques/index'
 import TectonicTechniqueRoute from '@/app/tectonic/techniques/[id]'
@@ -47,6 +58,7 @@ function renderApp(storage: GameStorage = createMemoryStorage(), owner: string |
     settings: SettingsRoute,
     'techniques/index': TechniquesRoute,
     'techniques/[technique]': TechniqueRoute,
+    tectonic: TectonicRoute,
     'tectonic/techniques/index': TectonicTechniquesRoute,
     'tectonic/techniques/[id]': TectonicTechniqueRoute,
   })
@@ -494,6 +506,40 @@ describe('the techniques screen', () => {
     fireEvent.press(screen.getByRole('button', { name: 'X-wing' }))
     await waitFor(() => expect(screen).toHavePathname('/techniques/xWing'))
     expect(screen.getByRole('header', { name: 'X-wing' })).toBeTruthy()
+  })
+
+  it('opens the Tectonic page from the hint card, and Back returns to the open hint with the game intact', async () => {
+    const storage = renderApp()
+    const game = sampleSession()
+    await storage.puzzles.start({ gameType: 'tectonic', level: 'easy', source: 'generated', game, owner: null })
+    act(() => router.push('/tectonic'))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
+    fireEvent(await screen.findByTestId('tectonic-board'), 'layout', {
+      nativeEvent: { layout: { width: 358, height: 480 } },
+    })
+    const plan = planTectonicHint(game)
+    if (plan?.kind !== 'steps') throw new Error('expected a plan with steps')
+    fireEvent.press(screen.getByTestId('tectonic-tool-hint'))
+    fireEvent.press(screen.getByTestId('tectonic-hint-more'))
+    const text = screen.getByTestId('tectonic-hint-text').props.children[0] as string
+    fireEvent.press(screen.getByTestId('tectonic-hint-learn'))
+    await waitFor(() =>
+      expect(screen).toHavePathname(`/tectonic/techniques/${TECTONIC_HINT_TECHNIQUE_ID[plan.steps[0]!.technique]}`),
+    )
+    expect(screen.getByTestId('tectonic-learn-example')).toBeTruthy()
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
+    expect(screen.getByTestId('tectonic-hint-card')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-hint-text').props.children[0]).toBe(text)
+    expect(screen.getByTestId('tectonic-hint-rung-2-on')).toBeTruthy()
+  })
+
+  it('says so for an unknown Tectonic technique id', async () => {
+    renderApp()
+    act(() => router.push('/tectonic/techniques/tectonic.technique.nope'))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic/techniques/tectonic.technique.nope'))
+    expect(screen.getByText('This technique is not in the app.')).toBeTruthy()
+    expect(screen.queryByTestId('tectonic-learn-page')).toBeNull()
   })
 
   it('opens the Tectonic list from Settings when home shows Tectonic, and a page from the list', async () => {

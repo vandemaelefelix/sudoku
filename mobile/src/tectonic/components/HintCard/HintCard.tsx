@@ -39,8 +39,10 @@ const testIdOf = (action: string) => `tectonic-hint-${action.slice('hint'.length
 /**
  * The hint card, in place of the tool row and the keypad (ADR-032, amendment of 2026-10-22). It is not modal: the grid
  * stays live. It covers the whole dock, so its edges line up with the grid and do not move between rungs. It rises in
- * and sinks out, and the text cross-fades. From rung 2 on, the text ends with the link "Learn more" to the technique page. With Reduce Motion, only the fades stay. VoiceOver focus moves to the title when the card opens, because the Hint tool that had it is now
- * hidden. VoiceOver reads each new text through an announcement: iOS has no live region.
+ * and sinks out, and the text cross-fades. From rung 2 on, the text ends with the link "Learn more" to the technique
+ * page. With Reduce Motion, only the fades stay. VoiceOver focus moves to the title when the card opens, because the
+ * Hint tool that had it is now hidden. VoiceOver reads each new text through an announcement: iOS has no live
+ * region.
  */
 export function HintCard({ hint, cols, onLearn }: HintCardProps) {
   const { hintCard } = useGameActions()
