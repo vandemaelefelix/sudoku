@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
+import * as Haptics from 'expo-haptics'
+import { AccessibilityInfo } from 'react-native'
 import { MAX_MISTAKES } from '@sudoku/core'
 import { sampleSession } from '@/tectonic/sample.testkit'
 import { GameScreen } from './GameScreen'
@@ -212,5 +214,91 @@ describe('assists (TF-21)', () => {
   it('shades nothing before a cell is selected', () => {
     renderScreen()
     expect(screen.queryAllByTestId(/^tectonic-cell-\d+-shade$/)).toHaveLength(0)
+  })
+})
+
+const fill = (cell: number) => {
+  press(`tectonic-cell-${cell}`)
+  press(`tectonic-key-${session.solution[cell]}`)
+}
+const withSolution = (digit: number) => empties.filter((cell) => session.solution[cell] === digit)
+const fillRegion = (cells: number[]) =>
+  cells.forEach((cell) => {
+    press(`tectonic-cell-${cell}`)
+    press(`tectonic-key-${session.solution[cell]}`)
+  })
+const pulsing = () => screen.queryAllByTestId(/^tectonic-cell-\d+-pulse$/)
+
+describe('the keypad marks complete digits (TF-16)', () => {
+  it('marks a digit when all its cells are right, and keeps the other keys on', () => {
+    renderScreen()
+    // Select a cell of the largest region first: every key is then on, and only completeness can turn one off.
+    const digit = session.solution[empties[0]!]!
+    expect(screen.getByTestId(`tectonic-key-${digit}`).props.accessibilityState.disabled).toBe(false)
+    withSolution(digit).forEach(fill)
+    const key = screen.getByTestId(`tectonic-key-${digit}`)
+    expect(key.props.accessibilityState.disabled).toBe(true)
+    expect(key.props.accessibilityLabel).toContain('all placed')
+    const other = digit === 1 ? 2 : 1
+    expect(screen.getByTestId(`tectonic-key-${other}`).props.accessibilityLabel).not.toContain('all placed')
+  })
+
+  it('does not mark a digit while one of its cells is wrong', () => {
+    renderScreen()
+    const digit = session.solution[empties[0]!]!
+    const [first, ...rest] = withSolution(digit)
+    rest.forEach(fill)
+    press(`tectonic-cell-${first}`)
+    press(`tectonic-key-${digit === 1 ? 2 : 1}`)
+    expect(screen.getByTestId(`tectonic-key-${digit}`).props.accessibilityLabel).not.toContain('all placed')
+  })
+
+  it('opens the key again after an undo', () => {
+    renderScreen()
+    const digit = session.solution[empties[0]!]!
+    withSolution(digit).forEach(fill)
+    press('tectonic-tool-undo')
+    expect(screen.getByTestId(`tectonic-key-${digit}`).props.accessibilityLabel).not.toContain('all placed')
+  })
+})
+
+describe('a completed region pulses (TF-17)', () => {
+  // The region with the fewest empty cells, so the test types the least.
+  const region = layout.regions
+    .map((cells) => cells.filter((cell) => empties.includes(cell)))
+    .filter((cells) => cells.length > 0)
+    .sort((a, b) => a.length - b.length)[0]!
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false)
+  })
+
+  it('pulses every cell of the region at the last right digit, with a haptic', () => {
+    renderScreen()
+    fillRegion(region.slice(0, -1))
+    expect(pulsing()).toHaveLength(0)
+    fillRegion(region.slice(-1))
+    const region0 = layout.regionOf[region[0]!]!
+    expect(pulsing().map((node) => node.props.testID)).toEqual(
+      layout.regions[region0]!.map((cell) => `tectonic-cell-${cell}-pulse`),
+    )
+    expect(Haptics.impactAsync).toHaveBeenCalledWith('medium')
+  })
+
+  it('does not pulse a region with a wrong digit', () => {
+    renderScreen()
+    fillRegion(region.slice(0, -1))
+    makeMistake(region.at(-1)!)
+    expect(pulsing()).toHaveLength(0)
+  })
+
+  it('stays still with Reduce Motion, but keeps the haptic', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true)
+    renderScreen()
+    await act(async () => {})
+    fillRegion(region)
+    expect(pulsing()).toHaveLength(0)
+    expect(Haptics.impactAsync).toHaveBeenCalledWith('medium')
   })
 })

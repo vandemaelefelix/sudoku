@@ -485,6 +485,7 @@ export const en = {
   'game.key.enter': 'Enter {digit}',
   'game.key.note': 'Note {digit}',
   'game.key.complete': '{name}, all nine placed',
+  'game.key.placed': '{name}, all placed',
   'sync.adopt.title': 'Add the games on this phone to your account?',
   'sync.adopt.message':
     'These games were played before you signed in. They will back up to your account and show on your other devices.',
