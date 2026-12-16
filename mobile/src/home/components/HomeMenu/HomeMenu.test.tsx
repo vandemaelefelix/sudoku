@@ -7,8 +7,6 @@ import { HomeMenu } from './HomeMenu'
 import type { GameType } from '@sudoku/core'
 import type { HomeStats } from '@/home/utils/homeStats.utils'
 
-const TECTONIC_START = { rows: 5, cols: 4, level: 'easy' } as const
-
 function renderMenu(
   continueLevel: 'medium' | null = null,
   stats: HomeStats | null | undefined = null,
@@ -20,8 +18,7 @@ function renderMenu(
     game,
     onGameChange: jest.fn(),
     onNewGame: jest.fn(),
-    tectonicStart: TECTONIC_START,
-    onNewTectonic: jest.fn(),
+    onTectonicLevel: jest.fn(),
     onContinue: jest.fn(),
     onScan: jest.fn(),
     onSettings: jest.fn(),
@@ -85,8 +82,7 @@ it('tells the splash that it is ready when the store has answered, and not befor
     game: 'sudoku' as const,
     onGameChange: jest.fn(),
     onNewGame: jest.fn(),
-    tectonicStart: TECTONIC_START,
-    onNewTectonic: jest.fn(),
+    onTectonicLevel: jest.fn(),
     onContinue: jest.fn(),
     onScan: jest.fn(),
     onSettings: jest.fn(),
@@ -129,8 +125,7 @@ it('shows the menu in Dutch', () => {
         onGameChange={jest.fn()}
         stats={{ played: 4, winRate: 0.75, streak: 2 }}
         onNewGame={jest.fn()}
-        tectonicStart={TECTONIC_START}
-        onNewTectonic={jest.fn()}
+        onTectonicLevel={jest.fn()}
         onContinue={jest.fn()}
         onScan={jest.fn()}
         onSettings={jest.fn()}
@@ -163,7 +158,7 @@ describe('the game slider', () => {
     renderMenu(null, { winRate: 0.5, played: 2, streak: 1 })
     expect(screen.getByTestId('new-game-easy')).toBeTruthy()
     expect(screen.getByTestId('home-scan')).toBeTruthy()
-    expect(screen.queryByTestId('home-tectonic-new')).toBeNull()
+    expect(screen.queryByTestId('tectonic-level-easy')).toBeNull()
   })
 
   it('shows no Sudoku levels, no stats card and no scan link on the Tectonic side', () => {
@@ -171,19 +166,23 @@ describe('the game slider', () => {
     expect(screen.queryByTestId('new-game-easy')).toBeNull()
     expect(screen.queryByTestId('home-scan')).toBeNull()
     expect(screen.queryByLabelText(/day streak/)).toBeNull()
-    expect(screen.getByTestId('home-tectonic-new')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-level-easy')).toBeTruthy()
     expect(screen.getByTestId('home-settings')).toBeTruthy()
   })
 
-  it('names the size and level of the new Tectonic game, and a tap starts it', () => {
-    const { onNewTectonic } = renderMenu(null, null, 'tectonic')
-    fireEvent.press(screen.getByRole('button', { name: 'New game, 5 by 4, Easy' }))
-    expect(onNewTectonic).toHaveBeenCalledTimes(1)
+  it('lists the Tectonic levels that a size allows, and a tap asks for that level', () => {
+    const { onTectonicLevel } = renderMenu(null, null, 'tectonic')
+    expect(screen.queryByTestId('tectonic-level-hard')).toBeNull()
+    for (const level of ['easy', 'medium', 'expert']) {
+      fireEvent.press(screen.getByTestId(`tectonic-level-${level}`))
+      expect(onTectonicLevel).toHaveBeenLastCalledWith(level)
+    }
   })
 
-  it('shows no new Tectonic game while a Tectonic game is in progress', () => {
+  it('shows the Tectonic levels with Continue while a Tectonic game is in progress', () => {
     renderMenu('medium', null, 'tectonic')
-    expect(screen.queryByTestId('home-tectonic-new')).toBeNull()
+    expect(screen.getByTestId('continue')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-level-easy')).toBeTruthy()
   })
 
   it('shows the Continue of the selected side', () => {

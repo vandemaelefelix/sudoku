@@ -3,9 +3,9 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Level } from '@sudoku/core'
 import { useHomeGame } from '@/preferences/hooks/useHomeGame'
 import { usePuzzleStart } from '@/sudoku/hooks/usePuzzleStart'
-import { DEFAULT_START } from '@/tectonic/constants/start.constants'
 import { useTectonicStart } from '@/tectonic/hooks/useTectonicStart'
 import { HomeMenu } from '@/home/components/HomeMenu'
+import { SizePicker } from '@/home/components/SizePicker'
 import { loadHomeStats, type HomeStats } from '@/home/utils/homeStats.utils'
 import { useIncludeScanned } from '@/stats/hooks/useIncludeScanned'
 import { useGameStorage } from '@/storage/hooks/useGameStorage'
@@ -30,6 +30,7 @@ export function HomeScreen() {
     const known = puzzles.peek('tectonic')
     return known === undefined ? undefined : (known?.level ?? null)
   })
+  const [pickedLevel, setPickedLevel] = useState<Level | null>(null)
   const [homeStats, setHomeStats] = useState<HomeStats | null | undefined>(undefined)
 
   useFocusEffect(
@@ -77,26 +78,33 @@ export function HomeScreen() {
   // The game screen opens on peek() while the write runs, so the push follows the tap at once.
   const newGame = (level: Level) => puzzleStart.newGame(level, () => router.push('/game'))
 
-  const newTectonic = () => tectonicStart.newGame(DEFAULT_START, DEFAULT_START.level, () => router.push('/tectonic'))
+  // The sheet closes at the pick. The replace question, when a game is live, follows on its own.
+  const newTectonic = (size: { rows: number; cols: number }) => {
+    const level = pickedLevel
+    setPickedLevel(null)
+    if (level !== null) void tectonicStart.newGame(size, level, () => router.push('/tectonic'))
+  }
 
   const shownContinue = game === 'sudoku' ? continueLevel : tectonicLevel
 
   return (
-    <HomeMenu
-      game={game}
-      continueLevel={shownContinue}
-      stats={homeStats}
-      onGameChange={setGame}
-      onNewGame={newGame}
-      tectonicStart={DEFAULT_START}
-      onNewTectonic={newTectonic}
-      // navigate, not push: a second tap finds the open screen on top and pushes no second copy.
-      // Two game screens for one game each save, so the older one can overwrite newer moves.
-      onContinue={() => router.navigate(game === 'sudoku' ? '/game' : '/tectonic')}
-      onScan={() => router.navigate('/scan')}
-      onSettings={() => router.navigate('/settings')}
-      // navigate, like Continue: a second tap finds the open screen and pushes no second copy.
-      onStats={() => router.navigate('/stats')}
-    />
+    <>
+      <HomeMenu
+        game={game}
+        continueLevel={shownContinue}
+        stats={homeStats}
+        onGameChange={setGame}
+        onNewGame={newGame}
+        onTectonicLevel={setPickedLevel}
+        // navigate, not push: a second tap finds the open screen on top and pushes no second copy.
+        // Two game screens for one game each save, so the older one can overwrite newer moves.
+        onContinue={() => router.navigate(game === 'sudoku' ? '/game' : '/tectonic')}
+        onScan={() => router.navigate('/scan')}
+        onSettings={() => router.navigate('/settings')}
+        // navigate, like Continue: a second tap finds the open screen and pushes no second copy.
+        onStats={() => router.navigate('/stats')}
+      />
+      <SizePicker level={pickedLevel} onPick={newTectonic} onClose={() => setPickedLevel(null)} />
+    </>
   )
 }

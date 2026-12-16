@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useConfirmReplace } from '@/hooks/useConfirmReplace'
 import { useGameStorage } from '@/storage/hooks/useGameStorage'
 import { useOwner } from '@/storage/hooks/useOwner'
 import { createTectonicStart, type TectonicStart } from '@/tectonic/utils/puzzleStart.utils'
@@ -7,5 +8,6 @@ import { createTectonicStart, type TectonicStart } from '@/tectonic/utils/puzzle
 export function useTectonicStart(): TectonicStart {
   const { puzzles } = useGameStorage()
   const owner = useOwner()
-  return useMemo(() => createTectonicStart({ puzzles, owner }), [puzzles, owner])
+  const confirmReplace = useConfirmReplace()
+  return useMemo(() => createTectonicStart({ puzzles, owner, confirmReplace }), [puzzles, owner, confirmReplace])
 }

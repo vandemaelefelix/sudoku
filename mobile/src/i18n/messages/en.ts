@@ -400,7 +400,11 @@ export const en = {
   'home.noStats': 'No finished games yet. Your stats show up here.',
   'home.scan': 'Scan a puzzle',
   'home.settings': 'Settings',
-  'home.tectonic.new': 'New game, {rows} by {cols}, {level}',
+  'tectonic.size.title': 'Pick a size, {level}',
+  'tectonic.size.small': 'Small',
+  'tectonic.size.medium': 'Medium',
+  'tectonic.size.large': 'Large',
+  'tectonic.size.option': '{name}, {rows} by {cols}',
   'tectonic.cell.place':
     'Row {row}, column {column}, region {region} of {regions}, {size, plural, one {# cell} other {# cells}}',
   // The game
