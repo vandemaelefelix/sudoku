@@ -1,0 +1,72 @@
+import { createTectonicGame, generateTectonic, type Level, type Random, type TectonicSession } from '@sudoku/core'
+import type { PuzzleRepository, TectonicProgress } from '@/storage'
+import { devWarn, errorMessage } from '@/utils/log.utils'
+import { SEED_COUNT } from '@/tectonic/constants/start.constants'
+
+type PuzzleStartDeps = {
+  puzzles: PuzzleRepository
+  /** The Clerk user ID at the start, or null when signed out. A replaced game, when abandoned, gets it (ADR-028). */
+  owner: string | null
+  random?: Random
+}
+
+export type GridSize = { rows: number; cols: number }
+
+/**
+ * Each start gives the new game in progress, or null. null means that another start runs or that the start failed.
+ * A failure writes a warning, so a caller shows no error and keeps its screen.
+ * opened runs when the repository knows the new game and the write still runs. A caller navigates there.
+ */
+export type TectonicStart = {
+  /** A generated puzzle of the size and level. It replaces the Tectonic game in progress without a question. */
+  newGame(size: GridSize, level: Level, opened?: () => void): Promise<TectonicProgress | null>
+  /** A generated puzzle of the size and level of a game that is over. */
+  newPuzzle(from: TectonicProgress): Promise<TectonicProgress | null>
+  /** The puzzle of a game that is over, from its first state. It is a new game in progress with a new id and the same seed. */
+  retry(from: TectonicProgress): Promise<TectonicProgress | null>
+}
+
+/** A game of its layout, givens and solution, with no time and no hints used. */
+function freshSession(game: Pick<TectonicSession, 'layout' | 'givens' | 'solution'>): TectonicSession {
+  return { ...createTectonicGame(game), playedMs: 0, hintsUsed: 0 }
+}
+
+/** The one way to start a Tectonic game. One start runs at a time, because start() discards the game before it. */
+export function createTectonicStart({ puzzles, owner, random = Math.random }: PuzzleStartDeps): TectonicStart {
+  let busy = false
+
+  async function run(make: () => Omit<TectonicProgress, 'id'>, opened?: () => void): Promise<TectonicProgress | null> {
+    if (busy) return null
+    busy = true
+    try {
+      const { level, source, seed, game } = make()
+      const starting = puzzles.start({ gameType: 'tectonic', level, source, seed, game, owner })
+      try {
+        opened?.()
+      } catch (error) {
+        // The game did start. A failed navigation is not a failed start.
+        devWarn('navigation', `The game screen does not open: ${errorMessage(error)}`)
+      }
+      return await starting
+    } catch (error) {
+      devWarn('storage', `The game does not start: ${errorMessage(error)}`)
+      return null
+    } finally {
+      busy = false
+    }
+  }
+
+  const generated =
+    ({ rows, cols }: GridSize, requested: Level) =>
+    () => {
+      const seed = Math.floor(random() * SEED_COUNT)
+      const made = generateTectonic(seed, rows, cols, requested)
+      return { level: made.level, source: 'generated' as const, seed, game: freshSession(made) }
+    }
+
+  return {
+    newGame: (size, level, opened) => run(generated(size, level), opened),
+    newPuzzle: ({ level, game }) => run(generated(game.layout, level)),
+    retry: ({ level, source, seed, game }) => run(() => ({ level, source, seed, game: freshSession(game) })),
+  }
+}

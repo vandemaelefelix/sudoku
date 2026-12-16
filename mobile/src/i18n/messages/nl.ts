@@ -402,7 +402,9 @@ export const nl: Record<MessageId, string> = {
   'home.noStats': 'Nog geen uitgespeelde spellen. Je statistieken verschijnen hier.',
   'home.scan': 'Scan een puzzel',
   'home.settings': 'Instellingen',
-  'home.tectonic.soon': 'Tectonic-spellen komen eraan.',
+  'home.tectonic.new': 'Nieuw spel, {rows} bij {cols}, {level}',
+  'tectonic.cell.place':
+    'Rij {row}, kolom {column}, gebied {region} van {regions}, {size, plural, one {# vakje} other {# vakjes}}',
   // The game
   'common.backHome': 'Terug naar het startscherm',
   'game.newPuzzle': 'Nieuwe puzzel',

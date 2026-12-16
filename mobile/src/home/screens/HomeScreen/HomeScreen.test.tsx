@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router'
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import { Alert, Text, type AlertButton } from 'react-native'
-import { createGame, generate } from '@sudoku/core'
+import { createGame, createTectonicGame, generate, generateTectonic } from '@sudoku/core'
 import { createMemoryStorage, type GameStorage } from '@/storage'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
 import { OwnerContext } from '@/storage/hooks/useOwner'
@@ -19,6 +19,7 @@ function renderHome(storage: GameStorage = createMemoryStorage(), owner: string 
       ),
       index: HomeScreen,
       game: () => <Text>game</Text>,
+      tectonic: () => <Text>tectonic</Text>,
     },
     { initialUrl: '/' },
   )
@@ -125,5 +126,30 @@ describe('the game slider', () => {
     expect(await storage.puzzles.current('sudoku')).toMatchObject({ level: 'easy' })
     await act(async () => fireEvent.press(screen.getByTestId('home-game-sudoku')))
     expect(screen.getByTestId('continue')).toBeTruthy()
+  })
+  it('starts a Tectonic game and opens it', async () => {
+    const storage = renderHome()
+    await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
+    await act(async () => fireEvent.press(await screen.findByTestId('home-tectonic-new')))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
+    const progress = await storage.puzzles.current('tectonic')
+    expect(progress).toMatchObject({ source: 'generated', game: { layout: { rows: 5, cols: 4 } } })
+    expect(await storage.puzzles.current('sudoku')).toBeNull()
+  })
+
+  it('continues the live Tectonic game', async () => {
+    const storage = createMemoryStorage()
+    await storage.puzzles.start({
+      gameType: 'tectonic',
+      level: 'easy',
+      source: 'generated',
+      game: { ...createTectonicGame(generateTectonic(3, 5, 4, 'easy')), playedMs: 0, hintsUsed: 0 },
+      owner: null,
+    })
+    renderHome(storage)
+    await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
+    expect(screen.queryByTestId('home-tectonic-new')).toBeNull()
+    await act(async () => fireEvent.press(await screen.findByTestId('continue')))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
   })
 })

@@ -36,7 +36,7 @@ Run lint, typecheck and tests before you say a task is done.
   edit or commit them. Configure native behaviour in `app.json` and config plugins.
 - Native modules need a development build, not Expo Go. Build locally with
   `pnpm exec expo run:ios`. Cloud builds (EAS) are not used yet (ADR-010).
-- Keep the folders: `src/app/` (routes), `src/home/` (home UI), `src/sudoku/` (Sudoku UI),
+- Keep the folders: `src/app/` (routes), `src/home/` (home UI), `src/sudoku/` (Sudoku UI), `src/tectonic/` (Tectonic UI, in the same folders; it never imports `src/sudoku/`),
   `src/settings/` (the Settings UI: screens, components, hooks, utils, constants),
   `src/preferences/` (the saved settings: `SettingsRepository`, the setting store, `useSettingValue` and `useHaptics`), `src/stats/` (stats UI: screens, components, hooks, utils, constants), `src/techniques/` (the techniques screen and the technique pages: screens, components, utils, constants), `src/scan/` (scan UI), `src/i18n/` (the translations, ADR-033: the provider, the language setting, the polyfills and the catalogues in `messages/`), `src/components/` (UI that more than one feature uses, for example `Icon`, `Screen`, `FramedCard` and `PanelButton`), `src/hooks/` (hooks that more than one feature uses, for example `useEased`), `src/scanner/` (scanner, entered only through
   `src/scanner/index.ts`), `src/storage/` (game storage), `src/splash/` (the animated splash) and `src/account/` (the
@@ -105,7 +105,7 @@ Rules for a flow:
 
 ## Layout inside a feature
 
-A feature folder (`src/home/`, `src/sudoku/`, `src/settings/`, `src/stats/`, `src/techniques/`, `src/scan/`, `src/storage/`, `src/splash/`, `src/account/`, `src/sync/`, `src/scanShare/`) has these folders. Create a folder only when it
+A feature folder (`src/home/`, `src/sudoku/`, `src/tectonic/`, `src/settings/`, `src/stats/`, `src/techniques/`, `src/scan/`, `src/storage/`, `src/splash/`, `src/account/`, `src/sync/`, `src/scanShare/`) has these folders. Create a folder only when it
 has a file.
 
 | Folder | Holds |

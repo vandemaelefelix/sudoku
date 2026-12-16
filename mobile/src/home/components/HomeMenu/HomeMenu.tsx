@@ -28,6 +28,9 @@ type HomeMenuProps = {
   stats: HomeStats | null | undefined
   onGameChange(game: GameType): void
   onNewGame(level: Level): void
+  /** The size and level of the new Tectonic game. The size picker replaces it. */
+  tectonicStart: { rows: number; cols: number; level: Level }
+  onNewTectonic(): void
   onContinue(): void
   onScan(): void
   onSettings(): void
@@ -45,6 +48,8 @@ export function HomeMenu({
   stats,
   onGameChange,
   onNewGame,
+  tectonicStart,
+  onNewTectonic,
   onContinue,
   onScan,
   onSettings,
@@ -98,9 +103,22 @@ export function HomeMenu({
               ))}
             </>
           ) : (
-            <Text testID="tectonic-soon" style={styles.noStats}>
-              {intl.formatMessage({ id: 'home.tectonic.soon' })}
-            </Text>
+            // Until the size picker exists, a Tectonic game starts at one size and level. Continue replaces this button.
+            continueLevel === null && (
+              <Pressable
+                testID="home-tectonic-new"
+                accessibilityRole="button"
+                onPress={onNewTectonic}
+                style={({ pressed }) => [styles.button, pressed && pressedStyles.pressed]}
+              >
+                <Text style={styles.label}>
+                  {intl.formatMessage(
+                    { id: 'home.tectonic.new' },
+                    { ...tectonicStart, level: levelName(tectonicStart.level) },
+                  )}
+                </Text>
+              </Pressable>
+            )
           )}
           {game === 'sudoku' && stats != null && (
             <Animated.View entering={CONTINUE_IN} layout={GLIDE}>

@@ -14,6 +14,7 @@ export type {
   Level,
   PuzzleSource,
   SavedProgress,
+  TectonicProgress,
   StorageDeps,
 } from './storage.types'
 export type { LevelSummary, StatsFilter, StatsRepository } from './StatsRepository'
