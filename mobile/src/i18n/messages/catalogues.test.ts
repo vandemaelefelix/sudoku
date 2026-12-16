@@ -53,7 +53,7 @@ describe('the Tectonic hint texts', () => {
     'exist in %s for every id of the core, with names and definitions (TF-30)',
     (language) => {
       const catalogue = CATALOGUES[language as keyof typeof CATALOGUES] as Record<string, string>
-      expect(keys.filter((key) => catalogue[key] === undefined)).toEqual([])
+      expect(keys.filter((key) => typeof catalogue[key] !== 'string' || catalogue[key].trim() === '')).toEqual([])
     },
   )
 })

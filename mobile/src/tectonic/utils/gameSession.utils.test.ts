@@ -98,3 +98,15 @@ it('counts a hint when the answer shows, saves it, and counts the same answer on
   session.actions.hintCard('hintAnswer')
   expect(session.getSnapshot().game.hintsUsed).toBe(1)
 })
+
+it('counts the same answer again after a resume, because the shown answers are not saved (as in Sudoku)', () => {
+  const first = createGameSession(start)
+  first.attach(null)
+  first.actions.hint()
+  first.actions.hintCard('hintAnswer')
+  const resumed = createGameSession(first.getSnapshot().game)
+  resumed.attach(null)
+  resumed.actions.hint()
+  resumed.actions.hintCard('hintAnswer')
+  expect(resumed.getSnapshot().game.hintsUsed).toBe(2)
+})

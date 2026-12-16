@@ -119,10 +119,10 @@ The names follow the Dutch sudoku sites where a Dutch name exists. The fish and 
 | Full house | Laatste vakje |
 | Hidden single | Verborgen single |
 | Naked single | Naakte single |
-| Shared neighbour | Gedeelde buur |
-| Naked subset (Tectonic) | Naakte groep |
-| Hidden subset (Tectonic) | Verborgen groep |
-| Trial and error | Proberen |
+| Shared neighbour | Gedeelde buur (needs a native check) |
+| Naked subset (Tectonic) | Naakte groep (needs a native check) |
+| Hidden subset (Tectonic) | Verborgen groep (needs a native check) |
+| Trial and error | Proberen (needs a native check) |
 | Pointing | Aanwijzen |
 | Box-line reduction | Blok-lijnreductie |
 | Naked pair, triple, quad | Naakt paar, naakt drietal, naakt viertal |
