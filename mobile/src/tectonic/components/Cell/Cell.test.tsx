@@ -44,3 +44,10 @@ it('renders notes with Android-safe lineHeight and no font padding', () => {
     textAlign: 'center',
   })
 })
+
+it('caps digits and notes at theme scale on large cells', () => {
+  render(<Cell {...base} size={80} />)
+  expect(StyleSheet.flatten(screen.getByText('4').props.style).fontSize).toBe(28)
+  render(<Cell {...base} size={80} digit={0} notes="2" />)
+  expect(StyleSheet.flatten(screen.getByText('2').props.style).fontSize).toBe(11)
+})

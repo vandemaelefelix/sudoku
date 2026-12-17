@@ -33,10 +33,16 @@ export function roleSized(role: TypeRole): RoleFont & { fontSize: number } {
 }
 
 const DIGIT_CELL_SHARE = 0.55
+const NOTE_CELL_SHARE = 0.26
 
 /** Scales a cell digit with cellSize while capping at maxSize on large screens. */
 export function fittedDigitSize(cellSize: number, maxSize: number): number {
   return Math.min(maxSize, Math.round(cellSize * DIGIT_CELL_SHARE))
+}
+
+/** Scales a cell note with cellSize while capping at maxSize on large screens. */
+export function fittedNoteSize(cellSize: number, maxSize: number): number {
+  return Math.min(maxSize, Math.round(cellSize * NOTE_CELL_SHARE))
 }
 
 /** Android-safe text metrics for cell digits: disables extra font padding and gives italic glyphs horizontal room. */

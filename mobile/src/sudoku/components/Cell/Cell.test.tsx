@@ -314,4 +314,16 @@ describe('cell digit fit', () => {
     const digit = StyleSheet.flatten(screen.getByText('7').props.style)
     expect(digit.fontSize).toBe(cobalt.type.entry.scale)
   })
+
+  it('scales notes down for small cell sizes', () => {
+    render(<Cell {...base} notes="3" size={34} onSelect={jest.fn()} />)
+    const note = StyleSheet.flatten(screen.getByText('3').props.style)
+    expect(note).toMatchObject({
+      fontSize: 9,
+      lineHeight: 11,
+      includeFontPadding: false,
+      textAlignVertical: 'center',
+      textAlign: 'center',
+    })
+  })
 })

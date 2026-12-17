@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native-unistyles'
-import { roleFont } from '@/theme/typography'
+import { cellDigitMetrics, cellNoteMetrics, roleFont } from '@/theme/typography'
 
 // The edge is a wall between two regions, a line inside one, or none at the frame (see CellView).
 type Edge = 'none' | 'line' | 'wall'
@@ -31,9 +31,21 @@ export const styles = StyleSheet.create((theme) => {
     hintTargetFill: { backgroundColor: theme.components.cell.hintTargetFill },
     conflict: { backgroundColor: theme.components.cell.conflictFill },
     pulse: { backgroundColor: theme.colors.accent },
-    given: { ...roleFont(theme.type.given), color: theme.components.cell.given },
-    entry: { ...roleFont(theme.type.entry), color: theme.components.cell.entry },
-    wrong: { ...roleFont(theme.type.entry), color: theme.components.cell.conflict },
+    given: {
+      ...roleFont(theme.type.given),
+      ...cellDigitMetrics(theme.type.given.scale),
+      color: theme.components.cell.given,
+    },
+    entry: {
+      ...roleFont(theme.type.entry),
+      ...cellDigitMetrics(theme.type.entry.scale),
+      color: theme.components.cell.entry,
+    },
+    wrong: {
+      ...roleFont(theme.type.entry),
+      ...cellDigitMetrics(theme.type.entry.scale),
+      color: theme.components.cell.conflict,
+    },
     notes: {
       position: 'absolute' as const,
       top: theme.size.noteInset,
@@ -49,7 +61,11 @@ export const styles = StyleSheet.create((theme) => {
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
     },
-    note: { ...roleFont(theme.type.note), color: theme.components.cell.note },
+    note: {
+      ...roleFont(theme.type.note),
+      ...cellNoteMetrics(theme.type.note.scale),
+      color: theme.components.cell.note,
+    },
     noteSelected: { color: theme.components.cell.selectedNote },
   }
 })

@@ -14,7 +14,7 @@ import { columnOf, rowOf } from '@/utils/grid.utils'
 import { introCellAlpha } from '@/sudoku/utils/intro.utils'
 import type { MarkKind } from '@/sudoku/utils/mark.utils'
 import { easeOut } from '@/utils/motion.utils'
-import { cellDigitMetrics, fittedDigitSize } from '@/theme/typography'
+import { cellDigitMetrics, cellNoteMetrics, fittedDigitSize, fittedNoteSize } from '@/theme/typography'
 import { NOTE_PLACES } from './Cell.constants'
 import { styles } from './Cell.styles'
 import { CellFlash, MistakeShake } from './CellEffects'
@@ -77,16 +77,17 @@ type CellNotesProps = {
   notes: string
   hintStruck: string
   selected: boolean
+  noteFitStyle?: ReturnType<typeof cellNoteMetrics> | undefined
   introStyle: AnimatedStyleProp
 }
 
-function CellNotes({ notes, hintStruck, selected, introStyle }: CellNotesProps) {
+function CellNotes({ notes, hintStruck, selected, noteFitStyle, introStyle }: CellNotesProps) {
   return (
     <Animated.View style={[styles.notes, introStyle]}>
       {NOTE_PLACES.map((place) => (
         <View key={place} testID={`note-slot-${place}`} style={styles.noteSlot}>
           {notes.includes(place) && (
-            <Text allowFontScaling={false} style={[styles.note, selected && styles.noteSelected]}>
+            <Text allowFontScaling={false} style={[styles.note, noteFitStyle, selected && styles.noteSelected]}>
               {place}
             </Text>
           )}
@@ -153,6 +154,8 @@ export const Cell = memo(function Cell({
     size !== undefined && size > 0 && digitSize === 'full'
       ? cellDigitMetrics(fittedDigitSize(size, styles.ghost.fontSize))
       : undefined
+  const noteFitStyle =
+    size !== undefined && size > 0 ? cellNoteMetrics(fittedNoteSize(size, styles.note.fontSize)) : undefined
   const digitView = digit !== 0 && (
     <CellDigit
       digit={digit}
@@ -180,7 +183,13 @@ export const Cell = memo(function Cell({
       {(markKind === 'hint' || markKind === 'undo') && <CellFlash key={markId} kind={markKind} />}
       {markKind === 'mistake' && digitView ? <MistakeShake key={markId}>{digitView}</MistakeShake> : digitView}
       {digit === 0 && notes !== '' && digitSize === 'full' && (
-        <CellNotes notes={notes} hintStruck={hintStruck} selected={selected} introStyle={introStyle} />
+        <CellNotes
+          notes={notes}
+          hintStruck={hintStruck}
+          selected={selected}
+          noteFitStyle={noteFitStyle}
+          introStyle={introStyle}
+        />
       )}
       {digit === 0 && hintTarget !== 0 && digitSize === 'full' && (
         <Animated.Text
