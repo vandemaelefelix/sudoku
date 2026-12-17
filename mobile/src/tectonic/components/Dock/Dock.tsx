@@ -8,6 +8,7 @@ import { Keypad } from '@/tectonic/components/Keypad'
 import { Tools } from '@/tectonic/components/Tools'
 import { HINT_SLIDE } from '@/tectonic/constants/hint.constants'
 import { useGameState } from '@/tectonic/hooks/useTectonicGame'
+import { styles } from './Dock.styles'
 
 /**
  * The tool row and the keypad, or the hint card in their place (ADR-032, amendment of 2026-10-22). The tool row and the
@@ -26,7 +27,7 @@ export function Dock({ layout }: { layout: TectonicLayout }) {
     transform: [{ translateY: away.get() * slide }],
   }))
   return (
-    <View testID="tectonic-dock">
+    <View testID="tectonic-dock" style={styles.dock}>
       <Animated.View
         testID="tectonic-dock-controls"
         style={controlsStyle}
