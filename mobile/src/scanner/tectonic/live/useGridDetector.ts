@@ -6,15 +6,20 @@ import type { Cv, Quad } from '@/scanner/tectonic/cv/cv'
 import { chooseGrid, NO_CHOICE } from '@/scanner/chooseGrid'
 import { estimateLattice, type LatticeEstimate } from './estimateLattice'
 import { findGrids } from '@/scanner/findGrid'
-import { NO_LATTICE, showLattice, type ShownLattice, trackLattice } from './latticeTrack'
+import { findTectonicGrids } from './findTectonicGrids'
+import { NO_LATTICE, showLattice, type ShownLattice, SWITCH_FRAMES, trackLattice } from './latticeTrack'
 import { type GridDetection, turnHalf } from '@/scanner/quad'
 import { devLog, devWarn, errorMessage } from '@/utils/log.utils'
 
 // 9:16 is the upright shape of the HD 16:9 frames that useFrameOutput delivers by default.
 export const DETECT_WIDTH = 360
 export const DETECT_HEIGHT = 640
-/** The live lattice estimate runs on every LATTICE_STRIDE-th frame; the tracker re-projects its last lattice in between. */
-export const LATTICE_STRIDE = 1
+/**
+ * The live lattice estimate runs on every frame of the first WARM_FRAMES of a lock, then on every LATTICE_STRIDE-th frame. The
+ * tracker re-projects its last lattice in between.
+ */
+export const LATTICE_STRIDE = 8
+const WARM_FRAMES = 2 * SWITCH_FRAMES
 /** Estimates per cost line in the development log. */
 const COST_LOG_EVERY = 90
 
@@ -97,7 +102,10 @@ export function useGridDetector(cv?: Cv): GridDetector | undefined {
       const resized = resizer.resize(frame)
       try {
         const pixels = new Uint8Array(resized.getPixelBuffer())
-        const found = findGrids(pixels, resized.width, resized.height)
+        const found =
+          cv == null
+            ? findGrids(pixels, resized.width, resized.height)
+            : findTectonicGrids(cv, pixels, resized.width, resized.height)
         // The resizer 5.2.3 turns a 'left' or 'right' frame the wrong way, so its image is upside down.
         // Every portrait frame on the iPhone is 'left'. Turning the 4 corners back costs less than fixing pixels.
         const sideways = frame.orientation === 'left' || frame.orientation === 'right'
@@ -117,8 +125,9 @@ export function useGridDetector(cv?: Cv): GridDetector | undefined {
           let shown: ShownLattice | null
           if (chosen.switched) {
             lattice.setBlocking(NO_LATTICE)
+            frameCount.setBlocking(0)
             shown = null
-          } else if (count % LATTICE_STRIDE === 0) {
+          } else if (count <= WARM_FRAMES || count % LATTICE_STRIDE === 0) {
             const started = Date.now()
             let estimate: LatticeEstimate | null = null
             try {

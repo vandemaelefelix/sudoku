@@ -3,13 +3,20 @@ import type { Frame } from 'react-native-vision-camera'
 import { useResizer } from 'react-native-vision-camera-resizer'
 import type { Cv } from '@/scanner/tectonic/cv/cv'
 import { estimateLattice } from './estimateLattice'
+import { findTectonicGrids } from './findTectonicGrids'
 import { findGrids } from '@/scanner/findGrid'
 import { SWITCH_FRAMES } from './latticeTrack'
 import { type GridDetection, turnHalf } from '@/scanner/quad'
-import { DETECT_HEIGHT, DETECT_WIDTH, useGridDetector } from './useGridDetector'
+import { DETECT_HEIGHT, DETECT_WIDTH, LATTICE_STRIDE, useGridDetector } from './useGridDetector'
 import type { Quad } from '@/utils/geometry.utils'
 
 jest.mock('@/scanner/findGrid', () => ({ findGrids: jest.fn(() => []) }))
+jest.mock('./findTectonicGrids', () => ({
+  // The Tectonic finder gives the same grids as the mocked Sudoku finder; the tests of its own check the finding.
+  findTectonicGrids: jest.fn((_cv: unknown, pixels: Uint8Array, width: number, height: number) =>
+    jest.requireMock<{ findGrids: typeof findGrids }>('@/scanner/findGrid').findGrids(pixels, width, height),
+  ),
+}))
 jest.mock('./estimateLattice', () => ({ estimateLattice: jest.fn(() => null) }))
 
 const resizerState = jest.mocked(useResizer)
@@ -133,6 +140,37 @@ describe('useGridDetector', () => {
       Array.from(shown.unit).forEach((v, i) => expect(v).toBeCloseTo([0, 0, 1, 0, 0, 1, 1, 1][i]!, 5))
     },
   )
+
+  it('finds the grid with the Tectonic finder when it has a Cv, and with the Sudoku finder when it has none', () => {
+    givenResizer()
+    find.mockReturnValue([])
+    const cv = {} as Cv
+    renderHook(() => useGridDetector(cv)).result.current!(frame)
+    expect(findTectonicGrids).toHaveBeenCalledWith(cv, expect.any(Uint8Array), 360, 640)
+    jest.mocked(findTectonicGrids).mockClear()
+    renderHook(() => useGridDetector()).result.current!(frame)
+    expect(findTectonicGrids).not.toHaveBeenCalled()
+  })
+
+  it('runs the lattice estimate on the first frames of a lock and then on every few frames, and keeps showing it in between', () => {
+    givenResizer()
+    const crossings = Float32Array.from(
+      [trapezoid[0], trapezoid[1], trapezoid[3], trapezoid[2]].flatMap((p) => [p.x, p.y]),
+    )
+    const estimate = jest
+      .mocked(estimateLattice)
+      .mockReset()
+      .mockReturnValue({ rows: 1, cols: 1, crossings, confidence: 0.9 })
+    find.mockReset().mockReturnValue([{ quad: trapezoid, score: 0.4 }])
+    const { result } = renderHook(() => useGridDetector({} as Cv))
+    const shown: boolean[] = []
+    for (let i = 0; i < 40; i++) shown.push(result.current!(frameAt(1 + i / 30))?.lattice != null)
+    // The warm-up frames, then one estimate per LATTICE_STRIDE frames.
+    expect(estimate.mock.calls.length).toBeLessThanOrEqual(2 * SWITCH_FRAMES + Math.ceil(40 / LATTICE_STRIDE))
+    expect(estimate.mock.calls.length).toBeGreaterThan(SWITCH_FRAMES)
+    expect(shown.slice(2 * SWITCH_FRAMES).every(Boolean)).toBe(true)
+    find.mockReset()
+  })
 
   it('keeps the grid when the lattice estimate throws', () => {
     givenResizer()
