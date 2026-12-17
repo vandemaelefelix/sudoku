@@ -306,6 +306,18 @@ it('opens the scan flow', async () => {
   expect(screen).toHavePathname('/scan')
 })
 
+it('opens the Tectonic scan from the same link on the Tectonic side', async () => {
+  renderApp()
+  fireEvent.press(await screen.findByTestId('home-game-tectonic'))
+  fireEvent.press(await screen.findByRole('button', { name: 'Scan a puzzle' }))
+  expect(await screen.findByTestId('tectonic-scan-screen')).toBeTruthy()
+  expect(screen.queryByTestId('shutter')).toBeNull()
+  expect(screen).toHavePathname('/scan')
+  // The side is a saved setting: put it back for the next test.
+  fireEvent.press(screen.getByTestId('scan-close'))
+  fireEvent.press(await screen.findByTestId('home-game-sudoku'))
+})
+
 it('opens Settings', async () => {
   renderApp()
   fireEvent.press(await screen.findByRole('button', { name: 'Settings' }))
