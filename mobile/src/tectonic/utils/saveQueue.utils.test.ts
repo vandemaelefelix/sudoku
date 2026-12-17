@@ -4,6 +4,7 @@ import { createSaveQueue } from './saveQueue.utils'
 const game = sampleSession()
 const moved = (mistakes: number) => ({ ...game, mistakes })
 const turns = async () => {
+  // oxlint-disable-next-line no-await-in-loop -- each turn must wait for the one before.
   for (let turn = 0; turn < 6; turn++) await Promise.resolve()
 }
 
