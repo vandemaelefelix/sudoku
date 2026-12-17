@@ -5,7 +5,7 @@ import { loadOpencvJs } from '@/scanner/tectonic/cv/opencvJs.testkit'
 import { DIGIT_CLASSES, KIND_CLASSES } from '@/scanner/classifier'
 import { GOOD, NO_GRID, scanBoard } from './scan'
 
-jest.setTimeout(120000)
+jest.setTimeout(30000)
 
 let cv: Cv
 beforeAll(async () => {
@@ -118,9 +118,10 @@ describe('scanBoard', () => {
     expect(result.confidence).toBeGreaterThan(0)
   })
 
-  it('keeps trying other settings while no attempt reaches GOOD, and returns the walls it measured', () => {
+  it('retries while no attempt reaches GOOD (two attempts on a short budget), and returns the walls it measured', () => {
     const big = ['AAABBB', 'AAABBB', 'AAABBB', 'AAABBB']
-    const result = scanBoard(cv, photo(big), model, OUTPUTS)
+    let clock = 0
+    const result = scanBoard(cv, photo(big), model, OUTPUTS, { budgetMs: 50, now: () => (clock += 30) })
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.reason).toContain('12 cells')
