@@ -27,7 +27,16 @@ export function describeWaitingList(open: StorageOpener): void {
       const id = await finishGame(storage, 'easy', wonGame(60_000), 'generated', ALICE)
       const entry = single(await storage.history.list(ALICE))
       await expect(storage.history.nextBatch(ALICE)).resolves.toEqual([
-        { ...entry, id, createdAt: entry.finishedAt, updatedAt: entry.finishedAt, deletedAt: null },
+        {
+          ...entry,
+          id,
+          game: 'sudoku',
+          rows: 9,
+          cols: 9,
+          createdAt: entry.finishedAt,
+          updatedAt: entry.finishedAt,
+          deletedAt: null,
+        },
       ])
       await expect(storage.history.hasWaiting(ALICE)).resolves.toBe(true)
     })

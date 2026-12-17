@@ -320,6 +320,9 @@ async function remoteRecord(n: number) {
   const at = `2026-10-14T09:00:0${n}.000Z`
   return {
     id,
+    game: 'sudoku' as const,
+    rows: 9,
+    cols: 9,
     level: 'easy' as const,
     source: 'generated' as const,
     seed: null,

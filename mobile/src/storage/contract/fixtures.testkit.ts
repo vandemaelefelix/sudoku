@@ -131,6 +131,9 @@ export function remote(n: number, changes: Partial<HistoryRecord> = {}): History
   const at = '2026-10-01T09:00:00.000Z'
   return {
     id: uuid(900 + n),
+    game: 'sudoku',
+    rows: 9,
+    cols: 9,
     level: 'easy',
     source: 'generated',
     seed: null,
@@ -142,6 +145,7 @@ export function remote(n: number, changes: Partial<HistoryRecord> = {}): History
     createdAt: at,
     updatedAt: at,
     deletedAt: null,
+    ...(changes.game === 'tectonic' ? { rows: 8, cols: 7 } : {}),
     ...changes,
   }
 }

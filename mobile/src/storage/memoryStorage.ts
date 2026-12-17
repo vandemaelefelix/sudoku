@@ -9,6 +9,7 @@ import { withChangeNotice } from './changeNotice'
 import { resultOf, type PuzzleRepository } from './PuzzleRepository'
 import type { AnyProgress, StartInput } from './PuzzleRepository'
 import type { GameStorage } from './gameStorage.types'
+import type { HistoryShape } from './historySql'
 import { decodeGame, encodeGame, gameTypeOf, gridOf, hasPlayed } from './savedGameCodec'
 import type {
   GameType,
@@ -31,12 +32,17 @@ type HistoryRow = {
   owner: string | null
   pushedAt: string | null
   seq: number
-  gameType: GameType
-  rows: number
-  cols: number
 }
 
-function entryOf({ createdAt: _createdAt, updatedAt: _updatedAt, deletedAt: _deletedAt, ...entry }: HistoryRecord) {
+function entryOf({
+  createdAt: _createdAt,
+  updatedAt: _updatedAt,
+  deletedAt: _deletedAt,
+  game: _game,
+  rows: _rows,
+  cols: _cols,
+  ...entry
+}: HistoryRecord) {
   return entry
 }
 
@@ -65,14 +71,21 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
   // The table sync_state. The history shares it with the sync state, as the SQLite repositories do.
   const state = new Map<string, string>()
 
-  const insert = (entry: HistoryEntry, owner: string | null, shape: Pick<HistoryRow, 'gameType' | 'rows' | 'cols'>) => {
+  const insert = (entry: HistoryEntry, owner: string | null, shape: HistoryShape) => {
     const at = entry.finishedAt
     rows.push({
-      record: { ...entry, createdAt: at, updatedAt: at, deletedAt: null },
+      record: {
+        ...entry,
+        createdAt: at,
+        updatedAt: at,
+        deletedAt: null,
+        game: shape.game,
+        rows: shape.rows,
+        cols: shape.cols,
+      },
       owner,
       pushedAt: null,
       seq: rows.length,
-      ...shape,
     })
   }
 
@@ -119,7 +132,7 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
             finishedAt: deps.now(),
           },
           owner,
-          { gameType, ...gridOf(replaced.game) },
+          { game: gameType, ...gridOf(replaced.game) },
         )
       }
       const id = deps.newId()
@@ -154,7 +167,7 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
           finishedAt: deps.now(),
         },
         owner,
-        { gameType, ...gridOf(game) },
+        { game: gameType, ...gridOf(game) },
       )
       progress[gameType] = null
     },
@@ -199,15 +212,7 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
       for (const record of records) {
         const row = rows.find((candidate) => candidate.record.id === record.id)
         if (row === undefined) {
-          rows.push({
-            record,
-            owner,
-            pushedAt: record.updatedAt,
-            seq: rows.length,
-            gameType: 'sudoku',
-            rows: 9,
-            cols: 9,
-          })
+          rows.push({ record, owner, pushedAt: record.updatedAt, seq: rows.length })
           changed = true
         } else if (row.owner === owner && record.updatedAt >= row.record.updatedAt) {
           if (record.updatedAt > row.record.updatedAt) {
