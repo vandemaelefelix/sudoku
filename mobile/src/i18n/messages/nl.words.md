@@ -47,6 +47,7 @@ Add a row before you use a new term in `nl.ts`. Do not use a second Dutch word f
 | finished (a scan) | afgewerkt | "een afgewerkte scan" |
 | generated puzzle | gemaakte puzzel | A puzzle of the generator |
 | home screen | startscherm | "Terug naar het startscherm" |
+| game (the puzzle type) | spel | "Tectonic-spellen komen eraan". The names Sudoku and Tectonic stay as they are |
 | pivot | spil | The middle cell of an XY-wing or XYZ-wing |
 
 ## Stats

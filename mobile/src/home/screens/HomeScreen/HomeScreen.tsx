@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
 import type { Level } from '@sudoku/core'
+import { useHomeGame } from '@/preferences/hooks/useHomeGame'
 import { usePuzzleStart } from '@/sudoku/hooks/usePuzzleStart'
 import { HomeMenu } from '@/home/components/HomeMenu'
 import { loadHomeStats, type HomeStats } from '@/home/utils/homeStats.utils'
@@ -16,6 +17,7 @@ export function HomeScreen() {
   const { includeScanned } = useIncludeScanned()
   const owner = useOwner()
   const puzzleStart = usePuzzleStart()
+  const { game, setGame } = useHomeGame()
   // peek() knows the game when a screen before read or started it. Else the menu waits for the focus read.
   const [continueLevel, setContinueLevel] = useState<Level | null | undefined>(() => {
     const known = puzzles.peek('sudoku')
@@ -59,10 +61,16 @@ export function HomeScreen() {
   // The game screen opens on peek() while the write runs, so the push follows the tap at once.
   const newGame = (level: Level) => puzzleStart.newGame(level, () => router.push('/game'))
 
+  // The Tectonic play screen does not exist yet, so a Tectonic Continue has nowhere to go. undefined still waits for the store.
+  const tectonicContinue = continueLevel === undefined ? undefined : null
+  const shownContinue = game === 'sudoku' ? continueLevel : tectonicContinue
+
   return (
     <HomeMenu
-      continueLevel={continueLevel}
+      game={game}
+      continueLevel={shownContinue}
       stats={homeStats}
+      onGameChange={setGame}
       onNewGame={newGame}
       // navigate, not push: a second tap finds the open screen on top and pushes no second copy.
       // Two game screens for one game each save, so the older one can overwrite newer moves.

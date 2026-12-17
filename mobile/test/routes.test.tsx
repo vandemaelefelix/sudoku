@@ -235,7 +235,7 @@ it('asks before a new game replaces the game in progress, then discards it witho
   const alert = answerAlert('New game')
   await screen.findByRole('button', { name: 'Continue, Easy' })
   const second = await startGame(storage, 'Hard')
-  expect(alert).toHaveBeenCalledWith('Start a new game?', 'Your current game ends.', expect.any(Array))
+  expect(alert).toHaveBeenCalledWith('Start a new Sudoku game?', 'Your current Sudoku game ends.', expect.any(Array))
   expect(second.id).not.toBe(first.id)
   expect(second.level).toBe('hard')
   expect(await storage.history.list(null)).toEqual([])

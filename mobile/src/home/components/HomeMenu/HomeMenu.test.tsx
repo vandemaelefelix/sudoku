@@ -4,12 +4,19 @@ import { CATALOGUES } from '@/i18n/messages'
 import { SplashContext } from '@/splash/hooks/useSplash'
 import { HomeMenu } from './HomeMenu'
 
+import type { GameType } from '@sudoku/core'
 import type { HomeStats } from '@/home/utils/homeStats.utils'
 
-function renderMenu(continueLevel: 'medium' | null = null, stats: HomeStats | null | undefined = null) {
+function renderMenu(
+  continueLevel: 'medium' | null = null,
+  stats: HomeStats | null | undefined = null,
+  game: GameType = 'sudoku',
+) {
   const props = {
     continueLevel,
     stats,
+    game,
+    onGameChange: jest.fn(),
     onNewGame: jest.fn(),
     onContinue: jest.fn(),
     onScan: jest.fn(),
@@ -71,6 +78,8 @@ it('tells the splash that it is ready when the store has answered, and not befor
   const markReady = jest.fn()
   const props = {
     stats: null,
+    game: 'sudoku' as const,
+    onGameChange: jest.fn(),
     onNewGame: jest.fn(),
     onContinue: jest.fn(),
     onScan: jest.fn(),
@@ -110,6 +119,8 @@ it('shows the menu in Dutch', () => {
     <IntlProvider locale="nl-BE" messages={CATALOGUES.nl}>
       <HomeMenu
         continueLevel="medium"
+        game="sudoku"
+        onGameChange={jest.fn()}
         stats={{ played: 4, winRate: 0.75, streak: 2 }}
         onNewGame={jest.fn()}
         onContinue={jest.fn()}
@@ -125,4 +136,40 @@ it('shows the menu in Dutch', () => {
   }
   expect(screen.getByText('Nieuw spel')).toBeTruthy()
   expect(screen.getByRole('button', { name: '75% gewonnen, 2 dagen op rij. Open de statistieken' })).toBeTruthy()
+})
+
+describe('the game slider', () => {
+  it('shows the two games as tabs and marks the selected one', () => {
+    renderMenu(null, null, 'tectonic')
+    expect(screen.getByRole('tab', { name: 'Tectonic', selected: true })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Sudoku', selected: false })).toBeTruthy()
+  })
+
+  it('asks for the other game on a tap, with the test IDs of the flows', () => {
+    const { onGameChange } = renderMenu()
+    fireEvent.press(screen.getByTestId('home-game-tectonic'))
+    expect(onGameChange).toHaveBeenCalledWith('tectonic')
+  })
+
+  it('shows the Sudoku levels, the stats card and the scan link on the Sudoku side', () => {
+    renderMenu(null, { winRate: 0.5, played: 2, streak: 1 })
+    expect(screen.getByTestId('new-game-easy')).toBeTruthy()
+    expect(screen.getByTestId('home-scan')).toBeTruthy()
+    expect(screen.queryByTestId('tectonic-soon')).toBeNull()
+  })
+
+  it('shows no Sudoku levels, no stats card and no scan link on the Tectonic side', () => {
+    renderMenu(null, { winRate: 0.5, played: 2, streak: 1 }, 'tectonic')
+    expect(screen.queryByTestId('new-game-easy')).toBeNull()
+    expect(screen.queryByTestId('home-scan')).toBeNull()
+    expect(screen.queryByLabelText(/day streak/)).toBeNull()
+    expect(screen.getByTestId('tectonic-soon')).toBeTruthy()
+    expect(screen.getByTestId('home-settings')).toBeTruthy()
+  })
+
+  it('shows the Continue of the selected side', () => {
+    const { onContinue } = renderMenu('medium', null, 'tectonic')
+    fireEvent.press(screen.getByTestId('continue'))
+    expect(onContinue).toHaveBeenCalledTimes(1)
+  })
 })

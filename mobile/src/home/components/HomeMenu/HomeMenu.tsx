@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native'
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion, useAnimatedStyle } from 'react-native-reanimated'
-import { LEVELS, type Level } from '@sudoku/core'
+import { GAME_TYPES, LEVELS, type GameType, type Level } from '@sudoku/core'
+import { SegmentedControl } from '@/components/SegmentedControl'
 import { ThemeStatusBar } from '@/components/ThemeStatusBar'
 import { useEased } from '@/hooks/useEased'
 import { LEVEL_LABELS } from '@/constants/level.constants'
@@ -19,10 +20,13 @@ const CONTINUE_OUT = FadeOut.duration(MENU_FADE_MS).easing(easeOut).reduceMotion
 const GLIDE = LinearTransition.duration(MENU_FADE_MS).easing(easeOut)
 
 type HomeMenuProps = {
+  /** The game of the slider. The level list, the stats card, the scan link and Continue belong to it. */
+  game: GameType
   /** The level of the game in progress. Null when no game is in progress, undefined until the store answers. */
   continueLevel: Level | null | undefined
   /** The numbers of the stats card. Undefined until the store answers. Null when they do not load. */
   stats: HomeStats | null | undefined
+  onGameChange(game: GameType): void
   onNewGame(level: Level): void
   onContinue(): void
   onScan(): void
@@ -35,9 +39,20 @@ type HomeMenuProps = {
  * A later change of Continue fades it, and the list glides to its new place. The stats card fades in when its numbers
  * arrive, because reading the streak grows with the history and must not hold back the menu. The links glide below it.
  */
-export function HomeMenu({ continueLevel, stats, onNewGame, onContinue, onScan, onSettings, onStats }: HomeMenuProps) {
+export function HomeMenu({
+  game,
+  continueLevel,
+  stats,
+  onGameChange,
+  onNewGame,
+  onContinue,
+  onScan,
+  onSettings,
+  onStats,
+}: HomeMenuProps) {
   const intl = useIntl()
   const levelName = (level: Level) => intl.formatMessage({ id: LEVEL_LABELS[level] })
+  const games = GAME_TYPES.map((value) => ({ value, label: intl.formatMessage({ id: `game.name.${value}` }) }))
   const shown = useEased(continueLevel === undefined ? 0 : 1, MENU_FADE_MS)
   const menuStyle = useAnimatedStyle(() => ({ opacity: shown.get() }))
   // The menu shows once the store answers. The splash ends its exit when this is true.
@@ -48,6 +63,7 @@ export function HomeMenu({ continueLevel, stats, onNewGame, onContinue, onScan, 
       <Text accessibilityRole="header" style={styles.title}>
         {intl.formatMessage({ id: 'home.title' })}
       </Text>
+      <SegmentedControl testID="home-game" kind="tabs" options={games} value={game} onChange={onGameChange} />
       <Animated.View testID="home-menu" style={[styles.menu, menuStyle]}>
         {continueLevel != null && (
           <Animated.View entering={CONTINUE_IN} exiting={CONTINUE_OUT}>
@@ -64,21 +80,29 @@ export function HomeMenu({ continueLevel, stats, onNewGame, onContinue, onScan, 
           </Animated.View>
         )}
         <Animated.View layout={GLIDE} style={styles.menu}>
-          <Text accessibilityRole="header" style={styles.section}>
-            {intl.formatMessage({ id: 'home.newGame' })}
-          </Text>
-          {LEVELS.map((level) => (
-            <Pressable
-              key={level}
-              testID={`new-game-${level}`}
-              accessibilityRole="button"
-              onPress={() => onNewGame(level)}
-              style={({ pressed }) => [styles.button, pressed && pressedStyles.pressed]}
-            >
-              <Text style={styles.label}>{levelName(level)}</Text>
-            </Pressable>
-          ))}
-          {stats != null && (
+          {game === 'sudoku' ? (
+            <>
+              <Text accessibilityRole="header" style={styles.section}>
+                {intl.formatMessage({ id: 'home.newGame' })}
+              </Text>
+              {LEVELS.map((level) => (
+                <Pressable
+                  key={level}
+                  testID={`new-game-${level}`}
+                  accessibilityRole="button"
+                  onPress={() => onNewGame(level)}
+                  style={({ pressed }) => [styles.button, pressed && pressedStyles.pressed]}
+                >
+                  <Text style={styles.label}>{levelName(level)}</Text>
+                </Pressable>
+              ))}
+            </>
+          ) : (
+            <Text testID="tectonic-soon" style={styles.noStats}>
+              {intl.formatMessage({ id: 'home.tectonic.soon' })}
+            </Text>
+          )}
+          {game === 'sudoku' && stats != null && (
             <Animated.View entering={CONTINUE_IN} layout={GLIDE}>
               {stats.played === 0 ? (
                 <Text style={styles.noStats}>{intl.formatMessage({ id: 'home.noStats' })}</Text>
@@ -88,14 +112,16 @@ export function HomeMenu({ continueLevel, stats, onNewGame, onContinue, onScan, 
             </Animated.View>
           )}
           <Animated.View layout={GLIDE} style={styles.links}>
-            <Pressable
-              testID="home-scan"
-              accessibilityRole="button"
-              onPress={onScan}
-              style={({ pressed }) => [styles.button, styles.link, pressed && pressedStyles.pressed]}
-            >
-              <Text style={styles.label}>{intl.formatMessage({ id: 'home.scan' })}</Text>
-            </Pressable>
+            {game === 'sudoku' && (
+              <Pressable
+                testID="home-scan"
+                accessibilityRole="button"
+                onPress={onScan}
+                style={({ pressed }) => [styles.button, styles.link, pressed && pressedStyles.pressed]}
+              >
+                <Text style={styles.label}>{intl.formatMessage({ id: 'home.scan' })}</Text>
+              </Pressable>
+            )}
             <Pressable
               testID="home-settings"
               accessibilityRole="button"
