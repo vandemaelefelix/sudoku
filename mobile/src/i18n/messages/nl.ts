@@ -478,6 +478,7 @@ export const nl: Record<MessageId, string> = {
   'tectonic.scan.failure.title': 'De scan is mislukt',
   'tectonic.scan.failure.noGrid': 'De foto toont geen rooster. Maak de foto recht boven de pagina, met goed licht.',
   'tectonic.scan.failure.other': 'De scan kon de puzzel niet lezen. Probeer het opnieuw.',
+  'tectonic.scan.failure.timeout': 'De scan duurde te lang. Probeer het opnieuw of pas de puzzel zelf aan.',
   'tectonic.scan.retry': 'Opnieuw proberen',
   'tectonic.scan.fix': 'Zelf aanpassen',
   'tectonic.block.conflict': 'Twee gelijke cijfers raken elkaar of staan in hetzelfde gebied. Kijk de cijfers na.',

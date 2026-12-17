@@ -14,21 +14,24 @@ import { useIntl } from '@/i18n/hooks/useIntl'
 import { type CameraBlock, CameraPermission } from '@/scan/components/CameraPermission'
 import { CloseButton } from '@/scan/components/CloseButton'
 import { LibraryButton } from '@/scan/components/LibraryButton'
+import { BLANK_COLS, BLANK_ROWS, READ_TIMEOUT_MS } from '@/scan/constants/tectonicRead.constants'
 import { useImageImport } from '@/scan/hooks/useImageImport'
 import { deletePickedImage, stillPhoto } from '@/scan/photoFile'
+import { READ_TIMED_OUT, withTimeout } from '@/scan/utils/readTimeout.utils'
 import { createTectonicScanner, TECTONIC_NO_GRID, type TectonicBoardScan } from '@/scanner'
-import type { ScanData } from '@/tectonic/utils/correction.utils'
+import { blankScan, type ScanData } from '@/tectonic/utils/correction.utils'
 import { offerScan } from '@/tectonic/utils/scanHandoff'
 import { pressedStyles } from '@/theme/pressed.styles'
-import { devWarn, errorMessage } from '@/utils/log.utils'
+import { devLog, devWarn, errorMessage } from '@/utils/log.utils'
 import { styles } from './TectonicScanScreen.styles'
 
-type Phase = { kind: 'live' } | { kind: 'reading' } | { kind: 'failed'; reason: string; walls: ScanData | null }
+type Failure = 'noGrid' | 'timeout' | 'other'
+type Phase = { kind: 'live' } | { kind: 'reading' } | { kind: 'failed'; failure: Failure; walls: ScanData | null }
 
 /**
  * The Tectonic camera. The player takes a photo or picks an image, the scanner reads it on the device (SUD-02: no upload, no
- * photo file), and the scan goes to the correction route in memory. A failed read shows its reason and a retry. When the read
- * measured the walls, the player can also fix them by hand.
+ * photo file), and the scan goes to the correction route in memory. The read always ends: with a scan, with a failure, or with
+ * a timeout. A failure shows its reason, a retry and a fix by hand. Fix by hand starts from the measured walls, or from a blank board.
  */
 export function TectonicScanScreen() {
   const router = useRouter()
@@ -43,6 +46,8 @@ export function TectonicScanScreen() {
   })
   const library = useImageImport()
   const busy = useRef(false)
+  // A read that ran out of time keeps running on the scanner runtime. Its late result must change nothing.
+  const generation = useRef(0)
   // Back during the read leaves the screen. The result then goes nowhere.
   const mounted = useRef(true)
   useEffect(() => {
@@ -75,7 +80,11 @@ export function TectonicScanScreen() {
         open(result.board)
         return
       }
-      setPhase({ kind: 'failed', reason: result.reason, walls: result.walls })
+      setPhase({
+        kind: 'failed',
+        failure: result.reason === TECTONIC_NO_GRID ? 'noGrid' : 'other',
+        walls: result.walls,
+      })
     },
     [open],
   )
@@ -84,16 +93,19 @@ export function TectonicScanScreen() {
     async (scan: () => Promise<TectonicBoardScan>) => {
       if (busy.current) return
       busy.current = true
+      const id = ++generation.current
+      const started = Date.now()
       setPhase({ kind: 'reading' })
       try {
-        const result = await scan()
-        if (mounted.current) finish(result)
+        const result = await withTimeout(scan(), READ_TIMEOUT_MS)
+        devLog('scan', `the Tectonic read ended after ${Date.now() - started} ms, ok ${result.ok}`)
+        if (mounted.current && generation.current === id) finish(result)
       } catch (error) {
-        if (!mounted.current) return
-        devWarn('scan', `the Tectonic scan failed: ${errorMessage(error)}`)
-        setPhase({ kind: 'failed', reason: errorMessage(error), walls: null })
+        if (!mounted.current || generation.current !== id) return
+        devWarn('scan', `the Tectonic scan failed after ${Date.now() - started} ms: ${errorMessage(error)}`)
+        setPhase({ kind: 'failed', failure: error === READ_TIMED_OUT ? 'timeout' : 'other', walls: null })
       } finally {
-        busy.current = false
+        if (generation.current === id) busy.current = false
       }
     },
     [finish],
@@ -141,28 +153,28 @@ export function TectonicScanScreen() {
   const home = useCallback(() => router.dismissTo('/'), [router])
 
   if (phase.kind === 'failed') {
-    const noGrid = phase.reason === TECTONIC_NO_GRID
+    const reasonId = {
+      noGrid: 'tectonic.scan.failure.noGrid',
+      timeout: 'tectonic.scan.failure.timeout',
+      other: 'tectonic.scan.failure.other',
+    } as const
     return (
       <View testID="tectonic-scan-failure" style={styles.centre}>
         <StatusBar style="auto" />
         <Text style={styles.title}>{intl.formatMessage({ id: 'tectonic.scan.failure.title' })}</Text>
-        <Text style={styles.reason}>
-          {intl.formatMessage({ id: noGrid ? 'tectonic.scan.failure.noGrid' : 'tectonic.scan.failure.other' })}
-        </Text>
+        <Text style={styles.reason}>{intl.formatMessage({ id: reasonId[phase.failure] })}</Text>
         <PanelButton
           testID="tectonic-scan-retry"
           label={intl.formatMessage({ id: 'tectonic.scan.retry' })}
           kind="primary"
           onPress={() => setPhase({ kind: 'live' })}
         />
-        {phase.walls !== null && (
-          <PanelButton
-            testID="tectonic-scan-fix"
-            label={intl.formatMessage({ id: 'tectonic.scan.fix' })}
-            kind="second"
-            onPress={() => open(phase.walls!)}
-          />
-        )}
+        <PanelButton
+          testID="tectonic-scan-fix"
+          label={intl.formatMessage({ id: 'tectonic.scan.fix' })}
+          kind="second"
+          onPress={() => open(phase.walls ?? blankScan(BLANK_ROWS, BLANK_COLS))}
+        />
         <CloseButton onPress={home} overCamera={false} />
       </View>
     )
