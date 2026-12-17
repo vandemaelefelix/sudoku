@@ -9,6 +9,7 @@ import type { CaptureSession } from '@/scan/hooks/useCaptureSession'
 import { insetUnit, photoMatrix } from '@/scan/utils/transition.utils'
 import type { Quad, ViewSize } from '@/utils/geometry.utils'
 import { unitToQuad } from '@/utils/homography.utils'
+import { type EffectLattice, SUDOKU_LATTICE } from '@/scan/effects/common/lattice'
 
 function addQuad(path: SkPath, quad: Quad): SkPath {
   'worklet'
@@ -39,15 +40,18 @@ function makePaints(theme: Theme) {
  * disposes the image), the grid at lock-on and the cross-fade flag. In the cross-fade the photo stays in place under the preview
  * cover mapping and every layer fades (Reduce Motion).
  * view: the size of the camera view in points. side: the side of the grid square of the correction screen, in points.
+ * lattice: the lines to draw. The default is the sudoku grid.
  */
 export function TransitionCanvas({
   session,
   view,
   side,
+  lattice = SUDOKU_LATTICE,
 }: {
   session: Pick<CaptureSession, 'captureFrame' | 'image' | 'quad' | 'crossFade'>
   view: SharedValue<ViewSize>
   side: number
+  lattice?: EffectLattice
 }) {
   const { captureFrame: capture, image, quad: locked, crossFade } = session
   const { theme } = useUnistyles()
@@ -111,10 +115,10 @@ export function TransitionCanvas({
       if (crossFade) {
         paints.layer.setAlphaf(channels.lines)
         canvas.saveLayer(paints.layer)
-        drawGridLines(canvas, paints.lines, lines, 1, gridLines)
+        drawGridLines(canvas, paints.lines, lines, 1, gridLines, lattice)
         canvas.restore()
       } else {
-        drawGridLines(canvas, paints.lines, lines, channels.lines, gridLines)
+        drawGridLines(canvas, paints.lines, lines, channels.lines, gridLines, lattice)
       }
     })
   })

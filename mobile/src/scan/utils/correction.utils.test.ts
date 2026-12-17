@@ -14,6 +14,7 @@ import { unitToQuad, type Homography } from '@/utils/homography.utils'
 import { insetUnit } from '@/scan/utils/transition.utils'
 import { PANEL_HEIGHT, REVIEW_CONFIDENCE } from '@/scan/constants/correction.constants'
 import { cobalt } from '@/theme/themes/cobalt'
+import { plainLattice } from '@/scan/effects/common/lattice'
 
 // Three widths and three colours, so each line kind shows which token it reads.
 const STYLE = {
@@ -258,5 +259,23 @@ describe('boardLinesMatrix', () => {
     ]
     const last = insetUnit(unitToQuad(board)!, frameWidth / 2, side)
     boardLinesMatrix(side, frameWidth).forEach((value, i) => expect(value).toBeCloseTo(last[i]!, 9))
+  })
+})
+
+describe('drawGridLines on a lattice without box lines', () => {
+  it('draws rows + 1 lines across and cols + 1 lines down, and no box line', () => {
+    const { canvas, paint, lines } = setup()
+    drawGridLines(canvas, paint, scale90, 1, STYLE, plainLattice(4, 6))
+    expect(lines).toHaveLength(5 + 7)
+    expect(lines.filter((l) => l.width === 3 && l.colour === STYLE.frame)).toHaveLength(4)
+    expect(lines.filter((l) => l.width === 2)).toHaveLength(0)
+    expect(lines.filter((l) => l.width === 1)).toHaveLength(3 + 5)
+  })
+
+  it('puts the lines at the cell borders of each direction', () => {
+    const { canvas, paint, lines } = setup()
+    drawGridLines(canvas, paint, scale90, 1, STYLE, plainLattice(3, 6))
+    expect(lines).toContainEqual(expect.objectContaining({ x0: 0, y0: 30, x1: 90, y1: 30 }))
+    expect(lines).toContainEqual(expect.objectContaining({ x0: 15, y0: 0, x1: 15, y1: 90 }))
   })
 })

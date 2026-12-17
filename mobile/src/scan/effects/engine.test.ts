@@ -5,6 +5,7 @@ import type { AnyEffect } from './types'
 import type { Quad } from '@/utils/geometry.utils'
 import { project } from '@/utils/homography.utils'
 import { GRID, VIEW } from '@/scan/effects/effect.testkit'
+import { plainLattice, SUDOKU_LATTICE } from '@/scan/effects/common/lattice'
 
 function fakeEffect(id: string) {
   return {
@@ -255,5 +256,27 @@ describe('advanceCapture', () => {
     const a = fakeEffect('a')
     const captured = advanceCapture(lockedEngine(a), a, flat, 2.6, transitionAt(0.3, false), false)
     expect(advance(captured, a, VIEW, GRID, 2.7, false).scene.capture).toBeNull()
+  })
+})
+
+describe('the lattice input', () => {
+  it('gives the effect the sudoku lattice by default', () => {
+    const engine = advance(null, fakeEffect('a'), VIEW, GRID, 1, false)
+    expect(engine.scene.lattice).toEqual(SUDOKU_LATTICE)
+  })
+
+  it('gives the effect the lattice of the scan, also after a switch of the lattice', () => {
+    const a = fakeEffect('a')
+    const first = advance(null, a, VIEW, GRID, 1, false, plainLattice(4, 6))
+    expect(first.scene.lattice).toEqual({ rows: 4, cols: 6, box: 0 })
+    const second = advance(first, a, VIEW, GRID, 1 + 1 / 60, false, plainLattice(5, 5))
+    expect(second.scene.lattice).toEqual({ rows: 5, cols: 5, box: 0 })
+  })
+
+  it('keeps the lattice in the capture phase', () => {
+    const a = fakeEffect('a')
+    const live = advance(null, a, VIEW, GRID, 1, false, plainLattice(4, 6))
+    const capture = advanceCapture(live, a, GRID, 2, transitionAt(0.4, false), false)
+    expect(capture.scene.lattice).toEqual({ rows: 4, cols: 6, box: 0 })
   })
 })

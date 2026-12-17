@@ -1,22 +1,32 @@
 import type { Point } from '@/utils/geometry.utils'
 import { type Homography, project } from '@/utils/homography.utils'
-import { GRID_POINTS } from './common.constants'
+import { type EffectLattice, SUDOKU_LATTICE } from './lattice'
 
-export function intersections(m: Homography): Point[] {
+/** The crossings in rows, from the top-left corner to the bottom-right corner. */
+export function intersections(m: Homography, lattice: EffectLattice = SUDOKU_LATTICE): Point[] {
   'worklet'
   const points: Point[] = []
-  for (let row = 0; row < GRID_POINTS; row++) {
-    for (let column = 0; column < GRID_POINTS; column++) {
-      points.push(project(m, column / (GRID_POINTS - 1), row / (GRID_POINTS - 1)))
+  for (let row = 0; row <= lattice.rows; row++) {
+    for (let column = 0; column <= lattice.cols; column++) {
+      points.push(project(m, column / lattice.cols, row / lattice.rows))
     }
   }
   return points
 }
 
-/** index: row × 10 + column. True where two 3 × 3 box lines cross. */
-export function isBoxCorner(index: number): boolean {
+/** The grid position of crossing `index`, as the share of the width and of the height. */
+export function crossingAt(index: number, lattice: EffectLattice): Point {
   'worklet'
-  return (index % GRID_POINTS) % 3 === 0 && Math.floor(index / GRID_POINTS) % 3 === 0
+  const stride = lattice.cols + 1
+  return { x: (index % stride) / lattice.cols, y: Math.floor(index / stride) / lattice.rows }
+}
+
+/** True where two box lines cross. A lattice without box lines has none. */
+export function isBoxCorner(index: number, lattice: EffectLattice = SUDOKU_LATTICE): boolean {
+  'worklet'
+  if (lattice.box <= 0) return false
+  const stride = lattice.cols + 1
+  return (index % stride) % lattice.box === 0 && Math.floor(index / stride) % lattice.box === 0
 }
 
 /** margin: in grid coordinates. A point inside the grid plus its margin moves to the nearest side of the margin. */

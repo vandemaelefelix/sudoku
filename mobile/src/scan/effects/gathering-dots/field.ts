@@ -1,6 +1,7 @@
 import type { Channels } from '@/scan/utils/transition.utils'
 import { assignNearest } from '@/scan/effects/common/assign'
-import { intersections, isBoxCorner, pushOutside } from '@/scan/effects/common/geometry'
+import { crossingAt, intersections, isBoxCorner, pushOutside } from '@/scan/effects/common/geometry'
+import { type EffectLattice } from '@/scan/effects/common/lattice'
 import { createDots, type Dot, twinkle, wander } from '@/scan/effects/common/layout'
 import { spreadStep } from '@/scan/effects/common/spread'
 import { diagonal, type Scene } from '@/scan/effects/scene'
@@ -58,6 +59,12 @@ export type FieldState = {
   holding: boolean
   gatheredAt: number
   capturing: boolean
+  lattice: EffectLattice | null
+}
+
+function sameLattice(a: EffectLattice, b: EffectLattice): boolean {
+  'worklet'
+  return a.rows === b.rows && a.cols === b.cols && a.box === b.box
 }
 
 function smooth(x: number): number {
@@ -86,12 +93,12 @@ export function createField(view: ViewSize): FieldState {
       alpha: FREE_ALPHA,
     }
   })
-  return { dots, holding: false, gatheredAt: -1, capturing: false }
+  return { dots, holding: false, gatheredAt: -1, capturing: false, lattice: null }
 }
 
-function gather(state: FieldState, m: Homography, t: number) {
+function gather(state: FieldState, m: Homography, t: number, lattice: EffectLattice) {
   'worklet'
-  const targets = intersections(m)
+  const targets = intersections(m, lattice)
   const positions: Point[] = []
   for (const d of state.dots) positions.push({ x: d.x, y: d.y })
   const owner = assignNearest(positions, targets)
@@ -123,6 +130,7 @@ function gather(state: FieldState, m: Homography, t: number) {
     d.delay = longest > 0 ? (Math.hypot(p.x - target.x, p.y - target.y) / longest) * MAX_DELAY : 0
   }
   state.holding = true
+  state.lattice = lattice
   state.gatheredAt = t
 }
 
@@ -184,10 +192,19 @@ export function spreadHomes(state: FieldState, scene: Scene, quad: Quad, m: Homo
   }
 }
 
-function placeGathered(d: FieldDot, t: number, m: Homography, motion: number, lock: number, reduceMotion: boolean) {
+function placeGathered(
+  d: FieldDot,
+  t: number,
+  m: Homography,
+  lattice: EffectLattice,
+  motion: number,
+  lock: number,
+  reduceMotion: boolean,
+) {
   'worklet'
-  const at = project(m, (d.target % 10) / 9, Math.floor(d.target / 10) / 9)
-  const grow = isBoxCorner(d.target) ? GROW_BOX : GROW
+  const cross = crossingAt(d.target, lattice)
+  const at = project(m, cross.x, cross.y)
+  const grow = isBoxCorner(d.target, lattice) ? GROW_BOX : GROW
   if (reduceMotion) {
     d.x = at.x
     d.y = at.y
@@ -271,10 +288,11 @@ function stepCapture(state: FieldState, scene: Scene, capture: Channels): FieldS
   const scale = (1 + PULSE_GROW * capture.pulse) * (1 - capture.shrink) * (1 + (INK_RADIUS - 1) * capture.ink)
   for (const d of state.dots) {
     if (d.target >= 0 && m != null) {
-      const at = project(m, (d.target % 10) / 9, Math.floor(d.target / 10) / 9)
+      const cross = crossingAt(d.target, scene.lattice)
+      const at = project(m, cross.x, cross.y)
       d.x = at.x
       d.y = at.y
-      d.radius = d.size * (isBoxCorner(d.target) ? GROW_BOX : GROW) * scale
+      d.radius = d.size * (isBoxCorner(d.target, scene.lattice) ? GROW_BOX : GROW) * scale
       d.alpha = 1 - capture.shrink
       continue
     }
@@ -310,7 +328,8 @@ export function stepField(state: FieldState, scene: Scene): FieldState {
   const inverse = scene.inverse
   const usable = quad != null && m != null && inverse != null
   if (usable) {
-    if (scene.event === 'found' || !state.holding) gather(state, m, t)
+    const moved = state.lattice != null && !sameLattice(state.lattice, scene.lattice)
+    if (scene.event === 'found' || !state.holding || moved) gather(state, m, t, scene.lattice)
   } else if (state.holding) {
     release(state, t)
   }
@@ -318,7 +337,8 @@ export function stepField(state: FieldState, scene: Scene): FieldState {
   const spreading = t - state.gatheredAt < SPREAD_TIME || scene.motion > SPREAD_MOTION
   if (usable && !scene.reduceMotion && spreading) spreadHomes(state, scene, quad, m, inverse)
   for (const d of state.dots) {
-    if (d.target >= 0 && m != null) placeGathered(d, t, m, scene.motion, scene.lockProgress, scene.reduceMotion)
+    if (d.target >= 0 && m != null)
+      placeGathered(d, t, m, scene.lattice, scene.motion, scene.lockProgress, scene.reduceMotion)
     else placeFree(state, d, t, m, inverse, scene.reduceMotion)
   }
   return state

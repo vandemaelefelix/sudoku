@@ -38,7 +38,7 @@ One branch per issue of the epic #300 (Tectonic as the second game). Each PR has
 | 32 | `feat/332-port-the-tectonic-grid-and` | `chore/331-check-tectonic-texts-in-en` | #332 | #377 | Open |
 | 33 | `feat/333-port-the-tectonic-digit-step` | `feat/332-port-the-tectonic-grid-and` | #333 | #378 | Open |
 | 34 | `feat/334-read-tectonic-regions-from-the` | `feat/333-port-the-tectonic-digit-step` | #334 | #379 | Open |
-| 35 | `feat/335-port-the-scan-transition-animation` | `feat/334-read-tectonic-regions-from-the` | #335 | | |
+| 35 | `feat/335-port-the-scan-transition-animation` | `feat/334-read-tectonic-regions-from-the` | #335 | #380 | Open |
 | 36 | `feat/336-add-the-tectonic-correction-screen` | `feat/335-port-the-scan-transition-animation` | #336 | | |
 | 37 | `feat/337-grade-a-tectonic-scan-and` | `feat/336-add-the-tectonic-correction-screen` | #337 | | |
 | 38 | `feat/338-route-the-scan-link-by` | `feat/337-grade-a-tectonic-scan-and` | #338 | | |

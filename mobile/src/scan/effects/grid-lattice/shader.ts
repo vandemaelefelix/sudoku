@@ -1,8 +1,11 @@
 import { GRID_UV_SKSL } from '@/scan/effects/common/gridUv'
 
 // Prototype section 1b, "Grid lattice" (FRAG, uKind == 0), ported from GLSL to SkSL.
-// The uniforms and the grid helpers come from GRID_UV_SKSL. latticeUniforms builds the uniforms in that order.
+// The uniforms and the grid helpers come from GRID_UV_SKSL. uCells (columns, rows) and uBox (cells between box lines, 0 for none) follow them.
+// latticeUniforms builds the uniforms in that order.
 export const LATTICE_SKSL = `${GRID_UV_SKSL}
+uniform float2 uCells;
+uniform float uBox;
 half4 main(float2 pos) {
   float2 uv = gridUv(pos);
   float2 fw = gridPixel(pos);
@@ -12,12 +15,13 @@ half4 main(float2 pos) {
   float ed = e / pxs;
   float outside = 1.0 - smoothstep(-1.0, 1.0, ed);
   float lockF = uLockT < 0.0 ? 0.0 : exp(-uLockT * 3.0);
-  float2 d9 = abs(fract(uv * 9.0 + 0.5) - 0.5) / (fw * 9.0);
-  float2 d3 = abs(fract(uv * 3.0 + 0.5) - 0.5) / (fw * 3.0);
+  float2 dCell = abs(fract(uv * uCells + 0.5) - 0.5) / (fw * uCells);
+  float2 boxes = uCells / max(uBox, 1.0);
+  float2 dBox = abs(fract(uv * boxes + 0.5) - 0.5) / (fw * boxes);
   float border = 1.0 - smoothstep(0.5, 1.6, abs(ed));
   float dim = outside * (0.28 + 0.22 * uP);
-  float thin = 1.0 - smoothstep(0.35, 1.3, min(d9.x, d9.y));
-  float thick = 1.0 - smoothstep(0.8, 1.9, min(d3.x, d3.y));
+  float thin = 1.0 - smoothstep(0.35, 1.3, min(dCell.x, dCell.y));
+  float thick = uBox > 0.0 ? 1.0 - smoothstep(0.8, 1.9, min(dBox.x, dBox.y)) : 0.0;
   float lines = max(thin * 0.5, thick) * inside;
   float w = fract(uTime * 0.42) * 1.6 - 0.3;
   float bd = ((uv.x + uv.y) * 0.5 - w) / 0.07;
