@@ -2,6 +2,7 @@ import { sampleSession } from '@/tectonic/sample.testkit'
 import { createSaveQueue } from './saveQueue.utils'
 
 const game = sampleSession()
+const noop = (): void => undefined
 const moved = (mistakes: number) => ({ ...game, mistakes })
 const turns = async () => {
   // oxlint-disable-next-line no-await-in-loop -- each turn must wait for the one before.
@@ -49,7 +50,7 @@ it('reports a failure', async () => {
 })
 
 it('idle waits for the write of a finished game', async () => {
-  let finish: () => void = () => undefined
+  let finish = noop
   const write = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)))
   const save = createSaveQueue(write, jest.fn())
   save({ ...game, status: 'won' })
