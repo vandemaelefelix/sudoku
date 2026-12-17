@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { useRouter } from 'expo-router'
+import { deletePickedImage, stillPhoto } from '@/scan/photoFile'
 import { launchImageLibraryAsync } from 'expo-image-picker'
 import { usePhotoOutput } from 'react-native-vision-camera'
 import { createTectonicScanner, TECTONIC_NO_GRID } from '@/scanner'
@@ -104,4 +105,32 @@ it('reads an image from the photo library', async () => {
   fireEvent.press(screen.getByTestId('scan-library'))
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/tectonic/correct'))
   expect(scanPhoto).not.toHaveBeenCalled()
+})
+
+it('deletes the picked image when it does not load', async () => {
+  jest.mocked(launchImageLibraryAsync).mockResolvedValueOnce({
+    canceled: false,
+    assets: [{ uri: 'file:///cache/broken.jpg' }],
+  } as never)
+  jest.mocked(stillPhoto).mockReturnValueOnce({
+    toImageAsync: async () => {
+      throw new Error('no image')
+    },
+  } as never)
+  render(<TectonicScanScreen />)
+  fireEvent.press(screen.getByTestId('scan-library'))
+  expect(await screen.findByTestId('tectonic-scan-failure')).toBeTruthy()
+  expect(deletePickedImage).toHaveBeenCalledWith('file:///cache/broken.jpg')
+})
+
+it('does not route when the player leaves during the read', async () => {
+  let finish: ((value: unknown) => void) | undefined
+  scanPhoto.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+  const view = render(<TectonicScanScreen />)
+  fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
+  await screen.findByTestId('tectonic-scan-busy')
+  view.unmount()
+  await act(async () => finish?.(ok))
+  expect(replace).not.toHaveBeenCalled()
+  expect(offeredScan()).toBeNull()
 })

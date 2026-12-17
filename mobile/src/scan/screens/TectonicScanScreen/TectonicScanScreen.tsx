@@ -43,6 +43,14 @@ export function TectonicScanScreen() {
   })
   const library = useImageImport()
   const busy = useRef(false)
+  // Back during the read leaves the screen. The result then goes nowhere.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => setIsActive(next === 'active'))
@@ -78,8 +86,10 @@ export function TectonicScanScreen() {
       busy.current = true
       setPhase({ kind: 'reading' })
       try {
-        finish(await scan())
+        const result = await scan()
+        if (mounted.current) finish(result)
       } catch (error) {
+        if (!mounted.current) return
         devWarn('scan', `the Tectonic scan failed: ${errorMessage(error)}`)
         setPhase({ kind: 'failed', reason: errorMessage(error), walls: null })
       } finally {
@@ -115,11 +125,14 @@ export function TectonicScanScreen() {
     if (pick.kind !== 'picked') return
     await read(async () => {
       const scanner = await createTectonicScanner()
-      const image = await stillPhoto(pick.uri).toImageAsync()
       try {
-        return await scanner.scanStill(image)
+        const image = await stillPhoto(pick.uri).toImageAsync()
+        try {
+          return await scanner.scanStill(image)
+        } finally {
+          image.dispose()
+        }
       } finally {
-        image.dispose()
         deletePickedImage(pick.uri)
       }
     })
