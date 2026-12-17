@@ -462,7 +462,6 @@ export const nl: Record<MessageId, string> = {
   'tectonic.correct.mine': 'Mijn cijfer',
   'tectonic.correct.empty': 'Leeg',
   'tectonic.correct.emptyLabel': 'Maak het vakje leeg',
-  'tectonic.correct.kind': 'Het cijfer is',
   'tectonic.correct.edge.wallRight': 'Muur rechts van rij {row}, kolom {column}',
   'tectonic.correct.edge.lineRight': 'Lijn rechts van rij {row}, kolom {column}',
   'tectonic.correct.edge.wallBelow': 'Muur onder rij {row}, kolom {column}',

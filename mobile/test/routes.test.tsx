@@ -28,7 +28,7 @@ import ScanRoute from '@/app/scan'
 import SettingsRoute from '@/app/settings'
 import TectonicRoute from '@/app/tectonic'
 import TectonicCorrectRoute from '@/app/tectonic/correct'
-import { offerScan } from '@/tectonic/utils/scanHandoff'
+import { offeredScan, offerScan } from '@/tectonic/utils/scanHandoff'
 import TechniqueRoute from '@/app/techniques/[technique]'
 import TechniquesRoute from '@/app/techniques/index'
 import TectonicTechniqueRoute from '@/app/tectonic/techniques/[id]'
@@ -608,6 +608,9 @@ describe('the Tectonic correction screen', () => {
     act(() => router.push('/tectonic/correct'))
     await waitFor(() => expect(screen).toHavePathname('/tectonic/correct'))
     expect(screen.getByTestId('tectonic-correct-screen')).toBeTruthy()
+    // Back clears the offer, and the next visit goes home.
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }))
+    expect(offeredScan()).toBeNull()
     offerScan(null)
   })
 })

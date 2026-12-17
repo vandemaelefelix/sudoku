@@ -458,7 +458,6 @@ export const en = {
   'tectonic.correct.mine': 'Mine',
   'tectonic.correct.empty': 'Empty',
   'tectonic.correct.emptyLabel': 'Empty the cell',
-  'tectonic.correct.kind': 'The digit is',
   'tectonic.correct.edge.wallRight': 'Wall right of row {row}, column {column}',
   'tectonic.correct.edge.lineRight': 'Line right of row {row}, column {column}',
   'tectonic.correct.edge.wallBelow': 'Wall below row {row}, column {column}',

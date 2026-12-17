@@ -10,12 +10,18 @@ export function offerScan(scan: ScanData | null): void {
   corrected = null
 }
 
+/** The route drops the offered scan when the player leaves the screen. */
+export function clearOfferedScan(): void {
+  offered = null
+}
+
 export function offeredScan(): ScanData | null {
   return offered
 }
 
 /** The correction screen keeps the fixed scan here for the next step. */
 export function keepCorrected(result: { puzzle: TectonicPuzzle; entries: number[] }): void {
+  offered = null
   corrected = result
 }
 
