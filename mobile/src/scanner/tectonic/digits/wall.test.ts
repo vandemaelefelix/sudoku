@@ -3,8 +3,9 @@ import { decodeMasked, toValues } from './classifier'
 import fixture from './wall.fixture.json'
 
 // TF-47, ADR-020: the model sees the full 64 x 64 cell with the grid lines, so thick walls are in its input. The fixture holds the
-// model outputs for synthetic printed cells (digits 0 to 5, 4 open fonts) with 0 to 4 thick sides. It was made with the model
-// of the app run in ai-edge-litert. It has no photos (SUD-08). It does not prove accuracy on handwriting or on real photos.
+// model outputs for synthetic printed cells (digits 0 to 5; IBM Plex Sans, Libre Franklin, Merriweather and Noto Sans, all SIL OFL,
+// ADR-013) with 0 to 4 thick sides. tools/tectonic-wall-fixture/make_wall_fixture.py makes it with the model of the app. It has no
+// photos (SUD-08). It does not prove accuracy on handwriting or on real photos.
 
 type Row = { digit: number; thick: number; digitProbs: number[]; kindProbs: number[] }
 const rows: Row[] = (fixture.rows as number[][]).map((r) => ({

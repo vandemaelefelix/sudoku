@@ -99,7 +99,10 @@ export function scoreTflite(model: TfliteModel, outputs: OutputIndex, cells: Img
 
 /** A digit read with a lower digit confidence is dropped: the cell stays empty. */
 export const MIN_DIGIT_CONFIDENCE = 0.5
-/** A digit read with a lower digit confidence is kept, but the correction step marks the cell. */
+/**
+ * A digit read with a lower digit confidence is kept, but the correction step marks the cell. In spike 1 the phantom digits read
+ * on faint marks had a confidence of 0.84 or less. The level is not tuned on labelled photos.
+ */
 export const CHECK_DIGIT_CONFIDENCE = 0.9
 /** A given needs the kind `printed` with at least this kind confidence. */
 export const GIVEN_MIN_KIND_CONFIDENCE = 0.8
