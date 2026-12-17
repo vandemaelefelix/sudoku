@@ -11,6 +11,8 @@ export type Settings = {
   readonly cellClose: number // px, closes gaps in the line mask
   readonly latticeGap: number
   readonly trim: boolean
+  readonly edgeLineCells: number // shortest straight stroke for the wall widths, in cells
+  readonly edgeLineDilate: number // px, grows the strokes that count for the wall widths
   readonly joinGap: number // px, bridge gaps in thin lines before the line filter (0 = off)
   readonly normalize: boolean // divide the photo by a blurred copy of itself first (uneven light, low contrast)
   readonly flatLongSide: number // px, long side of the flattened grid (Python: 1600)
@@ -28,6 +30,8 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   cellClose: 21,
   latticeGap: 0.4,
   trim: true,
+  edgeLineCells: 0.5,
+  edgeLineDilate: 3,
   joinGap: 0,
   normalize: false,
   flatLongSide: 1600,
