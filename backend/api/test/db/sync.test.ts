@@ -76,6 +76,20 @@ describe('POST /v1/sync', () => {
     expect(syncResponseSchema.parse(pulled.body).changes).toEqual([validEntry()])
   })
 
+  it('stores a pushed entry without game, rows and cols as a 9 by 9 Sudoku', async () => {
+    const { game: _game, rows: _rows, cols: _cols, ...old } = validEntry()
+    const sub = newSub()
+    const { status, body } = await call({ entries: [old], cursor: null }, { sub })
+    expect(status).toBe(200)
+    expect(syncResponseSchema.parse(body).changes).toEqual([validEntry()])
+    const userId = await findOrCreateUserId(deps(), sub)
+    expect(await getItem(table, { pk: userPk(userId), sk: gameSk(old.id) })).toMatchObject({
+      game: 'sudoku',
+      rows: 9,
+      cols: 9,
+    })
+  })
+
   it('sends a cursor string also for an empty full pull', async () => {
     const { body } = await call({ entries: [], cursor: null }, { sub: newSub() })
     expect(body).toEqual({
@@ -132,6 +146,18 @@ describe('refusals', () => {
     ['101 entries', { entries: Array.from({ length: 101 }, (_, n) => entryWithId(n)), cursor: null }, false],
     ['a bad UUID', { entries: [validEntry({ id: 'not-a-uuid' })], cursor: null }, false],
     ['schemaVersion 2', { entries: [{ ...validEntry(), schemaVersion: 2 }], cursor: null }, false],
+    ['a Sudoku with 8 rows', { entries: [validEntry({ game: 'sudoku', rows: 8 })], cursor: null }, false],
+    ['a Sudoku with 10 columns', { entries: [validEntry({ game: 'sudoku', cols: 10 })], cursor: null }, false],
+    [
+      'a Tectonic grid with 0 rows',
+      { entries: [validEntry({ game: 'tectonic', rows: 0, cols: 7 })], cursor: null },
+      false,
+    ],
+    [
+      'a Tectonic grid with 33 columns',
+      { entries: [validEntry({ game: 'tectonic', rows: 5, cols: 33 })], cursor: null },
+      false,
+    ],
   ])('answers 400 invalid_request for %s and writes no game row', async (_name, body, raw) => {
     const before = await gameRowCount()
     const response = await call(body, { sub: newSub(), raw })
