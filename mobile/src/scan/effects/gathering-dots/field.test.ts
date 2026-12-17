@@ -1,5 +1,6 @@
 import { type Channels, transitionAt } from '@/scan/utils/transition.utils'
 import { intersections, isBoxCorner, pushOutside } from '@/scan/effects/common/geometry'
+import { plainLattice } from '@/scan/effects/common/lattice'
 import { spreadStep } from '@/scan/effects/common/spread'
 import { trackLock } from '@/scan/effects/engine'
 import { createScene, type Scene, stepScene } from '@/scan/effects/scene'
@@ -464,5 +465,59 @@ describe('the capture phase', () => {
       expect(d.x).toBeCloseTo(itemAt(targets, d.target).x, 6)
       expect(d.y).toBeCloseTo(itemAt(targets, d.target).y, 6)
     }
+  })
+})
+
+describe('a Tectonic lattice', () => {
+  const lattice = plainLattice(4, 6)
+
+  function tectonicWorld(): World {
+    return { scene: createScene(VIEW, lattice), field: createField(VIEW), lockOn: createLockOn() }
+  }
+
+  it('sends one dot to each of the 35 crossings when the grid appears', () => {
+    const w = run(tectonicWorld(), null, 0, 1)
+    frame(w, gridAt(50, 300), 1)
+    const targets = gathered(w).map((d) => d.target)
+    expect(targets).toHaveLength(35)
+    expect(new Set(targets).size).toBe(35)
+  })
+
+  it('puts every gathered dot on its crossing after the flight', () => {
+    const grid = gridAt(50, 300)
+    const w = run(tectonicWorld(), grid, 0, 2.5)
+    const m = unitToQuad(grid)!
+    const points = intersections(m, lattice)
+    for (const d of gathered(w)) {
+      const at = itemAt(points, d.target)
+      expect(Math.hypot(d.x - at.x, d.y - at.y)).toBeLessThan(6)
+    }
+  })
+
+  it('runs the whole transition on the lattice: the dots ride the quad and then vanish', () => {
+    const w = run(tectonicWorld(), gridAt(50, 300), 0, 2)
+    const crossings = new Set(gathered(w).map((d) => d.target))
+    for (let t = 0; t <= TRANSITION_END; t += 1 / 60) {
+      w.scene.t = 2 + t
+      stepScene(w.scene, null, 2 + t, false)
+      w.scene.capture = transitionAt(t, false)
+      stepField(w.field, w.scene)
+      for (const d of w.field.dots) expect(Number.isFinite(d.x) && Number.isFinite(d.radius)).toBe(true)
+    }
+    expect(new Set(gathered(w).map((d) => d.target))).toEqual(crossings)
+    expect(gathered(w).every((d) => d.alpha === 0)).toBe(true)
+  })
+
+  it('gathers again when the lattice changes', () => {
+    const w = run(tectonicWorld(), gridAt(50, 300), 0, 2)
+    w.scene.lattice = plainLattice(2, 2)
+    frame(w, gridAt(50, 300), 2.1)
+    expect(gathered(w)).toHaveLength(9)
+  })
+
+  it('does not enlarge a dot as a box corner', () => {
+    const w = run(tectonicWorld(), gridAt(50, 300), 0, 2.5)
+    const radii = new Set(gathered(w).map((d) => Math.round((d.radius / d.size) * 1000)))
+    expect([...radii]).toEqual([Math.round(GROW * 1000)])
   })
 })

@@ -16,6 +16,7 @@ import {
 } from '@/scan/effects/engine'
 import { DEFAULT_EFFECT, EFFECTS, effectAt } from '@/scan/effects/registry'
 import { makeDrawKit } from '@/scan/effects/kit'
+import { type EffectLattice, SUDOKU_LATTICE } from '@/scan/effects/common/lattice'
 import type { Quad, ViewSize } from '@/utils/geometry.utils'
 import { devLog } from '@/utils/log.utils'
 import { LOCK_LOG_INTERVAL } from './EffectCanvas.constants'
@@ -38,7 +39,7 @@ function logLockWithoutQuad() {
  * frameQuad: the same grid, normalised to the upright frame.
  * session: the capture session. The overlay steps its clock first in each UI frame, so it draws the grid of this frame. It calls
  * startCapture once per scene, on the JS thread, with frameQuad at lock-on. While the session has a captureFrame, the dots follow
- * its quad, outline is ignored and the overlay does not lock on.
+ * its quad, outline is ignored and the overlay does not lock on. lattice: the lines the effect draws on, the sudoku grid by default.
  */
 export function EffectCanvas({
   outline,
@@ -46,12 +47,14 @@ export function EffectCanvas({
   effect,
   frameQuad,
   session,
+  lattice = SUDOKU_LATTICE,
 }: {
   outline: SharedValue<Quad | null>
   view: SharedValue<ViewSize>
   effect: SharedValue<number>
   frameQuad: SharedValue<Quad | null>
   session: Pick<CaptureSession, 'startCapture' | 'stepClock' | 'captureFrame'>
+  lattice?: EffectLattice
 }) {
   // The frame worklet captures these names, as it captured the props before.
   const { startCapture, stepClock, captureFrame } = session
@@ -89,7 +92,7 @@ export function EffectCanvas({
       'worklet'
       if (captured != null && current != null)
         return advanceCapture(current, active, captured.quad, t, captured.channels, captured.crossFade)
-      return advance(current, active, size, quad, t, reduceMotion)
+      return advance(current, active, size, quad, t, reduceMotion, lattice)
     }, true)
     const now = engine.get()
     if (now == null) return

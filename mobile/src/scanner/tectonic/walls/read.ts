@@ -71,6 +71,27 @@ export type Board = Walls & { givens: number[]; entries: number[]; check: number
 
 export type BoardResult = { ok: true; board: Board } | { ok: false; reason: string; walls: Walls | null }
 
+/** The digits of a board whose walls are read. Never throws: a failure keeps the walls. */
+export function readDigits(
+  cv: Cv,
+  scan: LatticeScan,
+  walls: Walls,
+  model: TfliteModel,
+  outputs: OutputIndex,
+): BoardResult {
+  'worklet'
+  const { lattice, flat } = scan
+  const maxDigit = Array.from<number>({ length: walls.rows * walls.cols }).fill(1)
+  for (const region of walls.regions) for (const [r, c] of region) maxDigit[r * walls.cols + c] = region.length
+  const read = readCells(cv, flat, lattice, model, outputs)
+  if (!read.ok) return { ok: false, reason: read.reason, walls }
+  try {
+    return { ok: true, board: { ...walls, ...toValues(decodeScores(read.scores, maxDigit)) } }
+  } catch (error) {
+    return { ok: false, reason: errorMessage(error), walls }
+  }
+}
+
 /** The walls, then the digits (each cell reads at most its region size). Plain data for the correction step. */
 export function readBoard(
   cv: Cv,
@@ -88,14 +109,5 @@ export function readBoard(
     s,
   )
   if (!found.ok) return found
-  const { walls } = found
-  const maxDigit = Array.from<number>({ length: walls.rows * walls.cols }).fill(1)
-  for (const region of walls.regions) for (const [r, c] of region) maxDigit[r * walls.cols + c] = region.length
-  const read = readCells(cv, flat, lattice, model, outputs)
-  if (!read.ok) return { ok: false, reason: read.reason, walls }
-  try {
-    return { ok: true, board: { ...walls, ...toValues(decodeScores(read.scores, maxDigit)) } }
-  } catch (error) {
-    return { ok: false, reason: errorMessage(error), walls }
-  }
+  return readDigits(cv, scan, found.walls, model, outputs)
 }

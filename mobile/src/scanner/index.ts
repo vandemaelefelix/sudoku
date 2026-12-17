@@ -47,3 +47,10 @@ export {
   type Walls as TectonicWalls,
   type WallsResult as TectonicWallsResult,
 } from './tectonic/walls/read'
+export {
+  type Attempt as TectonicAttempt,
+  type BoardScan as TectonicBoardScan,
+  NO_GRID as TECTONIC_NO_GRID,
+  type ScanOptions as TectonicScanOptions,
+  scanBoard as scanTectonicBoard,
+} from './tectonic/scan'

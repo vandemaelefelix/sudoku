@@ -2,6 +2,7 @@ import { IDENTITY, prototypePixel, toColumnMajor } from '@/scan/effects/common/s
 import { makeDrawKit } from '@/scan/effects/kit'
 import { createScene, stepScene } from '@/scan/effects/scene'
 import { gridLattice } from './grid-lattice.effect'
+import { plainLattice } from '@/scan/effects/common/lattice'
 import { LATTICE_SKSL } from './shader'
 import { latticeUniforms } from './uniforms'
 import { cobalt } from '@/theme/themes/cobalt'
@@ -12,16 +13,17 @@ const INK = cobalt.components.grid.boxLine
 type MockShaderEffect = { makeShader: jest.Mock }
 
 describe('latticeUniforms', () => {
-  it('gives the 14 floats in the order of the shader uniforms', () => {
+  it('gives the 17 floats in the order of the shader uniforms', () => {
     const scene = { ...foundScene(), lockProgress: 0.6 }
     const u = latticeUniforms(scene, scene.inverse!, 2.5)
-    expect(u).toHaveLength(14)
+    expect(u).toHaveLength(17)
     expect(u.slice(0, 9)).toEqual(toColumnMajor(scene.inverse!))
     expect(u[9]).toBe(prototypePixel(402))
     expect(u[10]).toBe(2.5)
     expect(u[11]).toBe(scene.presence)
     expect(u[12]).toBe(scene.lockProgress)
     expect(u[13]).toBe(-1)
+    expect(u.slice(14)).toEqual([9, 9, 3])
   })
 
   it('gives the seconds since lock-on as the lock-on time', () => {
@@ -57,7 +59,7 @@ describe('gridLattice', () => {
     gridLattice.draw(canvas as never, gridLattice.create(scene), scene, kit)
     const effect = kit.shaders['grid-lattice'] as unknown as MockShaderEffect
     expect(effect.makeShader).toHaveBeenCalledTimes(1)
-    expect(effect.makeShader.mock.calls[0][0]).toHaveLength(14)
+    expect(effect.makeShader.mock.calls[0][0]).toHaveLength(17)
     expect((kit.shader as unknown as { setShader: jest.Mock }).setShader).toHaveBeenCalledWith(
       effect.makeShader.mock.results[0]?.value,
     )
@@ -85,5 +87,12 @@ describe('gridLattice', () => {
     const canvas = fakeCanvas()
     gridLattice.draw(canvas as never, gridLattice.create(scene), scene, makeDrawKit([], INK))
     expect(canvas.drawRect).not.toHaveBeenCalled()
+  })
+})
+
+describe('latticeUniforms for a Tectonic board', () => {
+  it('gives the columns, the rows and no box lines', () => {
+    const scene = { ...foundScene(), lattice: plainLattice(4, 6) }
+    expect(latticeUniforms(scene, scene.inverse!, 0).slice(14)).toEqual([6, 4, 0])
   })
 })

@@ -5,6 +5,7 @@ import type { AnyEffect } from './types'
 import type { Quad, ViewSize } from '@/utils/geometry.utils'
 import { invert, unitToQuad } from '@/utils/homography.utils'
 import { MAX_STEP } from './scene.constants'
+import { type EffectLattice, SUDOKU_LATTICE } from './common/lattice'
 
 /** id: the effect that state belongs to. lockOn: the lock-on tracker. The effects do not see it: they read the lock-on progress from the scene. */
 export type Engine = { id: string; scene: Scene; state: unknown; lockOn: LockOn }
@@ -20,6 +21,7 @@ export function trackLock(lockOn: LockOn, scene: Scene): void {
 /**
  * One frame on the UI thread: the scene, then the lock-on tracker, then the active effect.
  * A new view size gives a new scene, a new tracker and a new effect state. Another effect id gives a new effect state, and the scene stays.
+ * lattice: the lines the effect draws on; a new one reaches the scene on the next frame.
  * The id decides, not the registry index: a Fast Refresh can give an index to another effect.
  */
 export function advance(
@@ -29,14 +31,16 @@ export function advance(
   quad: Quad | null,
   t: number,
   reduceMotion: boolean,
+  lattice: EffectLattice = SUDOKU_LATTICE,
 ): Engine {
   'worklet'
   if (engine == null || engine.scene.width !== view.width || engine.scene.height !== view.height) {
-    const scene = stepScene(createScene(view), quad, t, reduceMotion)
+    const scene = stepScene(createScene(view, lattice), quad, t, reduceMotion)
     const lockOn = createLockOn()
     trackLock(lockOn, scene)
     return { id: effect.id, scene, state: effect.step(effect.create(scene), scene), lockOn }
   }
+  engine.scene.lattice = lattice
   const scene = stepScene(engine.scene, quad, t, reduceMotion)
   trackLock(engine.lockOn, scene)
   const state = engine.id === effect.id ? engine.state : effect.create(scene)
