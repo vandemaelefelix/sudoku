@@ -1,4 +1,5 @@
 import type { TectonicSession } from '@sudoku/core'
+import { createManagedSession } from '@/gameKit/utils/gameSession.utils'
 import { CLOCK_INTERVAL_MS, MAX_ELAPSED_MS } from '@/tectonic/constants/game.constants'
 import type { HintCardAction } from './hintSession.utils'
 import { reduceSession, startSession, type Session, type SessionAction } from './session.utils'
@@ -52,89 +53,35 @@ export type GameSession = {
 }
 
 export function createGameSession(start: TectonicSession): GameSession {
-  let session = startSession(start)
-  const listeners = new Set<() => void>()
-  let attached = false
-  let save: SaveGame | null = null
-  let lastSaved = session.game
-  let timer: ReturnType<typeof setInterval> | null = null
-  let last = 0
-
-  const saveGame = () => {
-    if (save === null || session.game === lastSaved) return
-    lastSaved = session.game
-    save(session.game)
-  }
-
-  const syncClock = () => {
-    const running = attached && session.game.status === 'playing' && !session.paused
-    if (running && timer === null) {
-      last = Date.now()
-      timer = setInterval(flushClock, CLOCK_INTERVAL_MS)
-    } else if (!running && timer !== null) {
-      clearInterval(timer)
-      timer = null
-    }
-  }
-
-  const dispatch = (action: SessionAction) => {
-    const previous = session
-    session = reduceSession(session, action)
-    if (session === previous) return
-    syncClock()
+  const managed = createManagedSession<Session, SessionAction, TectonicSession>(startSession(start), {
+    reduce: reduceSession,
+    gameOf: (s) => s.game,
+    isClockRunning: (s) => s.game.status === 'playing' && !s.paused,
     // A finished game is saved at once: the repository moves it to the history.
-    if (SAVED_ACTIONS.has(action.type) || session.game.status !== 'playing') saveGame()
-    listeners.forEach((listener) => listener())
-  }
-
-  function flushClock() {
-    if (timer === null) return
-    const now = Date.now()
-    const elapsedMs = Math.min(now - last, MAX_ELAPSED_MS)
-    last = now
-    dispatch({ type: 'tick', elapsedMs })
-  }
-
-  // The flush comes first: a paused session ignores a tick.
-  const pause = () => {
-    flushClock()
-    dispatch({ type: 'pause' })
-  }
+    shouldSave: (_lastSaved, s, action) => SAVED_ACTIONS.has(action.type) || s.game.status !== 'playing',
+    tickAction: (elapsedMs) => ({ type: 'tick', elapsedMs }),
+    pauseAction: () => ({ type: 'pause' }),
+    clockIntervalMs: CLOCK_INTERVAL_MS,
+    maxElapsedMs: MAX_ELAPSED_MS,
+  })
 
   const actions: GameActions = {
-    select: (cell) => dispatch({ type: 'select', cell }),
-    digit: (digit) => dispatch({ type: 'digit', digit }),
-    erase: () => dispatch({ type: 'erase' }),
-    undo: () => dispatch({ type: 'undo' }),
-    toggleNotesMode: () => dispatch({ type: 'toggleNotesMode' }),
-    pause,
-    resume: () => dispatch({ type: 'resume' }),
-    hint: () => dispatch({ type: 'hint' }),
-    hintCard: (type) => dispatch({ type }),
+    select: (cell) => managed.dispatch({ type: 'select', cell }),
+    digit: (digit) => managed.dispatch({ type: 'digit', digit }),
+    erase: () => managed.dispatch({ type: 'erase' }),
+    undo: () => managed.dispatch({ type: 'undo' }),
+    toggleNotesMode: () => managed.dispatch({ type: 'toggleNotesMode' }),
+    pause: managed.pause,
+    resume: () => managed.dispatch({ type: 'resume' }),
+    hint: () => managed.dispatch({ type: 'hint' }),
+    hintCard: (type) => managed.dispatch({ type }),
   }
 
   return {
-    getSnapshot: () => session,
-    subscribe(listener) {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    getSnapshot: managed.getSnapshot,
+    subscribe: managed.subscribe,
     actions,
-    attach(nextSave) {
-      attached = true
-      save = nextSave
-      syncClock()
-      return () => {
-        flushClock()
-        saveGame()
-        attached = false
-        save = null
-        syncClock()
-      }
-    },
-    background() {
-      pause()
-      saveGame()
-    },
+    attach: managed.attach,
+    background: managed.background,
   }
 }

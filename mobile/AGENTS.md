@@ -38,7 +38,7 @@ Run lint, typecheck and tests before you say a task is done.
   `pnpm exec expo run:ios`. Cloud builds (EAS) are not used yet (ADR-010).
 - Keep the folders: `src/app/` (routes), `src/home/` (home UI), `src/sudoku/` (Sudoku UI), `src/tectonic/` (Tectonic UI, in the same folders; it never imports `src/sudoku/`),
   `src/settings/` (the Settings UI: screens, components, hooks, utils, constants),
-  `src/preferences/` (the saved settings: `SettingsRepository`, the setting store, `useSettingValue` and `useHaptics`), `src/stats/` (stats UI: screens, components, hooks, utils, constants), `src/techniques/` (the techniques screen and the technique pages: screens, components, utils, constants), `src/scan/` (scan UI), `src/i18n/` (the translations, ADR-033: the provider, the language setting, the polyfills and the catalogues in `messages/`), `src/components/` (UI that more than one feature uses, for example `Icon`, `Screen`, `FramedCard` and `PanelButton`), `src/hooks/` (hooks that more than one feature uses, for example `useEased`), `src/scanner/` (scanner, entered only through
+  `src/preferences/` (the saved settings: `SettingsRepository`, the setting store, `useSettingValue` and `useHaptics`), `src/stats/` (stats UI: screens, components, hooks, utils, constants), `src/techniques/` (the techniques screen and the technique pages: screens, components, utils, constants), `src/scan/` (scan UI), `src/i18n/` (the translations, ADR-033: the provider, the language setting, the polyfills and the catalogues in `messages/`), `src/components/` (UI that more than one feature uses, for example `Icon`, `Screen`, `FramedCard` and `PanelButton`), `src/gameKit/` (UI, hooks, utils and constants shared by `sudoku/` and `tectonic/`), `src/hooks/` (hooks that more than one feature uses, for example `useEased`), `src/scanner/` (scanner, entered only through
   `src/scanner/index.ts`), `src/storage/` (game storage), `src/splash/` (the animated splash) and `src/account/` (the
   Clerk account: the provider, the sign-in screens and the Settings section) and `src/sync/` (the history sync:
   the service, the API client and the provider) and `src/scanShare/` (the scan upload, ADR-030: the record, the crop, the queue, the uploader
@@ -162,7 +162,7 @@ effect: `<name>.effect.ts`, `<name>.constants.ts` and an `index.ts`. The effect 
    The allowlist in `.dependency-cruiser.cjs` names the imports that remain. Move shared code to `src/components/`,
    `src/hooks/`, `src/preferences/`, `src/utils/` or `src/constants/`.
    `src/sudoku/` and `src/tectonic/` never import each other, and the allowlist does not cover this pair.
-10. Nothing in `src/components/`, `src/hooks/` or `src/preferences/` imports a feature folder.
+10. Nothing in `src/components/`, `src/hooks/` or `src/preferences/` imports a feature folder. `src/gameKit/` imports no feature folder except `src/storage/` for shared progress and save hooks.
 
 ### Theme
 

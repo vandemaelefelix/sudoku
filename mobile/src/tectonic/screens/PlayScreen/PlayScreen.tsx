@@ -4,8 +4,8 @@ import type { TectonicHintTechniqueId } from '@sudoku/core'
 import { View } from 'react-native'
 import { useTectonicStart } from '@/tectonic/hooks/useTectonicStart'
 import { useFinishInfo } from '@/tectonic/hooks/useFinishInfo'
-import { usePlayProgress } from '@/tectonic/hooks/usePlayProgress'
-import { useSaveQueue } from '@/tectonic/hooks/useSaveQueue'
+import { usePlayProgress } from '@/gameKit/hooks/usePlayProgress'
+import { useSaveQueue } from '@/gameKit/hooks/useSaveQueue'
 import { GameSaveContext } from '@/tectonic/hooks/useTectonicSession'
 import { GameScreen } from '@/tectonic/screens/GameScreen'
 import type { TectonicProgress } from '@/storage'
@@ -16,9 +16,9 @@ export function PlayScreen() {
   const router = useRouter()
   const start = useTectonicStart()
   const home = useCallback(() => router.dismissTo('/'), [router])
-  const { progress, setProgress } = usePlayProgress(home)
+  const { progress, setProgress } = usePlayProgress('tectonic', home)
   const { finish, reload } = useFinishInfo(progress)
-  const save = useSaveQueue(progress?.id)
+  const save = useSaveQueue<TectonicProgress['game']>(progress?.id)
 
   // Each restart is a new game in progress with a new id: save() moved a lost game to the history,
   // so the store ignores later saves under the old id. A failed start keeps the old screen.

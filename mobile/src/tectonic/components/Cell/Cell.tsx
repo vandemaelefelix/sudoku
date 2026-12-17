@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native'
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated'
 import { easeOut } from '@/utils/motion.utils'
 import { HINT_FADE_MS } from '@/tectonic/constants/hint.constants'
-import { ConflictHatch } from '@/tectonic/components/ConflictHatch'
+import { ConflictHatch } from '@/gameKit/components/ConflictHatch'
 import { CellPulse } from './CellPulse'
 import type { CellView } from '@/tectonic/utils/cell.utils'
 import { ASSIST_SHADE_OPACITY } from '@/tectonic/constants/assists.constants'
@@ -71,7 +71,7 @@ export const Cell = memo(function Cell({
       {fill === 'conflict' && (
         <View testID={`tectonic-cell-${cell}-conflict`} style={[styles.overlay, styles.conflict]} />
       )}
-      {fill === 'conflict' && <ConflictHatch />}
+      {fill === 'conflict' && <ConflictHatch testID="tectonic-conflict-hatch" />}
       {pulse !== 0 && <CellPulse key={pulse} cell={cell} />}
       {selected && <View testID={`tectonic-cell-${cell}-tile`} style={[styles.overlay, styles.selected]} />}
       {digit === 0 && notes !== '' && (

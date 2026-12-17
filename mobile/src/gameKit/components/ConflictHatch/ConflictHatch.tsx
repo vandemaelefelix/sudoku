@@ -2,14 +2,18 @@ import { Canvas, Path, Skia } from '@shopify/react-native-skia'
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
 import { useUnistyles } from 'react-native-unistyles'
-import { hatchLines } from '@/tectonic/utils/hatch.utils'
+import { hatchLines } from '@/gameKit/utils/hatch.utils'
 import { styles } from './ConflictHatch.styles'
 
+type ConflictHatchProps = {
+  testID?: string
+}
+
 /**
- * The diagonal stripes of a conflict cell in the Colour look (ADR-026). It fills its parent, takes no touch and draws
- * nothing when the theme has no hatch. Only conflict cells render it, so the other cells read no theme hook (ADR-015).
+ * The diagonal stripes of a conflict cell in the Colour look (ADR-026). It fills its parent, takes no touch and draws nothing
+ * when the theme has no hatch. Only conflict cells render it, so the other cells read no theme hook (ADR-015).
  */
-export function ConflictHatch() {
+export function ConflictHatch({ testID = 'conflict-hatch' }: ConflictHatchProps) {
   const { theme } = useUnistyles()
   const hatch = theme.components.cell.conflictHatch
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -27,7 +31,7 @@ export function ConflictHatch() {
   // The size comes from a View: Skia's Canvas does not support onLayout on the new architecture.
   return (
     <View
-      testID="tectonic-conflict-hatch"
+      testID={testID}
       pointerEvents="none"
       style={styles.canvas}
       onLayout={({ nativeEvent }) => setSize(nativeEvent.layout)}

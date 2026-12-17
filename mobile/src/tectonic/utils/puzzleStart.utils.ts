@@ -6,10 +6,10 @@ import {
   type Random,
   type TectonicSession,
 } from '@sudoku/core'
+import { createStartRunner } from '@/gameKit/utils/puzzleStart.utils'
 import type { PuzzleRepository, TectonicProgress } from '@/storage'
-import { devWarn, errorMessage } from '@/utils/log.utils'
-import type { TectonicScannedStart } from '@/tectonic/utils/play.utils'
 import { SEED_COUNT } from '@/tectonic/constants/start.constants'
+import type { TectonicScannedStart } from '@/tectonic/utils/play.utils'
 
 type PuzzleStartDeps = {
   puzzles: PuzzleRepository
@@ -50,37 +50,12 @@ export function createTectonicStart({
   confirmReplace,
   random = Math.random,
 }: PuzzleStartDeps): TectonicStart {
-  let busy = false
+  const run = createStartRunner({ puzzles, gameType: 'tectonic', confirmReplace })
 
-  async function run(
+  const startWith = (
     make: () => Omit<TectonicProgress, 'id'>,
-    { ask, opened }: { ask: boolean; opened?: (() => void) | undefined },
-  ): Promise<TectonicProgress | null> {
-    if (busy) return null
-    busy = true
-    try {
-      if (ask) {
-        // peek() follows the last read, so the tap waits for no read.
-        const known = puzzles.peek('tectonic')
-        const current = known === undefined ? await puzzles.current('tectonic') : known
-        if (current !== null && !(await confirmReplace('tectonic'))) return null
-      }
-      const { level, source, seed, game } = make()
-      const starting = puzzles.start({ gameType: 'tectonic', level, source, seed, game, owner })
-      try {
-        opened?.()
-      } catch (error) {
-        // The game did start. A failed navigation is not a failed start.
-        devWarn('navigation', `The game screen does not open: ${errorMessage(error)}`)
-      }
-      return await starting
-    } catch (error) {
-      devWarn('storage', `The game does not start: ${errorMessage(error)}`)
-      return null
-    } finally {
-      busy = false
-    }
-  }
+    options: { ask: boolean; opened?: (() => void) | undefined },
+  ) => run(() => puzzles.start({ gameType: 'tectonic', ...make(), owner }), options)
 
   const generated =
     ({ rows, cols }: GridSize, requested: Level) =>
@@ -91,9 +66,9 @@ export function createTectonicStart({
     }
 
   return {
-    newGame: (size, level, opened) => run(generated(size, level), { ask: true, opened }),
+    newGame: (size, level, opened) => startWith(generated(size, level), { ask: true, opened }),
     playScan: ({ puzzle, solution, entries, level }, opened) =>
-      run(
+      startWith(
         () => ({
           level,
           source: 'scanned',
@@ -102,8 +77,8 @@ export function createTectonicStart({
         }),
         { ask: true, opened },
       ),
-    newPuzzle: ({ level, game }) => run(generated(game.layout, level), { ask: false }),
+    newPuzzle: ({ level, game }) => startWith(generated(game.layout, level), { ask: false }),
     retry: ({ level, source, seed, game }) =>
-      run(() => ({ level, source, seed, game: freshSession(game) }), { ask: false }),
+      startWith(() => ({ level, source, seed, game: freshSession(game) }), { ask: false }),
   }
 }

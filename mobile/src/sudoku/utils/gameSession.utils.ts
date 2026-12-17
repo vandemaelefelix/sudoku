@@ -1,4 +1,5 @@
 import { needsSave, type Digit, type Game } from '@sudoku/core'
+import { createManagedSession } from '@/gameKit/utils/gameSession.utils'
 import { CLOCK_INTERVAL_MS, MAX_ELAPSED_MS } from '@/sudoku/constants/game.constants'
 import type { HintCardAction } from './hintSession.utils'
 import { reduceSession, startSession, type GameStart, type Session, type SessionAction } from './session.utils'
@@ -44,89 +45,34 @@ export type GameSession = {
 }
 
 export function createGameSession(start: GameStart): GameSession {
-  let session = startSession(start)
-  const listeners = new Set<() => void>()
-  let attached = false
-  let save: SaveGame | null = null
-  let lastSaved = session.game
-  // timer is null while the clock does not run. last is the time of the last report.
-  let timer: ReturnType<typeof setInterval> | null = null
-  let last = 0
-
-  const saveGame = () => {
-    if (save === null || session.game === lastSaved) return
-    lastSaved = session.game
-    save(session.game)
-  }
-
-  const syncClock = () => {
-    const running = attached && session.game.status === 'playing'
-    if (running && timer === null) {
-      last = Date.now()
-      timer = setInterval(flushClock, CLOCK_INTERVAL_MS)
-    } else if (!running && timer !== null) {
-      clearInterval(timer)
-      timer = null
-    }
-  }
-
-  const dispatch = (action: SessionAction) => {
-    const previous = session
-    session = reduceSession(session, action)
-    if (session === previous) return
-    syncClock()
-    if (save !== null && needsSave(lastSaved, session.game)) saveGame()
-    listeners.forEach((listener) => listener())
-  }
-
-  function flushClock() {
-    if (timer === null) return
-    const now = Date.now()
-    const elapsedMs = Math.min(now - last, MAX_ELAPSED_MS)
-    last = now
-    dispatch({ type: 'tick', elapsedMs })
-  }
-
-  // The flush comes first: the core ignores a tick once the game is paused.
-  const pause = () => {
-    flushClock()
-    dispatch({ type: 'pause' })
-  }
+  const managed = createManagedSession<Session, SessionAction, Game>(startSession(start), {
+    reduce: reduceSession,
+    gameOf: (s) => s.game,
+    isClockRunning: (s) => s.game.status === 'playing',
+    shouldSave: (lastSaved, s) => needsSave(lastSaved, s.game),
+    tickAction: (elapsedMs) => ({ type: 'tick', elapsedMs }),
+    pauseAction: () => ({ type: 'pause' }),
+    clockIntervalMs: CLOCK_INTERVAL_MS,
+    maxElapsedMs: MAX_ELAPSED_MS,
+  })
 
   const actions: GameActions = {
-    select: (cell) => dispatch({ type: 'select', cell }),
-    digit: (digit) => dispatch({ type: 'digit', digit }),
-    erase: () => dispatch({ type: 'erase' }),
-    undo: () => dispatch({ type: 'undo' }),
-    hint: () => dispatch({ type: 'hint' }),
-    hintCard: (type) => dispatch({ type }),
-    toggleNotesMode: () => dispatch({ type: 'toggleNotesMode' }),
-    pause,
-    resume: () => dispatch({ type: 'resume' }),
+    select: (cell) => managed.dispatch({ type: 'select', cell }),
+    digit: (digit) => managed.dispatch({ type: 'digit', digit }),
+    erase: () => managed.dispatch({ type: 'erase' }),
+    undo: () => managed.dispatch({ type: 'undo' }),
+    hint: () => managed.dispatch({ type: 'hint' }),
+    hintCard: (type) => managed.dispatch({ type }),
+    toggleNotesMode: () => managed.dispatch({ type: 'toggleNotesMode' }),
+    pause: managed.pause,
+    resume: () => managed.dispatch({ type: 'resume' }),
   }
 
   return {
-    getSnapshot: () => session,
-    subscribe(listener) {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    getSnapshot: managed.getSnapshot,
+    subscribe: managed.subscribe,
     actions,
-    attach(nextSave) {
-      attached = true
-      save = nextSave
-      syncClock()
-      return () => {
-        flushClock()
-        saveGame()
-        attached = false
-        save = null
-        syncClock()
-      }
-    },
-    background() {
-      pause()
-      saveGame()
-    },
+    attach: managed.attach,
+    background: managed.background,
   }
 }

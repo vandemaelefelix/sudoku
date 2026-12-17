@@ -82,3 +82,11 @@ The folder layout of `mobile/src/` changes. Decisions 1 to 8 stay.
 - The folders `sudoku/` and `tectonic/` of the app do not import each other. Shared UI stays in `src/components/` (amendment 2026-10-23).
 - `scanner/` keeps its flat Sudoku files. The Tectonic scanner is `scanner/tectonic/`.
 - `.dependency-cruiser.cjs` follows in the rename issue (#306) and in the issues that add the rules.
+
+## Amendment 2026-12-17: gameKit for shared game code
+
+Issue #365 adds `mobile/src/gameKit/` for components, hooks, utils and constants shared by `sudoku/` and `tectonic/`.
+
+- `sudoku/` and `tectonic/` may import `gameKit/`, and neither imports the other.
+- `gameKit/` imports no feature folder (`home`, `sudoku`, `tectonic`, `settings`, `stats`, `techniques`, `scan`, `storage`, `splash`, `account`, `sync`, `scanShare`), except `storage` types or hooks where shared game progress/save hooks need `PuzzleRepository`.
+- `.dependency-cruiser.cjs` enforces the `gameKit/` boundary alongside `components/`, `hooks/` and `preferences/`.

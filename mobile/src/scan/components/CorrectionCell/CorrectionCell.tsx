@@ -9,7 +9,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
-import { ConflictHatch } from '@/sudoku/components/ConflictHatch'
+import { ConflictHatch } from '@/gameKit/components/ConflictHatch'
 import { NO_PULSE } from '@/constants/pulse.constants'
 import type { Pulse } from '@/hooks/usePulse'
 import { popScale, waveOpacity } from '@/utils/pulse.utils'
