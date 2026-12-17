@@ -1,25 +1,25 @@
 import { memo, type ComponentProps } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import Animated, { FadeIn, FadeOut, useAnimatedStyle } from 'react-native-reanimated'
+import { CellFlash, MistakeShake } from '@/gameKit/components/CellEffects'
 import { ConflictHatch } from '@/gameKit/components/ConflictHatch'
-import { INTRO_RISE } from '@/sudoku/constants/intro.constants'
+import { TileLayer } from '@/gameKit/components/TileLayer'
+import { INTRO_RISE } from '@/gameKit/constants/intro.constants'
 import { HINT_FADE_MS } from '@/gameKit/constants/hint.constants'
 import { NO_PULSE } from '@/constants/pulse.constants'
-import type { Intro } from '@/sudoku/hooks/useGridIntro'
+import type { Intro } from '@/gameKit/hooks/useGridIntro'
 import type { Pulse } from '@/hooks/usePulse'
-import type { SelectionTile } from '@/sudoku/hooks/useSelectionTile'
+import type { SelectionTile } from '@/gameKit/hooks/useSelectionTile'
 import { popScale, waveOpacity } from '@/utils/pulse.utils'
 import type { CellView, DigitSize } from '@/sudoku/utils/cell.utils'
 import { columnOf, rowOf } from '@/utils/grid.utils'
-import { introCellAlpha } from '@/sudoku/utils/intro.utils'
+import { introCellAlpha } from '@/gameKit/utils/intro.utils'
 import type { MarkKind } from '@/sudoku/utils/mark.utils'
 import { easeOut } from '@/utils/motion.utils'
 import { cellDigitMetrics, cellNoteMetrics, fittedDigitSize, fittedNoteSize } from '@/theme/typography'
 import { NOTE_PLACES } from './Cell.constants'
 import { styles } from './Cell.styles'
-import { CellFlash, MistakeShake } from './CellEffects'
 import { FillFade } from './FillFade'
-import { TileLayer } from './TileLayer'
 
 /** Without a pulse and an intro, the cell stays still: a grid outside a game has no moves and no entrance. */
 type CellProps = CellView & {
@@ -168,7 +168,7 @@ export const Cell = memo(function Cell({
   )
   const content = (
     <>
-      {tile && <TileLayer cell={cell} tile={tile} />}
+      {tile && <TileLayer cell={cell} cols={9} boxSize={3} tile={tile} />}
       {hintFill !== 'none' && (
         <Animated.View
           key={hintFill}

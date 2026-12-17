@@ -139,5 +139,28 @@ describe('move haptics', () => {
 
     const mistaken = run(startSession(session), select(empty), { type: 'digit', digit: wrongDigit })
     expect(mistaken.move).toMatchObject({ kind: 'number', mistake: true })
+    expect(mistaken.mark).toMatchObject({ cell: empty, kind: 'mistake' })
+
+    const erased = run(mistaken, { type: 'erase' })
+    expect(erased.mark).toBeNull()
+
+    const fixed = run(erased, { type: 'digit', digit: rightDigit })
+    expect(fixed.mark).toBeNull()
+
+    const undone2 = run(fixed, { type: 'undo' })
+    expect(undone2.mark).toMatchObject({ cell: empty, kind: 'undo' })
+  })
+
+  it('triggers a full-grid pulse when the final digit wins the game', () => {
+    const empties = session.givens.flatMap((v, i) => (v === 0 ? [i] : []))
+    let current = startSession(session)
+    for (const cell of empties.slice(0, -1)) {
+      current = run(current, select(cell), { type: 'digit', digit: session.solution[cell]! })
+    }
+    const last = empties.at(-1)!
+    const won = run(current, select(last), { type: 'digit', digit: session.solution[last]! })
+    expect(won.game.status).toBe('won')
+    expect(won.pulseTrigger?.origin).toBe(last)
+    expect(won.pulseTrigger?.cells).toHaveLength(session.solution.length)
   })
 })

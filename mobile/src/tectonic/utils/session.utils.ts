@@ -8,7 +8,9 @@ import {
   type TectonicGame,
   type TectonicSession,
 } from '@sudoku/core'
+import type { Mark } from '@/gameKit/utils/mark.utils'
 import type { MoveHapticInput } from '@/gameKit/utils/move.utils'
+import type { CellPulseTrigger } from '@/utils/pulse.utils'
 import { completeDigits } from './keypad.utils'
 import { newlyCompleteRegions } from './region.utils'
 import {
@@ -38,6 +40,9 @@ export type Session = {
   shownAnswers: readonly TectonicCellDigit[]
   hint: OpenHint | null
   move: MoveHapticInput | null
+  mark: Mark | null
+  pulseTrigger: CellPulseTrigger | null
+  effectId: number
 }
 
 export type SessionAction =
@@ -53,7 +58,18 @@ export type SessionAction =
   | { type: HintCardAction }
 
 export function startSession(game: TectonicSession): Session {
-  return { game, board: game, paused: false, notesMode: false, shownAnswers: [], hint: null, move: null }
+  return {
+    game,
+    board: game,
+    paused: false,
+    notesMode: false,
+    shownAnswers: [],
+    hint: null,
+    move: null,
+    mark: null,
+    pulseTrigger: null,
+    effectId: 0,
+  }
 }
 
 /** The core returns the same game when an action changes nothing. The session then stays the same too. */
@@ -129,7 +145,32 @@ export function reduceSession(session: Session, action: SessionAction): Session 
   const stepped = step(session, action)
   const next = action.type === 'tick' ? stepped : withHint(stepped, hintAfter(session, stepped, action))
   if (action.type === 'tick' || next.board === next.game) return next
-  return { ...next, board: next.game, move: nextMove(session, next, action) }
+  const move = nextMove(session, next, action)
+  const kind = moveKind(action, session.notesMode)
+  const changedCell = next.game.entries.findIndex((value, index) => value !== session.game.entries[index])
+  const effectCell = changedCell !== -1 ? changedCell : next.game.selected
+  let effectId = next.effectId
+  let mark = next.mark
+  if (kind !== null && effectCell !== null) {
+    if (move?.mistake) mark = { id: ++effectId, cell: effectCell, kind: 'mistake' }
+    else if (kind === 'hint') mark = { id: ++effectId, cell: effectCell, kind: 'hint' }
+    else if (kind === 'undo' && changedCell !== -1) mark = { id: ++effectId, cell: changedCell, kind: 'undo' }
+    else mark = null
+  } else if (kind !== null) {
+    mark = null
+  }
+  let pulseTrigger = next.pulseTrigger
+  if (kind !== null && kind !== 'undo' && !move?.mistake) {
+    const regions = newlyCompleteRegions(session.game, next.game)
+    const won = next.game.status === 'won' && session.game.status !== 'won'
+    if (won || regions.length > 0) {
+      const cells = won
+        ? next.game.solution.map((_, cell) => cell)
+        : regions.flatMap((region) => next.game.layout.regions[region]!)
+      pulseTrigger = { id: ++effectId, origin: effectCell ?? 0, cells }
+    }
+  }
+  return { ...next, board: next.game, move, mark, pulseTrigger, effectId }
 }
 
 export function canUndo(game: TectonicGame): boolean {

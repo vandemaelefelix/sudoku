@@ -1,4 +1,4 @@
-import { INTRO_FADE_MS, INTRO_STEP_MS, INTRO_SWEEP_DELAY_MS } from '@/sudoku/constants/intro.constants'
+import { INTRO_FADE_MS, INTRO_STEP_MS, INTRO_SWEEP_DELAY_MS } from '@/gameKit/constants/intro.constants'
 import { cobalt } from '@/theme/themes/cobalt'
 import { introCellAlpha, introDuration, introLook } from './intro.utils'
 

@@ -4,10 +4,17 @@ import { AccessibilityInfo } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 import { UnistylesRuntime } from 'react-native-unistyles'
 import { MAX_MISTAKES } from '@sudoku/core'
+import { NO_PULSE } from '@/constants/pulse.constants'
 import { LOST_HOLD_MS } from '@/gameKit/components/GameOverSheet/GameOverSheet.constants'
+import { useCellPulse } from '@/hooks/usePulse'
 import { sampleSession } from '@/tectonic/sample.testkit'
 import { GameSaveContext } from '@/tectonic/hooks/useTectonicSession'
 import { GameScreen } from './GameScreen'
+
+jest.mock('@/hooks/usePulse', () => {
+  const actual = jest.requireActual<typeof import('@/hooks/usePulse')>('@/hooks/usePulse')
+  return { ...actual, useCellPulse: jest.fn(actual.useCellPulse) }
+})
 
 const session = sampleSession()
 const { layout } = session
@@ -269,7 +276,6 @@ const fillRegion = (cells: number[]) =>
     press(`tectonic-cell-${cell}`)
     press(`tectonic-key-${session.solution[cell]}`)
   })
-const pulsing = () => screen.queryAllByTestId(/^tectonic-cell-\d+-pulse$/)
 
 describe('the keypad marks complete digits (TF-16)', () => {
   it('marks a digit when all its cells are right, and keeps the other keys on', () => {
@@ -334,30 +340,36 @@ describe('a completed region pulses (TF-17)', () => {
   })
 
   it('pulses every cell of the region at the last right digit, with a haptic', () => {
+    const spy = jest.mocked(useCellPulse)
     renderScreen()
     fillRegion(region.slice(0, -1))
-    expect(pulsing()).toHaveLength(0)
+    const before = spy.mock.results.at(-1)!.value.delays.get() as readonly number[]
+    expect(before.every((d) => d === NO_PULSE)).toBe(true)
     fillRegion(region.slice(-1))
+    const after = spy.mock.results.at(-1)!.value.delays.get() as readonly number[]
     const region0 = layout.regionOf[region[0]!]!
-    expect(pulsing().map((node) => node.props.testID)).toEqual(
-      layout.regions[region0]!.map((cell) => `tectonic-cell-${cell}-pulse`),
-    )
+    const pulsedCells = after.flatMap((d, cell) => (d === NO_PULSE ? [] : [cell]))
+    expect(pulsedCells).toEqual(layout.regions[region0]!)
     expect(Haptics.impactAsync).toHaveBeenCalledWith('medium')
   })
 
   it('does not pulse a region with a wrong digit', () => {
+    const spy = jest.mocked(useCellPulse)
     renderScreen()
     fillRegion(region.slice(0, -1))
     makeMistake(region.at(-1)!)
-    expect(pulsing()).toHaveLength(0)
+    const after = spy.mock.results.at(-1)!.value.delays.get() as readonly number[]
+    expect(after.every((d) => d === NO_PULSE)).toBe(true)
   })
 
   it('stays still with Reduce Motion, but keeps the haptic', async () => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true)
+    const spy = jest.mocked(useCellPulse)
     renderScreen()
     await act(async () => {})
     fillRegion(region)
-    expect(pulsing()).toHaveLength(0)
+    const after = spy.mock.results.at(-1)!.value.delays.get() as readonly number[]
+    expect(after.every((d) => d === NO_PULSE)).toBe(true)
     expect(Haptics.impactAsync).toHaveBeenCalledWith('medium')
   })
 })

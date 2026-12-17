@@ -49,3 +49,4 @@ One branch per issue of the epic #300 (Tectonic as the second game). Each PR has
 | 42 | `bug/386-fix-clipped-cell-digits` | `feat/341-add-the-tectonic-maestro-flows` | #386 | #390 | Open |
 | 43 | `chore/365-extract-gamekit-session-and-shell` | `bug/386-fix-clipped-cell-digits` | #365 | #391 | Open |
 | 44 | `chore/387-share-keypad-tools-cards-haptics` | `chore/365-extract-gamekit-session-and-shell` | #387 | #392 | Open |
+| 45 | `feat/388-align-tectonic-board-cell-effects-pulse` | `chore/387-share-keypad-tools-cards-haptics` | #388 | #393 | Open |

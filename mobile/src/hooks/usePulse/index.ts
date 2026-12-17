@@ -1,1 +1,1 @@
-export { usePulse, type Pulse } from './usePulse'
+export { useCellPulse, usePulse, type CellPulseTrigger, type Pulse } from './usePulse'

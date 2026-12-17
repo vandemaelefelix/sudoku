@@ -6,7 +6,8 @@ export function cellSizeIn(
   width: number,
   height: number,
   { rows, cols }: Pick<TectonicLayout, 'rows' | 'cols'>,
+  frameAllowance = FRAME_ALLOWANCE,
 ): number {
-  const fit = Math.min((width - FRAME_ALLOWANCE) / cols, (height - FRAME_ALLOWANCE) / rows)
+  const fit = Math.min((width - frameAllowance) / cols, (height - frameAllowance) / rows)
   return Math.max(0, Math.floor(fit))
 }

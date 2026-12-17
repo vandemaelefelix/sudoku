@@ -3,7 +3,7 @@ import type { GameActions } from '@/tectonic/utils/gameSession.utils'
 import type { Session } from '@/tectonic/utils/session.utils'
 
 /** The game without the time. A clock tick does not change it, so its readers do not render each second. */
-export type GameState = Pick<Session, 'board' | 'paused' | 'notesMode' | 'hint'>
+export type GameState = Pick<Session, 'board' | 'paused' | 'notesMode' | 'hint' | 'mark' | 'pulseTrigger'>
 
 export const GameStateContext = createContext<GameState | null>(null)
 export const GameActionsContext = createContext<GameActions | null>(null)
