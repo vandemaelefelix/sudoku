@@ -6,8 +6,8 @@ import {
   useDerivedValue,
   useSharedValue,
 } from 'react-native-reanimated'
-import { NO_TILT, PERSPECTIVE, SPOT_PARALLAX } from '@/sudoku/constants/tilt.constants'
-import { cardRotation, glareStrength, isReading, tiltOf, type Attitude } from '@/sudoku/utils/tilt.utils'
+import { NO_TILT, PERSPECTIVE, SPOT_PARALLAX } from '@/gameKit/constants/tilt.constants'
+import { cardRotation, glareStrength, isReading, tiltOf, type Attitude } from '@/gameKit/utils/tilt.utils'
 
 /**
  * The card, shine and glare spot styles that follow the phone (ADR-017). The first real reading is the rest position.

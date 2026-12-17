@@ -445,6 +445,12 @@ const renderFinish = (finish: Parameters<typeof GameScreen>[0]['finish']) => {
 
 describe('the finish card (TF-18, TF-79)', () => {
   const info = { level: 'medium', source: 'generated', bestBeforeMs: 60_000, streak: 3 } as const
+  beforeEach(() => {
+    jest.mocked(useReducedMotion).mockReturnValue(true)
+  })
+  afterEach(() => {
+    jest.mocked(useReducedMotion).mockReturnValue(false)
+  })
   it('shows nothing while the game is playing', () => {
     renderFinish(info)
     expect(screen.queryByTestId('tectonic-finish')).toBeNull()
@@ -455,8 +461,12 @@ describe('the finish card (TF-18, TF-79)', () => {
     win()
     expect(screen.getByTestId('tectonic-finish-title')).toHaveTextContent('Solved · Medium')
     expect(screen.getByTestId('tectonic-finish-size')).toHaveTextContent(`${layout.rows} by ${layout.cols}`)
-    expect(screen.getByTestId('tectonic-finish-best')).toHaveTextContent('Best 00:00')
+    expect(screen.getByTestId('tectonic-finish-best')).toHaveTextContent(/Best\s*00:00/)
     expect(screen.getByTestId('tectonic-finish-streak')).toHaveTextContent('3 days streak')
+    expect(screen.getByTestId('tectonic-card-grid', { includeHiddenElements: true })).toBeTruthy()
+    expect(screen.getAllByTestId(/^tectonic-card-cell-\d+$/, { includeHiddenElements: true })).toHaveLength(
+      layout.rows * layout.cols,
+    )
   })
 
   it('moves the screen reader focus to the card, and succeeds with a thud for a new best', () => {
@@ -494,14 +504,14 @@ describe('the finish card (TF-18, TF-79)', () => {
     win()
     expect(screen.getByTestId('tectonic-finish')).toBeTruthy()
     expect(screen.queryByTestId('tectonic-finish-new-best')).toBeNull()
-    expect(screen.getByTestId('tectonic-finish-best')).toHaveTextContent('Best 01:00')
+    expect(screen.getByTestId('tectonic-finish-best')).toHaveTextContent(/Best\s*01:00/)
   })
 
   it('never says new best for a scanned game (TF-53)', () => {
     renderFinish({ ...info, source: 'scanned', bestBeforeMs: null })
     win()
     expect(screen.queryByTestId('tectonic-finish-new-best')).toBeNull()
-    expect(screen.queryByTestId('tectonic-finish-best')).toBeNull()
+    expect(screen.getByTestId('tectonic-finish-best')).toHaveTextContent(/Best\s*–/)
   })
 
   it('shows no card without finish info', () => {
@@ -513,8 +523,8 @@ describe('the finish card (TF-18, TF-79)', () => {
   it('answers New puzzle and Back to home', () => {
     const { onNewPuzzle, onBack } = renderFinish(info)
     win()
-    press('tectonic-finish-new-puzzle')
     press('tectonic-finish-home')
+    press('tectonic-finish-new-puzzle')
     expect([onNewPuzzle, onBack].map((callback) => callback.mock.calls.length)).toEqual([1, 1])
   })
 

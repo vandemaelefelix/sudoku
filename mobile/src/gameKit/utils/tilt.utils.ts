@@ -1,4 +1,4 @@
-import { GLARE_REST, MAX_ROTATE_X, MAX_ROTATE_Y, TILT_RANGE } from '@/sudoku/constants/tilt.constants'
+import { GLARE_REST, MAX_ROTATE_X, MAX_ROTATE_Y, TILT_RANGE } from '@/gameKit/constants/tilt.constants'
 
 export type Attitude = { pitch: number; roll: number }
 /** Each axis from -1 to 1. */

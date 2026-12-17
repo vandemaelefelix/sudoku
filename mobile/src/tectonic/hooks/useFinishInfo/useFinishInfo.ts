@@ -72,7 +72,13 @@ export function useFinishInfo(progress: TectonicProgress | null) {
     () =>
       progress === null || best === null
         ? undefined
-        : { level: progress.level, source: progress.source, bestBeforeMs: best[progress.level] ?? null, streak },
+        : {
+            level: progress.level,
+            source: progress.source,
+            seed: progress.seed,
+            bestBeforeMs: best[progress.level] ?? null,
+            streak,
+          },
     [progress, best, streak],
   )
   return { finish, reload }

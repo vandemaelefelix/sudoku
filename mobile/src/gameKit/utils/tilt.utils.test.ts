@@ -1,4 +1,4 @@
-import { GLARE_REST, MAX_ROTATE_X, MAX_ROTATE_Y, TILT_RANGE } from '@/sudoku/constants/tilt.constants'
+import { GLARE_REST, MAX_ROTATE_X, MAX_ROTATE_Y, TILT_RANGE } from '@/gameKit/constants/tilt.constants'
 import { cardRotation, glareStrength, isReading, tiltOf } from './tilt.utils'
 
 const REST = { pitch: 0.6, roll: -0.2 }

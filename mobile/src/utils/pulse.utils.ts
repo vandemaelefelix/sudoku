@@ -69,8 +69,8 @@ export function pulseDuration(delays: readonly number[], look: PulseLook): numbe
 }
 
 /** The longest pulse of a solved grid, from any cell. */
-export function solvePulseDuration(look: PulseLook): number {
-  return LONGEST_PULSE_STEPS * look.stepMs + Math.max(look.waveMs, look.popMs)
+export function solvePulseDuration(look: PulseLook, steps = LONGEST_PULSE_STEPS): number {
+  return steps * look.stepMs + Math.max(look.waveMs, look.popMs)
 }
 
 function easeOut(x: number): number {
