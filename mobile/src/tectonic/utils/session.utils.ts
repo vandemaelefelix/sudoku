@@ -4,9 +4,20 @@ import {
   selectTectonic,
   toggleTectonicNote,
   undoTectonic,
+  type TectonicCellDigit,
   type TectonicGame,
   type TectonicSession,
 } from '@sudoku/core'
+import {
+  hintAfter,
+  hintCard,
+  hintErase,
+  hintFill,
+  hintTool,
+  withHint,
+  type HintCardAction,
+  type OpenHint,
+} from './hintSession.utils'
 
 /**
  * A game and the screen state around it. The core game has no pause, so pause belongs to the screen and the saved game
@@ -20,6 +31,9 @@ export type Session = {
   paused: boolean
   /** Digit keys write notes instead of numbers. It belongs to the screen, not to the rules, and the saved game does not keep it. */
   notesMode: boolean
+  /** The answers that this session showed, so each counts once as a hint used. The saved game keeps neither them nor the open hint. */
+  shownAnswers: readonly TectonicCellDigit[]
+  hint: OpenHint | null
 }
 
 export type SessionAction =
@@ -31,9 +45,11 @@ export type SessionAction =
   | { type: 'pause' }
   | { type: 'resume' }
   | { type: 'tick'; elapsedMs: number }
+  | { type: 'hint' }
+  | { type: HintCardAction }
 
 export function startSession(game: TectonicSession): Session {
-  return { game, board: game, paused: false, notesMode: false }
+  return { game, board: game, paused: false, notesMode: false, shownAnswers: [], hint: null }
 }
 
 /** The core returns the same game when an action changes nothing. The session then stays the same too. */
@@ -60,6 +76,17 @@ function step(session: Session, action: SessionAction): Session {
       return through(session, eraseTectonic)
     case 'undo':
       return through(session, undoTectonic)
+    case 'hint':
+      return hintTool(session)
+    case 'hintMore':
+    case 'hintAnswer':
+    case 'hintNext':
+    case 'hintClose':
+      return hintCard(session, action.type)
+    case 'hintFill':
+      return hintFill(session)
+    case 'hintErase':
+      return hintErase(session, (current, cell) => ({ ...current, ...eraseTectonic(selectTectonic(current, cell)) }))
     case 'tick':
       if (game.status !== 'playing') return session
       return { ...session, game: { ...game, playedMs: game.playedMs + action.elapsedMs } }
@@ -67,7 +94,8 @@ function step(session: Session, action: SessionAction): Session {
 }
 
 export function reduceSession(session: Session, action: SessionAction): Session {
-  const next = step(session, action)
+  const stepped = step(session, action)
+  const next = action.type === 'tick' ? stepped : withHint(stepped, hintAfter(session, stepped, action))
   if (action.type === 'tick' || next.board === next.game) return next
   return { ...next, board: next.game }
 }

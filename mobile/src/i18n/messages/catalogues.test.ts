@@ -1,5 +1,6 @@
 import { parse, TYPE, type MessageFormatElement } from '@formatjs/icu-messageformat-parser'
 import { CATALOGUES } from './index'
+import { TECTONIC_HINT_MESSAGE_IDS, TECTONIC_HINT_TECHNIQUE_TEXT_KEYS } from '@sudoku/core'
 
 /** The names of the arguments and tags of a message. A language may make a plain argument a plural, so the type does not count. */
 function argumentsOf(elements: MessageFormatElement[], found = new Set<string>()): Set<string> {
@@ -43,4 +44,16 @@ describe('the catalogues', () => {
       for (const id of ids) expect([id, catalogue[id].trim().length > 0]).toEqual([id, true])
     }
   })
+})
+
+describe('the Tectonic hint texts', () => {
+  const keys = [...TECTONIC_HINT_MESSAGE_IDS, ...TECTONIC_HINT_TECHNIQUE_TEXT_KEYS, 'tectonic.hint.part.region']
+
+  it.each(Object.keys(CATALOGUES))(
+    'exist in %s for every id of the core, with names and definitions (TF-30)',
+    (language) => {
+      const catalogue = CATALOGUES[language as keyof typeof CATALOGUES] as Record<string, string>
+      expect(keys.filter((key) => typeof catalogue[key] !== 'string' || catalogue[key].trim() === '')).toEqual([])
+    },
+  )
 })

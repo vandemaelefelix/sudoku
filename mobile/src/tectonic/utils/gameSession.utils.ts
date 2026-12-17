@@ -1,5 +1,6 @@
 import type { TectonicSession } from '@sudoku/core'
 import { CLOCK_INTERVAL_MS, MAX_ELAPSED_MS } from '@/tectonic/constants/game.constants'
+import type { HintCardAction } from './hintSession.utils'
 import { reduceSession, startSession, type Session, type SessionAction } from './session.utils'
 
 /** The moves of the player. The object keeps its identity for the whole game. */
@@ -11,13 +12,26 @@ export type GameActions = {
   toggleNotesMode(): void
   pause(): void
   resume(): void
+  hint(): void
+  /** The buttons of the hint card. */
+  hintCard(action: HintCardAction): void
 }
 
 /** Stores the game in progress. It returns at once and never throws: the UI never waits for a save. */
 export type SaveGame = (game: TectonicSession) => void
 
 /** The actions that change the board. Each one is a save point. A selection and the clock are not. */
-const SAVED_ACTIONS: ReadonlySet<SessionAction['type']> = new Set(['digit', 'erase', 'undo'])
+const SAVED_ACTIONS: ReadonlySet<SessionAction['type']> = new Set([
+  'digit',
+  'erase',
+  'undo',
+  'hint',
+  'hintMore',
+  'hintAnswer',
+  'hintNext',
+  'hintFill',
+  'hintErase',
+])
 
 /**
  * One game in progress, without React. The snapshot and subscribe pair fits React useSyncExternalStore.
@@ -95,6 +109,8 @@ export function createGameSession(start: TectonicSession): GameSession {
     toggleNotesMode: () => dispatch({ type: 'toggleNotesMode' }),
     pause,
     resume: () => dispatch({ type: 'resume' }),
+    hint: () => dispatch({ type: 'hint' }),
+    hintCard: (type) => dispatch({ type }),
   }
 
   return {

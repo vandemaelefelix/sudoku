@@ -5,6 +5,7 @@ import { useReducedMotion } from 'react-native-reanimated'
 import { UnistylesRuntime } from 'react-native-unistyles'
 import { MAX_MISTAKES } from '@sudoku/core'
 import { sampleSession } from '@/tectonic/sample.testkit'
+import { GameSaveContext } from '@/tectonic/hooks/useTectonicSession'
 import { GameScreen } from './GameScreen'
 
 const session = sampleSession()
@@ -316,5 +317,46 @@ describe('a completed region pulses (TF-17)', () => {
     fillRegion(region)
     expect(pulsing()).toHaveLength(0)
     expect(Haptics.impactAsync).toHaveBeenCalledWith('medium')
+  })
+})
+
+describe('the hint (TF-24)', () => {
+  it('opens the card in place of the tools, steps the rungs and closes', () => {
+    renderScreen()
+    expect(screen.queryByTestId('tectonic-hint-card')).toBeNull()
+    press('tectonic-tool-hint')
+    expect(screen.getByTestId('tectonic-hint-card')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-hint-rung-1-on')).toBeTruthy()
+    const first = screen.getByTestId('tectonic-hint-text').props.children as string
+    press('tectonic-hint-more')
+    expect(screen.getByTestId('tectonic-hint-rung-2-on')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-hint-text').props.children).not.toBe(first)
+    press('tectonic-hint-close')
+    expect(screen.queryByTestId('tectonic-hint-card')).toBeNull()
+  })
+
+  it('marks the cells of the hint on the grid', () => {
+    renderScreen()
+    press('tectonic-tool-hint')
+    expect(screen.queryAllByTestId(/^tectonic-cell-\d+-hint-/).length).toBeGreaterThan(0)
+  })
+
+  it('places the digit with "Fill it" and keeps the hint count in the saved game (TF-77)', () => {
+    const save = jest.fn()
+    render(
+      <GameSaveContext value={save}>
+        <GameScreen start={session} level="medium" onBack={jest.fn()} onNewPuzzle={jest.fn()} onRetry={jest.fn()} />
+      </GameSaveContext>,
+    )
+    fireEvent(screen.getByTestId('tectonic-board'), 'layout', { nativeEvent: { layout: { width: 358, height: 480 } } })
+    press('tectonic-tool-hint')
+    press('tectonic-hint-answer')
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(save.mock.calls[0]![0].hintsUsed).toBe(1)
+    press('tectonic-hint-fill')
+    expect(screen.queryByTestId('tectonic-hint-card')).toBeNull()
+    const saved = save.mock.calls.at(-1)![0]
+    expect(saved.hintsUsed).toBe(1)
+    expect(saved.entries.filter((digit: number) => digit !== 0)).toHaveLength(1)
   })
 })

@@ -30,7 +30,7 @@ One branch per issue of the epic #300 (Tectonic as the second game). Each PR has
 | 24 | `feat/324-add-notes-to-the-tectonic` | `feat/323-add-the-size-picker-for` | #324 | #368 | Open |
 | 25 | `feat/325-add-assists-and-their-settings` | `feat/324-add-notes-to-the-tectonic` | #325 | #369 | Open |
 | 26 | `feat/326-complete-the-keypad-digits-and` | `feat/325-add-assists-and-their-settings` | #326 | #370 | Open |
-| 27 | `feat/327-add-hints-to-the-tectonic` | `feat/326-complete-the-keypad-digits-and` | #327 | | |
+| 27 | `feat/327-add-hints-to-the-tectonic` | `feat/326-complete-the-keypad-digits-and` | #327 | #371 | Open |
 | 28 | `feat/328-add-the-tectonic-learn-list` | `feat/327-add-hints-to-the-tectonic` | #328 | | |
 | 29 | `feat/329-add-the-tectonic-finish-card` | `feat/328-add-the-tectonic-learn-list` | #329 | | |
 | 30 | `feat/330-show-pergame-stats-on-the` | `feat/329-add-the-tectonic-finish-card` | #330 | | |
