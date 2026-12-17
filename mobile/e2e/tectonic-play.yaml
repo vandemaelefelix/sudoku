@@ -35,7 +35,8 @@ appId: com.vandemaelefelix.sudoku.dev
 - tapOn:
     id: tectonic-key-1
 - assertVisible:
-    id: tectonic-note-1
+    id: "tectonic-cell-\\d+"
+    text: '${output.place}, empty, notes 1'
 - tapOn:
     id: tectonic-tool-notes
 # Place a digit in the same cell and in the next empty cell.
