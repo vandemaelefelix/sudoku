@@ -183,6 +183,11 @@ export type Theme = {
       /** The ghost digit of the target cell, drawn at hintGhostOpacity, 0 to 1. */
       hintGhost: string
       hintGhostOpacity: number
+      /**
+       * The fills of the Tectonic regions (TF-84). Five tints (TECTONIC_TINT_COUNT of core; the contrast test checks it).
+       * A digit, a note and the selection keep their contrast on every one (contrast test).
+       */
+      regionTints: readonly string[]
     }
     key: { fill: string; digit: string; noteDigit: string }
     /** The toggle. on and off: the fill of the track. border: the border of the track when off. thumbOn and thumbOff: the square thumb. */
