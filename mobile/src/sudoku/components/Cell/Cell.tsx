@@ -14,6 +14,7 @@ import { columnOf, rowOf } from '@/utils/grid.utils'
 import { introCellAlpha } from '@/sudoku/utils/intro.utils'
 import type { MarkKind } from '@/sudoku/utils/mark.utils'
 import { easeOut } from '@/utils/motion.utils'
+import { cellDigitMetrics, fittedDigitSize } from '@/theme/typography'
 import { NOTE_PLACES } from './Cell.constants'
 import { styles } from './Cell.styles'
 import { CellFlash, MistakeShake } from './CellEffects'
@@ -32,6 +33,8 @@ type CellProps = CellView & {
   /** false: the cell only shows the board. No tap, no focus, no VoiceOver stop. */
   interactive?: boolean
   digitSize?: DigitSize
+  /** Cell side in points. When positive and digitSize is full, scales the digit to fit the cell. */
+  size?: number | undefined
   /** The mark of the last move on this cell, and the id of that move. A new id plays the mark again. */
   markKind?: MarkKind | undefined
   markId?: number | undefined
@@ -49,19 +52,20 @@ type CellDigitProps = {
   digit: number
   /** The key of the digit style, with the size already applied. */
   digitKey: CellView['digitStyle'] | `${CellView['digitStyle']}Small`
+  fitStyle?: ReturnType<typeof cellDigitMetrics> | undefined
   hintSupport: boolean
   introStyle: AnimatedStyleProp
   popStyle: ComponentProps<typeof Animated.Text>['style']
 }
 
-function CellDigit({ digit, digitKey, hintSupport, introStyle, popStyle }: CellDigitProps) {
+function CellDigit({ digit, digitKey, fitStyle, hintSupport, introStyle, popStyle }: CellDigitProps) {
   return (
     <Animated.View style={introStyle}>
       <Animated.Text
         key={hintSupport ? 'support' : 'digit'}
         allowFontScaling={false}
         {...(hintSupport ? { entering: ROLE_IN, exiting: ROLE_OUT } : {})}
-        style={[styles[digitKey], hintSupport && styles.hintSupport, popStyle]}
+        style={[styles[digitKey], fitStyle, hintSupport && styles.hintSupport, popStyle]}
       >
         {digit}
       </Animated.Text>
@@ -122,6 +126,7 @@ export const Cell = memo(function Cell({
   onSelect,
   interactive = true,
   digitSize = 'full',
+  size,
   markKind,
   markId,
 }: CellProps) {
@@ -140,10 +145,19 @@ export const Cell = memo(function Cell({
     transform: [{ scale: look ? popScale(elapsed?.get() ?? 0, delays?.get()[cell] ?? NO_PULSE, look.get()) : 1 }],
   }))
   const digitKey = digitSize === 'small' ? (`${digitStyle}Small` as const) : digitStyle
+  const fitStyle =
+    size !== undefined && size > 0 && digitSize === 'full'
+      ? cellDigitMetrics(fittedDigitSize(size, styles[digitKey].fontSize))
+      : undefined
+  const ghostFitStyle =
+    size !== undefined && size > 0 && digitSize === 'full'
+      ? cellDigitMetrics(fittedDigitSize(size, styles.ghost.fontSize))
+      : undefined
   const digitView = digit !== 0 && (
     <CellDigit
       digit={digit}
       digitKey={digitKey}
+      fitStyle={fitStyle}
       hintSupport={hintSupport}
       introStyle={introStyle}
       popStyle={popStyle}
@@ -174,7 +188,7 @@ export const Cell = memo(function Cell({
           allowFontScaling={false}
           entering={ROLE_IN}
           exiting={ROLE_OUT}
-          style={styles.ghost}
+          style={[styles.ghost, ghostFitStyle]}
         >
           {hintTarget}
         </Animated.Text>

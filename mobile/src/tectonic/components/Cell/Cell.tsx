@@ -7,6 +7,7 @@ import { ConflictHatch } from '@/tectonic/components/ConflictHatch'
 import { CellPulse } from './CellPulse'
 import type { CellView } from '@/tectonic/utils/cell.utils'
 import { ASSIST_SHADE_OPACITY } from '@/tectonic/constants/assists.constants'
+import { cellDigitMetrics, cellNoteMetrics } from '@/theme/typography'
 import { DIGIT_SHARE, NOTE_PLACES, NOTE_SHARE } from './Cell.constants'
 import { styles } from './Cell.styles'
 
@@ -81,7 +82,7 @@ export const Cell = memo(function Cell({
                 <Text
                   testID={`tectonic-note-${place}`}
                   allowFontScaling={false}
-                  style={[styles.note, { fontSize: Math.round(size * NOTE_SHARE) }, selected && styles.noteSelected]}
+                  style={[styles.note, cellNoteMetrics(Math.round(size * NOTE_SHARE)), selected && styles.noteSelected]}
                 >
                   {place}
                 </Text>
@@ -91,7 +92,7 @@ export const Cell = memo(function Cell({
         </View>
       )}
       {digit !== 0 && (
-        <Text allowFontScaling={false} style={[styles[digitStyle], { fontSize: Math.round(size * DIGIT_SHARE) }]}>
+        <Text allowFontScaling={false} style={[styles[digitStyle], cellDigitMetrics(Math.round(size * DIGIT_SHARE))]}>
           {digit}
         </Text>
       )}
