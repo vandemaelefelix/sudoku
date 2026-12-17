@@ -138,6 +138,21 @@ it('shows the game over sheet at the mistake limit and answers its buttons (TF-1
   expect([onRetry, onNewPuzzle, onBack].map((callback) => callback.mock.calls.length)).toEqual([1, 1, 1])
 })
 
+it('moves the screen reader focus to the game over sheet', () => {
+  const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+  renderScreen()
+  empties.slice(0, MAX_MISTAKES).forEach(makeMistake)
+  expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus')
+})
+
+it('warns at a mistake and gives an error at the mistake that ends the game', () => {
+  renderScreen()
+  makeMistake(empties[0]!)
+  expect(Haptics.notificationAsync).toHaveBeenLastCalledWith(Haptics.NotificationFeedbackType.Warning)
+  empties.slice(1, MAX_MISTAKES).forEach(makeMistake)
+  expect(Haptics.notificationAsync).toHaveBeenLastCalledWith(Haptics.NotificationFeedbackType.Error)
+})
+
 it('calls back from the header', () => {
   const { onBack } = renderScreen()
   press('tectonic-back')
@@ -379,6 +394,8 @@ describe('the hint (TF-24)', () => {
   })
 })
 
+const thuds = () => jest.mocked(Haptics.impactAsync).mock.calls.filter(([style]) => style === 'medium').length
+
 // The card is modal once the game is won, so a cell may be gone before the loop ends.
 const win = () => empties.forEach((cell) => screen.queryByTestId(`tectonic-cell-${cell}`) && fill(cell))
 const renderFinish = (finish: Parameters<typeof GameScreen>[0]['finish']) => {
@@ -402,6 +419,27 @@ describe('the finish card (TF-18, TF-79)', () => {
     expect(screen.getByTestId('tectonic-finish-size')).toHaveTextContent(`${layout.rows} by ${layout.cols}`)
     expect(screen.getByTestId('tectonic-finish-best')).toHaveTextContent('Best 00:00')
     expect(screen.getByTestId('tectonic-finish-streak')).toHaveTextContent('3 days streak')
+  })
+
+  it('moves the screen reader focus to the card, and succeeds with a thud for a new best', () => {
+    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+    renderFinish(info)
+    win()
+    expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus')
+    expect(Haptics.notificationAsync).toHaveBeenLastCalledWith(Haptics.NotificationFeedbackType.Success)
+    expect(Haptics.impactAsync).toHaveBeenLastCalledWith(Haptics.ImpactFeedbackStyle.Medium)
+  })
+
+  it('plays the thud only for a new best', () => {
+    // The last right digit of a region already plays a medium impact for its pulse, so the two wins are compared.
+    renderFinish(info)
+    win()
+    const newBest = thuds()
+    screen.unmount()
+    jest.clearAllMocks()
+    renderFinish({ ...info, bestBeforeMs: 0 })
+    win()
+    expect(newBest - thuds()).toBe(1)
   })
 
   it('says new best when the time beats the best of the level and size', () => {

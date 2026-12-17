@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, useSyncExterna
 import { AppState } from 'react-native'
 import type { TectonicSession } from '@sudoku/core'
 import type { GameState } from '@/tectonic/hooks/useTectonicGame'
+import { useMoveHaptics } from '@/tectonic/hooks/useMoveHaptics'
 import { createGameSession, type GameActions, type SaveGame } from '@/tectonic/utils/gameSession.utils'
 
 /** The play screen gives the save. Without it, the game screen saves nothing. */
@@ -19,6 +20,7 @@ export function useTectonicSession(start: TectonicSession): GameSessionView {
   const save = useContext(GameSaveContext)
   const { game, board, paused, notesMode, hint } = useSyncExternalStore(session.subscribe, session.getSnapshot)
   useEffect(() => session.attach(save), [session, save])
+  useMoveHaptics(board)
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
       if (next !== 'active') session.background()

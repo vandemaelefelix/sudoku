@@ -30,7 +30,7 @@ jest.mock('@/tectonic/screens/GameScreen', () => {
   }
 })
 
-function renderPlay(storage: GameStorage) {
+function startPlay(storage: GameStorage) {
   renderRouter(
     {
       _layout: () => (
@@ -47,6 +47,12 @@ function renderPlay(storage: GameStorage) {
   )
 }
 
+/** Renders, then lets the best times and the streak load: their effects set state after the first render. */
+async function renderPlay(storage: GameStorage) {
+  startPlay(storage)
+  await act(async () => undefined)
+}
+
 async function withGame(level: 'easy' | 'medium' = 'easy'): Promise<GameStorage> {
   const storage = createMemoryStorage()
   await storage.puzzles.start({
@@ -61,31 +67,32 @@ async function withGame(level: 'easy' | 'medium' = 'easy'): Promise<GameStorage>
 }
 
 it('draws the game in its first render when the repository knows the game', async () => {
-  renderPlay(await withGame())
+  await renderPlay(await withGame())
   expect(screen.getByTestId('tectonic-game-screen')).toBeOnTheScreen()
   expect(mockProps?.start).toEqual(sampleSession())
 })
 
 it('gives the stored level to the screen, which is the real level of the puzzle', async () => {
-  renderPlay(await withGame('medium'))
+  await renderPlay(await withGame('medium'))
   expect(mockProps?.level).toBe('medium')
 })
 
 it('waits for current() when the repository does not know the game yet', async () => {
   const storage = await withGame()
-  renderPlay({ ...storage, puzzles: { ...storage.puzzles, peek: () => undefined } })
+  startPlay({ ...storage, puzzles: { ...storage.puzzles, peek: () => undefined } })
   expect(screen.getByTestId('tectonic-loading')).toBeOnTheScreen()
   expect(await screen.findByTestId('tectonic-game-screen')).toBeOnTheScreen()
+  await act(async () => undefined)
 })
 
 it('goes home without a Tectonic game, also when a Sudoku game is in progress', async () => {
-  renderPlay(createMemoryStorage())
+  await renderPlay(createMemoryStorage())
   await waitFor(() => expect(screen).toHavePathname('/'))
 })
 
 it('saves the game to the Tectonic row', async () => {
   const storage = await withGame()
-  renderPlay(storage)
+  await renderPlay(storage)
   await act(async () => mockSave?.({ ...sampleSession(), mistakes: 1, playedMs: 5000 }))
   await act(async () => undefined)
   expect((await storage.puzzles.current('tectonic'))?.game).toMatchObject({ mistakes: 1, playedMs: 5000 })
@@ -94,7 +101,7 @@ it('saves the game to the Tectonic row', async () => {
 it('starts the same puzzle again as a new game after a lost game', async () => {
   const storage = await withGame()
   const first = await storage.puzzles.current('tectonic')
-  renderPlay(storage)
+  await renderPlay(storage)
   await act(async () => mockSave?.({ ...sampleSession(), mistakes: 3, status: 'lost' }))
   await act(async () => mockProps?.onRetry())
   const again = await storage.puzzles.current('tectonic')
@@ -105,7 +112,7 @@ it('starts the same puzzle again as a new game after a lost game', async () => {
 
 it('starts a new puzzle of the same size', async () => {
   const storage = await withGame()
-  renderPlay(storage)
+  await renderPlay(storage)
   await act(async () => mockProps?.onNewPuzzle())
   expect((await storage.puzzles.current('tectonic'))?.game.layout).toMatchObject({ rows: 5, cols: 4 })
 })
@@ -133,7 +140,7 @@ it('resumes the game exactly as the session saved it', async () => {
   const id = (await storage.puzzles.current('tectonic'))!.id
   await storage.puzzles.save(id, payload, null)
   // A new screen reads the game from the repository, as a restart of the app does.
-  renderPlay(storage)
+  await renderPlay(storage)
   const resumed = mockProps!.start
   expect(resumed).toEqual(payload)
   expect(resumed).toMatchObject({ mistakes: 1, selected: cell, playedMs: 4200 })
@@ -148,7 +155,7 @@ describe('the history (TF-18, TF-76)', () => {
 
   it('records a won game under the game and the size of the puzzle', async () => {
     const storage = await withGame('medium')
-    renderPlay(storage)
+    await renderPlay(storage)
     await act(async () => mockSave?.({ ...sampleSession(), status: 'won', playedMs: 9000 }))
     await act(async () => undefined)
     expect(await storage.stats.summary(tectonicKey(5, 4), 'medium', filter)).toMatchObject({ won: 1, bestMs: 9000 })
@@ -158,7 +165,7 @@ describe('the history (TF-18, TF-76)', () => {
 
   it('records a lost game under the same key', async () => {
     const storage = await withGame()
-    renderPlay(storage)
+    await renderPlay(storage)
     await act(async () => mockSave?.({ ...sampleSession(), status: 'lost', mistakes: 3 }))
     await act(async () => undefined)
     expect(await storage.stats.summary(tectonicKey(5, 4), 'easy', filter)).toMatchObject({ lost: 1, won: 0 })
@@ -166,7 +173,7 @@ describe('the history (TF-18, TF-76)', () => {
 
   it('gives the best time of the same level and size, and a hinted win never counts', async () => {
     const storage = await withGame('medium')
-    renderPlay(storage)
+    await renderPlay(storage)
     await act(async () => mockSave?.({ ...sampleSession(), status: 'won', playedMs: 9000 }))
     await act(async () => undefined)
     await act(async () => mockProps?.onNewPuzzle())
@@ -179,7 +186,7 @@ describe('the history (TF-18, TF-76)', () => {
 
   it('compares the next game with the win that was saved just before it', async () => {
     const storage = await withGame('medium')
-    renderPlay(storage)
+    await renderPlay(storage)
     // No wait between the win and New puzzle: the start must follow the write of the win.
     await act(async () => {
       mockSave?.({ ...sampleSession(), status: 'won', playedMs: 9000 })
@@ -191,7 +198,7 @@ describe('the history (TF-18, TF-76)', () => {
   it('starts one game when New puzzle is pressed twice', async () => {
     const storage = await withGame('medium')
     const start = jest.spyOn(storage.puzzles, 'start')
-    renderPlay(storage)
+    await renderPlay(storage)
     await act(async () => {
       await Promise.all([mockProps?.onNewPuzzle(), mockProps?.onNewPuzzle()])
     })
@@ -200,7 +207,7 @@ describe('the history (TF-18, TF-76)', () => {
 
   it('starts a new puzzle of the same level and size', async () => {
     const storage = await withGame('medium')
-    renderPlay(storage)
+    await renderPlay(storage)
     await act(async () => mockProps?.onNewPuzzle())
     const next = await storage.puzzles.current('tectonic')
     expect(next?.level).toBe('medium')

@@ -1,8 +1,10 @@
-import { Pressable, Text, View } from 'react-native'
+import { useEffect, useRef } from 'react'
+import { AccessibilityInfo, Pressable, Text, View } from 'react-native'
 import Animated, { FadeIn } from 'react-native-reanimated'
 import { formatClock } from '@sudoku/core'
 import { LEVEL_LABELS } from '@/constants/level.constants'
 import { useIntl } from '@/i18n/hooks/useIntl'
+import { useHaptics } from '@/preferences/hooks/useHaptics'
 import { useGameState, useGameTime } from '@/tectonic/hooks/useTectonicGame'
 import { finishResult, type FinishInfo } from '@/tectonic/utils/finish.utils'
 import { pressedStyles } from '@/theme/pressed.styles'
@@ -27,11 +29,23 @@ function Card({ info, onNewPuzzle, onHome }: FinishCardProps) {
   const { board } = useGameState()
   const playedMs = useGameTime()
   const { newBest, bestMs } = finishResult(board, playedMs, info)
+  const title = useRef<Text>(null)
+  const { play } = useHaptics()
+  // The scrim hides the grid, but VoiceOver focus stays on the key that won the game.
+  // A new best lands with a thud: the solve already played its success haptic.
+  // The card lands once: the result of a won game does not change.
+  const landed = useRef(false)
+  useEffect(() => {
+    if (landed.current) return
+    landed.current = true
+    if (title.current) AccessibilityInfo.sendAccessibilityEvent(title.current, 'focus')
+    if (newBest) play('thud')
+  }, [newBest, play])
   return (
     <Animated.View testID="tectonic-finish" entering={FadeIn} style={styles.scrim} accessibilityViewIsModal>
       <View style={styles.card}>
         <View style={styles.top}>
-          <Text testID="tectonic-finish-title" accessibilityRole="header" style={styles.title}>
+          <Text ref={title} testID="tectonic-finish-title" accessibilityRole="header" style={styles.title}>
             {intl.formatMessage(
               { id: 'finish.title' },
               { level: intl.formatMessage({ id: LEVEL_LABELS[info.level] }) },
