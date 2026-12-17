@@ -23,6 +23,8 @@ export const styles = StyleSheet.create((theme) => {
       borderBottomColor: colour(bottom),
     }),
     overlay: { position: 'absolute' as const, inset: 0, pointerEvents: 'none' as const },
+    peer: { backgroundColor: theme.components.cell.peer },
+    same: { backgroundColor: theme.components.cell.same },
     selected: { backgroundColor: theme.components.cell.selectedTile },
     conflict: { backgroundColor: theme.components.cell.conflictFill },
     given: { ...roleFont(theme.type.given), color: theme.components.cell.given },

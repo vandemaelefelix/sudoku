@@ -1,1 +1,1 @@
-export { Grid } from './Grid'
+export { CellRows, Grid } from './Grid'

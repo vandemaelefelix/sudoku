@@ -1,4 +1,5 @@
 import { TECTONIC_TINT_COUNT } from '@sudoku/core'
+import { ASSIST_SHADE_OPACITY } from '@/tectonic/constants/assists.constants'
 import { contrastRatio } from './contrast.utils'
 import { mixHex } from './opart/opart.colour.utils'
 import type { Theme } from './theme.types'
@@ -147,6 +148,17 @@ describe.each(ALL_THEMES)('$name $appearance', (theme) => {
       for (const tint of tints) {
         expect(contrastRatio(theme.components.cell.ring, tint)).toBeGreaterThanOrEqual(3)
         expect(contrastRatio(theme.components.cell.selectedTile, tint)).toBeGreaterThanOrEqual(1.15)
+      }
+    })
+
+    // An assist shade lies over the tint at ASSIST_SHADE_OPACITY (TF-21). Notes never sit on the same-number shade.
+    it.each([
+      ['peer', ['given', 'entry', 'note']],
+      ['same', ['given', 'entry']],
+    ] as const)('keeps the digits at 4.5 : 1 on every tint under the %s shade', (shade, roles) => {
+      for (const tint of tints) {
+        const shaded = mixHex(tint, theme.components.cell[shade], ASSIST_SHADE_OPACITY)
+        for (const role of roles) expect(contrastRatio(theme.components.cell[role], shaded)).toBeGreaterThanOrEqual(4.5)
       }
     })
 
