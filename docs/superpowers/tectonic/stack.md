@@ -19,7 +19,7 @@ One branch per issue of the epic #300 (Tectonic as the second game). Each PR has
 | 13 | `feat/313-add-storage-migration-6-with` | `feat/311-improve-hard-targeting-in-the` | #313 | #354 | Open. The base is #311, because #312 is deferred |
 | 14 | `feat/314-filter-puzzlerepository-and-the-memory` | `feat/313-add-storage-migration-6-with` | #314 | #355 | Open |
 | 15 | `feat/315-add-game-rows-and-cols` | `feat/314-filter-puzzlerepository-and-the-memory` | #315 | #356 | Open |
-| 16 | `feat/316-update-the-api-for-the` | `feat/315-add-game-rows-and-cols` | #316 | | |
+| 16 | `feat/316-update-the-api-for-the` | `feat/315-add-game-rows-and-cols` | #316 | #357 | Open |
 | 17 | `chore/317-add-one-test-that-compares` | `feat/316-update-the-api-for-the` | #317 | | |
 | 18 | `feat/318-give-every-stats-query-a` | `chore/317-add-one-test-that-compares` | #318 | | |
 | 19 | `feat/319-reset-stats-per-game-or` | `feat/318-give-every-stats-query-a` | #319 | | |
