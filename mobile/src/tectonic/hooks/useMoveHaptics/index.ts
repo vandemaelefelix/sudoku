@@ -1,1 +1,0 @@
-export { useMoveHaptics } from './useMoveHaptics'

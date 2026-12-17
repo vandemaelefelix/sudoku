@@ -5,7 +5,7 @@ import { GameProvider } from '@/sudoku/components/GameProvider'
 import { useGameActions } from '@/sudoku/hooks/useGameActions'
 import { sampleStart } from '@/sudoku/utils/sample.utils'
 import { cobalt } from '@/theme/themes/cobalt'
-import { LOST_HOLD_MS } from './GameOverSheet.constants'
+import { LOST_HOLD_MS } from '@/gameKit/components/GameOverSheet/GameOverSheet.constants'
 import { GameOverSheet } from './GameOverSheet'
 
 const reanimated = jest.requireMock<typeof import('react-native-reanimated')>('react-native-reanimated')

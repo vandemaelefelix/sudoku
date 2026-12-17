@@ -7,7 +7,7 @@ import { GameOverSheet } from '@/sudoku/components/GameOverSheet'
 import { GameProvider } from '@/sudoku/components/GameProvider'
 import { Header } from '@/sudoku/components/Header'
 import { ThemeStatusBar } from '@/components/ThemeStatusBar'
-import type { LeaveCallback } from '@/sudoku/hooks/useLeave'
+import type { LeaveCallback } from '@/gameKit/hooks/useLeave'
 import type { FinishInfo } from '@/sudoku/utils/finish.utils'
 import { styles } from './GameScreen.styles'
 

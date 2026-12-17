@@ -8,23 +8,34 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import { useAnimatedTheme } from 'react-native-unistyles/reanimated'
-import type { Digit } from '@sudoku/core'
-import { KEY_DONE, NOTE_SWAP_SCALE } from '@/sudoku/constants/keypad.constants'
+import { KEY_DONE, NOTE_SWAP_SCALE } from '@/gameKit/constants/keypad.constants'
+import { keyDoneLook } from '@/gameKit/utils/keypad.utils'
 import { useEased } from '@/hooks/useEased'
-import { keyDoneLook } from '@/sudoku/utils/keypad.utils'
+import { useIntl } from '@/i18n/hooks/useIntl'
 import { easeOut } from '@/utils/motion.utils'
 import { styles } from './NumberKey.styles'
-import { useIntl } from '@/i18n/hooks/useIntl'
 
-type NumberKeyProps = {
-  digit: Digit
+export type NumberKeyProps<TDigit extends number = number> = {
+  digit: TDigit
   notesMode: boolean
   complete: boolean
   disabled: boolean
-  onPress(digit: Digit): void
+  onPress(digit: TDigit): void
+  testID?: string
+  pressableTestID?: string | undefined
+  completeLabelId?: 'game.key.complete' | 'game.key.placed'
 }
 
-export function NumberKey({ digit, notesMode, complete, disabled, onPress }: NumberKeyProps) {
+export function NumberKey<TDigit extends number = number>({
+  digit,
+  notesMode,
+  complete,
+  disabled,
+  onPress,
+  testID,
+  pressableTestID,
+  completeLabelId = 'game.key.complete',
+}: NumberKeyProps<TDigit>) {
   const reduceMotion = useReducedMotion()
   const theme = useAnimatedTheme()
   // A key that is complete on mount (a resumed game) starts at the end state and does not animate.
@@ -61,10 +72,11 @@ export function NumberKey({ digit, notesMode, complete, disabled, onPress }: Num
   const name = intl.formatMessage({ id: notesMode ? 'game.key.note' : 'game.key.enter' }, { digit })
   const off = disabled || complete
   return (
-    <Animated.View testID={`number-key-${digit}`} style={look}>
+    <Animated.View testID={testID ?? `number-key-${digit}`} style={look}>
       <Pressable
+        testID={pressableTestID}
         accessibilityRole="button"
-        accessibilityLabel={complete ? intl.formatMessage({ id: 'game.key.complete' }, { name }) : name}
+        accessibilityLabel={complete ? intl.formatMessage({ id: completeLabelId }, { name }) : name}
         accessibilityState={{ disabled: off }}
         disabled={off}
         onPress={() => onPress(digit)}

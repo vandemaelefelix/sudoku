@@ -8,6 +8,9 @@ import {
   type TectonicGame,
   type TectonicSession,
 } from '@sudoku/core'
+import type { MoveHapticInput } from '@/gameKit/utils/move.utils'
+import { completeDigits } from './keypad.utils'
+import { newlyCompleteRegions } from './region.utils'
 import {
   hintAfter,
   hintCard,
@@ -34,6 +37,7 @@ export type Session = {
   /** The answers that this session showed, so each counts once as a hint used. The saved game keeps neither them nor the open hint. */
   shownAnswers: readonly TectonicCellDigit[]
   hint: OpenHint | null
+  move: MoveHapticInput | null
 }
 
 export type SessionAction =
@@ -49,7 +53,7 @@ export type SessionAction =
   | { type: HintCardAction }
 
 export function startSession(game: TectonicSession): Session {
-  return { game, board: game, paused: false, notesMode: false, shownAnswers: [], hint: null }
+  return { game, board: game, paused: false, notesMode: false, shownAnswers: [], hint: null, move: null }
 }
 
 /** The core returns the same game when an action changes nothing. The session then stays the same too. */
@@ -93,11 +97,39 @@ function step(session: Session, action: SessionAction): Session {
   }
 }
 
+function moveKind(action: SessionAction, notesMode: boolean): MoveHapticInput['kind'] | null {
+  switch (action.type) {
+    case 'digit':
+      return notesMode ? 'note' : 'number'
+    case 'erase':
+    case 'hintErase':
+      return 'erase'
+    case 'undo':
+      return 'undo'
+    case 'hintFill':
+      return 'hint'
+    default:
+      return null
+  }
+}
+
+function nextMove(before: Session, after: Session, action: SessionAction): MoveHapticInput | null {
+  if (after.game === before.game) return before.move
+  const kind = moveKind(action, before.notesMode)
+  if (kind === null) return before.move
+  const mistake = after.game.mistakes > before.game.mistakes
+  const completedGrid = after.game.status === 'won' && before.game.status !== 'won'
+  const regionDone = newlyCompleteRegions(before.game, after.game).length > 0
+  const digitDone =
+    !mistake && kind !== 'undo' && completeDigits(after.game).length > completeDigits(before.game).length
+  return { kind, mistake, completedGrid, completedUnitOrDigit: regionDone || digitDone }
+}
+
 export function reduceSession(session: Session, action: SessionAction): Session {
   const stepped = step(session, action)
   const next = action.type === 'tick' ? stepped : withHint(stepped, hintAfter(session, stepped, action))
   if (action.type === 'tick' || next.board === next.game) return next
-  return { ...next, board: next.game }
+  return { ...next, board: next.game, move: nextMove(session, next, action) }
 }
 
 export function canUndo(game: TectonicGame): boolean {

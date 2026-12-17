@@ -1,4 +1,4 @@
-import { KEY_DONE } from '@/sudoku/constants/keypad.constants'
+import { KEY_DONE } from '@/gameKit/constants/keypad.constants'
 import { keyDoneLook } from './keypad.utils'
 
 const DONE = 0.3

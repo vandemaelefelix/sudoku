@@ -4,6 +4,7 @@ import { AccessibilityInfo } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 import { UnistylesRuntime } from 'react-native-unistyles'
 import { MAX_MISTAKES } from '@sudoku/core'
+import { LOST_HOLD_MS } from '@/gameKit/components/GameOverSheet/GameOverSheet.constants'
 import { sampleSession } from '@/tectonic/sample.testkit'
 import { GameSaveContext } from '@/tectonic/hooks/useTectonicSession'
 import { GameScreen } from './GameScreen'
@@ -128,21 +129,43 @@ it('pauses with the timer, hides the board, and resumes with a tap (TF-13)', () 
 })
 
 it('shows the game over sheet at the mistake limit and answers its buttons (TF-14)', () => {
-  const { onRetry, onNewPuzzle, onBack } = renderScreen()
-  expect(screen.queryByTestId('tectonic-gameover')).toBeNull()
-  empties.slice(0, MAX_MISTAKES).forEach(makeMistake)
-  expect(screen.getByTestId('tectonic-gameover')).toBeTruthy()
-  press('tectonic-gameover-retry')
-  press('tectonic-gameover-new-puzzle')
-  press('tectonic-gameover-home')
-  expect([onRetry, onNewPuzzle, onBack].map((callback) => callback.mock.calls.length)).toEqual([1, 1, 1])
+  jest.useFakeTimers()
+  jest.mocked(useReducedMotion).mockReturnValue(true)
+  try {
+    const first = renderScreen()
+    expect(screen.queryByTestId('tectonic-gameover')).toBeNull()
+    empties.slice(0, MAX_MISTAKES).forEach(makeMistake)
+    act(() => jest.advanceTimersByTime(LOST_HOLD_MS))
+    expect(screen.getByTestId('tectonic-gameover')).toBeTruthy()
+    press('tectonic-gameover-home')
+    press('tectonic-gameover-retry')
+    expect(first.onBack).toHaveBeenCalledTimes(1)
+    expect(first.onRetry).toHaveBeenCalledTimes(1)
+
+    const second = renderScreen()
+    empties.slice(0, MAX_MISTAKES).forEach(makeMistake)
+    act(() => jest.advanceTimersByTime(LOST_HOLD_MS))
+    press('tectonic-gameover-new-puzzle')
+    expect(second.onNewPuzzle).toHaveBeenCalledTimes(1)
+  } finally {
+    jest.mocked(useReducedMotion).mockReturnValue(false)
+    jest.useRealTimers()
+  }
 })
 
 it('moves the screen reader focus to the game over sheet', () => {
-  const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
-  renderScreen()
-  empties.slice(0, MAX_MISTAKES).forEach(makeMistake)
-  expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus')
+  jest.useFakeTimers()
+  jest.mocked(useReducedMotion).mockReturnValue(true)
+  try {
+    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+    renderScreen()
+    empties.slice(0, MAX_MISTAKES).forEach(makeMistake)
+    act(() => jest.advanceTimersByTime(LOST_HOLD_MS))
+    expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus')
+  } finally {
+    jest.mocked(useReducedMotion).mockReturnValue(false)
+    jest.useRealTimers()
+  }
 })
 
 it('warns at a mistake and gives an error at the mistake that ends the game', () => {
@@ -287,8 +310,11 @@ it('fades a complete key at once with Reduce Motion (TF-16)', () => {
     renderScreen()
     const digit = session.solution[empties[0]!]!
     withSolution(digit).forEach(fill)
+    // The Reanimated mock evaluates useAnimatedStyle during render, before useEffect sets progress.
+    press(`tectonic-cell-${empties[0]!}`)
     expect(screen.getByTestId(`tectonic-key-${digit}-fade`)).toHaveStyle({
       opacity: UnistylesRuntime.getTheme().opacity.disabled,
+      transform: [{ scale: 1 }],
     })
   } finally {
     jest.mocked(useReducedMotion).mockReturnValue(false)
@@ -481,9 +507,15 @@ describe('the finish card (TF-18, TF-79)', () => {
   })
 
   it('shows the game over sheet, not the card, at the third mistake', () => {
-    renderFinish(info)
-    empties.slice(0, MAX_MISTAKES).forEach(makeMistake)
-    expect(screen.getByTestId('tectonic-gameover')).toBeTruthy()
-    expect(screen.queryByTestId('tectonic-finish')).toBeNull()
+    jest.useFakeTimers()
+    try {
+      renderFinish(info)
+      empties.slice(0, MAX_MISTAKES).forEach(makeMistake)
+      act(() => jest.advanceTimersByTime(LOST_HOLD_MS))
+      expect(screen.getByTestId('tectonic-gameover')).toBeTruthy()
+      expect(screen.queryByTestId('tectonic-finish')).toBeNull()
+    } finally {
+      jest.useRealTimers()
+    }
   })
 })

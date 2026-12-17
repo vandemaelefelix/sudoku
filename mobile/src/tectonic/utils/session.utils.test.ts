@@ -122,3 +122,22 @@ describe('notes (TF-19, TF-20)', () => {
     expect(noted.game.notes[peer]).toEqual([])
   })
 })
+
+describe('move haptics', () => {
+  it('records move kinds for digit entry, note, undo and mistake', () => {
+    const empty = session.givens.findIndex((d) => d === 0)
+    const rightDigit = session.solution[empty]!
+    const wrongDigit = rightDigit === 1 ? 2 : 1
+    const placed = run(startSession(session), select(empty), { type: 'digit', digit: rightDigit })
+    expect(placed.move).toMatchObject({ kind: 'number', mistake: false })
+
+    const undone = run(placed, { type: 'undo' })
+    expect(undone.move).toMatchObject({ kind: 'undo', mistake: false })
+
+    const noted = run(undone, { type: 'toggleNotesMode' }, { type: 'digit', digit: rightDigit })
+    expect(noted.move).toMatchObject({ kind: 'note', mistake: false })
+
+    const mistaken = run(startSession(session), select(empty), { type: 'digit', digit: wrongDigit })
+    expect(mistaken.move).toMatchObject({ kind: 'number', mistake: true })
+  })
+})
