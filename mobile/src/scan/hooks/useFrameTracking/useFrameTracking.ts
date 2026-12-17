@@ -1,8 +1,7 @@
 import { useMemo } from 'react'
 import { type SharedValue, useAnimatedReaction, useSharedValue } from 'react-native-reanimated'
-import { useFrameOutput } from 'react-native-vision-camera'
+import { type Frame, useFrameOutput } from 'react-native-vision-camera'
 import { createSynchronizable, scheduleOnRN } from 'react-native-worklets'
-import type { GridDetector } from '@/scanner'
 import { toPreview, uprightAspect } from '@/scan/utils/preview.utils'
 import {
   countFrame,
@@ -22,7 +21,21 @@ import { MEASURE_JITTER } from './useFrameTracking.constants'
  * switches: how many times the aiming rule moved to another grid. A count, not a flag: the UI thread can skip a frame under load,
  * and a skipped flag would lose the switch.
  */
-export type FrameDetection = { quad: Quad | null; timestamp: number; aspect: number; switches: number }
+export type FrameDetection = {
+  quad: Quad | null
+  timestamp: number
+  aspect: number
+  switches: number
+  /** The rows x cols of the live lattice estimate, when the detector makes one (the Tectonic scan). */
+  lattice?: { rows: number; cols: number }
+}
+
+/** The frame processor of the caller. It may give the live lattice with the grid. */
+export type TrackingDetector = (frame: Frame) => {
+  quad: Quad
+  switched: boolean
+  lattice?: { rows: number; cols: number } | null
+} | null
 
 function logFrameRate(fps: number, detectionMs: number) {
   devLog('camera', `${fps.toFixed(1)} fps, detection ${detectionMs.toFixed(1)} ms`)
@@ -45,7 +58,7 @@ function logJitter(report: JitterReport) {
  * upright frame.
  * detectGrid: the detector of the caller, from useGridDetector (Sudoku) or useTectonicGridDetector. Undefined while it loads.
  */
-export function useFrameTracking(viewSize: SharedValue<ViewSize>, detectGrid: GridDetector | undefined) {
+export function useFrameTracking(viewSize: SharedValue<ViewSize>, detectGrid: TrackingDetector | undefined) {
   const frameWindow = useMemo(() => createSynchronizable(EMPTY_WINDOW), [])
   const lastWarned = useMemo(() => createSynchronizable(''), [])
   const switchCount = useMemo(() => createSynchronizable(0), [])
@@ -82,6 +95,7 @@ export function useFrameTracking(viewSize: SharedValue<ViewSize>, detectGrid: Gr
           switches: switchCount.getBlocking(),
           timestamp: frame.timestamp,
           aspect: uprightAspect(frame.width, frame.height, frame.orientation),
+          ...(grid?.lattice == null ? {} : { lattice: { rows: grid.lattice.rows, cols: grid.lattice.cols } }),
         })
       } finally {
         frame.dispose()

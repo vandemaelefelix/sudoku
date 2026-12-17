@@ -16,12 +16,12 @@ import { type CameraBlock, CameraPermission } from '@/scan/components/CameraPerm
 import { CloseButton } from '@/scan/components/CloseButton'
 import { LibraryButton } from '@/scan/components/LibraryButton'
 import { BLANK_COLS, BLANK_ROWS, READ_TIMEOUT_MS } from '@/scan/constants/tectonicRead.constants'
-import { plainLattice } from '@/scan/effects/common/lattice'
 import { EffectCanvas } from '@/scan/effects/components/EffectCanvas'
 import { DEFAULT_INDEX } from '@/scan/effects/registry'
 import type { CaptureFrame } from '@/scan/hooks/useCaptureSession'
 import { useFrameTracking } from '@/scan/hooks/useFrameTracking'
 import { useImageImport } from '@/scan/hooks/useImageImport'
+import { useLiveLattice } from '@/scan/hooks/useLiveLattice'
 import { deletePickedImage, stillPhoto } from '@/scan/photoFile'
 import { claimLock, createLockLatch, type LockSource } from '@/scan/utils/lockOn.utils'
 import { sameAspect, uprightAspect } from '@/scan/utils/preview.utils'
@@ -44,9 +44,6 @@ import { styles } from './TectonicScanScreen.styles'
 function stepNothing() {
   'worklet'
 }
-
-/** The dots sit on the four corners of the outline: the live lattice size is not given to the overlay yet. */
-const OUTLINE_LATTICE = plainLattice(1, 1)
 
 type Failure = 'noGrid' | 'timeout' | 'other'
 type Phase = { kind: 'live' } | { kind: 'reading' } | { kind: 'failed'; failure: Failure; walls: ScanData | null }
@@ -77,6 +74,7 @@ export function TectonicScanScreen() {
     viewSize,
     useTectonicGridDetector(tectonicFastOpencv),
   )
+  const lattice = useLiveLattice(detection)
   // One capture per camera view: the first of the lock-on and the shutter starts it.
   const latch = useRef(createLockLatch())
   const busy = useRef(false)
@@ -281,7 +279,7 @@ export function TectonicScanScreen() {
             effect={effect}
             frameQuad={frameQuad}
             session={session}
-            lattice={OUTLINE_LATTICE}
+            lattice={lattice}
           />
           <View style={styles.bottom} pointerEvents="box-none">
             <View style={styles.library}>

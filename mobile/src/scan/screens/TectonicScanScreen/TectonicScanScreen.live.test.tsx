@@ -61,6 +61,11 @@ beforeEach(() => {
   })
 })
 
+it('gives the overlay the 5 x 5 lattice until the live estimate has a size', () => {
+  render(<TectonicScanScreen />)
+  expect(jest.mocked(EffectCanvas).mock.calls.at(-1)![0].lattice).toEqual({ rows: 5, cols: 5, box: 0 })
+})
+
 it('starts the read from the auto lock-on with the locked quad', async () => {
   render(<TectonicScanScreen />)
   act(() => session().startCapture(quad, 'auto'))

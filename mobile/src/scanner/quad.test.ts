@@ -122,3 +122,17 @@ describe('turnHalf', () => {
     ])
   })
 })
+
+describe('toGridDetection with a smaller least area', () => {
+  const small = [
+    { x: 100, y: 100 },
+    { x: 200, y: 100 },
+    { x: 200, y: 200 },
+    { x: 100, y: 200 },
+  ]
+
+  it('refuses a grid under the default least area and accepts it with a smaller one', () => {
+    expect(toGridDetection(small, 360, 640)).toBeNull()
+    expect(toGridDetection(small, 360, 640, 0.04)).not.toBeNull()
+  })
+})

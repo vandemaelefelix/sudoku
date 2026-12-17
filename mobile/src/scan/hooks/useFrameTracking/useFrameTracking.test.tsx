@@ -69,6 +69,14 @@ describe('useFrameTracking', () => {
     expect(prepare()).toEqual({ quad, timestamp: 5, aspect: 1080 / 1920, switches: 0 })
   })
 
+  it('publishes the size of the live lattice when the detector has one', () => {
+    const lattice = { rows: 7, cols: 8, crossings: new Float32Array(0), unit: new Float32Array(0) }
+    const detectGrid = jest.fn(() => ({ quad, score: 0.36, switched: false, lattice }))
+    const { onFrame, prepare } = setup(detectGrid as unknown as GridDetector)
+    onFrame(frameAt(5))
+    expect(prepare()).toEqual({ quad, timestamp: 5, aspect: 1080 / 1920, switches: 0, lattice: { rows: 7, cols: 8 } })
+  })
+
   it('publishes an empty detection while the detector loads', () => {
     const { onFrame, prepare } = setup(undefined)
     onFrame(frameAt(5))
