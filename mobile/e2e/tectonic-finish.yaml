@@ -69,7 +69,9 @@ appId: com.vandemaelefelix.sudoku.dev
     id: tectonic-stats-card
 - tapOn:
     id: tectonic-stats-card
-- assertVisible:
-    id: stats-game
+- extendedWaitUntil:
+    visible:
+      id: stats-game
+    timeout: 5000
 - assertVisible:
     id: tectonic-stats-size
