@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router'
+import { useEffect } from 'react'
 import { AccountProvider } from '@/account/components/AccountProvider'
 import { I18nProvider } from '@/i18n/components/I18nProvider'
 import { ScanShareDrainer } from '@/scanShare/components/ScanShareDrainer'
@@ -11,6 +12,7 @@ import { SyncProvider } from '@/sync/components/SyncProvider'
 import { ScreenShowLayout } from '@/theme/decorations/ScreenShow'
 import { SystemAppearanceFollower } from '@/theme/system'
 import { ThemeTransitionProvider } from '@/theme/transition'
+import { isTectonicBenchOn, runTectonicBench } from '@/utils/tectonicBench.utils'
 
 /**
  * Each screen draws its own themed header and background, so the stack shows no native header (ADR-016).
@@ -23,6 +25,12 @@ import { ThemeTransitionProvider } from '@/theme/transition'
  * The language is outside everything else, so every text of the app comes from its catalogue (ADR-033).
  */
 export default function RootLayout() {
+  useEffect(() => {
+    if (!isTectonicBenchOn()) return
+    const timer = setTimeout(runTectonicBench, 3000)
+    return () => clearTimeout(timer)
+  }, [])
+
   return (
     <I18nProvider>
       <SplashProvider>
