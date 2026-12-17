@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { createSaveQueue, type SaveQueue } from '@/gameKit/utils/saveQueue.utils'
 import type { SavedProgress, TectonicProgress } from '@/storage'
-
-type AnyGame = SavedProgress['game'] | TectonicProgress['game']
 import { useGameStorage } from '@/storage/hooks/useGameStorage'
 import { useOwner } from '@/storage/hooks/useOwner'
 import { devWarn, errorMessage } from '@/utils/log.utils'
+
+type AnyGame = SavedProgress['game'] | TectonicProgress['game']
 
 /**
  * The save queue of the game with this id, or null while there is no game.

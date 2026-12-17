@@ -13,15 +13,6 @@ export type SessionAdapter<TSession, TAction, TGame> = {
   maxElapsedMs?: number
 }
 
-export type ManagedSession<TSession, TGame> = {
-  getSnapshot(): TSession
-  subscribe(listener: () => void): () => void
-  dispatch(action: never): void
-  pause(): void
-  attach(save: SaveGame<TGame> | null): () => void
-  background(): void
-}
-
 /**
  * Shared clock, save-point and foreground/background lifecycle for a game session.
  * Game-specific reducers and action maps wrap dispatch() and pause().

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { GameType, SavedProgress, TectonicProgress } from '@/storage'
-
-type ProgressByGame = { sudoku: SavedProgress; tectonic: TectonicProgress }
 import { useGameStorage } from '@/storage/hooks/useGameStorage'
 import { devWarn, errorMessage } from '@/utils/log.utils'
+
+type ProgressByGame = { sudoku: SavedProgress; tectonic: TectonicProgress }
 
 /**
  * The game in progress from PuzzleRepository. Starts from peek() so the grid renders during route transition,
