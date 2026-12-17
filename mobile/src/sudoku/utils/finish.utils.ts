@@ -1,6 +1,7 @@
 import { countsForBestTime, formatClock, MAX_MISTAKES, type Game } from '@sudoku/core'
 import { LEVEL_LABELS } from '@/constants/level.constants'
 import { DATE_FORMAT, NO_BEST } from '@/gameKit/constants/finish.constants'
+import type { FinishView } from '@/gameKit/utils/finish.utils'
 import type { Formatter } from '@/i18n/utils/intl.utils'
 import type { Level, PuzzleSource } from '@/storage'
 
@@ -12,19 +13,7 @@ export type FinishInfo = {
   readonly bestBeforeMs: number | null
 }
 
-export type FinishView = {
-  title: string
-  newBest: boolean
-  time: string
-  mistakes: string
-  hints: string
-  best: string
-  source: string
-  fromPaper: boolean
-  date: string
-  /** The VoiceOver label of the whole card. */
-  label: string
-}
+export type { FinishView }
 
 export function formatPuzzleNumber(seed: number): string {
   return String(seed).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')

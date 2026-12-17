@@ -464,6 +464,9 @@ describe('the finish card (TF-18, TF-79)', () => {
     expect(screen.getByTestId('tectonic-finish-best')).toHaveTextContent(/Best\s*00:00/)
     expect(screen.getByTestId('tectonic-finish-streak')).toHaveTextContent('3 days streak')
     expect(screen.getByTestId('tectonic-card-grid', { includeHiddenElements: true })).toBeTruthy()
+    expect(screen.getAllByTestId(/^tectonic-card-cell-\d+$/, { includeHiddenElements: true })).toHaveLength(
+      layout.rows * layout.cols,
+    )
   })
 
   it('moves the screen reader focus to the card, and succeeds with a thud for a new best', () => {

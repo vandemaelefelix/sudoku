@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import type { TectonicSession } from '@sudoku/core'
-import { FinishCardPanel } from '@/gameKit/components/FinishCard'
-import { styles } from '@/gameKit/components/FinishCard/FinishCard.styles'
+import { FinishCardPanel, finishCardStyles } from '@/gameKit/components/FinishCard'
 import type { LeaveCallback } from '@/gameKit/hooks/useLeave'
 import { useSolveDelay } from '@/gameKit/hooks/useSolveDelay'
 import { useIntl } from '@/i18n/hooks/useIntl'
@@ -34,12 +33,12 @@ function Finish({ board, info, onNewPuzzle, onHome, now = currentDate }: FinishC
   const intl = useIntl()
   const view = finishView(intl, board, playedMs, info, finishedAt)
   const extra = (
-    <View style={styles.footer}>
-      <Text testID="tectonic-finish-size" style={styles.source}>
+    <View style={finishCardStyles.footer}>
+      <Text testID="tectonic-finish-size" style={finishCardStyles.source}>
         {intl.formatMessage({ id: 'tectonic.finish.size' }, { rows: board.layout.rows, cols: board.layout.cols })}
       </Text>
       {info.streak !== null && (
-        <Text testID="tectonic-finish-streak" style={styles.date}>
+        <Text testID="tectonic-finish-streak" style={finishCardStyles.date}>
           {intl.formatMessage({ id: 'tectonic.finish.streak' }, { count: info.streak })}
         </Text>
       )}
