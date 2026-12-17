@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-native'
 import { SensorType, useAnimatedReaction } from 'react-native-reanimated'
-import { GLARE_REST, MAX_ROTATE_X, SPOT_PARALLAX } from '@/sudoku/constants/tilt.constants'
+import { GLARE_REST, MAX_ROTATE_X, SPOT_PARALLAX } from '@/gameKit/constants/tilt.constants'
 import { useCardTilt } from './useCardTilt'
 
 const reanimated = jest.requireMock<typeof import('react-native-reanimated')>('react-native-reanimated')

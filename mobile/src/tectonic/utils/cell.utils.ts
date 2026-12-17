@@ -36,6 +36,15 @@ function edge(exists: boolean, differs: boolean): Edge {
   return differs ? 'wall' : 'line'
 }
 
+export function cellEdges(layout: TectonicGame['layout'], cell: number): { right: Edge; bottom: Edge } {
+  const row = Math.floor(cell / layout.cols)
+  const col = cell % layout.cols
+  return {
+    right: edge(col < layout.cols - 1, layout.regionOf[cell] !== layout.regionOf[cell + 1]),
+    bottom: edge(row < layout.rows - 1, layout.regionOf[cell] !== layout.regionOf[cell + layout.cols]),
+  }
+}
+
 /** The cells that break a rule: a repeat in a region, or a repeat between touching cells (TF-15). */
 export function conflictCells(game: TectonicGame): Set<number> {
   const board = game.givens.map((_given, cell) => tectonicValueAt(game, cell))
@@ -75,8 +84,6 @@ export function cellViews(
   const conflicts = paused ? new Set<number>() : conflictCells(game)
   const shade = paused ? game.givens.map((): Shade => 'none') : shades(game, assists)
   return game.givens.map((given, cell) => {
-    const row = Math.floor(cell / layout.cols)
-    const col = cell % layout.cols
     const wrong = conflicts.has(cell)
     return {
       digit: paused ? 0 : tectonicValueAt(game, cell),
@@ -87,8 +94,7 @@ export function cellViews(
       shade: shade[cell]!,
       hintFill: paused ? 'none' : hintFillOf(cell, highlight),
       tint: tints[layout.regionOf[cell]!]!,
-      right: edge(col < layout.cols - 1, layout.regionOf[cell] !== layout.regionOf[cell + 1]),
-      bottom: edge(row < layout.rows - 1, layout.regionOf[cell] !== layout.regionOf[cell + layout.cols]),
+      ...cellEdges(layout, cell),
     }
   })
 }

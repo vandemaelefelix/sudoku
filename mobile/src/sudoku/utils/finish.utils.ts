@@ -1,6 +1,6 @@
 import { countsForBestTime, formatClock, MAX_MISTAKES, type Game } from '@sudoku/core'
 import { LEVEL_LABELS } from '@/constants/level.constants'
-import { DATE_FORMAT, NO_BEST } from '@/sudoku/constants/finish.constants'
+import { DATE_FORMAT, NO_BEST } from '@/gameKit/constants/finish.constants'
 import type { Formatter } from '@/i18n/utils/intl.utils'
 import type { Level, PuzzleSource } from '@/storage'
 
