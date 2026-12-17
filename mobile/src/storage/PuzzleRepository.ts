@@ -68,7 +68,7 @@ const GAME_TYPES: readonly GameType[] = ['sudoku', 'tectonic']
 
 /**
  * Adds start() and peek() to a repository that stores the games. A current() that resolves after a later write
- * does not change peek(): its row can be older than the game of that write. A failed start makes peek() unknown.
+ * does not change peek(): its row can be older than the game of that write. A failed start, save or discard makes peek() unknown.
  */
 export function withPeek(stored: StoredPuzzles, newId: () => string): PuzzleRepository {
   const latest: Record<GameType, AnyProgress | null | undefined> = { sudoku: undefined, tectonic: undefined }
@@ -99,19 +99,27 @@ export function withPeek(stored: StoredPuzzles, newId: () => string): PuzzleRepo
     },
     save: (id, game, owner) => {
       const gameType = typeOfId(id)
+      let expected: AnyProgress | null | undefined
       if (gameType !== undefined) {
         const known = latest[gameType]
         if (known && gameTypeOf(game) === gameType)
           latest[gameType] = resultOf(game) === null ? ({ ...known, game } as AnyProgress) : null
+        expected = latest[gameType]
       }
       writes += 1
-      return stored.save(id, game, owner)
+      return stored.save(id, game, owner).catch((error: unknown) => {
+        if (gameType !== undefined && latest[gameType] === expected) latest[gameType] = undefined
+        throw error
+      })
     },
     discard: (id) => {
       const gameType = typeOfId(id)
       if (gameType !== undefined) latest[gameType] = null
       writes += 1
-      return stored.discard(id)
+      return stored.discard(id).catch((error: unknown) => {
+        if (gameType !== undefined && latest[gameType] === null) latest[gameType] = undefined
+        throw error
+      })
     },
     peek: <T extends GameType>(gameType: T) => latest[gameType] as ProgressOf<T> | null | undefined,
   }
