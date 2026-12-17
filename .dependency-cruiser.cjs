@@ -23,8 +23,6 @@ const CROSS_FEATURE_ALLOWLIST = [
   // scan/TectonicScanScreen hands the scan to the Tectonic correction route.
   '^mobile/src/tectonic/utils/scanHandoff\\.ts$',
   '^mobile/src/tectonic/utils/correction\\.utils\\.ts$',
-  // scan/CorrectionCell draws the conflict hatch.
-  '^mobile/src/sudoku/components/ConflictHatch/index\\.ts$',
   // home/HomeScreen and home/HomeMenu show the stats.
   '^mobile/src/stats/hooks/useIncludeScanned/index\\.ts$',
   '^mobile/src/stats/components/StatsCard/index\\.ts$',
@@ -104,7 +102,7 @@ module.exports = {
     {
       name: 'mobile-games-do-not-import-each-other',
       comment:
-        'ADR-029 (amendment 2026-12-15): mobile/src/sudoku and mobile/src/tectonic share code only through src/components/, src/hooks/, src/utils/ and src/constants/. Neither imports the other.',
+        'ADR-029 (amendment 2026-12-17): mobile/src/sudoku and mobile/src/tectonic share code only through src/gameKit/, src/components/, src/hooks/, src/utils/ and src/constants/. Neither imports the other.',
       severity: 'error',
       from: { path: '^mobile/src/(sudoku|tectonic)/' },
       to: { path: '^mobile/src/(sudoku|tectonic)/', pathNot: '^mobile/src/$1/' },
@@ -194,11 +192,12 @@ module.exports = {
     {
       name: 'shared-folders-do-not-import-a-feature',
       comment:
-        'ADR-029 (amendment): src/components/, src/hooks/ and src/preferences/ serve every feature, so they import no feature folder. A test may use a feature fixture.',
+        'ADR-029 (amendment): src/components/, src/hooks/, src/preferences/ and src/gameKit/ serve features, so they import no feature folder (gameKit may read storage for shared save/progress hooks). A test may use a feature fixture.',
       severity: 'error',
-      from: { path: '^mobile/src/(components|hooks|preferences)/', pathNot: '\\.test\\.tsx?$' },
+      from: { path: '^mobile/src/(components|hooks|preferences|gameKit)/', pathNot: '\\.test\\.tsx?$' },
       to: {
         path: '^mobile/src/(home|sudoku|tectonic|settings|stats|techniques|scan|storage|splash|account|sync|scanShare)/',
+        pathNot: '^mobile/src/storage/',
       },
     },
     {

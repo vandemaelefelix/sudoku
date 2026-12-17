@@ -1,6 +1,6 @@
 import { createGame, type Game, type GameType, type Level, type NewGame, type Random } from '@sudoku/core'
+import { createStartRunner } from '@/gameKit/utils/puzzleStart.utils'
 import type { PuzzleRepository, PuzzleSource, SavedProgress } from '@/storage'
-import { devWarn, errorMessage } from '@/utils/log.utils'
 import { startMeasures } from '@/utils/measure.utils'
 import { newGeneratedGame, scannedLevel } from './newGame.utils'
 
@@ -53,40 +53,15 @@ export function createPuzzleStart({
   confirmReplace,
   random = Math.random,
 }: PuzzleStartDeps): PuzzleStart {
-  let busy = false
+  const run = createStartRunner({
+    puzzles,
+    gameType: 'sudoku',
+    confirmReplace,
+    onReplaceConfirmed: () => startMeasures.replaceConfirmed(),
+  })
 
-  async function run(
-    make: () => Request,
-    { ask, opened }: { ask: boolean; opened?: (() => void) | undefined },
-  ): Promise<SavedProgress | null> {
-    if (busy) return null
-    busy = true
-    try {
-      if (ask) {
-        // Ask from the stored state at the tap. peek() follows the last read, so the tap waits for no read.
-        const known = puzzles.peek('sudoku')
-        const current = known === undefined ? await puzzles.current('sudoku') : known
-        if (current !== null) {
-          if (!(await confirmReplace('sudoku'))) return null
-          startMeasures.replaceConfirmed()
-        }
-      }
-      const starting = puzzles.start({ gameType: 'sudoku', ...make(), owner })
-      // The game screen opens on peek() while the write runs, so the caller can navigate at once.
-      try {
-        opened?.()
-      } catch (error) {
-        // The game did start. A failed navigation is not a failed start, so the start still resolves.
-        devWarn('navigation', `The game screen does not open: ${errorMessage(error)}`)
-      }
-      return await starting
-    } catch (error) {
-      devWarn('storage', `The game does not start: ${errorMessage(error)}`)
-      return null
-    } finally {
-      busy = false
-    }
-  }
+  const startWith = (make: () => Request, options: { ask: boolean; opened?: (() => void) | undefined }) =>
+    run(() => puzzles.start({ gameType: 'sudoku', ...make(), owner }), options)
 
   const generated = (level: Level): Request => {
     const started = Date.now()
@@ -96,15 +71,15 @@ export function createPuzzleStart({
   }
 
   return {
-    newGame: (level, opened) => measuredStart(level, () => run(() => generated(level), { ask: true, opened })),
+    newGame: (level, opened) => measuredStart(level, () => startWith(() => generated(level), { ask: true, opened })),
     playScan: (grid, opened) =>
-      run(() => ({ level: scannedLevel(grid.givens), source: 'scanned', seed: null, game: createGame(grid) }), {
+      startWith(() => ({ level: scannedLevel(grid.givens), source: 'scanned', seed: null, game: createGame(grid) }), {
         ask: true,
         opened,
       }),
-    newPuzzle: ({ level }) => measuredStart(level, () => run(() => generated(level), { ask: false })),
+    newPuzzle: ({ level }) => measuredStart(level, () => startWith(() => generated(level), { ask: false })),
     retry: ({ level, source, seed, game }) =>
-      run(
+      startWith(
         () => ({
           level,
           source,

@@ -1,7 +1,7 @@
 import { memo, type ComponentProps } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import Animated, { FadeIn, FadeOut, useAnimatedStyle } from 'react-native-reanimated'
-import { ConflictHatch } from '@/sudoku/components/ConflictHatch'
+import { ConflictHatch } from '@/gameKit/components/ConflictHatch'
 import { INTRO_RISE } from '@/sudoku/constants/intro.constants'
 import { HINT_FADE_MS } from '@/sudoku/constants/hint.constants'
 import { NO_PULSE } from '@/constants/pulse.constants'

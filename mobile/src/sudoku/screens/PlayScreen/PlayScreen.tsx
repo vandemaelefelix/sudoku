@@ -4,11 +4,12 @@ import { View } from 'react-native'
 import type { TechniqueId } from '@sudoku/core'
 import { GameSaveContext } from '@/sudoku/hooks/useGameSession'
 import { useBestTimes } from '@/sudoku/hooks/useBestTimes'
-import { usePlayProgress } from '@/sudoku/hooks/usePlayProgress'
+import { usePlayProgress } from '@/gameKit/hooks/usePlayProgress'
 import { usePuzzleStart } from '@/sudoku/hooks/usePuzzleStart'
 import { useSaveQueue } from '@/sudoku/hooks/useSaveQueue'
 import { GameScreen } from '@/sudoku/screens/GameScreen'
 import type { SavedProgress } from '@/storage'
+import { startMeasures } from '@/utils/measure.utils'
 import { styles } from './PlayScreen.styles'
 
 /** The game in progress, with its save queue and its best times. See usePlayProgress. */
@@ -20,7 +21,7 @@ export function PlayScreen() {
     (technique: TechniqueId) => router.push({ pathname: '/techniques/[technique]', params: { technique } }),
     [router],
   )
-  const { progress, setProgress } = usePlayProgress(home)
+  const { progress, setProgress } = usePlayProgress('sudoku', home, startMeasures.boardShown)
   const { finish, reload } = useBestTimes(progress)
   const save = useSaveQueue(progress?.id)
 
@@ -37,12 +38,17 @@ export function PlayScreen() {
 
   // The promises let the sheet rise again when the start fails.
   const newPuzzle = useCallback(async () => {
-    if (progress !== null) await show(await puzzleStart.newPuzzle(progress))
-  }, [puzzleStart, show, progress])
+    if (progress === null) return
+    // The start discards the game in progress. The win or loss must reach the history first (ADR-012).
+    await save?.idle()
+    await show(await puzzleStart.newPuzzle(progress))
+  }, [puzzleStart, show, progress, save])
 
   const retry = useCallback(async () => {
-    if (progress !== null) await show(await puzzleStart.retry(progress))
-  }, [puzzleStart, show, progress])
+    if (progress === null) return
+    await save?.idle()
+    await show(await puzzleStart.retry(progress))
+  }, [puzzleStart, show, progress, save])
 
   // A game that the repository does not know yet: an empty themed screen keeps the route from a blank flash.
   if (progress === null || save === null) return <View testID="play-loading" style={styles.loading} />
