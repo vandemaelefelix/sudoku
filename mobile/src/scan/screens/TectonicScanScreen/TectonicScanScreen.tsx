@@ -63,6 +63,8 @@ export function TectonicScanScreen() {
   const device = useCameraDevice('back')
   const [isActive, setIsActive] = useState(AppState.currentState === 'active')
   const [phase, setPhase] = useState<Phase>({ kind: 'live' })
+  // The camera must stay on until the photo exists: a closed camera takes no photo.
+  const [photoTaken, setPhotoTaken] = useState(false)
   const photoOutput = usePhotoOutput({
     targetResolution: CommonResolutions.UHD_16_9,
     qualityPrioritization: device?.supportsSpeedQualityPrioritization === true ? 'speed' : 'balanced',
@@ -92,6 +94,12 @@ export function TectonicScanScreen() {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => setIsActive(next === 'active'))
     return () => subscription.remove()
+  }, [])
+  useEffect(() => {
+    // Loads the model while the player aims, so the read does not wait for it.
+    createTectonicScanner().catch((error: unknown) =>
+      devWarn('scan', `the Tectonic model did not load: ${errorMessage(error)}`),
+    )
   }, [])
   useEffect(() => {
     if (canRequestPermission) void requestPermission()
@@ -130,7 +138,11 @@ export function TectonicScanScreen() {
       setPhase({ kind: 'reading' })
       try {
         const result = await withTimeout(scan(), READ_TIMEOUT_MS)
-        devLog('scan', `the Tectonic read ended after ${Date.now() - started} ms, ok ${result.ok}`)
+        const stages = result.timings.map(([stage, ms]) => `${stage} ${ms} ms`).join(', ')
+        devLog(
+          'scan',
+          `the Tectonic read ended after ${Date.now() - started} ms, ok ${result.ok}, confidence ${result.confidence}, stages: ${stages}, attempts: ${JSON.stringify(result.attempts)}`,
+        )
         if (mounted.current && generation.current === id) finish(result)
       } catch (error) {
         if (!mounted.current || generation.current !== id) return
@@ -148,9 +160,10 @@ export function TectonicScanScreen() {
       if (!claimLock(latch.current, source, Date.now())) return
       const aspect = detection.get()?.aspect ?? 0
       void read(async () => {
-        const scanner = await createTectonicScanner()
         const photo = await photoOutput.capturePhoto({ enableShutterSound: false }, {})
         try {
+          if (mounted.current) setPhotoTaken(true)
+          const scanner = await createTectonicScanner()
           // The quad fits the photo only when both have the same field of view (ADR-002).
           const fits = quad !== null && sameAspect(uprightAspect(photo.width, photo.height, photo.orientation), aspect)
           return await scanner.scanPhoto(photo, fits ? quad : null)
@@ -173,6 +186,7 @@ export function TectonicScanScreen() {
       return
     }
     if (pick.kind !== 'picked') return
+    setPhotoTaken(true)
     await read(async () => {
       const scanner = await createTectonicScanner()
       try {
@@ -207,6 +221,7 @@ export function TectonicScanScreen() {
           kind="primary"
           onPress={() => {
             latch.current = createLockLatch()
+            setPhotoTaken(false)
             setPhase({ kind: 'live' })
           }}
         />
@@ -245,7 +260,7 @@ export function TectonicScanScreen() {
         <Camera
           style={StyleSheet.absoluteFill}
           device={device}
-          isActive={isActive && !reading && !library.picking}
+          isActive={isActive && !photoTaken && !library.picking}
           outputs={[frameOutput, photoOutput]}
           orientationSource="interface"
         />

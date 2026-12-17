@@ -4,8 +4,16 @@ import { getPerspectiveTransform } from '@/scanner/tectonic/cv/homography'
 import { loadOpencvJs } from '@/scanner/tectonic/cv/opencvJs.testkit'
 import { DIGIT_CLASSES, KIND_CLASSES } from '@/scanner/classifier'
 import { GOOD, NO_GRID, scanBoard } from './scan'
+import { readWalls } from './walls/read'
+
+jest.mock('./walls/read', () => {
+  const actual = jest.requireActual<typeof import('./walls/read')>('./walls/read')
+  return { ...actual, readWalls: jest.fn(actual.readWalls) }
+})
 
 jest.setTimeout(30000)
+
+beforeEach(() => jest.mocked(readWalls).mockClear())
 
 let cv: Cv
 beforeAll(async () => {
@@ -134,7 +142,7 @@ describe('scanBoard', () => {
   it('retries while no attempt reaches GOOD (two attempts on a short budget), and returns the walls it measured', () => {
     const big = ['AAABBB', 'AAABBB', 'AAABBB', 'AAABBB']
     let clock = 0
-    const result = scanBoard(cv, photo(big), model, OUTPUTS, { budgetMs: 50, now: () => (clock += 30) })
+    const result = scanBoard(cv, photo(big), model, OUTPUTS, { budgetMs: 50, now: () => (clock += 20) })
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.reason).toContain('12 cells')
@@ -148,6 +156,73 @@ describe('scanBoard', () => {
     const result = scanBoard(cv, photo(big), model, OUTPUTS, { budgetMs: 10, now: () => (clock += 100) })
     expect(result.attempts).toHaveLength(1)
     expect(result.warnings.join(' ')).toContain('time budget')
+  })
+
+  it('stops at the attempt cap', () => {
+    const big = ['AAABBB', 'AAABBB', 'AAABBB', 'AAABBB']
+    const result = scanBoard(cv, photo(big), model, OUTPUTS, { maxAttempts: 2 })
+    expect(result.attempts).toHaveLength(2)
+    expect(result.warnings.join(' ')).toContain('2 attempts')
+  })
+
+  it('checks the budget between the lattice and the walls of an attempt', () => {
+    const big = ['AAABBB', 'AAABBB', 'AAABBB', 'AAABBB']
+    const reads = jest.mocked(readWalls)
+    // Calls of the clock: the start, then before and after the lattice of attempt 2.
+    let clock = 0
+    const result = scanBoard(cv, photo(big), model, OUTPUTS, { budgetMs: 50, now: () => (clock += 30) })
+    expect(result.attempts).toHaveLength(1)
+    expect(result.warnings.join(' ')).toContain('time budget')
+    // Attempt 1 and the final read; attempt 2 stopped before its walls.
+    expect(reads.mock.calls.length).toBeLessThanOrEqual(2)
+  })
+
+  it('skips the walls of a weak lattice, reads them for the winner only, and times the stages', () => {
+    const reads = jest.mocked(readWalls)
+    // A locked outline around 2 x 2 cells covers less than 2 % of the photo: its lattice is weak.
+    const hint = [
+      { x: X0, y: Y0 },
+      { x: X0 + 2 * CELL, y: Y0 },
+      { x: X0 + 2 * CELL, y: Y0 + 2 * CELL },
+      { x: X0, y: Y0 + 2 * CELL },
+    ]
+    const result = scanBoard(cv, photo(MAP), model, OUTPUTS, { hint })
+    expect(result.attempts[0]![0]).toBe('locked outline')
+    expect(result.attempts[0]![1]).toBeLessThan(0.45)
+    expect(reads.mock.calls.length).toBe(result.attempts.length - 1)
+    expect(result.ok).toBe(true)
+    expect(result.timings.map(([stage]) => stage)).toEqual(expect.arrayContaining(['lattice', 'walls', 'digits']))
+  })
+
+  it('reads the walls of a weak lattice when no other attempt exists', () => {
+    const reads = jest.mocked(readWalls)
+    const hint = [
+      { x: X0, y: Y0 },
+      { x: X0 + 2 * CELL, y: Y0 },
+      { x: X0 + 2 * CELL, y: Y0 + 2 * CELL },
+      { x: X0, y: Y0 + 2 * CELL },
+    ]
+    const result = scanBoard(cv, photo(MAP), model, OUTPUTS, { hint, retry: false })
+    expect(result.attempts).toHaveLength(1)
+    expect(reads).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['a point', [0, 1, 2, 3].map(() => ({ x: 100, y: 100 }))],
+    ['a quad outside the photo', [0, 1, 2, 3].map((i) => ({ x: 5000 + (i % 2) * 90, y: 5000 + (i >> 1) * 90 }))],
+    [
+      'a bow tie',
+      [
+        { x: X0, y: Y0 },
+        { x: X0 + 300, y: Y0 + 360 },
+        { x: X0 + 300, y: Y0 },
+        { x: X0, y: Y0 + 360 },
+      ],
+    ],
+  ])('does not try %s as the locked outline', (_name, hint) => {
+    const result = scanBoard(cv, photo(MAP), model, OUTPUTS, { hint })
+    expect(result.ok).toBe(true)
+    expect(result.attempts.map(([name]) => name)).not.toContain('locked outline')
   })
 
   it('makes one attempt without retry', () => {

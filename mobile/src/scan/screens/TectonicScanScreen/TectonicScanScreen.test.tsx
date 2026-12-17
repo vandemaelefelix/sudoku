@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { useRouter } from 'expo-router'
+import { AppState } from 'react-native'
 import { deletePickedImage, stillPhoto } from '@/scan/photoFile'
 import { launchImageLibraryAsync } from 'expo-image-picker'
 import { usePhotoOutput } from 'react-native-vision-camera'
@@ -37,7 +38,7 @@ const board = {
   entries: [0, 0],
   check: [],
 }
-const ok = { ok: true, board, confidence: 0.9, quad: [], corners: null, attempts: [], warnings: [] }
+const ok = { ok: true, board, confidence: 0.9, quad: [], corners: null, attempts: [], warnings: [], timings: [] }
 const failure = (reason: string, walls: unknown = null) => ({
   ok: false,
   reason,
@@ -45,6 +46,7 @@ const failure = (reason: string, walls: unknown = null) => ({
   confidence: 0,
   attempts: [],
   warnings: [],
+  timings: [],
 })
 
 beforeEach(() => {
@@ -183,5 +185,73 @@ describe('a read that never settles', () => {
       await jest.advanceTimersByTimeAsync(READ_TIMEOUT_MS)
     })
     expect(screen.getByTestId('tectonic-scan-failure')).toBeTruthy()
+  })
+})
+
+it('logs the stages of the read', async () => {
+  const log = jest.spyOn(console, 'log').mockImplementation(() => undefined)
+  scanPhoto.mockResolvedValue({
+    ...ok,
+    attempts: [['locked outline', 1]],
+    timings: [
+      ['rgb', 40],
+      ['lattice', 900],
+    ],
+  })
+  render(<TectonicScanScreen />)
+  fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
+  await waitFor(() => expect(replace).toHaveBeenCalled())
+  const lines = log.mock.calls.map((call) => String(call[0]))
+  log.mockRestore()
+  expect(
+    lines.some(
+      (line) =>
+        line.includes('[scan]') && line.includes('rgb 40 ms, lattice 900 ms') && line.includes('locked outline'),
+    ),
+  ).toBe(true)
+})
+
+describe('the camera and the photo', () => {
+  beforeEach(() => {
+    Object.assign(AppState, { currentState: 'active' })
+  })
+
+  it('loads the scanner when the screen opens', () => {
+    render(<TectonicScanScreen />)
+    expect(createTectonicScanner).toHaveBeenCalled()
+  })
+
+  it('keeps the camera on until the photo exists, then turns it off during the read', async () => {
+    let take: ((value: unknown) => void) | undefined
+    jest.mocked(usePhotoOutput).mockReturnValue({
+      capturePhoto: jest.fn(() => new Promise((resolve) => (take = resolve))),
+    } as never)
+    scanPhoto.mockReturnValue(new Promise(() => undefined))
+    render(<TectonicScanScreen />)
+    expect(screen.getByTestId('camera').props.isActive).toBe(true)
+    fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
+    await screen.findByTestId('tectonic-scan-busy')
+    expect(screen.getByTestId('camera').props.isActive).toBe(true)
+    await act(async () => take?.(photo))
+    expect(screen.getByTestId('camera').props.isActive).toBe(false)
+  })
+
+  it('takes the photo before it asks for the scanner', async () => {
+    const capture = jest.fn(() => new Promise(() => undefined))
+    jest.mocked(usePhotoOutput).mockReturnValue({ capturePhoto: capture } as never)
+    render(<TectonicScanScreen />)
+    jest.mocked(createTectonicScanner).mockClear()
+    fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
+    await screen.findByTestId('tectonic-scan-busy')
+    expect(capture).toHaveBeenCalled()
+    expect(createTectonicScanner).not.toHaveBeenCalled()
+  })
+
+  it('turns the camera on again after a retry', async () => {
+    scanPhoto.mockResolvedValue(failure(TECTONIC_NO_GRID))
+    render(<TectonicScanScreen />)
+    fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
+    fireEvent.press(await screen.findByTestId('tectonic-scan-retry'))
+    expect(screen.getByTestId('camera').props.isActive).toBe(true)
   })
 })

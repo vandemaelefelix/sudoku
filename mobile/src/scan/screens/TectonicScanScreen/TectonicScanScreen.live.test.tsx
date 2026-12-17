@@ -52,7 +52,13 @@ beforeEach(() => {
     scanPhoto,
     scanStill: jest.fn(),
   })
-  scanPhoto.mockResolvedValue({ ok: false, reason: 'no puzzle grid found in the photo', walls: null })
+  scanPhoto.mockResolvedValue({
+    ok: false,
+    reason: 'no puzzle grid found in the photo',
+    walls: null,
+    attempts: [],
+    timings: [],
+  })
 })
 
 it('starts the read from the auto lock-on with the locked quad', async () => {
