@@ -94,12 +94,12 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | --- | --- | --- | --- |
 | TF-31 | The level of a puzzle is the hardest technique that the solver needs: Easy, Medium, Hard or Expert | The grader returns the expected level on fixtures | #308 |
 | TF-32 | Trial and error makes a puzzle Expert | A fixture that needs it grades Expert | #308 |
-| TF-33 | The app offers only the proven (size, level) pairs. Start: Easy and Medium at every size, Expert at 8 × 7 and 11 × 9. Hard only where TF-38 passes. No Hard at 5 × 4 | The size picker (TF-08) shows no unproven pair | #323 |
+| TF-33 | The app offers only the proven (size, level) pairs. Start: Easy and Medium at every size, Expert at 8 × 7 and 11 × 9. Hard is off at every size until TF-38 passes. No Hard at 5 × 4 | The size picker (TF-08) shows no unproven pair | #323 |
 | TF-34 | Each generated puzzle has one solution | Spike 2: 144 of 144 sampled puzzles were unique. A TypeScript test repeats this | #310 |
 | TF-35 | If the generator misses the level, it follows the Sudoku rule (ADR-011). Too hard: reveal givens. Too easy: take the nearest lower level and show the real level. It does not fail | Force a hard miss and an easy miss. A puzzle starts each time. The finish card shows the real level | #310 |
 | TF-36 | A generated board is playable in 2 s or less (QR-12) on the reference device, for every offered pair. Until the pool exists, the time includes generation | Measure p95 for every offered pair on the device | #312 |
 | TF-37 | The generator does not block the UI | The UI thread stays within the frame budget during generation | #310 |
-| TF-38 | The generator is improved for Hard. Spike 2 hit rate for Hard: 0 of 12 at 5 × 4, 4 of 12 at 8 × 7, 6 of 12 at 11 × 9. Pass bar: at least 10 of 12 at each size that offers Hard, inside TF-36 (A: bar proposed) | Run the spike again on the TypeScript generator. The table meets the bar | #311 |
+| TF-38 | The generator is improved for Hard. Spike 2 hit rate for Hard: 0 of 12 at 5 × 4, 4 of 12 at 8 × 7, 6 of 12 at 11 × 9. Pass bar: at least 10 of 12 at each size that offers Hard, inside TF-36 (A: bar proposed). Result of #311: not met on a desktop with Node. Hard stays off | Run the spike again on the TypeScript generator. The table meets the bar | #311 |
 | TF-39 | The TypeScript generator is timed on a device (Hermes). The Python numbers do not count | A timing table per (size, level) from a real device | #312 |
 | TF-40 | (Should) The same seed, rows, cols and level give the same puzzle. No generator version exists | Two runs match | #310 |
 | TF-41 | (Should) The Python and TypeScript graders agree on the parity fixtures | The parity test passes | #308, #310 |
@@ -194,7 +194,7 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | --- | --- |
 | True digit accuracy on Tectonic photos: verify the 50 draft files and label about 100 more photos | #342 |
 | Which Android device is the reference device, and how does the guide measure on it? | #304 |
-| Which sizes ship Hard? The bar is 10 of 12 (TF-38) | #311, #312 |
+| Which sizes ship Hard? Not yet proven (TF-38). Issue 311 did not meet the bar on a desktop. Issue 312 times a swap variant on the phone | #311, #312 |
 | The route name `/tectonic` (TF-09) | The developer, in #322 |
 | The app name and icon stay "Sudoku" for now | A later change in `app.json` |
 
