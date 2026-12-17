@@ -46,3 +46,4 @@ One branch per issue of the epic #300 (Tectonic as the second game). Each PR has
 | 40 | `docs/340-add-the-tectonic-scan-statement` | `chore/339-measure-tectonic-scan-smoothness-and` | #340 | #384 | Open |
 | 41 | `feat/341-add-the-tectonic-maestro-flows` | `docs/340-add-the-tectonic-scan-statement` | #341 | #385 | Open |
 | - | - | - | #342 | - | human task, not in the stack |
+| 42 | `bug/386-fix-clipped-cell-digits` | `feat/341-add-the-tectonic-maestro-flows` | #386 | #390 | Open |
