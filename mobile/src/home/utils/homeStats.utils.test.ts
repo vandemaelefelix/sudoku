@@ -1,5 +1,5 @@
 import { createMemoryStorage } from '@/storage'
-import { newGame, wonGame } from '@/storage/contract/fixtures.testkit'
+import { ALICE, newGame, remote, sending, wonGame } from '@/storage/contract/fixtures.testkit'
 import { loadHomeStats } from './homeStats.utils'
 
 it('gives no win rate and no streak on a device without games', async () => {
@@ -43,5 +43,45 @@ it('counts only the games of the owner of the filter', async () => {
   })
   await expect(loadHomeStats(storage.stats, { includeScanned: false, owner: 'user-alice' })).resolves.toMatchObject({
     played: 1,
+  })
+})
+
+async function seeded() {
+  const storage = createMemoryStorage()
+  await storage.history.applySyncPage(
+    sending(ALICE, [
+      remote(1, { playedMs: 90_000 }),
+      remote(2, { game: 'tectonic', rows: 8, cols: 7, playedMs: 60_000 }),
+      remote(3, { game: 'tectonic', rows: 5, cols: 4, playedMs: 30_000 }),
+      remote(4, { game: 'tectonic', rows: 5, cols: 4, result: 'lost' }),
+    ]),
+  )
+  return storage
+}
+const alice = { includeScanned: false, owner: ALICE }
+
+describe('the Tectonic side', () => {
+  it('adds up the sizes of Tectonic and leaves the Sudoku games out', async () => {
+    const { stats } = await seeded()
+    await expect(loadHomeStats(stats, alice, 'tectonic')).resolves.toMatchObject({ played: 3, winRate: 2 / 3 })
+    await expect(loadHomeStats(stats, alice, 'sudoku')).resolves.toMatchObject({ played: 1, winRate: 1 })
+  })
+
+  it('shares the streak between the games', async () => {
+    const { stats } = await seeded()
+    const [sudoku, tectonic] = await Promise.all([
+      loadHomeStats(stats, alice, 'sudoku'),
+      loadHomeStats(stats, alice, 'tectonic'),
+    ])
+    expect(tectonic.streak).toBe(sudoku.streak)
+  })
+
+  it('gives no win rate when Tectonic has no game', async () => {
+    const { stats } = createMemoryStorage()
+    await expect(loadHomeStats(stats, { includeScanned: false, owner: null }, 'tectonic')).resolves.toEqual({
+      winRate: null,
+      played: 0,
+      streak: 0,
+    })
   })
 })

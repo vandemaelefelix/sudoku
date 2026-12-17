@@ -27,7 +27,7 @@ type HomeMenuProps = {
   game: GameType
   /** The level of the game in progress. Null when no game is in progress, undefined until the store answers. */
   continueLevel: Level | null | undefined
-  /** The numbers of the stats card. Undefined until the store answers. Null when they do not load. */
+  /** The numbers of the stats card of `game`. Undefined until the store answers. Null when they do not load. */
   stats: HomeStats | null | undefined
   onGameChange(game: GameType): void
   onNewGame(level: Level): void
@@ -121,12 +121,19 @@ export function HomeMenu({
               ))}
             </>
           )}
-          {game === 'sudoku' && stats != null && (
+          {stats != null && (
             <Animated.View entering={CONTINUE_IN} layout={GLIDE}>
               {stats.played === 0 ? (
-                <Text style={styles.noStats}>{intl.formatMessage({ id: 'home.noStats' })}</Text>
+                <Text testID={game === 'tectonic' ? 'tectonic-stats-empty' : undefined} style={styles.noStats}>
+                  {intl.formatMessage({ id: 'home.noStats' })}
+                </Text>
               ) : (
-                <StatsCard winRate={stats.winRate} streak={stats.streak} onPress={onStats} />
+                <StatsCard
+                  testID={game === 'tectonic' ? 'tectonic-stats-card' : undefined}
+                  winRate={stats.winRate}
+                  streak={stats.streak}
+                  onPress={onStats}
+                />
               )}
             </Animated.View>
           )}
