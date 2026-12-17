@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { parse, TYPE, type MessageFormatElement } from '@formatjs/icu-messageformat-parser'
 import { CATALOGUES } from './index'
 import { TECTONIC_HINT_MESSAGE_IDS, TECTONIC_HINT_TECHNIQUE_TEXT_KEYS } from '@sudoku/core'
@@ -54,6 +56,64 @@ describe('the Tectonic hint texts', () => {
     (language) => {
       const catalogue = CATALOGUES[language as keyof typeof CATALOGUES] as Record<string, string>
       expect(keys.filter((key) => typeof catalogue[key] !== 'string' || catalogue[key].trim() === '')).toEqual([])
+    },
+  )
+})
+
+const sources = (directory: string): string[] =>
+  readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name)
+    if (entry.isDirectory()) return sources(path)
+    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : []
+  })
+
+describe('the Tectonic texts (TF-86, TF-87)', () => {
+  const root = join(__dirname, '../../tectonic')
+  const used = new Set<string>(ids.filter((id) => id.startsWith('tectonic.') || id === 'game.name.tectonic'))
+  for (const file of sources(root)) {
+    for (const match of readFileSync(file, 'utf8').matchAll(/\bid: '([A-Za-z0-9_.]+)'/g)) used.add(match[1]!)
+  }
+  // The same text in both languages is right for a name, a loanword or a message with only arguments.
+  const sameInBothLanguages = new Set([
+    'game.name.tectonic',
+    'tectonic.hint.technique',
+    'hint.title',
+    'game.tool.hint',
+    'level.expert',
+    'cell.entry',
+  ])
+
+  it('are all in the catalogues', () => {
+    expect([...used].filter((id) => !ids.includes(id as (typeof ids)[number]))).toEqual([])
+  })
+
+  it('have a text in en and nl', () => {
+    for (const id of used) {
+      for (const language of ['en', 'nl'] as const) {
+        const text = (CATALOGUES[language] as Record<string, string>)[id]
+        expect([language, id, typeof text === 'string' && text.trim().length > 0]).toEqual([language, id, true])
+      }
+    }
+  })
+
+  it('are translated into nl', () => {
+    const same = [...used].filter(
+      (id) =>
+        (CATALOGUES.en as Record<string, string>)[id] === (CATALOGUES.nl as Record<string, string>)[id] &&
+        !sameInBothLanguages.has(id),
+    )
+    expect(same).toEqual([])
+  })
+})
+
+describe('the Dutch word list', () => {
+  const words = readFileSync(join(__dirname, 'nl.words.md'), 'utf8')
+
+  it.each(['nakedSingle', 'hiddenSingle', 'sharedNeighbour', 'nakedSubset', 'hiddenSubset', 'trialAndError'])(
+    'has the Dutch name of the Tectonic technique %s',
+    (technique) => {
+      const name = CATALOGUES.nl[`tectonic.technique.${technique}.name` as (typeof ids)[number]]
+      expect(words).toContain(name)
     },
   )
 })
