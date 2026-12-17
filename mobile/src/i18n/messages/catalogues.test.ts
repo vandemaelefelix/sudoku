@@ -71,7 +71,8 @@ describe('the Tectonic texts (TF-86, TF-87)', () => {
   const root = join(__dirname, '../../tectonic')
   // Ids that the code builds at run time, or that sit outside the Tectonic folder, have no quoted literal to find.
   // Every quoted string of the Tectonic sources that is a catalogue id counts, and so does every id that names Tectonic.
-  const used = new Set<string>(ids.filter((id) => /tectonic/i.test(id)))
+  // level.expert comes from LEVEL_LABELS in the shared constants.
+  const used = new Set<string>([...ids.filter((id) => /tectonic/i.test(id)), 'level.expert'])
   for (const file of sources(root)) {
     for (const match of readFileSync(file, 'utf8').matchAll(/'([A-Za-z0-9_.]+)'/g)) {
       if (ids.includes(match[1] as (typeof ids)[number])) used.add(match[1]!)
