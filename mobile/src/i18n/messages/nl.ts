@@ -454,6 +454,22 @@ export const nl: Record<MessageId, string> = {
     'een cijfer dat je in een vakje probeert. Leidt het tot een conflict, dan past het daar niet.',
   'tectonic.learn.intro':
     'De manieren om een cijfer te vinden die de Tectonic-hints gebruiken, van de makkelijkste tot de moeilijkste.',
+  'tectonic.correct.title': 'Controleer de scan',
+  'tectonic.correct.help':
+    'Tik op een vakje om het cijfer te wijzigen. Tik op een muur of een lijn om die te wijzigen. Een stippelrand toont waar de scan niet zeker van is.',
+  'tectonic.correct.continue': 'Verdergaan',
+  'tectonic.correct.given': 'Gegeven cijfer',
+  'tectonic.correct.mine': 'Mijn cijfer',
+  'tectonic.correct.empty': 'Leeg',
+  'tectonic.correct.emptyLabel': 'Maak het vakje leeg',
+  'tectonic.correct.edge.wallRight': 'Muur rechts van rij {row}, kolom {column}',
+  'tectonic.correct.edge.lineRight': 'Lijn rechts van rij {row}, kolom {column}',
+  'tectonic.correct.edge.wallBelow': 'Muur onder rij {row}, kolom {column}',
+  'tectonic.correct.edge.lineBelow': 'Lijn onder rij {row}, kolom {column}',
+  'tectonic.correct.edge.unsure': 'De scan is hier niet zeker van',
+  'tectonic.correct.issue.big': 'Een gebied heeft meer dan 9 vakjes. Voeg een muur toe.',
+  'tectonic.correct.issue.loose': 'Een muur heeft aan beide kanten hetzelfde gebied. Haal hem weg.',
+  'tectonic.correct.issue.digit': 'Een cijfer is hoger dan de grootte van zijn gebied.',
   // The game
   'common.backHome': 'Terug naar het startscherm',
   'game.newPuzzle': 'Nieuwe puzzel',

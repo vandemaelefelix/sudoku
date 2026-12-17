@@ -27,6 +27,8 @@ import HomeRoute from '@/app/index'
 import ScanRoute from '@/app/scan'
 import SettingsRoute from '@/app/settings'
 import TectonicRoute from '@/app/tectonic'
+import TectonicCorrectRoute from '@/app/tectonic/correct'
+import { offeredScan, offerScan } from '@/tectonic/utils/scanHandoff'
 import TechniqueRoute from '@/app/techniques/[technique]'
 import TechniquesRoute from '@/app/techniques/index'
 import TectonicTechniqueRoute from '@/app/tectonic/techniques/[id]'
@@ -59,6 +61,7 @@ function renderApp(storage: GameStorage = createMemoryStorage(), owner: string |
     'techniques/index': TechniquesRoute,
     'techniques/[technique]': TechniqueRoute,
     tectonic: TectonicRoute,
+    'tectonic/correct': TectonicCorrectRoute,
     'tectonic/techniques/index': TectonicTechniquesRoute,
     'tectonic/techniques/[id]': TectonicTechniqueRoute,
   })
@@ -587,5 +590,27 @@ describe('the techniques screen', () => {
     expect(screen.getByTestId('hint-card')).toBeTruthy()
     // The rung text ends with the inline link, so the match is not exact.
     expect(screen.getByText(hintText(createAppIntl('en'), hintMessage(plan, 0, 2)), { exact: false })).toBeTruthy()
+  })
+})
+
+describe('the Tectonic correction screen', () => {
+  it('shows the offered scan and goes home when none is offered', async () => {
+    renderApp()
+    offerScan(null)
+    act(() => router.push('/tectonic/correct'))
+    await waitFor(() => expect(screen).toHavePathname('/'))
+    offerScan({
+      rows: 1,
+      cols: 2,
+      edges: [{ r: 0, c: 0, down: false, thick: true, confidence: 1 }],
+      uncertain: [0],
+    })
+    act(() => router.push('/tectonic/correct'))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic/correct'))
+    expect(screen.getByTestId('tectonic-correct-screen')).toBeTruthy()
+    // Back clears the offer, and the next visit goes home.
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }))
+    expect(offeredScan()).toBeNull()
+    offerScan(null)
   })
 })
