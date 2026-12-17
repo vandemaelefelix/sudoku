@@ -46,5 +46,6 @@ export function findConflicts(layout: Layout, board: readonly number[]): Conflic
 
 /** True when the board is full and breaks no rule. */
 export function isComplete(layout: Layout, board: readonly number[]): boolean {
+  if (board.length !== layout.rows * layout.cols) return false
   return board.every((digit) => digit !== 0) && findConflicts(layout, board).length === 0
 }

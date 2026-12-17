@@ -43,6 +43,12 @@ describe('isComplete', () => {
     expect(isComplete(layout, SMALL_GIVENS)).toBe(false)
     expect(isComplete(layout, [1, 4, 3, 1, 5, 2, 3, 1, 4])).toBe(false)
   })
+
+  it('is false for a board of the wrong length', () => {
+    expect(isComplete(layout, [])).toBe(false)
+    expect(isComplete(layout, SMALL_SOLUTION.slice(0, -1))).toBe(false)
+    expect(isComplete(layout, [...SMALL_SOLUTION, 1])).toBe(false)
+  })
 })
 
 describe('computeCandidates', () => {

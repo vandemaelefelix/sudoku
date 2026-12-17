@@ -41,7 +41,7 @@ function propagate(state: State, layout: Layout, peers: readonly number[][]): bo
     changed = false
     for (let cell = 0; cell < cands.length; cell++) {
       const mask = cands[cell]!
-      if (values[cell] === 0 && (mask & (mask - 1)) === 0) {
+      if (values[cell] === 0 && mask !== 0 && (mask & (mask - 1)) === 0) {
         if (!put(state, peers, cell, lowestDigit(mask))) return false
         changed = true
       }
