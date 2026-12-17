@@ -1,5 +1,5 @@
 import { Redirect, useRouter } from 'expo-router'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { CorrectionScreen } from '@/tectonic/screens/CorrectionScreen'
 import { useTectonicStart } from '@/tectonic/hooks/useTectonicStart'
 import { checkTectonicPlay } from '@/tectonic/utils/play.utils'
@@ -14,14 +14,15 @@ export default function TectonicCorrectRoute() {
   const start = useTectonicStart()
   // The state holds the scan, so clearing the offer does not send a later render home.
   const [scan] = useState(offeredScan)
+  // Android hardware back leaves without onBack. The scan must not outlive the screen (SUD-02).
+  useEffect(() => clearOfferedScan, [])
   const done = useCallback(
     async ({ puzzle, entries }: Parameters<Parameters<typeof CorrectionScreen>[0]['onDone']>[0]) => {
       await nextFrame()
       const check = checkTectonicPlay(puzzle, entries)
       if (!check.ok) return check.block
       // Replace, not push: Back on the game goes home. A cancelled replace keeps the scan to correct.
-      const started = await start.playScan(check.start, () => router.replace('/tectonic'))
-      if (started !== null) clearOfferedScan()
+      await start.playScan(check.start, () => router.replace('/tectonic'))
       return null
     },
     [start, router],

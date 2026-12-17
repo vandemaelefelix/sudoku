@@ -662,6 +662,17 @@ describe('the Tectonic play gate after the correction screen', () => {
     fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
   }
 
+  it('clears the offered scan when the screen unmounts, as on a hardware back', async () => {
+    await openCorrection(
+      createMemoryStorage(),
+      made.givens.map(() => 0),
+    )
+    await screen.findByTestId('tectonic-correct-block-several')
+    expect(offeredScan()).not.toBeNull()
+    act(() => router.dismissTo('/'))
+    await waitFor(() => expect(offeredScan()).toBeNull())
+  })
+
   it('starts a unique scan as a scanned game at the level of its grade', async () => {
     const storage = createMemoryStorage()
     await openCorrection(storage, made.givens)
