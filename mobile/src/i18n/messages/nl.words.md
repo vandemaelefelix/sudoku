@@ -24,6 +24,8 @@ Add a row before you use a new term in `nl.ts`. Do not use a second Dutch word f
 | empty | leeg | |
 | region | gebied | A group of Tectonic cells inside thick walls |
 | wall | muur | The thick line between two regions (needs a native check) |
+| line (Tectonic) | lijn | The thin edge between two cells of one region |
+| mine (a scanned digit) | mijn cijfer | A digit of the player on the correction screen. The glossary term is entry |
 | lattice | rooster | The grid of cells of a Tectonic game. Same word as grid |
 | neighbours | buren | The 8 cells that touch a Tectonic cell, also on the diagonal |
 

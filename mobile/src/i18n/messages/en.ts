@@ -450,6 +450,23 @@ export const en = {
   'tectonic.technique.trialAndError.definition':
     'a digit that you try in a cell. When it leads to a conflict, the cell cannot hold that digit.',
   'tectonic.learn.intro': 'The ways to find a digit that the Tectonic hints use, from the easiest to the hardest.',
+  'tectonic.correct.title': 'Check the scan',
+  'tectonic.correct.help':
+    'Tap a cell to change its digit. Tap a wall or a line to change it. A dashed mark shows what the scan is not sure of.',
+  'tectonic.correct.continue': 'Continue',
+  'tectonic.correct.given': 'Given',
+  'tectonic.correct.mine': 'Mine',
+  'tectonic.correct.empty': 'Empty',
+  'tectonic.correct.emptyLabel': 'Empty the cell',
+  'tectonic.correct.kind': 'The digit is',
+  'tectonic.correct.edge.wallRight': 'Wall right of row {row}, column {column}',
+  'tectonic.correct.edge.lineRight': 'Line right of row {row}, column {column}',
+  'tectonic.correct.edge.wallBelow': 'Wall below row {row}, column {column}',
+  'tectonic.correct.edge.lineBelow': 'Line below row {row}, column {column}',
+  'tectonic.correct.edge.unsure': 'The scan is not sure of this one',
+  'tectonic.correct.issue.big': 'A region has more than 9 cells. Add a wall.',
+  'tectonic.correct.issue.loose': 'A wall has the same region on both sides. Remove it.',
+  'tectonic.correct.issue.digit': 'A digit is higher than the size of its region.',
   // The game
   'common.backHome': 'Back to home',
   'game.newPuzzle': 'New puzzle',
