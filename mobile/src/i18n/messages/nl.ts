@@ -451,6 +451,8 @@ export const nl: Record<MessageId, string> = {
   'tectonic.technique.trialAndError.name': 'Proberen',
   'tectonic.technique.trialAndError.definition':
     'een cijfer dat je in een vakje probeert. Leidt het tot een conflict, dan past het daar niet.',
+  'tectonic.learn.intro':
+    'De manieren om een cijfer te vinden die de Tectonic-hints gebruiken, van de makkelijkste tot de moeilijkste.',
   // The game
   'common.backHome': 'Terug naar het startscherm',
   'game.newPuzzle': 'Nieuwe puzzel',

@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useCallback } from 'react'
+import type { TectonicHintTechniqueId } from '@sudoku/core'
 import { View } from 'react-native'
 import { useTectonicStart } from '@/tectonic/hooks/useTectonicStart'
 import { usePlayProgress } from '@/tectonic/hooks/usePlayProgress'
@@ -25,6 +26,11 @@ export function PlayScreen() {
     },
     [setProgress],
   )
+  const learn = useCallback(
+    (technique: TectonicHintTechniqueId) =>
+      router.push({ pathname: '/tectonic/techniques/[id]', params: { id: technique } }),
+    [router],
+  )
   const newPuzzle = useCallback(async () => {
     if (progress !== null) show(await start.newPuzzle(progress))
   }, [start, show, progress])
@@ -43,6 +49,7 @@ export function PlayScreen() {
         onBack={home}
         onNewPuzzle={newPuzzle}
         onRetry={retry}
+        onLearnTechnique={learn}
       />
     </GameSaveContext>
   )

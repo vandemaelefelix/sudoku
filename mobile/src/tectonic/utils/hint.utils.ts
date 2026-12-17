@@ -1,4 +1,4 @@
-import { tectonicHintMessage, TECTONIC_HINT_TECHNIQUE_ID } from '@sudoku/core'
+import { tectonicHintMessage, TECTONIC_HINT_TECHNIQUE_ID, type TectonicHintTechniqueId } from '@sudoku/core'
 import type { MessageId } from '@/i18n/messages'
 import type { Formatter } from '@/i18n/utils/intl.utils'
 import type { HintCardAction, OpenHint } from './hintSession.utils'
@@ -64,6 +64,8 @@ export type HintCardView = {
   rung: number | null
   stepLabel: string | null
   buttons: readonly HintButton[]
+  /** The technique of "Learn more", from rung 2 on. Null before the card names it, and for a mistake or a fallback. */
+  technique: TectonicHintTechniqueId | null
 }
 
 type ButtonId = { action: HintCardAction; label: MessageId }
@@ -88,9 +90,10 @@ export function hintCardView(intl: Formatter, cols: number, hint: OpenHint): Hin
         rung: null,
         stepLabel: null,
         buttons: label([{ action: 'hintErase', label: 'hint.button.erase' }]),
+        technique: null,
       }
     case 'fallback':
-      return { title: hintTitle, text, rung: null, stepLabel: null, buttons: label(FILL) }
+      return { title: hintTitle, text, rung: null, stepLabel: null, buttons: label(FILL), technique: null }
     case 'steps':
       break
   }
@@ -109,5 +112,6 @@ export function hintCardView(intl: Formatter, cols: number, hint: OpenHint): Hin
         ? intl.formatMessage({ id: 'hint.step' }, { step: step + 1, total: plan.steps.length })
         : null,
     buttons: label(buttons),
+    technique: rung >= 2 ? id : null,
   }
 }

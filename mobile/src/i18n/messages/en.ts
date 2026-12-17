@@ -448,6 +448,7 @@ export const en = {
   'tectonic.technique.trialAndError.name': 'Trial and error',
   'tectonic.technique.trialAndError.definition':
     'a digit that you try in a cell. When it leads to a conflict, the cell cannot hold that digit.',
+  'tectonic.learn.intro': 'The ways to find a digit that the Tectonic hints use, from the easiest to the hardest.',
   // The game
   'common.backHome': 'Back to home',
   'game.newPuzzle': 'New puzzle',
