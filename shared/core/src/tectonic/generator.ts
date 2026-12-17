@@ -205,7 +205,7 @@ export function randomFilledLayout(
     }
   }
 
-  for (let step = 0; step < 30 * total; step++) {
+  for (let step = 0; step <= 30 * total; step++) {
     if (free.size === 0) {
       const regionOf = Array.from({ length: total }, () => -1)
       const ids = new Map<number, number>()
@@ -217,6 +217,7 @@ export function randomFilledLayout(
       })
       return { layout: makeLayout(rows, cols, renumbered), solution: value }
     }
+    if (step === 30 * total) break
     let start = -1
     let best: [number, number, number] | undefined
     for (const cell of edge.size > 0 ? edge : free) {
@@ -260,7 +261,8 @@ function reveal(
 ): number[] {
   const revealed = [...givens]
   const fits = (): boolean => LEVELS.indexOf(gradePuzzle({ layout, givens: revealed }).level) <= LEVELS.indexOf(level)
-  for (const cell of shuffled(Array.from(revealed.keys()), random)) {
+  const hidden = Array.from(revealed.keys()).filter((cell) => revealed[cell] === 0)
+  for (const cell of shuffled(hidden, random)) {
     if (fits()) break
     revealed[cell] = solution[cell]!
   }
