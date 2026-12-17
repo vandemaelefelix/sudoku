@@ -1,0 +1,92 @@
+# Tectonic play flow: switches to Tectonic, picks Easy 5 by 5, enters notes and digits, opens a hint, and opens Learn.
+appId: com.vandemaelefelix.sudoku.dev
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: home-game-tectonic
+- assertVisible:
+    id: tectonic-level-easy
+- assertVisible:
+    id: tectonic-stats-empty
+- tapOn:
+    id: tectonic-level-easy
+- assertVisible:
+    id: tectonic-size-picker
+- tapOn:
+    id: tectonic-size-small
+- extendedWaitUntil:
+    visible:
+      id: tectonic-board-grid
+    timeout: 15000
+- assertVisible:
+    id: tectonic-caption
+# Place a note in the first empty cell.
+- copyTextFrom:
+    id: "tectonic-cell-\\d+"
+    text: '.*, empty'
+    index: 0
+- evalScript: ${output.place = maestro.copiedText.replace(', empty', '')}
+- tapOn:
+    id: "tectonic-cell-\\d+"
+    text: '${output.place}, empty'
+- tapOn:
+    id: tectonic-tool-notes
+- tapOn:
+    id: tectonic-key-1
+- assertVisible:
+    id: tectonic-note-1
+- tapOn:
+    id: tectonic-tool-notes
+# Place a digit in the same cell and in the next empty cell.
+- tapOn:
+    id: tectonic-key-1
+- assertVisible:
+    id: "tectonic-cell-\\d+"
+    text: '${output.place}, (wrong )?1'
+- copyTextFrom:
+    id: "tectonic-cell-\\d+"
+    text: '.*, empty'
+    index: 0
+- evalScript: ${output.second = maestro.copiedText.replace(', empty', '')}
+- tapOn:
+    id: "tectonic-cell-\\d+"
+    text: '${output.second}, empty'
+- tapOn:
+    id: tectonic-key-1
+- assertVisible:
+    id: "tectonic-cell-\\d+"
+    text: '${output.second}, (wrong )?1'
+# Open a hint and close it.
+- tapOn:
+    id: tectonic-tool-hint
+- extendedWaitUntil:
+    visible:
+      id: tectonic-hint-buttons
+    timeout: 5000
+- assertVisible:
+    id: tectonic-hint-card
+- tapOn:
+    id: tectonic-hint-close
+# Return home and open the Tectonic Learn page from Settings.
+- tapOn:
+    id: tectonic-back
+- assertVisible:
+    id: continue
+- tapOn:
+    id: home-settings
+- scrollUntilVisible:
+    element:
+      text: Techniques
+- tapOn:
+    text: Techniques
+- assertVisible:
+    id: tectonic-learn-list
+- tapOn:
+    text: Naked single
+- assertVisible:
+    id: tectonic-learn-page
+- assertVisible:
+    id: tectonic-learn-definition
+- assertVisible:
+    id: tectonic-learn-example

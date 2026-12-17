@@ -1,0 +1,75 @@
+# TF-98: plays a small Tectonic puzzle to the finish card with hints, then opens Tectonic stats from Home.
+appId: com.vandemaelefelix.sudoku.dev
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: home-game-tectonic
+- tapOn:
+    id: tectonic-level-easy
+- tapOn:
+    id: tectonic-size-small
+- extendedWaitUntil:
+    visible:
+      id: tectonic-board-grid
+    timeout: 15000
+- repeat:
+    while:
+      notVisible:
+        id: tectonic-finish
+    times: 40
+    commands:
+      # A multi-step hint leaves the card open on Next step, so open Hint only when the card is closed.
+      - runFlow:
+          when:
+            notVisible:
+              id: tectonic-hint-card
+          commands:
+            - tapOn:
+                id: tectonic-tool-hint
+      - extendedWaitUntil:
+          visible:
+            id: tectonic-hint-buttons
+          timeout: 5000
+      - runFlow:
+          when:
+            visible:
+              id: tectonic-hint-answer
+          commands:
+            - tapOn:
+                id: tectonic-hint-answer
+      - runFlow:
+          when:
+            visible:
+              id: tectonic-hint-next
+          commands:
+            - tapOn:
+                id: tectonic-hint-next
+      - runFlow:
+          when:
+            visible:
+              id: tectonic-hint-fill
+          commands:
+            - tapOn:
+                id: tectonic-hint-fill
+      - runFlow:
+          when:
+            visible:
+              id: tectonic-hint-erase
+          commands:
+            - tapOn:
+                id: tectonic-hint-erase
+- assertVisible:
+    id: tectonic-finish
+- assertVisible:
+    id: tectonic-finish-size
+- tapOn:
+    id: tectonic-finish-home
+- assertVisible:
+    id: tectonic-stats-card
+- tapOn:
+    id: tectonic-stats-card
+- assertVisible:
+    id: stats-game
+- assertVisible:
+    id: tectonic-stats-size
