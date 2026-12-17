@@ -150,5 +150,6 @@ export function useGridDetector(cv?: Cv): GridDetector | undefined {
         resized.dispose()
       }
     }
+    // oxlint-disable-next-line react/memo-dependencies -- the worklet captures cv, and the rule cannot see a worklet capture.
   }, [resizer, cv])
 }

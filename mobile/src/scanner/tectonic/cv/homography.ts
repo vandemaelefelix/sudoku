@@ -1,6 +1,5 @@
 /**
- * Homographies in TS (fast-opencv 1.0.1's getPerspectiveTransform ignores its points). The single implementation in the app:
- * `src/utils/homography.utils.ts` re-exports this module.
+ * Homographies in TS (fast-opencv 1.0.1's getPerspectiveTransform ignores its points).
  *
  * Two forms: `Homography` (8 numbers, unit square -> quad, sudoku's closed form, used by live detection) and `Mat3` (9 numbers,
  * row-major, OpenCV's form, used by the Python port and Cv.warpPerspective).

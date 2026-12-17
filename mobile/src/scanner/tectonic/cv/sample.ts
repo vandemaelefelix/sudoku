@@ -1,5 +1,5 @@
 /**
- * Pure-TS image and polygon helpers for what react-native-fast-opencv 1.0.1 lacks or gets wrong: remap, 4-connected labeling,
+ * Pure-TS image and polygon helpers for what react-native-fast-opencv 1.0.1 lacks or gets wrong: 4-connected labeling,
  * pointPolygonTest, intersectConvexConvex, plus numpy percentiles and rounding. Each mirrors the OpenCV / numpy result (checked
  * against opencv.js in test/cv). Plain data only, so every function runs in a worklet.
  */
@@ -10,93 +10,6 @@ export function roundHalfEven(v: number): number {
   'worklet'
   const r = Math.round(v)
   return r - v === 0.5 && r % 2 !== 0 ? r - 1 : r
-}
-
-// ---------------------------------------------------------------------------------------------------------------- remap
-
-/**
- * cv2.remap(img, xs, ys, INTER_LINEAR or INTER_NEAREST, borderMode=BORDER_REPLICATE) with float32 maps, for n points.
- * Returns n * channels uint8 values. Linear copies OpenCV's fixed point: coordinates snap to 1/32 px, weights are integers,
- * so the result is the same integer OpenCV gives (not a float bilinear value).
- */
-export function remap(
-  image: Img,
-  xs: ArrayLike<number>,
-  ys: ArrayLike<number>,
-  interp: 'linear' | 'nearest' = 'linear',
-): Uint8Array {
-  'worklet'
-  const { data, width: w, height: h, channels: ch } = image
-  const n = xs.length
-  const result = new Uint8Array(n * ch)
-  const fround = Math.fround
-  const round = Math.round
-  for (let i = 0; i < n; i++) {
-    const x = fround(xs[i]!)
-    const y = fround(ys[i]!)
-    if (interp === 'linear') {
-      // Fast path (same integers): roundHalfEven, floor and clamps inlined; int32 bit ops for the 1/32 px split
-      const u = x * 32
-      const v = y * 32
-      if (u > -1e9 && u < 1e9 && v > -1e9 && v < 1e9) {
-        let X = round(u)
-        if (X - u === 0.5 && (X & 1) !== 0) X -= 1
-        let Y = round(v)
-        if (Y - v === 0.5 && (Y & 1) !== 0) Y -= 1
-        const sx = X >> 5
-        const sy = Y >> 5
-        const fx = X & 31
-        const fy = Y & 31
-        const x0 = sx < 0 ? 0 : sx > w - 1 ? w - 1 : sx
-        const x1 = sx + 1 < 0 ? 0 : sx + 1 > w - 1 ? w - 1 : sx + 1
-        const y0 = sy < 0 ? 0 : sy > h - 1 ? h - 1 : sy
-        const y1 = sy + 1 < 0 ? 0 : sy + 1 > h - 1 ? h - 1 : sy + 1
-        const w00 = (32 - fx) * (32 - fy)
-        const w01 = fx * (32 - fy)
-        const w10 = (32 - fx) * fy
-        const w11 = fx * fy
-        const p00 = (y0 * w + x0) * ch
-        const p01 = (y0 * w + x1) * ch
-        const p10 = (y1 * w + x0) * ch
-        const p11 = (y1 * w + x1) * ch
-        for (let c = 0; c < ch; c++) {
-          result[i * ch + c] =
-            (data[p00 + c]! * w00 + data[p01 + c]! * w01 + data[p10 + c]! * w10 + data[p11 + c]! * w11 + 512) >> 10
-        }
-        continue
-      }
-    }
-    if (interp === 'nearest') {
-      const sx = Math.min(Math.max(roundHalfEven(x), 0), w - 1)
-      const sy = Math.min(Math.max(roundHalfEven(y), 0), h - 1)
-      for (let c = 0; c < ch; c++) result[i * ch + c] = data[(sy * w + sx) * ch + c]!
-      continue
-    }
-    const X = roundHalfEven(x * 32)
-    const Y = roundHalfEven(y * 32)
-    const sx = Math.floor(X / 32)
-    const sy = Math.floor(Y / 32)
-    const fx = X - sx * 32
-    const fy = Y - sy * 32
-    const x0 = Math.min(Math.max(sx, 0), w - 1)
-    const x1 = Math.min(Math.max(sx + 1, 0), w - 1)
-    const y0 = Math.min(Math.max(sy, 0), h - 1)
-    const y1 = Math.min(Math.max(sy + 1, 0), h - 1)
-    const w00 = (32 - fx) * (32 - fy)
-    const w01 = fx * (32 - fy)
-    const w10 = (32 - fx) * fy
-    const w11 = fx * fy
-    for (let c = 0; c < ch; c++) {
-      const v =
-        data[(y0 * w + x0) * ch + c]! * w00 +
-        data[(y0 * w + x1) * ch + c]! * w01 +
-        data[(y1 * w + x0) * ch + c]! * w10 +
-        data[(y1 * w + x1) * ch + c]! * w11
-      // OpenCV: weights * 32 (scale 2^15), then (sum + 2^14) >> 15; the same as (sum + 512) >> 10 here.
-      result[i * ch + c] = (v + 512) >> 10
-    }
-  }
-  return result
 }
 
 // ----------------------------------------------------------------------------------------------------------- percentiles

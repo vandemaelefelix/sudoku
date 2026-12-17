@@ -60,7 +60,7 @@ describe('Cv ops on opencv.js', () => {
     for (const t of [0, 1, 100, 254, 255]) expect(cv.countAtMost(gray, t)).toBe(gray.data.filter((v) => v <= t).length)
     const rows = Array.from({ length: H }, (_, y) => gray.data.slice(y * W, (y + 1) * W).reduce((a, b) => a + b, 0))
     const cols = Array.from({ length: W }, (_, x) =>
-      Array.from({ length: H }, (_, y) => gray.data[y * W + x]!).reduce((a, b) => a + b, 0),
+      Array.from({ length: H }, (_unused, y) => gray.data[y * W + x]!).reduce((a, b) => a + b, 0),
     )
     expect(Array.from(cv.sums(gray, 1))).toEqual(rows)
     expect(Array.from(cv.sums(gray, 0))).toEqual(cols)

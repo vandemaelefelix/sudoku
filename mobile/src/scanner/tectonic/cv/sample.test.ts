@@ -9,7 +9,6 @@ import {
   percentileU8,
   pointPolygonTest,
   polygonArea,
-  remap,
   roundHalfEven,
 } from './sample'
 import { type CvJs, loadOpencvJs } from './opencvJs.testkit'
@@ -53,14 +52,24 @@ function cvComponents(mask: Img) {
   }
 }
 
+type Found = { count: number; labels: Int32Array; stats: Int32Array; centroids: Float64Array }
+const summary = (c: Found) => ({
+  count: c.count,
+  labels: Array.from(c.labels),
+  stats: Array.from(c.stats),
+  centroids: Array.from(c.centroids, (v) => (Number.isNaN(v) ? null : Number(v.toFixed(9)))),
+})
+
+const mat = (pts: Point[], type = raw.CV_32SC2) =>
+  raw.matFromArray(
+    pts.length,
+    1,
+    type,
+    pts.flatMap((p) => [p.x, p.y]),
+  )
+
 /** Mine and OpenCV's components as plain data. Centroids are rounded (NaN becomes null) so toEqual compares them. */
 function components(mask: Img) {
-  const summary = (c: { count: number; labels: Int32Array; stats: Int32Array; centroids: Float64Array }) => ({
-    count: c.count,
-    labels: Array.from(c.labels),
-    stats: Array.from(c.stats),
-    centroids: Array.from(c.centroids, (v) => (Number.isNaN(v) ? null : Number(v.toFixed(9)))),
-  })
   return { mine: summary(connectedComponents4(mask)), ref: summary(cvComponents(mask)) }
 }
 
@@ -85,44 +94,6 @@ describe('connectedComponents4 equals OpenCV connectedComponentsWithStats(..., 4
     rows.forEach((row, y) => [...row].forEach((c, x) => (data[y * w + x] = c === '1' ? 255 : 0)))
     const { mine, ref } = components({ data, width: w, height: rows.length, channels: 1 })
     expect(mine).toEqual(ref)
-  })
-})
-
-describe('remap equals cv.remap with float32 maps and BORDER_REPLICATE', () => {
-  function cvRemap(image: Img, xs: number[], ys: number[], interp: number): number[] {
-    const src = raw.matFromArray(image.height, image.width, raw.CV_8UC1, image.data)
-    const mx = raw.matFromArray(1, xs.length, raw.CV_32FC1, xs)
-    const my = raw.matFromArray(1, ys.length, raw.CV_32FC1, ys)
-    const dst = new raw.Mat()
-    try {
-      raw.remap(src, dst, mx, my, interp, raw.BORDER_REPLICATE, new raw.Scalar())
-      return Array.from(dst.data as Uint8Array)
-    } finally {
-      for (const m of [src, mx, my, dst]) m.delete()
-    }
-  }
-
-  const image = randomMask(40, 30, 0.5, 9)
-  image.data.forEach((_, i) => (image.data[i] = (i * 37 + (i % 7) * 11) & 255))
-  const r = rng(11)
-  const xs: number[] = []
-  const ys: number[] = []
-  for (let i = 0; i < 2000; i++) {
-    xs.push(r() * 50 - 5)
-    ys.push(r() * 40 - 5)
-  }
-  // exact halves and grid points
-  for (let i = 0; i < 40; i++) {
-    xs.push(i / 2, i + 0.5 / 32, -0.5, 39.5)
-    ys.push(i / 4, 3, i / 2 - 0.5, 29.5)
-  }
-
-  it('linear (fixed point, 1/32 px)', () => {
-    expect(Array.from(remap(image, xs, ys, 'linear'))).toEqual(cvRemap(image, xs, ys, raw.INTER_LINEAR))
-  })
-
-  it('nearest', () => {
-    expect(Array.from(remap(image, xs, ys, 'nearest'))).toEqual(cvRemap(image, xs, ys, raw.INTER_NEAREST))
   })
 })
 
@@ -156,14 +127,6 @@ describe('percentiles follow numpy (linear)', () => {
 })
 
 describe('rounding and polygons equal OpenCV', () => {
-  const mat = (pts: Point[], type = raw.CV_32SC2) =>
-    raw.matFromArray(
-      pts.length,
-      1,
-      type,
-      pts.flatMap((p) => [p.x, p.y]),
-    )
-
   it('rounds half to even', () => {
     expect([0.5, 1.5, 2.5, -0.5, -1.5, 2.4, -2.6].map(roundHalfEven)).toEqual([0, 2, 2, -0, -2, 2, -3])
   })

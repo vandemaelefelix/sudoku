@@ -5,6 +5,7 @@
  *   const { cv, raw } = await loadOpencvJs()   // cv: the Cv adapter, raw: the opencv.js module (for reference results)
  */
 import type { AnyImg, Cv, Img, ImgF, Interp, Kernel, Point } from './cv'
+import { isFloat } from './cv'
 import { roundHalfEven } from './sample'
 
 // opencv.js ships loose typings; the adapter is test-only, so it talks to the module untyped.
@@ -106,8 +107,6 @@ function makeCv(cv: CvJs): Cv {
       return fromMat<Img>(dst, false)
     })
 
-  const isF = (image: AnyImg): image is ImgF => image.data instanceof Float32Array
-
   return {
     gray: (image) => convert(image, image.channels === 4 ? cv.COLOR_RGBA2GRAY : cv.COLOR_RGB2GRAY),
     hsv: (image) => convert(image, cv.COLOR_RGB2HSV),
@@ -116,13 +115,13 @@ function makeCv(cv: CvJs): Cv {
       using((own) => {
         const dst = own(new cv.Mat())
         cv.GaussianBlur(toMat(own, image), dst, new cv.Size(ksize, ksize), sigma, sigma, cv.BORDER_DEFAULT)
-        return fromMat(dst, isF(image))
+        return fromMat(dst, isFloat(image))
       }),
     boxBlur: (image, kw, kh) =>
       using((own) => {
         const dst = own(new cv.Mat())
         cv.blur(toMat(own, image), dst, new cv.Size(kw, kh), new cv.Point(-1, -1), cv.BORDER_DEFAULT)
-        return fromMat(dst, isF(image))
+        return fromMat(dst, isFloat(image))
       }),
     resize: (image, to, interp) =>
       using((own) => {
@@ -130,7 +129,7 @@ function makeCv(cv: CvJs): Cv {
         const src = toMat(own, image)
         if ('fx' in to) cv.resize(src, dst, new cv.Size(0, 0), to.fx, to.fy, interpFlag(interp))
         else cv.resize(src, dst, new cv.Size(to.width, to.height), 0, 0, interpFlag(interp))
-        return fromMat(dst, isF(image))
+        return fromMat(dst, isFloat(image))
       }),
     adaptiveThreshold: (image, block, c) =>
       using((own) => {

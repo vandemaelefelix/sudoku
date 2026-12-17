@@ -5,6 +5,8 @@
 import type { Cv, Img, ImgF, Point } from './cv'
 import { img } from './cv'
 
+const cornerKeys = (pts: Point[]) => pts.map((p) => `${p.x},${p.y}`).sort()
+
 function rect(width: number, height: number, x0: number, y0: number, x1: number, y1: number, on = 255, off = 0): Img {
   const out = img(width, height, 1, off)
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.data[y * width + x] = on
@@ -133,8 +135,7 @@ export function describeCvContract(name: string, getCv: () => Cv): void {
       for (let y = 10; y <= 19; y++) for (let x = 10; x <= 19; x++) ring.data[y * 30 + x] = 0
       const external = cv.findContours(ring, 'external')
       expect(external).toHaveLength(1)
-      const corners = (pts: Point[]) => pts.map((p) => `${p.x},${p.y}`).sort()
-      expect(corners(external[0]!)).toEqual(['24,24', '24,5', '5,24', '5,5'])
+      expect(cornerKeys(external[0]!)).toEqual(['24,24', '24,5', '5,24', '5,5'])
       expect(cv.findContours(ring, 'list')).toHaveLength(2)
       expect(cv.findContours(img(5, 5), 'list')).toEqual([])
     })

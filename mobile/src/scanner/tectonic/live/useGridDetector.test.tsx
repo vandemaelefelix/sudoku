@@ -108,26 +108,31 @@ describe('useGridDetector', () => {
     expect(result.current!(sideways)).toEqual({ quad: turnHalf(trapezoid), score: 0.4, switched: false })
   })
 
-  it.each(['up', 'right'] as const)('shows the live lattice estimate in upright frame coords for a %s frame', (orientation) => {
-    givenResizer()
-    // The quad in the resized pixels (upside down for a sideways frame) and a 1x1 lattice on its corners, row-major.
-    const crossings = Float32Array.from([trapezoid[0], trapezoid[1], trapezoid[3], trapezoid[2]].flatMap((p) => [p.x, p.y]))
-    const estimate = jest.mocked(estimateLattice).mockReturnValue({ rows: 1, cols: 1, crossings, confidence: 0.9 })
-    find.mockReturnValue([{ quad: trapezoid, score: 0.4 }])
-    const { result } = renderHook(() => useGridDetector({} as Cv))
-    let grid = null
-    for (let i = 0; i < SWITCH_FRAMES; i++)
-      grid = result.current!({ width: 1920, height: 1080, orientation, timestamp: 1 + i / 30 } as unknown as Frame)
-    find.mockReset()
-    expect(at(estimate.mock.calls, 0)[2]).toEqual(trapezoid)
-    const upright = orientation === 'up' ? trapezoid : turnHalf(trapezoid)
-    expect(grid!.quad).toEqual(upright)
-    const shown = grid!.lattice!
-    expect([shown.rows, shown.cols]).toEqual([1, 1])
-    const expected = [upright[0], upright[1], upright[3], upright[2]].flatMap((p) => [p.x, p.y])
-    Array.from(shown.crossings).forEach((v, i) => expect(v).toBeCloseTo(expected[i]!, 5))
-    Array.from(shown.unit).forEach((v, i) => expect(v).toBeCloseTo([0, 0, 1, 0, 0, 1, 1, 1][i]!, 5))
-  })
+  it.each(['up', 'right'] as const)(
+    'shows the live lattice estimate in upright frame coords for a %s frame',
+    (orientation) => {
+      givenResizer()
+      // The quad in the resized pixels (upside down for a sideways frame) and a 1x1 lattice on its corners, row-major.
+      const crossings = Float32Array.from(
+        [trapezoid[0], trapezoid[1], trapezoid[3], trapezoid[2]].flatMap((p) => [p.x, p.y]),
+      )
+      const estimate = jest.mocked(estimateLattice).mockReturnValue({ rows: 1, cols: 1, crossings, confidence: 0.9 })
+      find.mockReturnValue([{ quad: trapezoid, score: 0.4 }])
+      const { result } = renderHook(() => useGridDetector({} as Cv))
+      let grid = null
+      for (let i = 0; i < SWITCH_FRAMES; i++)
+        grid = result.current!({ width: 1920, height: 1080, orientation, timestamp: 1 + i / 30 } as unknown as Frame)
+      find.mockReset()
+      expect(at(estimate.mock.calls, 0)[2]).toEqual(trapezoid)
+      const upright = orientation === 'up' ? trapezoid : turnHalf(trapezoid)
+      expect(grid!.quad).toEqual(upright)
+      const shown = grid!.lattice!
+      expect([shown.rows, shown.cols]).toEqual([1, 1])
+      const expected = [upright[0], upright[1], upright[3], upright[2]].flatMap((p) => [p.x, p.y])
+      Array.from(shown.crossings).forEach((v, i) => expect(v).toBeCloseTo(expected[i]!, 5))
+      Array.from(shown.unit).forEach((v, i) => expect(v).toBeCloseTo([0, 0, 1, 0, 0, 1, 1, 1][i]!, 5))
+    },
+  )
 
   it('keeps the grid when the lattice estimate throws', () => {
     givenResizer()

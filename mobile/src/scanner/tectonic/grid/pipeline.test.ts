@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import type { Cv, Img } from '@/scanner/tectonic/cv/cv'
+import { getPerspectiveTransform, transformPoints } from '@/scanner/tectonic/cv/homography'
 import { loadOpencvJs } from '@/scanner/tectonic/cv/opencvJs.testkit'
 import { scanLattice, scanPhoto } from './pipeline'
 
@@ -69,6 +70,37 @@ describe.each([
     const scan = scanPhoto(cv, photo(rows, cols, x0, y0, x1, y1))
     expect(scan).not.toBeNull()
     expect([scan!.lattice.rows, scan!.lattice.cols]).toEqual([rows, cols])
+  })
+})
+
+it('finds a 7 x 6 grid that the camera sees at a slant (perspective and tilt)', () => {
+  const [x0, y0, x1, y1] = [150, 200, 510, 620]
+  const flat = photo(7, 6, x0, y0, x1, y1)
+  const from = [
+    { x: 0, y: 0 },
+    { x: W, y: 0 },
+    { x: W, y: H },
+    { x: 0, y: H },
+  ]
+  const to = [
+    { x: 60, y: 40 },
+    { x: 820, y: 110 },
+    { x: 860, y: 1040 },
+    { x: 20, y: 980 },
+  ]
+  const m = getPerspectiveTransform(from, to)!
+  const slanted = cv.warpPerspective(flat, m, W, H, { border: 'replicate' })
+  const outer = transformPoints(m, box(x0, y0, x1, y1))
+  const scan = scanLattice(cv, slanted, outer)
+  expect([scan.lattice.rows, scan.lattice.cols]).toEqual([7, 6])
+  const expected = transformPoints(m, [
+    { x: x0, y: y0 },
+    { x: x1, y: y0 },
+    { x: x1, y: y1 },
+    { x: x0, y: y1 },
+  ])
+  scan.corners!.forEach((p, i) => {
+    expect(Math.hypot(p.x - expected[i]!.x, p.y - expected[i]!.y)).toBeLessThan(12)
   })
 })
 

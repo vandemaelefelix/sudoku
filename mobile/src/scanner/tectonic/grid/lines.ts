@@ -216,6 +216,21 @@ export function crop(image: Img, box: TrimBox): Img {
   return { data, width, height, channels }
 }
 
+/** The first and last index whose line sum covers enough of the other side: the thick border. */
+function coverSpan(sums: Float64Array, other: number, n: number): [number, number] {
+  'worklet'
+  let first = -1
+  let last = -1
+  for (let i = 0; i < n; i++) {
+    if (sums[i]! / 255 / other >= TRIM_COVER) {
+      if (first < 0) first = i
+      last = i
+    }
+  }
+  if (first < 0) return [0, n - 1]
+  return [first <= TRIM_MAX_CUT * n ? first : 0, last >= (1 - TRIM_MAX_CUT) * n ? last : n - 1]
+}
+
 /** The cut at the thick outer border of the padded flat image, before cropping (see trimToBorder). */
 export function trimBox(cv: Cv, flat: Img, contour?: Point[] | null): TrimBox {
   'worklet'
@@ -225,20 +240,8 @@ export function trimBox(cv: Cv, flat: Img, contour?: Point[] | null): TrimBox {
   const strokes = isolateLinesTilted(cv, dark)
   const rowSum = cv.sums(strokes, 1) // integer sums: exact in any order
   const colSum = cv.sums(strokes, 0)
-  const outer = (sums: Float64Array, other: number, n: number): [number, number] => {
-    let first = -1
-    let last = -1
-    for (let i = 0; i < n; i++) {
-      if (sums[i]! / 255 / other >= TRIM_COVER) {
-        if (first < 0) first = i
-        last = i
-      }
-    }
-    if (first < 0) return [0, n - 1]
-    return [first <= TRIM_MAX_CUT * n ? first : 0, last >= (1 - TRIM_MAX_CUT) * n ? last : n - 1]
-  }
-  let [top, bottom] = outer(rowSum, w, h)
-  let [left, right] = outer(colSum, h, w)
+  let [top, bottom] = coverSpan(rowSum, w, h)
+  let [left, right] = coverSpan(colSum, h, w)
   const mh = Math.trunc(TRIM_MARGIN * h)
   const mw = Math.trunc(TRIM_MARGIN * w)
   top = Math.max(top - mh, 0)
