@@ -65,3 +65,13 @@ it('keeps the haptics with Reduce Motion', () => {
   play(move(1, 'number', { rows: [0] }))
   expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Medium)
 })
+
+it('does not replay the haptic when rerendered with the same move reference', () => {
+  const same = move(1, 'number')
+  const { rerender } = renderHook(({ last }: { last: Move | null }) => useMoveHaptics(last, false), {
+    initialProps: { last: same },
+  })
+  expect(Haptics.impactAsync).toHaveBeenCalledTimes(1)
+  rerender({ last: same })
+  expect(Haptics.impactAsync).toHaveBeenCalledTimes(1)
+})

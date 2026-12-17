@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import type { Completion } from '@sudoku/core'
 import { hapticOf as sharedHapticOf, useMoveHaptics as useSharedMoveHaptics } from '@/gameKit/hooks/useMoveHaptics'
 import type { Move } from '@/sudoku/utils/session.utils'
@@ -24,5 +25,6 @@ export function hapticOf(move: Move | null, lost: boolean): HapticName | null {
 
 /** One haptic for each move, as hapticOf picks it. Reduce Motion does not stop it. */
 export function useMoveHaptics(move: Move | null, lost: boolean): void {
-  useSharedMoveHaptics(toInput(move), lost)
+  const input = useMemo(() => toInput(move), [move])
+  useSharedMoveHaptics(input, lost)
 }
