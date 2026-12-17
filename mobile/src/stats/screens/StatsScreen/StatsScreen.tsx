@@ -65,6 +65,7 @@ function Overview({ data }: { data: StatsData }) {
 export function StatsScreen({ onBack, footer, refreshKey = 0 }: StatsScreenProps) {
   const { theme } = useUnistyles()
   const [tab, setTab] = useState<StatsTab>('all')
+  // includeScanned also reaches the Tectonic side: the shared streak counts a scanned Sudoku win the same way on both sides (TF-78).
   // The screen opens on the game of the home slider. The switch here does not change the slider.
   const { game: homeGame } = useHomeGame()
   const [picked, setPicked] = useState<GameType | null>(null)
@@ -84,7 +85,7 @@ export function StatsScreen({ onBack, footer, refreshKey = 0 }: StatsScreenProps
   const scannedDescription = intl.formatMessage({ id: 'stats.includeScanned.description' })
   // A reset changes the key, so the numbers load again.
   const [reloadKey, setReloadKey] = useState(0)
-  const state = useStats(game === 'sudoku' && includeScanned, reloadKey + refreshKey, gameKey)
+  const state = useStats(includeScanned, reloadKey + refreshKey, gameKey)
   // A theme with a title block shows a large title under the bar. The others put the title in the bar.
   const hasTitleBlock = theme.size.titleBlock > 0
 
@@ -103,31 +104,33 @@ export function StatsScreen({ onBack, footer, refreshKey = 0 }: StatsScreenProps
       )}
       {state.status === 'ready' && (
         <>
-          <SegmentedControl
-            testID="stats-game"
-            kind="tabs"
-            options={GAME_TYPES.map((value) => ({ value, label: intl.formatMessage({ id: `game.name.${value}` }) }))}
-            value={game}
-            onChange={(next) => {
-              haptics.play('tick')
-              setPicked(next)
-            }}
-          />
-          {game === 'tectonic' && (
+          <View style={styles.controls}>
             <SegmentedControl
-              testID="tectonic-stats-size"
+              testID="stats-game"
               kind="tabs"
-              options={TECTONIC_SIZES.map((size) => ({
-                value: sizeIdOf(size),
-                label: intl.formatMessage({ id: 'tectonic.stats.size' }, { rows: size.rows, cols: size.cols }),
-              }))}
-              value={sizeId}
+              options={GAME_TYPES.map((value) => ({ value, label: intl.formatMessage({ id: `game.name.${value}` }) }))}
+              value={game}
               onChange={(next) => {
                 haptics.play('tick')
-                setSizeId(next)
+                setPicked(next)
               }}
             />
-          )}
+            {game === 'tectonic' && (
+              <SegmentedControl
+                testID="tectonic-stats-size"
+                kind="tabs"
+                options={TECTONIC_SIZES.map((size) => ({
+                  value: sizeIdOf(size),
+                  label: intl.formatMessage({ id: 'tectonic.stats.size' }, { rows: size.rows, cols: size.cols }),
+                }))}
+                value={sizeId}
+                onChange={(next) => {
+                  haptics.play('tick')
+                  setSizeId(next)
+                }}
+              />
+            )}
+          </View>
           <View style={styles.card}>
             <StatsCard winRate={state.data.overall.winRate} streak={state.data.streak.current} />
           </View>

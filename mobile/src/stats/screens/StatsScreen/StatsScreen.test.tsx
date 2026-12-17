@@ -7,6 +7,7 @@ import { createMemoryStorage, type GameStorage } from '@/storage'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
 import {
   ALICE,
+  finishGame,
   lostGame,
   newGame,
   remote,
@@ -240,9 +241,9 @@ describe('the Tectonic side', () => {
     expect(screen.getByLabelText('Easy, Best time: 01:30')).toBeTruthy()
     expect(screen.queryByTestId('tectonic-stats-size-5x4')).toBeNull()
 
-    fireEvent.press(screen.getByTestId('stats-game-tectonic'))
+    await act(async () => fireEvent.press(screen.getByTestId('stats-game-tectonic')))
     await waitFor(() => expect(screen.getByLabelText('Easy, Best time: 00:30')).toBeTruthy())
-    fireEvent.press(screen.getByTestId('tectonic-stats-size-8x7'))
+    await act(async () => fireEvent.press(screen.getByTestId('tectonic-stats-size-8x7')))
     // The win with a hint takes 1 second. It counts as played but never as a best time.
     await waitFor(() => expect(screen.getByLabelText('Easy, Best time: 01:00')).toBeTruthy())
     expect(screen.getByLabelText('Easy, Played: 2')).toBeTruthy()
@@ -259,14 +260,28 @@ describe('the Tectonic side', () => {
     })
     await storage.puzzles.save(id, tectonicWon(), ALICE)
     renderOwned(storage)
-    fireEvent.press(await screen.findByTestId('stats-game-tectonic'))
+    const game = await screen.findByTestId('stats-game-tectonic')
+    await act(async () => fireEvent.press(game))
     await waitFor(() => expect(screen.getByLabelText('No games finished, 1 day streak')).toBeTruthy())
   })
 
   it('hides the scanned switch on the Tectonic side', async () => {
     renderOwned(await tectonicStorage())
-    fireEvent.press(await screen.findByTestId('stats-game-tectonic'))
+    const game = await screen.findByTestId('stats-game-tectonic')
+    await act(async () => fireEvent.press(game))
     await waitFor(() => expect(screen.getByTestId('tectonic-stats-size-5x4')).toBeTruthy())
     expect(screen.queryByLabelText('Include scanned puzzles')).toBeNull()
+  })
+
+  it('counts a scanned Sudoku win for the shared streak when scanned games are included', async () => {
+    const storage = createMemoryStorage()
+    await finishGame(storage, 'easy', wonGame(60_000), 'scanned', ALICE)
+    const { result, unmount } = renderHook(() => useIncludeScanned())
+    await act(async () => result.current.setIncludeScanned(true))
+    unmount()
+    renderOwned(storage)
+    const game = await screen.findByTestId('stats-game-tectonic')
+    await act(async () => fireEvent.press(game))
+    await waitFor(() => expect(screen.getByLabelText('No games finished, 1 day streak')).toBeTruthy())
   })
 })
