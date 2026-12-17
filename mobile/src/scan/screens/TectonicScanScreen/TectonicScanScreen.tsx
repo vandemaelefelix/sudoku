@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useSharedValue } from 'react-native-reanimated'
 import {
   Camera,
   CommonResolutions,
@@ -15,15 +16,37 @@ import { type CameraBlock, CameraPermission } from '@/scan/components/CameraPerm
 import { CloseButton } from '@/scan/components/CloseButton'
 import { LibraryButton } from '@/scan/components/LibraryButton'
 import { BLANK_COLS, BLANK_ROWS, READ_TIMEOUT_MS } from '@/scan/constants/tectonicRead.constants'
+import { plainLattice } from '@/scan/effects/common/lattice'
+import { EffectCanvas } from '@/scan/effects/components/EffectCanvas'
+import { DEFAULT_INDEX } from '@/scan/effects/registry'
+import type { CaptureFrame } from '@/scan/hooks/useCaptureSession'
+import { useFrameTracking } from '@/scan/hooks/useFrameTracking'
 import { useImageImport } from '@/scan/hooks/useImageImport'
 import { deletePickedImage, stillPhoto } from '@/scan/photoFile'
+import { claimLock, createLockLatch, type LockSource } from '@/scan/utils/lockOn.utils'
+import { sameAspect, uprightAspect } from '@/scan/utils/preview.utils'
 import { READ_TIMED_OUT, withTimeout } from '@/scan/utils/readTimeout.utils'
-import { createTectonicScanner, TECTONIC_NO_GRID, type TectonicBoardScan } from '@/scanner'
+import {
+  createTectonicScanner,
+  TECTONIC_NO_GRID,
+  type TectonicBoardScan,
+  tectonicFastOpencv,
+  useTectonicGridDetector,
+} from '@/scanner'
 import { blankScan, type ScanData } from '@/tectonic/utils/correction.utils'
 import { offerScan } from '@/tectonic/utils/scanHandoff'
 import { pressedStyles } from '@/theme/pressed.styles'
+import type { Quad, ViewSize } from '@/utils/geometry.utils'
 import { devLog, devWarn, errorMessage } from '@/utils/log.utils'
 import { styles } from './TectonicScanScreen.styles'
+
+/** The overlay steps this clock on the UI thread. The Tectonic scan has no capture transition yet, so it has nothing to step. */
+function stepNothing() {
+  'worklet'
+}
+
+/** The dots sit on the four corners of the outline: the live lattice size is not given to the overlay yet. */
+const OUTLINE_LATTICE = plainLattice(1, 1)
 
 type Failure = 'noGrid' | 'timeout' | 'other'
 type Phase = { kind: 'live' } | { kind: 'reading' } | { kind: 'failed'; failure: Failure; walls: ScanData | null }
@@ -45,6 +68,15 @@ export function TectonicScanScreen() {
     qualityPrioritization: device?.supportsSpeedQualityPrioritization === true ? 'speed' : 'balanced',
   })
   const library = useImageImport()
+  const viewSize = useSharedValue<ViewSize>({ width: 0, height: 0 })
+  const effect = useSharedValue(DEFAULT_INDEX)
+  const captureFrame = useSharedValue<CaptureFrame | null>(null)
+  const { frameOutput, detection, outline, frameQuad } = useFrameTracking(
+    viewSize,
+    useTectonicGridDetector(tectonicFastOpencv),
+  )
+  // One capture per camera view: the first of the lock-on and the shutter starts it.
+  const latch = useRef(createLockLatch())
   const busy = useRef(false)
   // A read that ran out of time keeps running on the scanner runtime. Its late result must change nothing.
   const generation = useRef(0)
@@ -111,19 +143,25 @@ export function TectonicScanScreen() {
     [finish],
   )
 
-  const takePhoto = useCallback(
-    () =>
+  const startCapture = useCallback(
+    (quad: Quad | null, source: LockSource = 'auto') => {
+      if (!claimLock(latch.current, source, Date.now())) return
+      const aspect = detection.get()?.aspect ?? 0
       void read(async () => {
         const scanner = await createTectonicScanner()
         const photo = await photoOutput.capturePhoto({ enableShutterSound: false }, {})
         try {
-          return await scanner.scanPhoto(photo)
+          // The quad fits the photo only when both have the same field of view (ADR-002).
+          const fits = quad !== null && sameAspect(uprightAspect(photo.width, photo.height, photo.orientation), aspect)
+          return await scanner.scanPhoto(photo, fits ? quad : null)
         } finally {
           photo.dispose()
         }
-      }),
-    [read, photoOutput],
+      })
+    },
+    [read, photoOutput, detection],
   )
+  const session = useMemo(() => ({ startCapture, stepClock: stepNothing, captureFrame }), [startCapture, captureFrame])
 
   const chooseImage = useCallback(async () => {
     const pick = await library.choose()
@@ -167,7 +205,10 @@ export function TectonicScanScreen() {
           testID="tectonic-scan-retry"
           label={intl.formatMessage({ id: 'tectonic.scan.retry' })}
           kind="primary"
-          onPress={() => setPhase({ kind: 'live' })}
+          onPress={() => {
+            latch.current = createLockLatch()
+            setPhase({ kind: 'live' })
+          }}
         />
         <PanelButton
           testID="tectonic-scan-fix"
@@ -194,14 +235,18 @@ export function TectonicScanScreen() {
 
   const reading = phase.kind === 'reading'
   return (
-    <View testID="tectonic-scan-screen" style={StyleSheet.absoluteFill}>
+    <View
+      testID="tectonic-scan-screen"
+      style={StyleSheet.absoluteFill}
+      onLayout={(event) => viewSize.set(event.nativeEvent.layout)}
+    >
       <StatusBar style="light" />
       {device != null && (
         <Camera
           style={StyleSheet.absoluteFill}
           device={device}
           isActive={isActive && !reading && !library.picking}
-          outputs={[photoOutput]}
+          outputs={[frameOutput, photoOutput]}
           orientationSource="interface"
         />
       )}
@@ -215,6 +260,14 @@ export function TectonicScanScreen() {
         </View>
       ) : (
         <>
+          <EffectCanvas
+            outline={outline}
+            view={viewSize}
+            effect={effect}
+            frameQuad={frameQuad}
+            session={session}
+            lattice={OUTLINE_LATTICE}
+          />
           <View style={styles.bottom} pointerEvents="box-none">
             <View style={styles.library}>
               <LibraryButton onPress={() => void chooseImage()} disabled={library.picking} />
@@ -224,7 +277,7 @@ export function TectonicScanScreen() {
               accessibilityRole="button"
               accessibilityLabel={intl.formatMessage({ id: 'scan.camera.shutter' })}
               style={({ pressed }) => [styles.shutter, pressed && pressedStyles.pressed]}
-              onPress={takePhoto}
+              onPress={() => startCapture(frameQuad.get(), 'shutter')}
             />
           </View>
           <View style={StyleSheet.absoluteFill} pointerEvents="box-none">

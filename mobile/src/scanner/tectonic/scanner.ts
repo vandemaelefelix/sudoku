@@ -7,6 +7,7 @@ import { fastOpencv } from './cv/fastOpencv'
 import { loadDigitModel } from './digits/model'
 import { toRgb } from '@/scanner/pixels'
 import type { ImageSource } from '@/scanner/recognise'
+import type { Quad } from '@/utils/geometry.utils'
 import { type BoardScan, scanBoard } from './scan'
 
 /** The long side, in px, that the scan reads. A phone photo is larger and gains nothing from it. */
@@ -15,9 +16,12 @@ export const MAX_SIDE = 2000
 /** The time, in ms, after which the retry ladder starts no new attempt. */
 export const BUDGET_MS = 20000
 
-/** Neither call rejects: a failure is a result with ok false. The caller disposes the image of scanStill. */
+/**
+ * Neither call rejects: a failure is a result with ok false. The caller disposes the image of scanStill.
+ * quad: the grid that the live camera locked, normalised to the upright photo. The scan tries it first.
+ */
 export type TectonicScanner = {
-  scanPhoto(photo: Photo): Promise<BoardScan>
+  scanPhoto(photo: Photo, quad?: Quad | null): Promise<BoardScan>
   scanStill(image: Image): Promise<BoardScan>
 }
 
@@ -26,7 +30,7 @@ function failed(reason: string): BoardScan {
   return { ok: false, reason, walls: null, confidence: 0, attempts: [], warnings: [] }
 }
 
-function readImage(image: ImageSource, model: TfliteModel, outputs: OutputIndex): BoardScan {
+function readImage(image: ImageSource, quad: Quad | null, model: TfliteModel, outputs: OutputIndex): BoardScan {
   'worklet'
   let upright: ImageSource | null = null
   try {
@@ -35,7 +39,11 @@ function readImage(image: ImageSource, model: TfliteModel, outputs: OutputIndex)
     upright = image.resize(Math.round(image.width * scale), Math.round(image.height * scale))
     const raw = upright.toRawPixelData()
     const pixels = { data: toRgb(raw), width: raw.width, height: raw.height, channels: 3 as const }
-    return scanBoard(fastOpencv, pixels, model, outputs, { budgetMs: BUDGET_MS })
+    const hint = quad === null ? undefined : quad.map((p) => ({ x: p.x * raw.width, y: p.y * raw.height }))
+    return scanBoard(fastOpencv, pixels, model, outputs, {
+      budgetMs: BUDGET_MS,
+      ...(hint === undefined ? {} : { hint }),
+    })
   } catch (error) {
     return failed(errorMessage(error))
   } finally {
@@ -43,7 +51,12 @@ function readImage(image: ImageSource, model: TfliteModel, outputs: OutputIndex)
   }
 }
 
-function readPhoto(photo: { toImage(): ImageSource }, model: TfliteModel, outputs: OutputIndex): BoardScan {
+function readPhoto(
+  photo: { toImage(): ImageSource },
+  quad: Quad | null,
+  model: TfliteModel,
+  outputs: OutputIndex,
+): BoardScan {
   'worklet'
   let image: ImageSource
   try {
@@ -52,7 +65,7 @@ function readPhoto(photo: { toImage(): ImageSource }, model: TfliteModel, output
     return failed(errorMessage(error))
   }
   try {
-    return readImage(image, model, outputs)
+    return readImage(image, quad, model, outputs)
   } finally {
     image.dispose()
   }
@@ -81,12 +94,16 @@ export function createTectonicScanner(): Promise<TectonicScanner> {
 async function load(): Promise<TectonicScanner> {
   const { model, manifest } = await loadDigitModel()
   const outputs = manifest.outputs
-  const run = <T>(worklet: (source: T, m: TfliteModel, o: OutputIndex) => BoardScan, source: T) =>
-    runOnRuntimeAsync(tectonicRuntime(), worklet, source, model, outputs).catch((error: unknown) =>
+  const run = <T>(
+    worklet: (source: T, q: Quad | null, m: TfliteModel, o: OutputIndex) => BoardScan,
+    source: T,
+    quad: Quad | null,
+  ) =>
+    runOnRuntimeAsync(tectonicRuntime(), worklet, source, quad, model, outputs).catch((error: unknown) =>
       failed(errorMessage(error)),
     )
   return {
-    scanPhoto: (photo) => run(readPhoto, photo as unknown as { toImage(): ImageSource }),
-    scanStill: (image) => run(readImage, image as unknown as ImageSource),
+    scanPhoto: (photo, quad = null) => run(readPhoto, photo as unknown as { toImage(): ImageSource }, quad),
+    scanStill: (image) => run(readImage, image as unknown as ImageSource, null),
   }
 }

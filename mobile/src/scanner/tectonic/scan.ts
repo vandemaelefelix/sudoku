@@ -47,6 +47,8 @@ export type ScanOptions = {
   budgetMs?: number
   /** The clock of the budget (default Date.now). */
   now?: () => number
+  /** The outline that the live camera locked on (image px). The ladder tries it first, then the outline search. */
+  hint?: Point[]
 }
 
 /** One attempt of the ladder: what it was, and its confidence or the reason it failed. */
@@ -306,7 +308,15 @@ export function scanBoard(
 
   // The best of strict and loose outlines ranked together: a bent border is read whole at once.
   let done = false
-  const top = quads(view(s), s, true)[0]
+  if (options.hint !== undefined) {
+    const xs = options.hint.map((p) => p.x)
+    const ys = options.hint.map((p) => p.y)
+    const share =
+      ((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))) / (image.width * image.height)
+    seen.push(options.hint)
+    done = attempt('locked outline', s, options.hint, share, null)
+  }
+  const top = done ? undefined : quads(view(s), s, true)[0]
   if (top) {
     seen.push(top.quad)
     done = attempt('default outline 1', s, top.quad, top.share, top.contour)
