@@ -5,6 +5,9 @@ export { openStorage } from './openStorage'
 export type { PuzzleRepository } from './PuzzleRepository'
 export type {
   GameResult,
+  GameType,
+  GameKey,
+  GridSize,
   HistoryEntry,
   HistoryRecord,
   Level,
@@ -14,4 +17,5 @@ export type {
 } from './storage.types'
 export type { LevelSummary, StatsFilter, StatsRepository } from './StatsRepository'
 export type { SyncStateRepository } from './SyncStateRepository'
+export { SUDOKU, SUDOKU_SIZE, sizeOf } from './storage.types'
 export { toWireEntry } from './wireEntry'

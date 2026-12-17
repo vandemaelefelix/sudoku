@@ -14,12 +14,14 @@ import type { SqlDatabase, SqlExecutor } from './sql.types'
 import type {
   GameResult,
   GameType,
+  GameKey,
   HistoryEntry,
   HistoryRecord,
   Level,
   PuzzleSource,
   StorageDeps,
 } from './storage.types'
+import { sizeOf } from './storage.types'
 import { adoptKey, forgetOwnerState, readState, writeCursor, writeState } from './syncStateSql'
 import { readWaitingBatch } from './waitingBatch'
 import { parseChanges } from './wireEntry'
@@ -36,7 +38,8 @@ export type BestTimes = Partial<Record<Level, number>>
 export type HistoryRepository = {
   /** Newest first. */
   list(owner: string | null): Promise<HistoryEntry[]>
-  bestTimes(owner: string | null): Promise<BestTimes>
+  /** The best time of each level of one game and one grid size (ADR-023, amendment 2026-12-15). */
+  bestTimes(key: GameKey, owner: string | null): Promise<BestTimes>
   /**
    * Removes every entry of the owner from the list and the stats. The rows stay as soft deletes (ADR-012),
    * and the game in progress stays. The development variant offers it to reset the stats while testing.
@@ -197,13 +200,15 @@ export function createSqliteHistoryRepository(
       )
       return rows.map(entryOf)
     },
-    async bestTimes(owner) {
+    async bestTimes(key, owner) {
+      const { rows: rowCount, cols } = sizeOf(key)
       // The WHERE clause is countsForBestTime in SQL (ADR-023). The contract suite keeps both equal.
       const rows = await db.getAllAsync<{ level: Level; best: number }>(
         `SELECT level, MIN(played_ms) AS best FROM game_history
           WHERE result = 'won' AND hints_used = 0 AND source = 'generated' AND deleted_at IS NULL AND owner_id IS ?
+            AND game = ? AND rows = ? AND cols = ?
           GROUP BY level`,
-        [owner],
+        [owner, key.game, rowCount, cols],
       )
       const best: BestTimes = {}
       for (const row of rows) best[row.level] = row.best

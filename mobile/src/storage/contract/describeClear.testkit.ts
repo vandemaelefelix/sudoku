@@ -1,3 +1,4 @@
+import { SUDOKU } from '@/storage/storage.types'
 import type { GameStorage } from '@/storage/gameStorage.types'
 import {
   GENERATED,
@@ -24,8 +25,11 @@ export function describeClear(open: StorageOpener): void {
       await finishGame(storage, 'hard', lostGame(20_000))
       await storage.history.clear(null)
       await expect(storage.history.list(null)).resolves.toEqual([])
-      await expect(storage.history.bestTimes(null)).resolves.toEqual({})
-      await expect(storage.stats.summary(null, WITH_SCANNED)).resolves.toMatchObject({ played: 0, abandoned: 0 })
+      await expect(storage.history.bestTimes(SUDOKU, null)).resolves.toEqual({})
+      await expect(storage.stats.summary(SUDOKU, null, WITH_SCANNED)).resolves.toMatchObject({
+        played: 0,
+        abandoned: 0,
+      })
       await expect(storage.stats.streak('UTC', WITH_SCANNED)).resolves.toMatchObject({ current: 0, longest: 0 })
     })
 
@@ -46,7 +50,10 @@ export function describeClear(open: StorageOpener): void {
       await finishGame(storage, 'easy', wonGame(60_000))
       await storage.history.clear(null)
       await finishGame(storage, 'easy', wonGame(30_000))
-      await expect(storage.stats.summary('easy', GENERATED)).resolves.toMatchObject({ played: 1, bestMs: 30_000 })
+      await expect(storage.stats.summary(SUDOKU, 'easy', GENERATED)).resolves.toMatchObject({
+        played: 1,
+        bestMs: 30_000,
+      })
     })
   })
 }
