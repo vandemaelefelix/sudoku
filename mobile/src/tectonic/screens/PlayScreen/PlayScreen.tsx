@@ -36,7 +36,14 @@ export function PlayScreen() {
   return (
     <GameSaveContext value={save}>
       {/* A new id mounts a new game screen. */}
-      <GameScreen key={progress.id} start={progress.game} onBack={home} onNewPuzzle={newPuzzle} onRetry={retry} />
+      <GameScreen
+        key={progress.id}
+        start={progress.game}
+        level={progress.level}
+        onBack={home}
+        onNewPuzzle={newPuzzle}
+        onRetry={retry}
+      />
     </GameSaveContext>
   )
 }

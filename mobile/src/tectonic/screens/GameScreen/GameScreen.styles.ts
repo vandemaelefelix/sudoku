@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native-unistyles'
 import { contentInset } from '@/theme/content'
+import { roleSized } from '@/theme/typography'
 
 // Unistyles reads the safe-area insets natively, so the screen needs no insets hook and no render for them.
 export const styles = StyleSheet.create((theme, rt) => ({
@@ -10,4 +11,5 @@ export const styles = StyleSheet.create((theme, rt) => ({
     paddingHorizontal: contentInset(theme, rt.screen.width),
     backgroundColor: theme.colors.background,
   },
+  caption: { ...roleSized(theme.type.caption), color: theme.colors.textMuted, textAlign: 'center' },
 }))

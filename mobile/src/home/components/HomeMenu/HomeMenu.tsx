@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native'
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion, useAnimatedStyle } from 'react-native-reanimated'
-import { GAME_TYPES, LEVELS, type GameType, type Level } from '@sudoku/core'
+import { GAME_TYPES, LEVELS, TECTONIC_SIZES, type GameType, type Level } from '@sudoku/core'
 import { SegmentedControl } from '@/components/SegmentedControl'
 import { ThemeStatusBar } from '@/components/ThemeStatusBar'
 import { useEased } from '@/hooks/useEased'
@@ -13,6 +13,9 @@ import { pressedStyles } from '@/theme/pressed.styles'
 import { easeOut } from '@/utils/motion.utils'
 import { MENU_FADE_MS } from './HomeMenu.constants'
 import { styles } from './HomeMenu.styles'
+
+// Hard has no size yet, so the Tectonic side lists only the levels that some size allows.
+const TECTONIC_LEVELS = LEVELS.filter((level) => TECTONIC_SIZES.some((size) => size.levels.includes(level)))
 
 // The fades stay with Reduce Motion. The glide moves the list, so Reduce Motion drops it.
 const CONTINUE_IN = FadeIn.duration(MENU_FADE_MS).easing(easeOut).reduceMotion(ReduceMotion.Never)
@@ -28,9 +31,8 @@ type HomeMenuProps = {
   stats: HomeStats | null | undefined
   onGameChange(game: GameType): void
   onNewGame(level: Level): void
-  /** The size and level of the new Tectonic game. The size picker replaces it. */
-  tectonicStart: { rows: number; cols: number; level: Level }
-  onNewTectonic(): void
+  /** A level tap on the Tectonic side. The caller opens the size picker. */
+  onTectonicLevel(level: Level): void
   onContinue(): void
   onScan(): void
   onSettings(): void
@@ -48,8 +50,7 @@ export function HomeMenu({
   stats,
   onGameChange,
   onNewGame,
-  tectonicStart,
-  onNewTectonic,
+  onTectonicLevel,
   onContinue,
   onScan,
   onSettings,
@@ -103,22 +104,22 @@ export function HomeMenu({
               ))}
             </>
           ) : (
-            // Until the size picker exists, a Tectonic game starts at one size and level. Continue replaces this button.
-            continueLevel === null && (
-              <Pressable
-                testID="home-tectonic-new"
-                accessibilityRole="button"
-                onPress={onNewTectonic}
-                style={({ pressed }) => [styles.button, pressed && pressedStyles.pressed]}
-              >
-                <Text style={styles.label}>
-                  {intl.formatMessage(
-                    { id: 'home.tectonic.new' },
-                    { ...tectonicStart, level: levelName(tectonicStart.level) },
-                  )}
-                </Text>
-              </Pressable>
-            )
+            <>
+              <Text accessibilityRole="header" style={styles.section}>
+                {intl.formatMessage({ id: 'home.newGame' })}
+              </Text>
+              {TECTONIC_LEVELS.map((level) => (
+                <Pressable
+                  key={level}
+                  testID={`tectonic-level-${level}`}
+                  accessibilityRole="button"
+                  onPress={() => onTectonicLevel(level)}
+                  style={({ pressed }) => [styles.button, pressed && pressedStyles.pressed]}
+                >
+                  <Text style={styles.label}>{levelName(level)}</Text>
+                </Pressable>
+              ))}
+            </>
           )}
           {game === 'sudoku' && stats != null && (
             <Animated.View entering={CONTINUE_IN} layout={GLIDE}>

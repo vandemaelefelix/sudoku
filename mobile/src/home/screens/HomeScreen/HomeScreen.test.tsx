@@ -127,14 +127,64 @@ describe('the game slider', () => {
     await act(async () => fireEvent.press(screen.getByTestId('home-game-sudoku')))
     expect(screen.getByTestId('continue')).toBeTruthy()
   })
-  it('starts a Tectonic game and opens it', async () => {
+  it('opens the size picker on a level tap, starts the chosen size and opens the game', async () => {
     const storage = renderHome()
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
-    await act(async () => fireEvent.press(await screen.findByTestId('home-tectonic-new')))
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-level-medium')))
+    fireEvent.press(await screen.findByTestId('tectonic-size-small'))
     await waitFor(() => expect(screen).toHavePathname('/tectonic'))
     const progress = await storage.puzzles.current('tectonic')
-    expect(progress).toMatchObject({ source: 'generated', game: { layout: { rows: 5, cols: 4 } } })
+    expect(progress).toMatchObject({ level: 'medium', source: 'generated', game: { layout: { rows: 5, cols: 4 } } })
     expect(await storage.puzzles.current('sudoku')).toBeNull()
+  })
+
+  it('shows the busy state before it generates the puzzle', async () => {
+    const storage = renderHome()
+    await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-level-easy')))
+    fireEvent.press(await screen.findByTestId('tectonic-size-small'))
+    expect(screen.getByText('Making your puzzle')).toBeTruthy()
+    expect(await storage.puzzles.current('tectonic')).toBeNull()
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
+  })
+
+  it('offers only the sizes that allow Expert', async () => {
+    renderHome()
+    await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-level-expert')))
+    expect(await screen.findByTestId('tectonic-size-large')).toBeTruthy()
+    expect(screen.queryByTestId('tectonic-size-small')).toBeNull()
+  })
+
+  it('closes the picker on Cancel and starts nothing', async () => {
+    const storage = renderHome()
+    await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-level-easy')))
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-cancel')))
+    expect(screen.queryByTestId('tectonic-size-small')).toBeNull()
+    expect(await storage.puzzles.current('tectonic')).toBeNull()
+  })
+
+  it('asks before a new size replaces the live Tectonic game', async () => {
+    const storage = createMemoryStorage()
+    await storage.puzzles.start({
+      gameType: 'tectonic',
+      level: 'easy',
+      source: 'generated',
+      game: { ...createTectonicGame(generateTectonic(3, 5, 4, 'easy')), playedMs: 0, hintsUsed: 0 },
+      owner: null,
+    })
+    const alert = answerAlert('Cancel')
+    renderHome(storage)
+    await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-level-easy')))
+    fireEvent.press(await screen.findByTestId('tectonic-size-medium'))
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith('Start a new Tectonic game?', expect.any(String), expect.any(Array)),
+    )
+    expect(await storage.puzzles.current('tectonic')).toMatchObject({ game: { layout: { rows: 5, cols: 4 } } })
+    expect(screen).not.toHavePathname('/tectonic')
+    alert.mockRestore()
   })
 
   it('continues the live Tectonic game', async () => {
@@ -148,7 +198,6 @@ describe('the game slider', () => {
     })
     renderHome(storage)
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
-    expect(screen.queryByTestId('home-tectonic-new')).toBeNull()
     await act(async () => fireEvent.press(await screen.findByTestId('continue')))
     await waitFor(() => expect(screen).toHavePathname('/tectonic'))
   })

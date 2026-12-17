@@ -402,7 +402,13 @@ export const nl: Record<MessageId, string> = {
   'home.noStats': 'Nog geen uitgespeelde spellen. Je statistieken verschijnen hier.',
   'home.scan': 'Scan een puzzel',
   'home.settings': 'Instellingen',
-  'home.tectonic.new': 'Nieuw spel, {rows} bij {cols}, {level}',
+  'tectonic.size.title': 'Kies een formaat, {level}',
+  'tectonic.size.small': 'Klein',
+  'tectonic.size.medium': 'Middelgroot',
+  'tectonic.size.large': 'Groot',
+  'tectonic.size.busy': 'Je puzzel wordt gemaakt',
+  'tectonic.game.caption': '{level} · {rows} bij {cols}',
+  'tectonic.size.option': '{name}, {rows} bij {cols}',
   'tectonic.cell.place':
     'Rij {row}, kolom {column}, gebied {region} van {regions}, {size, plural, one {# vakje} other {# vakjes}}',
   // The game

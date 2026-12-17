@@ -125,3 +125,7 @@ The names follow the Dutch sudoku sites where a Dutch name exists. The fish and 
 | Skyscraper | Wolkenkrabber |
 | Two-string kite | Vlieger |
 | XY-wing, XYZ-wing, W-wing | XY-wing, XYZ-wing, W-wing |
+| size | formaat | The grid size of a Tectonic game, for example 5 by 4 |
+| small | klein | The Tectonic size 5 by 4 |
+| medium (size) | middelgroot | The Tectonic size 8 by 7. The level Medium stays "gemiddeld" |
+| large | groot | The Tectonic size 11 by 9 |

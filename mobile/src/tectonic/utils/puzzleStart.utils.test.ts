@@ -4,10 +4,54 @@ import { createTectonicStart } from './puzzleStart.utils'
 
 const size = { rows: 5, cols: 4 }
 
-function setup() {
+function setup(answer = true) {
   const { puzzles } = createMemoryStorage()
-  return { puzzles, start: createTectonicStart({ puzzles, owner: null, random: () => 0.000007 }) }
+  const confirmReplace = jest.fn().mockResolvedValue(answer)
+  return {
+    puzzles,
+    confirmReplace,
+    start: createTectonicStart({ puzzles, owner: null, confirmReplace, random: () => 0.000007 }),
+  }
 }
+
+it('asks nothing when no Tectonic game is in progress', async () => {
+  const { start, confirmReplace } = setup()
+  await start.newGame(size, 'easy')
+  expect(confirmReplace).not.toHaveBeenCalled()
+})
+
+it('asks before it replaces the live game, and a yes starts the new game', async () => {
+  const { start, puzzles, confirmReplace } = setup()
+  const first = await start.newGame(size, 'easy')
+  const second = await start.newGame(size, 'medium')
+  expect(confirmReplace).toHaveBeenCalledWith('tectonic')
+  expect(second).not.toBeNull()
+  expect(second?.id).not.toBe(first?.id)
+  expect((await puzzles.current('tectonic'))?.id).toBe(second?.id)
+})
+
+it('keeps the live game and gives null when the player cancels', async () => {
+  const { start, puzzles } = setup(false)
+  const first = await start.newGame(size, 'easy')
+  const opened = jest.fn()
+  expect(await start.newGame(size, 'medium', opened)).toBeNull()
+  expect(opened).not.toHaveBeenCalled()
+  expect((await puzzles.current('tectonic'))?.id).toBe(first?.id)
+})
+
+it('stores the real level when the generator returns another level', async () => {
+  const { start } = setup()
+  const started = await start.newGame({ rows: 8, cols: 7 }, 'expert')
+  expect(started?.level).toBe(generateTectonic(7, 8, 7, 'expert').level)
+})
+
+it('asks nothing for a new puzzle or a retry', async () => {
+  const { start, confirmReplace } = setup()
+  const first = await start.newGame(size, 'easy')
+  await start.newPuzzle(first!)
+  await start.retry(first!)
+  expect(confirmReplace).not.toHaveBeenCalled()
+})
 
 it('starts a generated game of the size and records it as the live Tectonic game', async () => {
   const { puzzles, start } = setup()

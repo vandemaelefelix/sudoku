@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useConfirmReplace } from '@/sudoku/hooks/useConfirmReplace'
+import { useConfirmReplace } from '@/hooks/useConfirmReplace'
 import { createPuzzleStart, type PuzzleStart } from '@/sudoku/utils/puzzleStart.utils'
 import { useGameStorage } from '@/storage/hooks/useGameStorage'
 import { useOwner } from '@/storage/hooks/useOwner'
