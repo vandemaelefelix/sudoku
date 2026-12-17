@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { ConflictHatch } from '@/tectonic/components/ConflictHatch'
+import { CellPulse } from './CellPulse'
 import type { CellView } from '@/tectonic/utils/cell.utils'
 import { ASSIST_SHADE_OPACITY } from '@/tectonic/constants/assists.constants'
 import { DIGIT_SHARE, NOTE_PLACES, NOTE_SHARE } from './Cell.constants'
@@ -14,6 +15,8 @@ type CellProps = CellView & {
   /** The side of the cell in points. */
   size: number
   label: string
+  /** The id of the pulse that the cell shows, or 0 for none. A new id restarts the pulse. */
+  pulse: number
   onSelect(cell: number): void
 }
 
@@ -31,6 +34,7 @@ export const Cell = memo(function Cell({
   right,
   bottom,
   label,
+  pulse,
   onSelect,
 }: CellProps) {
   return (
@@ -49,6 +53,7 @@ export const Cell = memo(function Cell({
         <View testID={`tectonic-cell-${cell}-conflict`} style={[styles.overlay, styles.conflict]} />
       )}
       {fill === 'conflict' && <ConflictHatch />}
+      {pulse !== 0 && <CellPulse key={pulse} cell={cell} />}
       {selected && <View testID={`tectonic-cell-${cell}-tile`} style={[styles.overlay, styles.selected]} />}
       {digit === 0 && notes !== '' && (
         <View style={styles.notes} pointerEvents="none">

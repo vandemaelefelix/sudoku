@@ -18,6 +18,7 @@ Add a row before you use a new term in `nl.ts`. Do not use a second Dutch word f
 | digit | cijfer | |
 | given | gegeven cijfer | A printed digit. Locked |
 | entry | ingevuld cijfer | A digit of the player |
+| placed | geplaatst | A digit that fills all its cells, on the keypad |
 | notes | notities | The small pencil marks |
 | candidate | kandidaat | A digit that can still go in a cell |
 | empty | leeg | |

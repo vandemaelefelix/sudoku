@@ -3,6 +3,7 @@ import { View } from 'react-native'
 import { colourTectonicRegions, TECTONIC_TINT_COUNT, type TectonicLayout } from '@sudoku/core'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { Cell } from '@/tectonic/components/Cell'
+import { useRegionPulse, type RegionPulse } from '@/tectonic/hooks/useRegionPulse'
 import { useTectonicAssists } from '@/tectonic/hooks/useTectonicAssists'
 import { useGameActions, useGameState } from '@/tectonic/hooks/useTectonicGame'
 import { cellViews, type CellView } from '@/tectonic/utils/cell.utils'
@@ -17,10 +18,12 @@ type CellRowsProps = {
   /** The accessibility label of a cell. */
   label(cell: number, view: CellView): string
   onSelect(cell: number): void
+  /** The pulse of the completed regions. The settings preview has none. */
+  pulse?: RegionPulse | null
 }
 
 /** The framed rows of cells. The game grid and the settings preview both draw them. onSelect must keep its identity: memo skips unchanged cells. */
-export function CellRows({ layout, views, cellSize, label, onSelect }: CellRowsProps) {
+export function CellRows({ layout, views, cellSize, label, onSelect, pulse = null }: CellRowsProps) {
   return (
     <View testID="tectonic-grid" style={styles.frame}>
       {Array.from({ length: layout.rows }, (_row, row) => (
@@ -28,7 +31,15 @@ export function CellRows({ layout, views, cellSize, label, onSelect }: CellRowsP
           {views.slice(row * layout.cols, (row + 1) * layout.cols).map((view, column) => {
             const cell = row * layout.cols + column
             return (
-              <Cell key={cell} cell={cell} size={cellSize} {...view} label={label(cell, view)} onSelect={onSelect} />
+              <Cell
+                key={cell}
+                cell={cell}
+                size={cellSize}
+                {...view}
+                label={label(cell, view)}
+                pulse={pulse?.cells.has(cell) ? pulse.id : 0}
+                onSelect={onSelect}
+              />
             )
           })}
         </View>
@@ -51,6 +62,7 @@ export function Grid({ layout, cellSize }: GridProps) {
   const intl = useIntl()
   const tints = useMemo(() => colourTectonicRegions(layout, TECTONIC_TINT_COUNT), [layout])
   const views = useMemo(() => cellViews(board, tints, paused, assists), [board, tints, paused, assists])
+  const pulse = useRegionPulse(board)
   return (
     <CellRows
       layout={layout}
@@ -58,6 +70,7 @@ export function Grid({ layout, cellSize }: GridProps) {
       cellSize={cellSize}
       label={(cell, view) => cellLabel(intl, layout, cell, view)}
       onSelect={select}
+      pulse={pulse}
     />
   )
 }

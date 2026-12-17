@@ -27,6 +27,7 @@ export const styles = StyleSheet.create((theme) => {
     same: { backgroundColor: theme.components.cell.same },
     selected: { backgroundColor: theme.components.cell.selectedTile },
     conflict: { backgroundColor: theme.components.cell.conflictFill },
+    pulse: { backgroundColor: theme.colors.accent },
     given: { ...roleFont(theme.type.given), color: theme.components.cell.given },
     entry: { ...roleFont(theme.type.entry), color: theme.components.cell.entry },
     wrong: { ...roleFont(theme.type.entry), color: theme.components.cell.conflict },

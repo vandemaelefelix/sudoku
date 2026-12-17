@@ -487,6 +487,7 @@ export const nl: Record<MessageId, string> = {
   'game.key.enter': 'Vul {digit} in',
   'game.key.note': 'Notitie {digit}',
   'game.key.complete': '{name}, alle negen geplaatst',
+  'game.key.placed': '{name}, allemaal geplaatst',
   'sync.adopt.title': 'De spellen op deze telefoon aan je account toevoegen?',
   'sync.adopt.message':
     'Je speelde deze spellen voor je je aanmeldde. Ze worden bewaard in je account en verschijnen op je andere toestellen.',
