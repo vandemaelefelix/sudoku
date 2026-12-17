@@ -91,6 +91,14 @@ module.exports = {
       to: { path: '^mobile/src/scanner/' },
     },
     {
+      name: 'scanner-does-not-use-core',
+      comment:
+        'ADR-036: the scanner returns plain data (cells, digits and regions). The scan UI turns it into a game, so scanner/ does not import @sudoku/core.',
+      severity: 'error',
+      from: { path: '^mobile/src/scanner/' },
+      to: { path: '^shared/core/' },
+    },
+    {
       name: 'mobile-games-do-not-import-each-other',
       comment:
         'ADR-029 (amendment 2026-12-15): mobile/src/sudoku and mobile/src/tectonic share code only through src/components/, src/hooks/, src/utils/ and src/constants/. Neither imports the other.',
