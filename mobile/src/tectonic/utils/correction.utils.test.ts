@@ -1,4 +1,5 @@
 import {
+  blankScan,
   checkDraft,
   draftFromScan,
   layoutOfDraft,
@@ -157,5 +158,27 @@ describe('puzzleFromDraft', () => {
     })
     expect(puzzleFromDraft(big).ok).toBe(false)
     expect(checkDraft(big).bigRegions).toEqual([0])
+  })
+})
+
+describe('blankScan', () => {
+  it('has one edge to the right and one below per cell, inside the frame, all thin', () => {
+    const blank = blankScan(2, 3)
+    expect(blank.rows).toBe(2)
+    expect(blank.cols).toBe(3)
+    // 2 x 3 cells: 2 x 2 edges to the right and 1 x 3 edges below.
+    expect(blank.edges).toHaveLength(7)
+    expect(blank.edges.every((e) => !e.thick)).toBe(true)
+    expect(blank.uncertain).toEqual([])
+    expect(draftFromScan(blank).digits).toEqual([0, 0, 0, 0, 0, 0])
+  })
+
+  it('lists the edges in the order of the scanner: right, then down, per cell', () => {
+    expect(blankScan(2, 2).edges.map(({ r, c, down }) => [r, c, down])).toEqual([
+      [0, 0, false],
+      [0, 0, true],
+      [0, 1, true],
+      [1, 0, false],
+    ])
   })
 })

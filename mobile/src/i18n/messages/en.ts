@@ -473,6 +473,7 @@ export const en = {
   'tectonic.scan.failure.title': 'The scan failed',
   'tectonic.scan.failure.noGrid': 'The photo shows no grid. Take the photo straight above the page, in good light.',
   'tectonic.scan.failure.other': 'The scan could not read the puzzle. Try again.',
+  'tectonic.scan.failure.timeout': 'The scan took too long. Try again, or fix the puzzle by hand.',
   'tectonic.scan.retry': 'Try again',
   'tectonic.scan.fix': 'Fix by hand',
   'tectonic.block.conflict': 'Two equal digits touch or share a region. Check the digits.',

@@ -162,3 +162,15 @@ export function puzzleFromDraft(draft: Draft): PuzzleResult {
     throw error
   }
 }
+
+/** A board with no walls and no digits, for a scan that found nothing: the player draws the walls by hand. Edge order as the scanner: right, then down, per cell. */
+export function blankScan(rows: number, cols: number): ScanData {
+  const edges: { r: number; c: number; down: boolean; thick: boolean; confidence: number }[] = []
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (c < cols - 1) edges.push({ r, c, down: false, thick: false, confidence: 1 })
+      if (r < rows - 1) edges.push({ r, c, down: true, thick: false, confidence: 1 })
+    }
+  }
+  return { rows, cols, edges, uncertain: [] }
+}

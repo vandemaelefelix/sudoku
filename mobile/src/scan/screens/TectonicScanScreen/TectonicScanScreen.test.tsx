@@ -4,6 +4,7 @@ import { deletePickedImage, stillPhoto } from '@/scan/photoFile'
 import { launchImageLibraryAsync } from 'expo-image-picker'
 import { usePhotoOutput } from 'react-native-vision-camera'
 import { createTectonicScanner, TECTONIC_NO_GRID } from '@/scanner'
+import { READ_TIMEOUT_MS } from '@/scan/constants/tectonicRead.constants'
 import { useScanShare } from '@/scanShare/hooks/useScanShare'
 import { offeredScan, offerScan } from '@/tectonic/utils/scanHandoff'
 import { TectonicScanScreen } from './TectonicScanScreen'
@@ -72,7 +73,6 @@ it('shows the reason and a retry for a page without a grid, and the camera comes
   fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
   expect(await screen.findByTestId('tectonic-scan-failure')).toBeTruthy()
   expect(screen.getByText(/shows no grid/)).toBeTruthy()
-  expect(screen.queryByTestId('tectonic-scan-fix')).toBeNull()
   expect(replace).not.toHaveBeenCalled()
   expect(offeredScan()).toBeNull()
   fireEvent.press(screen.getByTestId('tectonic-scan-retry'))
@@ -133,4 +133,55 @@ it('does not route when the player leaves during the read', async () => {
   await act(async () => finish?.(ok))
   expect(replace).not.toHaveBeenCalled()
   expect(offeredScan()).toBeNull()
+})
+
+it('offers a blank board when the scan found no walls', async () => {
+  scanPhoto.mockResolvedValue(failure(TECTONIC_NO_GRID))
+  render(<TectonicScanScreen />)
+  fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
+  fireEvent.press(await screen.findByTestId('tectonic-scan-fix'))
+  expect(offeredScan()).toMatchObject({ rows: 8, cols: 7, uncertain: [] })
+  expect(offeredScan()?.edges.every((edge) => !edge.thick)).toBe(true)
+  expect(replace).toHaveBeenCalledWith('/tectonic/correct')
+})
+
+describe('a read that never settles', () => {
+  beforeEach(() => jest.useFakeTimers())
+  afterEach(() => jest.useRealTimers())
+
+  it('ends with a timeout failure that offers retry and a fix by hand, and a late result changes nothing', async () => {
+    let late: ((value: unknown) => void) | undefined
+    scanPhoto.mockReturnValueOnce(new Promise((resolve) => (late = resolve)))
+    render(<TectonicScanScreen />)
+    fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
+    await screen.findByTestId('tectonic-scan-busy')
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(READ_TIMEOUT_MS)
+    })
+    expect(screen.getByTestId('tectonic-scan-failure')).toBeTruthy()
+    expect(screen.getByText(/took too long/)).toBeTruthy()
+    expect(screen.getByTestId('tectonic-scan-fix')).toBeTruthy()
+    await act(async () => late?.(ok))
+    expect(screen.getByTestId('tectonic-scan-failure')).toBeTruthy()
+    expect(replace).not.toHaveBeenCalled()
+    // Retry works: a new read can start.
+    fireEvent.press(screen.getByTestId('tectonic-scan-retry'))
+    scanPhoto.mockResolvedValueOnce(ok)
+    fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(0)
+    })
+    expect(replace).toHaveBeenCalledWith('/tectonic/correct')
+  })
+
+  it('ends with a timeout failure when the model never loads', async () => {
+    jest.mocked(createTectonicScanner).mockReturnValueOnce(new Promise(() => undefined))
+    render(<TectonicScanScreen />)
+    fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
+    await screen.findByTestId('tectonic-scan-busy')
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(READ_TIMEOUT_MS)
+    })
+    expect(screen.getByTestId('tectonic-scan-failure')).toBeTruthy()
+  })
 })
