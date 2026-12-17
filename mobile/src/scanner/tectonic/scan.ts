@@ -3,6 +3,7 @@ import type { OutputIndex, TfliteModel } from '@/scanner/classifier'
 import type { Cv, Img, Point } from '@/scanner/tectonic/cv/cv'
 import { orderCorners } from './grid/flatten'
 import { kink } from './grid/lattice'
+import { isConvex, quadArea } from '@/scanner/quad'
 import { findQuads, normalizeLighting, shrunk } from './grid/outline'
 import { type LatticeScan, scanLattice } from './grid/pipeline'
 import { DEFAULT_SETTINGS, type Settings } from './grid/settings'
@@ -31,6 +32,15 @@ export const LAST_RESORT_CAP = 0.48
 export const KINK_LIMIT = 0.3
 export const KINK_CAP = 0.45
 
+/** A lattice rated below this has no wall step in the ladder: the walls are read only for the attempt that wins. */
+export const LATTICE_ONLY_BELOW = 0.45
+
+/** The locked outline must cover at least this share of the photo, or it is a noise quad. */
+export const MIN_HINT_SHARE = 0.005
+
+/** The locked outline grows by this share before the flatten (the live outline is tight). */
+export const HINT_PAD = 0.08
+
 /** The confidence cap when the walls read but a region is too big, and when the wall step measured nothing. */
 export const BIG_REGION_CAP = 0.5
 export const NO_WALLS_CAP = 0.1
@@ -43,13 +53,18 @@ export type ScanOptions = {
   /** false: stop after the first attempt. */
   retry?: boolean
   settings?: Partial<Settings>
-  /** The ladder stops when this many ms have passed (checked before each attempt, so the first attempt always runs). */
+  /** The ladder stops when this many ms have passed. Checked before each attempt and between its lattice and its walls, so the first attempt always runs. */
   budgetMs?: number
+  /** The ladder makes at most this many attempts. */
+  maxAttempts?: number
   /** The clock of the budget (default Date.now). */
   now?: () => number
   /** The outline that the live camera locked on (image px). The ladder tries it first, then the outline search. */
   hint?: Point[]
 }
+
+/** The ms that one stage took, summed over the attempts: outline, lattice, walls, digits. */
+export type Timing = [string, number]
 
 /** One attempt of the ladder: what it was, and its confidence or the reason it failed. */
 export type Attempt = [string, number | string]
@@ -59,9 +74,13 @@ type Scanned = {
   /** The share of cells that the lattice found directly. It breaks a tie in confidence. */
   direct: number
   scan: LatticeScan
-  walls: WallsResult
+  /** Null: the lattice was weak and the wall step is still open. */
+  walls: WallsResult | null
   desc: string
   warnings: string[]
+  /** The outline share and the settings of the attempt: the late wall step needs both. */
+  share: number
+  settings: Settings
 }
 
 /** Plain data. quad: the outline that was read (photo px). corners: the outer crossings in photo px, or null when one is missing. */
@@ -74,8 +93,17 @@ export type BoardScan =
       corners: Point[] | null
       attempts: Attempt[]
       warnings: string[]
+      timings: Timing[]
     }
-  | { ok: false; reason: string; walls: Walls | null; confidence: number; attempts: Attempt[]; warnings: string[] }
+  | {
+      ok: false
+      reason: string
+      walls: Walls | null
+      confidence: number
+      attempts: Attempt[]
+      warnings: string[]
+      timings: Timing[]
+    }
 
 function meanStd(values: number[]): [number, number] {
   'worklet'
@@ -83,13 +111,9 @@ function meanStd(values: number[]): [number, number] {
   return [mean, Math.sqrt(values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / values.length)]
 }
 
-/**
- * How far to trust one attempt, 0..1: the lowest cap of every check that fails. Each failed check adds a warning.
- * The checks follow the Python scanner: the lattice (found cells, cell sizes, gaps at the border, bend) and the walls (edges that are not sure).
- */
-export function rateScan(
+function rate(
   scan: LatticeScan,
-  walls: WallsResult,
+  walls: WallsResult | null,
   s: Settings,
   share: number,
 ): { confidence: number; warnings: string[] } {
@@ -163,6 +187,7 @@ export function rateScan(
   const bend = kink(V, rows, cols)
   if (bend > KINK_LIMIT)
     fail(KINK_CAP, `grid lines bend by ${bend.toFixed(2)} cells between crossings: the lattice may be wrong`)
+  if (walls === null) return { confidence, warnings }
   if (walls.walls === null) {
     fail(NO_WALLS_CAP, 'the walls could not be measured')
   } else {
@@ -171,6 +196,26 @@ export function rateScan(
       fail(UNCERTAIN_CAP, `${walls.walls.uncertain.length} of ${walls.walls.edges.length} edges are uncertain`)
   }
   return { confidence, warnings }
+}
+
+/**
+ * How far to trust one attempt, 0..1: the lowest cap of every check that fails. Each failed check adds a warning.
+ * The checks follow the Python scanner: the lattice (found cells, cell sizes, gaps at the border, bend) and the walls (edges that are not sure).
+ */
+export function rateScan(
+  scan: LatticeScan,
+  walls: WallsResult,
+  s: Settings,
+  share: number,
+): { confidence: number; warnings: string[] } {
+  'worklet'
+  return rate(scan, walls, s, share)
+}
+
+/** The rating of the lattice checks alone: the walls are not read yet. */
+export function rateLattice(scan: LatticeScan, s: Settings, share: number): { confidence: number; warnings: string[] } {
+  'worklet'
+  return rate(scan, null, s, share)
 }
 
 function sameQuad(a: Point[], b: Point[], tolerance = 0.03): boolean {
@@ -187,6 +232,32 @@ function sameQuad(a: Point[], b: Point[], tolerance = 0.03): boolean {
 function sameSettings(a: Settings, b: Settings): boolean {
   'worklet'
   return (Object.keys(a) as (keyof Settings)[]).every((k) => a[k] === b[k])
+}
+
+function wallLattice(scan: LatticeScan) {
+  'worklet'
+  const { rows, cols, V, stats } = scan.lattice
+  return { rows, cols, V, medianArea: stats.medianArea }
+}
+
+/** The locked outline must be a convex quad of the photo with a plausible size. A bad one goes to the outline search. */
+export function plausibleHint(hint: Point[], width: number, height: number): boolean {
+  'worklet'
+  if (hint.length !== 4) return false
+  const slack = 0.02
+  const inside = hint.every(
+    (p) =>
+      Number.isFinite(p.x) &&
+      Number.isFinite(p.y) &&
+      p.x >= -slack * width &&
+      p.x <= (1 + slack) * width &&
+      p.y >= -slack * height &&
+      p.y <= (1 + slack) * height,
+  )
+  if (!inside) return false
+  const unit = hint.map((p) => ({ x: p.x / width, y: p.y / height })) as [Point, Point, Point, Point]
+  const share = quadArea(unit)
+  return isConvex(unit) && share >= MIN_HINT_SHARE && share <= 1
 }
 
 /** The part of the settings that the outline search reads. */
@@ -221,6 +292,18 @@ export function scanBoard(
   let normalized: Img | null = null
   let best: Scanned | null = null
   let outOfTime = false
+  let capped = false
+  const spent = new Map<string, number>()
+  /** Runs a stage and adds its ms to the timing of its name. */
+  const timed = <T>(stage: string, run: () => T): T => {
+    const begin = Date.now()
+    try {
+      return run()
+    } finally {
+      spent.set(stage, (spent.get(stage) ?? 0) + Date.now() - begin)
+    }
+  }
+  const overBudget = () => options.budgetMs !== undefined && attempts.length > 0 && now() - start >= options.budgetMs
 
   const shrink: Shrink = (img, longSide) => {
     let bySize = shrunkCopies.get(img)
@@ -239,10 +322,10 @@ export function scanBoard(
     const key = `${detection(st)}|${loose}`
     let result = byKey.get(key)
     if (result === undefined) {
-      result = findQuads(cv, img, st, loose, shrink)
+      result = timed('outline', () => findQuads(cv, img, st, loose, shrink))
       // Nothing at the default detection: fall back to the 4 sharpest corners of the outline.
       if (loose && result.length === 0 && detection(st) === detection(s) && quads(img, st).length === 0)
-        result = findQuads(cv, img, st, loose, shrink, true)
+        result = timed('outline', () => findQuads(cv, img, st, loose, shrink, true))
       byKey.set(key, result)
     }
     return result
@@ -252,20 +335,27 @@ export function scanBoard(
 
   /** One candidate with one setting. True when the search can stop. */
   const attempt = (desc: string, st: Settings, quad: Point[], share: number, contour: Point[] | null): boolean => {
-    if (options.budgetMs !== undefined && attempts.length > 0 && now() - start >= options.budgetMs) {
+    if (options.maxAttempts !== undefined && attempts.length >= options.maxAttempts) {
+      capped = true
+      return true
+    }
+    if (overBudget()) {
       outOfTime = true
       return true
     }
     try {
-      const scan = scanLattice(cv, view(st), quad, st, contour)
+      const scan = timed('lattice', () => scanLattice(cv, view(st), quad, st, contour))
+      if (overBudget()) {
+        outOfTime = true
+        return true
+      }
       const { lattice } = scan
-      const walls = readWalls(
-        cv,
-        scan.flat,
-        { rows: lattice.rows, cols: lattice.cols, V: lattice.V, medianArea: lattice.stats.medianArea },
-        st,
-      )
-      const rated = rateScan(scan, walls, st, share)
+      const weak = rateLattice(scan, st, share)
+      const walls =
+        weak.confidence < LATTICE_ONLY_BELOW
+          ? null
+          : timed('walls', () => readWalls(cv, scan.flat, wallLattice(scan), st))
+      const rated = walls === null ? weak : rateScan(scan, walls, st, share)
       attempts.push([desc, Math.round(rated.confidence * 100) / 100])
       const result: Scanned = {
         confidence: rated.confidence,
@@ -274,6 +364,8 @@ export function scanBoard(
         walls,
         desc,
         warnings: rated.warnings,
+        share,
+        settings: st,
       }
       if (better(result, best)) best = result
     } catch (error) {
@@ -308,13 +400,13 @@ export function scanBoard(
 
   // The best of strict and loose outlines ranked together: a bent border is read whole at once.
   let done = false
-  if (options.hint !== undefined) {
+  if (options.hint !== undefined && plausibleHint(options.hint, image.width, image.height)) {
     const xs = options.hint.map((p) => p.x)
     const ys = options.hint.map((p) => p.y)
     const share =
       ((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))) / (image.width * image.height)
     seen.push(options.hint)
-    done = attempt('locked outline', s, options.hint, share, null)
+    done = attempt('locked outline', { ...s, pad: HINT_PAD }, options.hint, share, null)
   }
   const top = done ? undefined : quads(view(s), s, true)[0]
   if (top) {
@@ -357,30 +449,48 @@ export function scanBoard(
   }
   const budget = outOfTime
     ? [`stopped after ${attempts.length} attempts: the time budget of ${options.budgetMs} ms ran out`]
-    : []
+    : capped
+      ? [`stopped after ${attempts.length} attempts: the cap of ${options.maxAttempts} attempts`]
+      : []
+  const timings = (): Timing[] =>
+    ['outline', 'lattice', 'walls', 'digits'].map((stage) => [stage, spent.get(stage) ?? 0])
   const winner = best as Scanned | null
-  if (winner === null) return { ok: false, reason: NO_GRID, walls: null, confidence: 0, attempts, warnings: budget }
-  const warnings = [...winner.warnings, ...budget]
-  const walls = winner.walls.walls
-  if (walls === null || !winner.walls.ok)
+  if (winner === null)
+    return { ok: false, reason: NO_GRID, walls: null, confidence: 0, attempts, warnings: budget, timings: timings() }
+  // The wall step of a weak lattice was skipped in the ladder. Only the winner needs it.
+  let measured = winner.walls
+  let confidence = winner.confidence
+  let warnings = [...winner.warnings, ...budget]
+  if (measured === null) {
+    const { scan, settings } = winner
+    const late = timed('walls', () => readWalls(cv, scan.flat, wallLattice(scan), settings))
+    measured = late
+    const rated = rateScan(scan, late, settings, winner.share)
+    confidence = rated.confidence
+    warnings = [...rated.warnings, ...budget]
+  }
+  const walls = measured.walls
+  if (walls === null || !measured.ok)
     return {
       ok: false,
-      reason: winner.walls.ok ? NO_GRID : winner.walls.reason,
+      reason: measured.ok ? NO_GRID : measured.reason,
       walls,
-      confidence: winner.confidence,
+      confidence,
       attempts,
       warnings,
+      timings: timings(),
     }
-  const read = readDigits(cv, winner.scan, walls, model, outputs)
+  const read = timed('digits', () => readDigits(cv, winner.scan, walls, model, outputs))
   if (!read.ok)
-    return { ok: false, reason: read.reason, walls: read.walls, confidence: winner.confidence, attempts, warnings }
+    return { ok: false, reason: read.reason, walls: read.walls, confidence, attempts, warnings, timings: timings() }
   return {
     ok: true,
     board: read.board,
-    confidence: winner.confidence,
+    confidence,
     quad: winner.scan.quad,
     corners: winner.scan.corners,
     attempts,
     warnings,
+    timings: timings(),
   }
 }
