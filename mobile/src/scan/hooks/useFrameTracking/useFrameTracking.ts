@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { type SharedValue, useAnimatedReaction, useSharedValue } from 'react-native-reanimated'
 import { useFrameOutput } from 'react-native-vision-camera'
 import { createSynchronizable, scheduleOnRN } from 'react-native-worklets'
-import { useGridDetector } from '@/scanner'
+import type { GridDetector } from '@/scanner'
 import { toPreview, uprightAspect } from '@/scan/utils/preview.utils'
 import {
   countFrame,
@@ -43,12 +43,12 @@ function logJitter(report: JitterReport) {
  * The frame output that finds the grid in every camera frame, and the smoothed grid on the UI thread.
  * detection: the last frame's raw result. outline: the smoothed grid in view points. frameQuad: the same grid, normalised to the
  * upright frame.
+ * detectGrid: the detector of the caller, from useGridDetector (Sudoku) or useTectonicGridDetector. Undefined while it loads.
  */
-export function useFrameTracking(viewSize: SharedValue<ViewSize>) {
+export function useFrameTracking(viewSize: SharedValue<ViewSize>, detectGrid: GridDetector | undefined) {
   const frameWindow = useMemo(() => createSynchronizable(EMPTY_WINDOW), [])
   const lastWarned = useMemo(() => createSynchronizable(''), [])
   const switchCount = useMemo(() => createSynchronizable(0), [])
-  const detectGrid = useGridDetector()
   const detection = useSharedValue<FrameDetection | null>(null)
   const smoothing = useSharedValue<Smoothing | null>(null)
   const jitter = useSharedValue(EMPTY_JITTER)

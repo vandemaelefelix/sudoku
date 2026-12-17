@@ -71,6 +71,19 @@ const expected = (map: string[]) => {
 }
 
 describe('scanBoard', () => {
+  it('tries the locked outline first and stops when it reads well', () => {
+    const hint = [
+      { x: X0, y: Y0 },
+      { x: X0 + 5 * CELL, y: Y0 },
+      { x: X0 + 5 * CELL, y: Y0 + 6 * CELL },
+      { x: X0, y: Y0 + 6 * CELL },
+    ]
+    const result = scanBoard(cv, photo(MAP), model, OUTPUTS, { hint })
+    expect(result.ok).toBe(true)
+    expect(result.attempts).toHaveLength(1)
+    expect(result.attempts[0]![0]).toBe('locked outline')
+  })
+
   it('reads a straight board in one attempt, as plain data', () => {
     const result = scanBoard(cv, photo(MAP), model, OUTPUTS)
     expect(result.ok).toBe(true)

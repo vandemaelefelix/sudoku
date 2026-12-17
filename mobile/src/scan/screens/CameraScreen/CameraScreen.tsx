@@ -17,6 +17,7 @@ import {
 } from 'react-native-vision-camera'
 import { useUnistyles } from 'react-native-unistyles'
 import { scheduleOnRN } from 'react-native-worklets'
+import { useGridDetector } from '@/scanner'
 import { kvSettings } from '@/preferences/SettingsRepository'
 import { type CameraBlock, CameraPermission } from '@/scan/components/CameraPermission'
 import { CloseButton } from '@/scan/components/CloseButton'
@@ -87,7 +88,7 @@ export function CameraScreen({
     // 'speed' throws on a device without it (VisionCamera, PhotoOutputOptions).
     qualityPrioritization: device?.supportsSpeedQualityPrioritization === true ? 'speed' : 'balanced',
   })
-  const { frameOutput, detection, outline, frameQuad } = useFrameTracking(viewSize)
+  const { frameOutput, detection, outline, frameQuad } = useFrameTracking(viewSize, useGridDetector())
   const session = useCaptureSession({ photoOutput, layout, detection, viewSize })
   const { phase, origin, result, captureFrame } = session
   useScanMeasures({ detection, outline, phase, origin, result })

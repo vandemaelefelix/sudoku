@@ -57,3 +57,26 @@ it('disposes the image of a photo and gives a failed result when the scan throws
   expect(result).toMatchObject({ ok: false, reason: 'boom', walls: null })
   expect(source.dispose).toHaveBeenCalled()
 })
+
+it('gives the locked quad to the scan in pixels of the resized image', async () => {
+  const module = fresh()
+  jest.mocked(scanBoard).mockReturnValue({ ok: true } as never)
+  const source = image()
+  const photo = { toImage: () => source } as unknown as Photo
+  const quad = [
+    { x: 0.25, y: 0.5 },
+    { x: 0.75, y: 0.5 },
+    { x: 0.75, y: 1 },
+    { x: 0.25, y: 1 },
+  ] as never
+  await (await module.createTectonicScanner()).scanPhoto(photo, quad)
+  // The resized copy is 2 x 2 px in this test.
+  expect(jest.mocked(scanBoard).mock.calls.at(-1)![4]).toMatchObject({
+    hint: [
+      { x: 0.5, y: 1 },
+      { x: 1.5, y: 1 },
+      { x: 1.5, y: 2 },
+      { x: 0.5, y: 2 },
+    ],
+  })
+})
