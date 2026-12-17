@@ -161,6 +161,18 @@ export function splitEdges(
   if (threshold === null) return null
   const low = values.filter((v) => v < threshold)
   const high = values.filter((v) => v >= threshold)
+  if (low.length === 0 || high.length === 0) {
+    // All widths are equal: there is no thin and thick to tell apart, so nothing is sure and nothing is repaired.
+    const same = Array.from<number>({ length: widths.length })
+    return {
+      threshold,
+      thin: NaN,
+      thickMean: NaN,
+      thick: same.map((_, k) => (widths[k] ?? NaN) >= threshold || Number.isNaN(widths[k] ?? NaN)),
+      flipped: same.map(() => false),
+      confidence: same.map(() => 0),
+    }
+  }
   const thin = mean(low)
   const thickMean = mean(high)
   const gap = thickMean - thin

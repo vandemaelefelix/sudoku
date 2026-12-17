@@ -92,3 +92,13 @@ describe('splitEdges', () => {
     expect(splitEdges([NaN, 2, NaN, NaN, NaN, NaN, NaN], 2, 3)).toBeNull()
   })
 })
+
+describe('splitEdges with equal widths', () => {
+  it('repairs nothing and is sure of no edge', () => {
+    const widths = listEdges(2, 3).map(() => 4)
+    const split = splitEdges(widths, 2, 3)!
+    expect(split.flipped.some(Boolean)).toBe(false)
+    expect(split.confidence.every((c) => c === 0)).toBe(true)
+    expect(new Set(split.thick).size).toBe(1)
+  })
+})

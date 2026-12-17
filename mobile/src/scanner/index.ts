@@ -39,3 +39,11 @@ export {
   loadDigitModel as loadTectonicDigitModel,
 } from './tectonic/digits/model'
 export { readCells as tectonicReadCells } from './tectonic/digits/read'
+export {
+  type Board as TectonicBoard,
+  type BoardResult as TectonicBoardResult,
+  readBoard as readTectonicBoard,
+  readWalls as readTectonicWalls,
+  type Walls as TectonicWalls,
+  type WallsResult as TectonicWallsResult,
+} from './tectonic/walls/read'
