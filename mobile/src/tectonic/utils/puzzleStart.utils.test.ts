@@ -1,4 +1,4 @@
-import { generateTectonic } from '@sudoku/core'
+import { generateTectonic, makeTectonicPuzzle } from '@sudoku/core'
 import { createMemoryStorage } from '@/storage'
 import { createTectonicStart } from './puzzleStart.utils'
 
@@ -86,4 +86,41 @@ it('starts a new puzzle of the same size', async () => {
   const first = await start.newGame(size, 'easy')
   const next = await start.newPuzzle(first!)
   expect(next?.game.layout).toMatchObject(size)
+})
+
+describe('playScan', () => {
+  const made = generateTectonic(1, 5, 4, 'medium')
+  const scan = {
+    puzzle: makeTectonicPuzzle(made.layout, made.givens),
+    solution: made.solution,
+    entries: made.givens.map((_x, cell) => (cell === made.givens.indexOf(0) ? made.solution[cell]! : 0)),
+    level: made.level,
+  }
+
+  it('starts the scan at its level and size, as a scanned game with no seed', async () => {
+    const { start, puzzles } = setup()
+    const opened = jest.fn()
+    const started = await start.playScan(scan, opened)
+    expect(opened).toHaveBeenCalledTimes(1)
+    expect(started).toMatchObject({ level: made.level, source: 'scanned', seed: null })
+    expect(started?.game.layout).toEqual(made.layout)
+    expect(started?.game.givens).toEqual(made.givens)
+    expect(started?.game.entries).toEqual(scan.entries)
+    expect((await puzzles.current('tectonic'))?.source).toBe('scanned')
+  })
+
+  it('asks before it replaces the live game, and keeps it when the player cancels', async () => {
+    const { start, puzzles, confirmReplace } = setup(false)
+    const live = await start.newGame(size, 'easy')
+    expect(await start.playScan(scan)).toBeNull()
+    expect(confirmReplace).toHaveBeenCalledWith('tectonic')
+    expect((await puzzles.current('tectonic'))?.id).toBe(live?.id)
+  })
+
+  it('replaces the live game when the player agrees', async () => {
+    const { start, puzzles } = setup()
+    await start.newGame(size, 'easy')
+    const started = await start.playScan(scan)
+    expect((await puzzles.current('tectonic'))?.id).toBe(started?.id)
+  })
 })

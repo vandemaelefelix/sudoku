@@ -470,6 +470,11 @@ export const nl: Record<MessageId, string> = {
   'tectonic.correct.issue.big': 'Een gebied heeft meer dan 9 vakjes. Voeg een muur toe.',
   'tectonic.correct.issue.loose': 'Een muur heeft aan beide kanten hetzelfde gebied. Haal hem weg.',
   'tectonic.correct.issue.digit': 'Een cijfer is hoger dan de grootte van zijn gebied.',
+  'tectonic.correct.checking': 'De puzzel wordt gecontroleerd',
+  'tectonic.block.conflict': 'Twee gelijke cijfers raken elkaar of staan in hetzelfde gebied. Kijk de cijfers na.',
+  'tectonic.block.full': 'Elk vakje heeft een cijfer, dus er valt niets te spelen.',
+  'tectonic.block.none': 'Deze puzzel heeft geen oplossing. Kijk de cijfers en muren na.',
+  'tectonic.block.several': 'Deze puzzel heeft meer dan één oplossing. Een gegeven cijfer ontbreekt of is fout.',
   // The game
   'common.backHome': 'Terug naar het startscherm',
   'game.newPuzzle': 'Nieuwe puzzel',

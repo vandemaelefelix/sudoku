@@ -8,6 +8,7 @@ import {
 } from '@sudoku/core'
 import type { PuzzleRepository, TectonicProgress } from '@/storage'
 import { devWarn, errorMessage } from '@/utils/log.utils'
+import type { TectonicScannedStart } from '@/tectonic/utils/play.utils'
 import { SEED_COUNT } from '@/tectonic/constants/start.constants'
 
 type PuzzleStartDeps = {
@@ -29,6 +30,8 @@ export type GridSize = { rows: number; cols: number }
 export type TectonicStart = {
   /** A generated puzzle of the size and level. Asks first when a Tectonic game is in progress. */
   newGame(size: GridSize, level: Level, opened?: () => void): Promise<TectonicProgress | null>
+  /** A checked scan, at the level of its grade. Asks first when a Tectonic game is in progress. */
+  playScan(scan: TectonicScannedStart, opened?: () => void): Promise<TectonicProgress | null>
   /** A generated puzzle of the size and level of a game that is over. */
   newPuzzle(from: TectonicProgress): Promise<TectonicProgress | null>
   /** The puzzle of a game that is over, from its first state. It is a new game in progress with a new id and the same seed. */
@@ -89,6 +92,16 @@ export function createTectonicStart({
 
   return {
     newGame: (size, level, opened) => run(generated(size, level), { ask: true, opened }),
+    playScan: ({ puzzle, solution, entries, level }, opened) =>
+      run(
+        () => ({
+          level,
+          source: 'scanned',
+          seed: null,
+          game: { ...freshSession({ layout: puzzle.layout, givens: puzzle.givens, solution }), entries },
+        }),
+        { ask: true, opened },
+      ),
     newPuzzle: ({ level, game }) => run(generated(game.layout, level), { ask: false }),
     retry: ({ level, source, seed, game }) =>
       run(() => ({ level, source, seed, game: freshSession(game) }), { ask: false }),

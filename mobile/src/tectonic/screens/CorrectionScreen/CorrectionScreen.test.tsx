@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import type { ScanData } from '@/tectonic/utils/correction.utils'
 import { CorrectionScreen } from './CorrectionScreen'
 
@@ -102,4 +102,16 @@ it('goes back', () => {
   const { onBack } = open()
   fireEvent.press(screen.getByRole('button', { name: 'Back' }))
   expect(onBack).toHaveBeenCalled()
+})
+
+it('shows the busy state while the gate checks, then the reason it gives', async () => {
+  const answers: ((block: 'none') => void)[] = []
+  const { onDone } = open(jest.fn(() => new Promise<'none'>((resolve) => answers.push(resolve))))
+  fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
+  expect(screen.getByText('Checking the puzzle')).toBeTruthy()
+  fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
+  expect(onDone).toHaveBeenCalledTimes(1)
+  await act(async () => answers[0]!('none'))
+  expect(screen.getByTestId('tectonic-correct-block-none')).toBeTruthy()
+  expect(screen.getByText('Continue')).toBeTruthy()
 })

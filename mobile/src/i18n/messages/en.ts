@@ -466,6 +466,11 @@ export const en = {
   'tectonic.correct.issue.big': 'A region has more than 9 cells. Add a wall.',
   'tectonic.correct.issue.loose': 'A wall has the same region on both sides. Remove it.',
   'tectonic.correct.issue.digit': 'A digit is higher than the size of its region.',
+  'tectonic.correct.checking': 'Checking the puzzle',
+  'tectonic.block.conflict': 'Two equal digits touch or share a region. Check the digits.',
+  'tectonic.block.full': 'Every cell has a digit, so there is nothing to play.',
+  'tectonic.block.none': 'This puzzle has no solution. Check the digits and walls.',
+  'tectonic.block.several': 'This puzzle has more than one solution. A given digit is missing or wrong.',
   // The game
   'common.backHome': 'Back to home',
   'game.newPuzzle': 'New puzzle',

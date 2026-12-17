@@ -1,13 +1,31 @@
 import { Redirect, useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { CorrectionScreen } from '@/tectonic/screens/CorrectionScreen'
-import { clearOfferedScan, keepCorrected, offeredScan } from '@/tectonic/utils/scanHandoff'
+import { useTectonicStart } from '@/tectonic/hooks/useTectonicStart'
+import { checkTectonicPlay } from '@/tectonic/utils/play.utils'
+import { clearOfferedScan, offeredScan } from '@/tectonic/utils/scanHandoff'
 
-/** The Tectonic scan after the read: the player fixes digits and walls. Without a scan to fix, it goes home. */
+// The busy state needs one frame before the solver and the grader block the JS thread on a large board.
+const nextFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+/** The Tectonic scan after the read: the player fixes digits and walls, then the play gate decides. Without a scan to fix, it goes home. */
 export default function TectonicCorrectRoute() {
   const router = useRouter()
+  const start = useTectonicStart()
   // The state holds the scan, so clearing the offer does not send a later render home.
   const [scan] = useState(offeredScan)
+  const done = useCallback(
+    async ({ puzzle, entries }: Parameters<Parameters<typeof CorrectionScreen>[0]['onDone']>[0]) => {
+      await nextFrame()
+      const check = checkTectonicPlay(puzzle, entries)
+      if (!check.ok) return check.block
+      // Replace, not push: Back on the game goes home. A cancelled replace keeps the scan to correct.
+      const started = await start.playScan(check.start, () => router.replace('/tectonic'))
+      if (started !== null) clearOfferedScan()
+      return null
+    },
+    [start, router],
+  )
   if (scan === null) return <Redirect href="/" />
   return (
     <CorrectionScreen
@@ -16,7 +34,7 @@ export default function TectonicCorrectRoute() {
         clearOfferedScan()
         router.back()
       }}
-      onDone={keepCorrected}
+      onDone={done}
     />
   )
 }
