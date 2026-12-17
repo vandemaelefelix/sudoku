@@ -8,7 +8,7 @@ import {
   type SharedValue,
 } from 'react-native-reanimated'
 import { UnistylesRuntime } from 'react-native-unistyles'
-import { introDuration, introLook, type IntroLook } from '@/sudoku/utils/intro.utils'
+import { introDuration, introLook, type IntroLook } from '@/gameKit/utils/intro.utils'
 
 /** elapsed: ms since the grid mounted. look: the timing of the entrance. Read both with the intro.utils worklets. */
 export type Intro = { elapsed: SharedValue<number>; look: IntroLook }

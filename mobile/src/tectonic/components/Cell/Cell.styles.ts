@@ -30,7 +30,12 @@ export const styles = StyleSheet.create((theme) => {
     hintPatternFill: { backgroundColor: theme.components.cell.hintPatternFill },
     hintTargetFill: { backgroundColor: theme.components.cell.hintTargetFill },
     conflict: { backgroundColor: theme.components.cell.conflictFill },
-    pulse: { backgroundColor: theme.colors.accent },
+    wave: {
+      position: 'absolute' as const,
+      inset: 0,
+      pointerEvents: 'none' as const,
+      backgroundColor: theme.colors.accent,
+    },
     given: {
       ...roleFont(theme.type.given),
       ...cellDigitMetrics(theme.type.given.scale),

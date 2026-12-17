@@ -3,7 +3,7 @@ import {
   INTRO_LAST_DIAGONAL,
   INTRO_STEP_MS,
   INTRO_SWEEP_DELAY_MS,
-} from '@/sudoku/constants/intro.constants'
+} from '@/gameKit/constants/intro.constants'
 import type { Theme } from '@/theme/theme.types'
 import { easeOut } from '@/utils/motion.utils'
 

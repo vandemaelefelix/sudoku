@@ -37,6 +37,7 @@ export const AssistPreview = memo(function AssistPreview() {
           cellSize={cellSizeIn(PREVIEW_SIDE, PREVIEW_SIDE, layout)}
           label={noLabel}
           onSelect={noop}
+          interactive={false}
         />
       </View>
     </View>

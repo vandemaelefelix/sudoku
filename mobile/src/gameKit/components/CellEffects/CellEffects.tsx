@@ -14,9 +14,9 @@ import {
   SHAKE_STEP_MS,
   SHAKE_STEPS,
   UNDO_PEAK,
-} from '@/sudoku/constants/mark.constants'
+} from '@/gameKit/constants/mark.constants'
 import { easeOut } from '@/utils/motion.utils'
-import { styles } from './Cell.styles'
+import { styles } from './CellEffects.styles'
 
 /** The digit of a mistake shakes once. Reduce Motion keeps it still: the colour of the digit already tells. */
 export function MistakeShake({ children }: { children: ReactNode }) {
@@ -32,7 +32,7 @@ export function MistakeShake({ children }: { children: ReactNode }) {
 }
 
 /** A glow that rises and fades once over the cell: accent for a hint, quiet for an undo. A fade moves nothing, so Reduce Motion keeps it. */
-export function CellFlash({ kind }: { kind: 'hint' | 'undo' }) {
+export function CellFlash({ kind, testIDPrefix = 'cell-flash' }: { kind: 'hint' | 'undo'; testIDPrefix?: string }) {
   const opacity = useSharedValue(0)
   useEffect(() => {
     const peak = kind === 'hint' ? HINT_PEAK : UNDO_PEAK
@@ -46,7 +46,7 @@ export function CellFlash({ kind }: { kind: 'hint' | 'undo' }) {
   const style = useAnimatedStyle(() => ({ opacity: opacity.get() }))
   return (
     <Animated.View
-      testID={`cell-flash-${kind}`}
+      testID={`${testIDPrefix}-${kind}`}
       style={[styles.flash, kind === 'hint' ? styles.flashHint : styles.flashUndo, style]}
     />
   )

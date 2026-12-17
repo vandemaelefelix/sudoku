@@ -16,7 +16,6 @@ const base = {
   right: 'wall' as const,
   bottom: 'line' as const,
   label: 'row 1 column 1',
-  pulse: 0,
   onSelect: jest.fn(),
 }
 
