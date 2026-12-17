@@ -160,7 +160,7 @@ it.each(['cobalt', 'forest', 'bordeaux'] as const)(
 it('has no reset button outside the development variant', async () => {
   renderScreen(await storageWithGames())
   await waitFor(() => screen.getByRole('tab', { name: 'All' }))
-  expect(screen.queryByRole('button', { name: 'Reset stats' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Reset all stats' })).toBeNull()
 })
 
 it('resets the stats from the development variant, and shows the empty numbers', async () => {
@@ -168,7 +168,7 @@ it('resets the stats from the development variant, and shows the empty numbers',
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined)
   renderScreen(await storageWithGames())
   await waitFor(() => screen.getByLabelText('50% won, 1 day streak'))
-  fireEvent.press(screen.getByRole('button', { name: 'Reset stats' }))
+  fireEvent.press(screen.getByRole('button', { name: 'Reset all stats' }))
   const buttons = alert.mock.calls[0]?.[2] as AlertButton[]
   await act(async () => buttons.find((button) => button.text === 'Reset')?.onPress?.())
   await waitFor(() => expect(screen.getByLabelText('No games finished, 0 day streak')).toBeTruthy())

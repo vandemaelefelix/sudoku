@@ -30,7 +30,7 @@ export function withChangeNotice(storage: Omit<GameStorage, 'subscribe'>): GameS
       start: (input) => after(storage.puzzles.start(input)),
       save: (id, game, owner) => after(storage.puzzles.save(id, game, owner), resultOf(game) !== null),
     },
-    history: { ...storage.history, clear: (owner) => after(storage.history.clear(owner)) },
+    history: { ...storage.history, clear: (owner, scope) => after(storage.history.clear(owner, scope)) },
     subscribe(listener) {
       listeners.add(listener)
       return () => {

@@ -45,7 +45,7 @@ export function describeSubscribe(open: StorageOpener): void {
         owner: ALICE,
       })
       expect(listener).toHaveBeenCalledTimes(1)
-      await storage.history.clear(ALICE)
+      await storage.history.clear(ALICE, 'all')
       expect(listener).toHaveBeenCalledTimes(2)
     })
 

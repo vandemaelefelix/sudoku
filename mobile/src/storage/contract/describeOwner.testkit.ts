@@ -73,10 +73,10 @@ export function describeOwner(open: StorageOpener): void {
     it('clears only the entries of one owner', async () => {
       await finishGame(storage, 'easy', wonGame(60_000), 'generated', ALICE)
       const unowned = await finishGame(storage, 'easy', wonGame(30_000), 'generated', null)
-      await storage.history.clear(ALICE)
+      await storage.history.clear(ALICE, 'all')
       await expect(storage.history.list(ALICE)).resolves.toEqual([])
       await expect(storage.history.list(null)).resolves.toMatchObject([{ id: unowned }])
-      await storage.history.clear(null)
+      await storage.history.clear(null, 'all')
       await expect(storage.history.list(null)).resolves.toEqual([])
     })
 

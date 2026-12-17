@@ -73,7 +73,7 @@ export function describeWaitingList(open: StorageOpener): void {
       const sent = single(await storage.history.nextBatch(ALICE))
       await storage.history.applySyncPage(accepting(ALICE, [sent]))
       await expect(storage.history.hasWaiting(ALICE)).resolves.toBe(false)
-      await storage.history.clear(ALICE)
+      await storage.history.clear(ALICE, 'all')
       const deleted = single(await storage.history.nextBatch(ALICE))
       expect(deleted).toMatchObject({ id, deletedAt: expect.any(String) })
       expect(deleted.updatedAt > sent.updatedAt).toBe(true)

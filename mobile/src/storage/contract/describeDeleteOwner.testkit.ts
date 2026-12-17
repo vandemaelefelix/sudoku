@@ -11,7 +11,7 @@ export function describeDeleteOwner(open: StorageOpener): void {
 
     it('removes every entry of the owner, live and deleted, for good', async () => {
       await finishGame(storage, 'easy', wonGame(60_000), 'generated', ALICE)
-      await storage.history.clear(ALICE)
+      await storage.history.clear(ALICE, 'all')
       await finishGame(storage, 'hard', lostGame(20_000), 'generated', ALICE)
       await storage.history.deleteOwner(ALICE)
       await expect(storage.history.list(ALICE)).resolves.toEqual([])

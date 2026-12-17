@@ -54,6 +54,7 @@ Add a row before you use a new term in `nl.ts`. Do not use a second Dutch word f
 | English | Dutch | Note |
 | --- | --- | --- |
 | stats | statistieken | |
+| reset (stats) | verwijderen | "Statistieken verwijderen". Same word as delete |
 | win, won | gewonnen spel, gewonnen | |
 | lost | verloren | |
 | win rate | winstpercentage | |

@@ -16,6 +16,19 @@ export const en = {
   // Stats
   'stats.title': 'Stats',
   'stats.loadFailed': 'The stats do not load.',
+  'stats.reset.title': 'Reset stats',
+  'stats.reset.note': 'Development build only.',
+  'stats.reset.sudoku': 'Reset Sudoku stats',
+  'stats.reset.tectonic': 'Reset Tectonic stats',
+  'stats.reset.all': 'Reset all stats',
+  'stats.reset.confirmTitle': 'Reset stats?',
+  'stats.reset.confirmSudoku':
+    'This deletes the history of all finished and abandoned Sudoku games on this device. A game in progress stays. This cannot be undone.',
+  'stats.reset.confirmTectonic':
+    'This deletes the history of all finished and abandoned Tectonic games on this device. A game in progress stays. This cannot be undone.',
+  'stats.reset.confirmAll':
+    'This deletes the history of all finished and abandoned games on this device. A game in progress stays. This cannot be undone.',
+  'stats.reset.confirm': 'Reset',
   'stats.streak.title': 'Streak',
   'stats.streak.note': 'all levels',
   'stats.streak.current': 'Current',

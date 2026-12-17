@@ -130,7 +130,7 @@ describe('createSqliteStorage', () => {
       withExclusiveTransactionAsync: (task) =>
         db.withExclusiveTransactionAsync(async (txn) => {
           await task(txn)
-          if (armed) clearing ??= storage.history.clear(null)
+          if (armed) clearing ??= storage.history.clear(null, 'all')
         }),
     }
     const storage = createSqliteStorage(interleaved, testDeps())

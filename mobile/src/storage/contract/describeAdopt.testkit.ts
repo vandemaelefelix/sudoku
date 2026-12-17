@@ -18,7 +18,7 @@ export function describeAdopt(open: StorageOpener): void {
 
     it('does not count a cleared entry and does not change anything', async () => {
       await finishGame(storage, 'easy', wonGame(60_000), 'generated', null)
-      await storage.history.clear(null)
+      await storage.history.clear(null, 'all')
       await expect(storage.history.adoptable(ALICE)).resolves.toBe(0)
       await expect(storage.history.adoptable(ALICE)).resolves.toBe(0)
     })
@@ -42,7 +42,7 @@ export function describeAdopt(open: StorageOpener): void {
 
     it('leaves a cleared entry without an owner', async () => {
       await finishGame(storage, 'easy', wonGame(60_000), 'generated', null)
-      await storage.history.clear(null)
+      await storage.history.clear(null, 'all')
       const live = await finishGame(storage, 'easy', wonGame(50_000), 'generated', null)
       await expect(storage.history.answerAdopt(ALICE, true)).resolves.toBe(1)
       expect(await batchIds(storage, ALICE)).toEqual([live])

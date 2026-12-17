@@ -182,10 +182,11 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
   }
 
   const history: HistoryRepository = {
-    async clear(owner) {
+    async clear(owner, scope) {
       const now = deps.now()
       for (const row of rows) {
         if (row.record.deletedAt !== null || row.owner !== owner) continue
+        if (scope !== 'all' && row.record.game !== scope) continue
         const next = nextMillisecond(row.record.updatedAt)
         row.record = { ...row.record, deletedAt: now, updatedAt: now > next ? now : next }
       }

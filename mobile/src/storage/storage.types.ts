@@ -27,6 +27,9 @@ export type GridSize = { readonly rows: number; readonly cols: number }
 /** A Sudoku grid is always 9 by 9. */
 export const SUDOKU_SIZE: GridSize = { rows: 9, cols: 9 }
 
+/** What a reset removes: the history of one game, or of all games. */
+export type ClearScope = GameType | 'all'
+
 /**
  * The game and the grid that a stats query counts. Sudoku has one size, so the key needs none. A Tectonic key must
  * give its size, so a caller cannot mix the sizes (ADR-023, amendment 2026-12-15).

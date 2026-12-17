@@ -15,6 +15,7 @@ import type {
   GameResult,
   GameType,
   GameKey,
+  ClearScope,
   HistoryEntry,
   HistoryRecord,
   Level,
@@ -41,11 +42,12 @@ export type HistoryRepository = {
   /** The best time of each level of one game and one grid size (ADR-023, amendment 2026-12-15). */
   bestTimes(key: GameKey, owner: string | null): Promise<BestTimes>
   /**
-   * Removes every entry of the owner from the list and the stats. The rows stay as soft deletes (ADR-012),
+   * Removes every entry of the owner, of one game or of all games, from the list and the stats. The streak has no game
+   * of its own (TF-78): it keeps the days with a win in the other game. The rows stay as soft deletes (ADR-012),
    * and the game in progress stays. The development variant offers it to reset the stats while testing.
    * Each removed entry gets a newer updatedAt, so it goes back on the waiting list (ADR-028).
    */
-  clear(owner: string | null): Promise<void>
+  clear(owner: string | null, scope: ClearScope): Promise<void>
   /**
    * One batch for the next request (ADR-028): the entries of the owner that the server does not hold yet, where
    * pushed_at is null or differs from updated_at. It is the waiting list. Deleted entries are on it. The oldest change
@@ -187,10 +189,10 @@ export function createSqliteHistoryRepository(
     }))
   }
   return {
-    clear: (owner) =>
+    clear: (owner, scope) =>
       inOrder(async () => {
         const now = deps.now()
-        await db.runAsync(CLEAR_SQL, [now, now, owner])
+        await db.runAsync(CLEAR_SQL, [now, now, owner, scope, scope])
       }),
     async list(owner) {
       const rows = await db.getAllAsync<HistoryRow>(
