@@ -54,7 +54,7 @@ const layOutBoard = async () =>
   fireEvent(await screen.findByTestId('board'), 'layout', { nativeEvent: { layout: { width: 358, height: 358 } } })
 
 async function inProgress(storage: GameStorage) {
-  const progress = await storage.puzzles.current()
+  const progress = await storage.puzzles.current('sudoku')
   if (progress === null) throw new Error('No game in progress')
   return progress
 }
@@ -158,6 +158,7 @@ it('a double tap on Continue opens one game screen', async () => {
   const storage = createMemoryStorage()
   const { givens, solution } = generate('easy', 5)
   await storage.puzzles.start({
+    gameType: 'sudoku',
     level: 'easy',
     source: 'generated',
     game: createGame({ givens, solution }),
@@ -185,6 +186,7 @@ it('Continue resumes the time played', async () => {
   const storage = createMemoryStorage()
   const { givens, solution } = generate('medium', 7)
   await storage.puzzles.start({
+    gameType: 'sudoku',
     level: 'medium',
     source: 'generated',
     game: { ...createGame({ givens, solution }), playedMs: 65_000 },
@@ -304,7 +306,13 @@ it('a double tap on Settings opens one Settings screen', async () => {
 it('New puzzle after a scanned game saves a generated game', async () => {
   const storage = createMemoryStorage()
   const { givens, solution } = generate('easy', 11)
-  await storage.puzzles.start({ level: 'easy', source: 'scanned', game: createGame({ givens, solution }), owner: null })
+  await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'easy',
+    source: 'scanned',
+    game: createGame({ givens, solution }),
+    owner: null,
+  })
   renderApp(storage)
   fireEvent.press(await screen.findByRole('button', { name: 'Continue, Easy' }))
   await waitFor(() => expect(screen).toHavePathname('/game'))
@@ -357,6 +365,7 @@ it('Try this puzzle again keeps the start entries', async () => {
   const scanned = givens.flatMap((digit, cell) => (digit === 0 ? [cell] : [])).slice(1, 3)
   const entries = givens.map((_, cell) => (scanned.includes(cell) ? (solution[cell] ?? 0) : 0))
   await storage.puzzles.start({
+    gameType: 'sudoku',
     level: 'easy',
     source: 'scanned',
     game: createGame({ givens, solution, entries }),
@@ -390,7 +399,7 @@ it('Back to home after a loss shows no Continue', async () => {
   fireEvent.press(within(await screen.findByTestId('game-over-sheet')).getByRole('button', { name: 'Back to home' }))
   await waitFor(() => expect(screen).toHavePathname('/'))
   expect(await screen.findByRole('button', { name: 'Easy' })).toBeTruthy()
-  expect(await storage.puzzles.current()).toBeNull()
+  expect(await storage.puzzles.current('sudoku')).toBeNull()
   await waitFor(() => expect(screen.queryByRole('button', { name: /^Continue/ })).toBeNull())
 })
 
@@ -416,7 +425,13 @@ it('a won game shows the finish card, and New puzzle starts a new game at the sa
 it('the finish card shows no New best when the stored best time is not beaten', async () => {
   jest.mocked(useReducedMotion).mockReturnValue(true)
   const storage = createMemoryStorage()
-  const earlier = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+  const earlier = await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'easy',
+    source: 'generated',
+    game: newGame(),
+    owner: null,
+  })
   await storage.puzzles.save(earlier.id, wonGame(0), null)
   renderApp(storage)
   const won = await startGame(storage)

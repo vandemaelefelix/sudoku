@@ -12,7 +12,7 @@ import { startMeasures } from '@/utils/measure.utils'
  */
 export function usePlayProgress(home: () => void) {
   const { puzzles } = useGameStorage()
-  const [progress, setProgress] = useState<SavedProgress | null>(() => puzzles.peek() ?? null)
+  const [progress, setProgress] = useState<SavedProgress | null>(() => puzzles.peek('sudoku') ?? null)
 
   // QR-12: the board is playable once the screen has the game. Only a level tap before it gives a log line.
   useEffect(() => {
@@ -21,11 +21,11 @@ export function usePlayProgress(home: () => void) {
 
   useEffect(() => {
     let live = true
-    const peeked = puzzles.peek()
+    const peeked = puzzles.peek('sudoku')
     if (peeked === null) home()
     if (peeked !== undefined) return undefined
     puzzles
-      .current()
+      .current('sudoku')
       .then((current) => {
         if (!live) return
         if (current === null) home()

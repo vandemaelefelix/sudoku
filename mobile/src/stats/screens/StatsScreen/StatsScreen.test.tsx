@@ -28,7 +28,13 @@ afterEach(async () => {
 })
 
 async function finish(storage: GameStorage, game: Game) {
-  const { id } = await storage.puzzles.start({ level: 'medium', source: 'generated', game: newGame(), owner: null })
+  const { id } = await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'medium',
+    source: 'generated',
+    game: newGame(),
+    owner: null,
+  })
   await storage.puzzles.save(id, game, null)
 }
 
@@ -99,7 +105,13 @@ it('shows the empty numbers on a device without games', async () => {
 
 it('counts a scanned game after the switch turns on', async () => {
   const storage = createMemoryStorage()
-  const { id } = await storage.puzzles.start({ level: 'easy', source: 'scanned', game: newGame(), owner: null })
+  const { id } = await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'easy',
+    source: 'scanned',
+    game: newGame(),
+    owner: null,
+  })
   await storage.puzzles.save(id, wonGame(30_000), null)
   renderScreen(storage)
   await waitFor(() => screen.getByLabelText('Easy, Played: 0'))

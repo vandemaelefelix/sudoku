@@ -39,6 +39,7 @@ const pressLevel = async (name: string) => {
 
 async function startEasy(storage: GameStorage) {
   await storage.puzzles.start({
+    gameType: 'sudoku',
     level: 'easy',
     source: 'generated',
     game: createGame(generate('easy', 9)),
@@ -52,7 +53,7 @@ it('starts a generated game at the tapped level, then opens the game', async () 
   const storage = renderHome()
   await pressLevel('Hard')
   await waitFor(() => expect(screen).toHavePathname('/game'))
-  const progress = await storage.puzzles.current()
+  const progress = await storage.puzzles.current('sudoku')
   expect(progress).toMatchObject({ level: 'hard', source: 'generated' })
   expect(progress?.seed).toEqual(expect.any(Number))
   expect(progress?.game.givens).toEqual(generate('hard', progress?.seed ?? 0).givens)
@@ -75,7 +76,7 @@ it('asks before it replaces a game in progress, and Cancel keeps that game and s
   await pressLevel('Hard')
   await waitFor(() => expect(alert).toHaveBeenCalledTimes(1))
   expect(screen).toHavePathname('/')
-  expect(await storage.puzzles.current()).toMatchObject({ level: 'easy' })
+  expect(await storage.puzzles.current('sudoku')).toMatchObject({ level: 'easy' })
 })
 
 it('replaces the game in progress on New game', async () => {
@@ -85,7 +86,7 @@ it('replaces the game in progress on New game', async () => {
   renderHome(storage)
   await pressLevel('Hard')
   await waitFor(() => expect(screen).toHavePathname('/game'))
-  expect(await storage.puzzles.current()).toMatchObject({ level: 'hard' })
+  expect(await storage.puzzles.current('sudoku')).toMatchObject({ level: 'hard' })
 })
 
 it('a double tap on a level starts one game', async () => {

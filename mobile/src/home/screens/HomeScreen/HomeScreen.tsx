@@ -18,7 +18,7 @@ export function HomeScreen() {
   const puzzleStart = usePuzzleStart()
   // peek() knows the game when a screen before read or started it. Else the menu waits for the focus read.
   const [continueLevel, setContinueLevel] = useState<Level | null | undefined>(() => {
-    const known = puzzles.peek()
+    const known = puzzles.peek('sudoku')
     return known === undefined ? undefined : (known?.level ?? null)
   })
   const [homeStats, setHomeStats] = useState<HomeStats | null | undefined>(undefined)
@@ -27,7 +27,7 @@ export function HomeScreen() {
     useCallback(() => {
       let live = true
       puzzles
-        .current()
+        .current('sudoku')
         .then((progress) => {
           if (live) setContinueLevel(progress?.level ?? null)
         })

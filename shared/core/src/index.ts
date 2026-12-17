@@ -121,3 +121,5 @@ export type {
   NewGame as NewTectonicGame,
   UndoStep as TectonicUndoStep,
 } from './tectonic/game'
+export { fromTectonicSavedGame, TECTONIC_SAVED_GAME_VERSION, toTectonicSavedGame } from './tectonic/savedGame'
+export type { TectonicSavedGame, TectonicSession } from './tectonic/savedGame'

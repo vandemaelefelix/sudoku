@@ -31,6 +31,7 @@ export function describeClear(open: StorageOpener): void {
 
     it('keeps the game in progress', async () => {
       const started = await storage.puzzles.start({
+        gameType: 'sudoku',
         level: 'easy',
         source: 'generated',
         game: newGame(),
@@ -38,7 +39,7 @@ export function describeClear(open: StorageOpener): void {
       })
       await storage.puzzles.save(started.id, movedGame(), null)
       await storage.history.clear(null)
-      await expect(storage.puzzles.current()).resolves.toMatchObject({ id: started.id })
+      await expect(storage.puzzles.current('sudoku')).resolves.toMatchObject({ id: started.id })
     })
 
     it('counts the games that finish afterwards', async () => {

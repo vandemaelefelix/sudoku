@@ -64,14 +64,14 @@ export function createPuzzleStart({
     try {
       if (ask) {
         // Ask from the stored state at the tap. peek() follows the last read, so the tap waits for no read.
-        const known = puzzles.peek()
-        const current = known === undefined ? await puzzles.current() : known
+        const known = puzzles.peek('sudoku')
+        const current = known === undefined ? await puzzles.current('sudoku') : known
         if (current !== null) {
           if (!(await confirmReplace())) return null
           startMeasures.replaceConfirmed()
         }
       }
-      const starting = puzzles.start({ ...make(), owner })
+      const starting = puzzles.start({ gameType: 'sudoku', ...make(), owner })
       // The game screen opens on peek() while the write runs, so the caller can navigate at once.
       try {
         opened?.()

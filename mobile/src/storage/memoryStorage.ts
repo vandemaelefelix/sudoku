@@ -1,4 +1,4 @@
-import { countsForBestTime, fromSavedGame, hasMoves, toSavedGame, type SavedGame } from '@sudoku/core'
+import { countsForBestTime } from '@sudoku/core'
 import type { BestTimes, HistoryRepository } from './HistoryRepository'
 import { createMemoryStatsRepository } from './memoryStats'
 import { createMemorySyncStateRepository, forgetMemoryOwnerState, writeMemoryCursor } from './SyncStateRepository'
@@ -7,14 +7,34 @@ import { readWaitingBatch } from './waitingBatch'
 import { parseChanges } from './wireEntry'
 import { withChangeNotice } from './changeNotice'
 import { resultOf, type PuzzleRepository } from './PuzzleRepository'
+import type { AnyProgress, StartInput } from './PuzzleRepository'
 import type { GameStorage } from './gameStorage.types'
-import type { HistoryEntry, HistoryRecord, Level, PuzzleSource, StorageDeps } from './storage.types'
-import { devWarn } from '@/utils/log.utils'
+import { decodeGame, encodeGame, gameTypeOf, gridOf, hasPlayed } from './savedGameCodec'
+import type {
+  GameType,
+  HistoryEntry,
+  ProgressOf,
+  HistoryRecord,
+  Level,
+  PuzzleSource,
+  StorageDeps,
+} from './storage.types'
+import { devWarn, errorMessage } from '@/utils/log.utils'
 
-type Progress = { id: string; level: Level; source: PuzzleSource; seed: number | null; saved: SavedGame }
+const GAME_TYPES: readonly GameType[] = ['sudoku', 'tectonic']
+
+type Progress = { id: string; level: Level; source: PuzzleSource; seed: number | null; saved: string }
 
 /** A row of game_history. `seq` stands in for the rowid of SQLite, which breaks a tie in the order. */
-type HistoryRow = { record: HistoryRecord; owner: string | null; pushedAt: string | null; seq: number }
+type HistoryRow = {
+  record: HistoryRecord
+  owner: string | null
+  pushedAt: string | null
+  seq: number
+  gameType: GameType
+  rows: number
+  cols: number
+}
 
 function entryOf({ createdAt: _createdAt, updatedAt: _updatedAt, deletedAt: _deletedAt, ...entry }: HistoryRecord) {
   return entry
@@ -40,18 +60,19 @@ function countingDeps(): StorageDeps {
 
 /** The in-memory fake of the game storage for Jest (ADR-012). It keeps the rules of the SQLite repositories. */
 export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameStorage {
-  let progress: Progress | null = null
+  const progress: Record<GameType, Progress | null> = { sudoku: null, tectonic: null }
   const rows: HistoryRow[] = []
   // The table sync_state. The history shares it with the sync state, as the SQLite repositories do.
   const state = new Map<string, string>()
 
-  const insert = (entry: HistoryEntry, owner: string | null) => {
+  const insert = (entry: HistoryEntry, owner: string | null, shape: Pick<HistoryRow, 'gameType' | 'rows' | 'cols'>) => {
     const at = entry.finishedAt
     rows.push({
       record: { ...entry, createdAt: at, updatedAt: at, deletedAt: null },
       owner,
       pushedAt: null,
       seq: rows.length,
+      ...shape,
     })
   }
 
@@ -64,17 +85,27 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
 
   const unowned = () => rows.filter((row) => row.owner === null && row.record.deletedAt === null)
 
-  const load = () => {
-    if (progress === null) return null
-    const { id, level, source, seed, saved } = progress
-    return { id, level, source, seed, game: fromSavedGame(saved) }
+  /** A saved game that does not load gives null and stays, as in the SQL repository. */
+  const load = (gameType: GameType): AnyProgress | null => {
+    const stored = progress[gameType]
+    if (stored === null) return null
+    const { id, level, source, seed, saved } = stored
+    try {
+      return { id, level, source, seed, game: decodeGame(gameType, saved) } as AnyProgress
+    } catch (error) {
+      devWarn('storage', `The saved game ${id} does not load: ${errorMessage(error)}`)
+      return null
+    }
   }
 
   const puzzles: PuzzleRepository = {
-    async start({ level, source, seed = null, game, owner }) {
+    async start<T extends GameType>({ level, source, seed = null, gameType, game, owner }: StartInput<T>) {
+      if (gameTypeOf(game) !== gameType) {
+        throw new RangeError(`A ${gameTypeOf(game)} game cannot start as a ${gameType} game`)
+      }
       if (resultOf(game) !== null) throw new RangeError(`A ${game.status} game cannot start`)
-      const replaced = load()
-      if (replaced !== null && hasMoves(replaced.game)) {
+      const replaced = load(gameType)
+      if (replaced !== null && hasPlayed(replaced.game)) {
         insert(
           {
             id: replaced.id,
@@ -88,27 +119,34 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
             finishedAt: deps.now(),
           },
           owner,
+          { gameType, ...gridOf(replaced.game) },
         )
       }
-      progress = { id: deps.newId(), level, source, seed, saved: toSavedGame(game) }
-      return { id: progress.id, level, source, seed, game }
+      const id = deps.newId()
+      progress[gameType] = { id, level, source, seed, saved: encodeGame(game) }
+      return { id, level, source, seed, game } as ProgressOf<T>
     },
-    async current() {
-      return load()
+    async current<T extends GameType>(gameType: T) {
+      return load(gameType) as ProgressOf<T> | null
     },
     async save(id, game, owner) {
-      if (progress === null || progress.id !== id) return
+      const gameType = GAME_TYPES.find((type) => progress[type]?.id === id)
+      const stored = gameType === undefined ? null : progress[gameType]
+      if (gameType === undefined || stored === null || stored === undefined) return
+      if (gameType !== gameTypeOf(game)) {
+        throw new RangeError(`A ${gameTypeOf(game)} game cannot replace the ${gameType} game ${id}`)
+      }
       const result = resultOf(game)
       if (result === null) {
-        progress = { ...progress, saved: toSavedGame(game) }
+        progress[gameType] = { ...stored, saved: encodeGame(game) }
         return
       }
       insert(
         {
           id,
-          level: progress.level,
-          source: progress.source,
-          seed: progress.seed,
+          level: stored.level,
+          source: stored.source,
+          seed: stored.seed,
           result,
           playedMs: game.playedMs,
           mistakes: game.mistakes,
@@ -116,13 +154,16 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
           finishedAt: deps.now(),
         },
         owner,
+        { gameType, ...gridOf(game) },
       )
-      progress = null
+      progress[gameType] = null
     },
     async discard(id) {
-      if (progress?.id === id) progress = null
+      for (const gameType of GAME_TYPES) {
+        if (progress[gameType]?.id === id) progress[gameType] = null
+      }
     },
-    peek: load,
+    peek: <T extends GameType>(gameType: T) => load(gameType) as ProgressOf<T> | null,
   }
 
   const history: HistoryRepository = {
@@ -158,7 +199,15 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
       for (const record of records) {
         const row = rows.find((candidate) => candidate.record.id === record.id)
         if (row === undefined) {
-          rows.push({ record, owner, pushedAt: record.updatedAt, seq: rows.length })
+          rows.push({
+            record,
+            owner,
+            pushedAt: record.updatedAt,
+            seq: rows.length,
+            gameType: 'sudoku',
+            rows: 9,
+            cols: 9,
+          })
           changed = true
         } else if (row.owner === owner && record.updatedAt >= row.record.updatedAt) {
           if (record.updatedAt > row.record.updatedAt) {

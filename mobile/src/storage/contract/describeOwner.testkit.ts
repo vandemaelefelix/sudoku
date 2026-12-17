@@ -28,16 +28,34 @@ export function describeOwner(open: StorageOpener): void {
     })
 
     it('writes the owner at the finish, not the owner at the start', async () => {
-      const { id } = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+      const { id } = await storage.puzzles.start({
+        gameType: 'sudoku',
+        level: 'easy',
+        source: 'generated',
+        game: newGame(),
+        owner: null,
+      })
       await storage.puzzles.save(id, lostGame(20_000), ALICE)
       await expect(storage.history.list(ALICE)).resolves.toMatchObject([{ id, result: 'lost' }])
       await expect(storage.history.list(null)).resolves.toEqual([])
     })
 
     it('gives an abandoned game the owner of the start that replaces it', async () => {
-      const first = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+      const first = await storage.puzzles.start({
+        gameType: 'sudoku',
+        level: 'easy',
+        source: 'generated',
+        game: newGame(),
+        owner: null,
+      })
       await storage.puzzles.save(first.id, movedGame(), null)
-      await storage.puzzles.start({ level: 'hard', source: 'generated', game: newGame(), owner: ALICE })
+      await storage.puzzles.start({
+        gameType: 'sudoku',
+        level: 'hard',
+        source: 'generated',
+        game: newGame(),
+        owner: ALICE,
+      })
       await expect(storage.history.list(ALICE)).resolves.toMatchObject([{ id: first.id, result: 'abandoned' }])
       await expect(storage.history.list(null)).resolves.toEqual([])
     })
