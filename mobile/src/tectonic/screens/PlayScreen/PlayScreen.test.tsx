@@ -1,0 +1,137 @@
+import { Stack } from 'expo-router'
+import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library'
+import type { ComponentProps } from 'react'
+import { Text } from 'react-native'
+import { createMemoryStorage, type GameStorage } from '@/storage'
+import { GameStorageContext } from '@/storage/hooks/useGameStorage'
+import { OwnerContext } from '@/storage/hooks/useOwner'
+import { sampleSession } from '@/tectonic/sample.testkit'
+import type { GameScreen } from '@/tectonic/screens/GameScreen'
+import type { SaveGame } from '@/tectonic/utils/gameSession.utils'
+import { PlayScreen } from './PlayScreen'
+
+// The mock keeps the save and the props of the screen, so a test can save and press the buttons as the game screen does.
+let mockSave: SaveGame | null = null
+let mockProps: ComponentProps<typeof GameScreen> | null = null
+
+// expo-router/testing-library replaces the Reanimated mock of jest.setup, so the real game screen does not load here.
+jest.mock('@/tectonic/screens/GameScreen', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native')
+  const { createElement, useContext } = jest.requireActual<typeof import('react')>('react')
+  const { GameSaveContext } = jest.requireActual<typeof import('@/tectonic/hooks/useTectonicSession')>(
+    '@/tectonic/hooks/useTectonicSession',
+  )
+  return {
+    GameScreen: (props: object) => {
+      mockProps = props as typeof mockProps
+      mockSave = useContext(GameSaveContext)
+      return createElement(View, { testID: 'tectonic-game-screen' })
+    },
+  }
+})
+
+function renderPlay(storage: GameStorage) {
+  renderRouter(
+    {
+      _layout: () => (
+        <GameStorageContext value={storage}>
+          <OwnerContext value={null}>
+            <Stack screenOptions={{ headerShown: false }} />
+          </OwnerContext>
+        </GameStorageContext>
+      ),
+      index: () => <Text>home</Text>,
+      tectonic: PlayScreen,
+    },
+    { initialUrl: '/tectonic' },
+  )
+}
+
+async function withGame(): Promise<GameStorage> {
+  const storage = createMemoryStorage()
+  await storage.puzzles.start({
+    gameType: 'tectonic',
+    level: 'easy',
+    source: 'generated',
+    seed: 1,
+    game: sampleSession(),
+    owner: null,
+  })
+  return storage
+}
+
+it('draws the game in its first render when the repository knows the game', async () => {
+  renderPlay(await withGame())
+  expect(screen.getByTestId('tectonic-game-screen')).toBeOnTheScreen()
+  expect(mockProps?.start).toEqual(sampleSession())
+})
+
+it('waits for current() when the repository does not know the game yet', async () => {
+  const storage = await withGame()
+  renderPlay({ ...storage, puzzles: { ...storage.puzzles, peek: () => undefined } })
+  expect(screen.getByTestId('tectonic-loading')).toBeOnTheScreen()
+  expect(await screen.findByTestId('tectonic-game-screen')).toBeOnTheScreen()
+})
+
+it('goes home without a Tectonic game, also when a Sudoku game is in progress', async () => {
+  renderPlay(createMemoryStorage())
+  await waitFor(() => expect(screen).toHavePathname('/'))
+})
+
+it('saves the game to the Tectonic row', async () => {
+  const storage = await withGame()
+  renderPlay(storage)
+  await act(async () => mockSave?.({ ...sampleSession(), mistakes: 1, playedMs: 5000 }))
+  await act(async () => undefined)
+  expect((await storage.puzzles.current('tectonic'))?.game).toMatchObject({ mistakes: 1, playedMs: 5000 })
+})
+
+it('starts the same puzzle again as a new game after a lost game', async () => {
+  const storage = await withGame()
+  const first = await storage.puzzles.current('tectonic')
+  renderPlay(storage)
+  await act(async () => mockSave?.({ ...sampleSession(), mistakes: 3, status: 'lost' }))
+  await act(async () => mockProps?.onRetry())
+  const again = await storage.puzzles.current('tectonic')
+  expect(again?.id).not.toBe(first?.id)
+  expect(again?.game).toMatchObject({ mistakes: 0, status: 'playing', givens: first?.game.givens })
+  expect(mockProps?.start.status).toBe('playing')
+})
+
+it('starts a new puzzle of the same size', async () => {
+  const storage = await withGame()
+  renderPlay(storage)
+  await act(async () => mockProps?.onNewPuzzle())
+  expect((await storage.puzzles.current('tectonic'))?.game.layout).toMatchObject({ rows: 5, cols: 4 })
+})
+
+it('resumes the game exactly as the session saved it', async () => {
+  const storage = await withGame()
+  const first = sampleSession()
+  const cell = first.givens.findIndex((given) => given === 0)
+  const wrong = first.solution[cell] === 1 ? 2 : 1
+  // Play through the real session, then take its save payload.
+  const { createGameSession } = jest.requireActual<typeof import('@/tectonic/utils/gameSession.utils')>(
+    '@/tectonic/utils/gameSession.utils',
+  )
+  const session = createGameSession(first)
+  const saved: SaveGame = jest.fn()
+  session.attach(saved)
+  session.actions.select(cell)
+  session.actions.digit(wrong)
+  session.actions.digit(first.solution[cell]!)
+  session.actions.select(cell)
+  session.background()
+  const payload = { ...(saved as jest.Mock).mock.calls.at(-1)![0], playedMs: 4200 }
+  expect(payload).toMatchObject({ mistakes: 1, entries: expect.any(Array) })
+
+  const id = (await storage.puzzles.current('tectonic'))!.id
+  await storage.puzzles.save(id, payload, null)
+  // A new screen reads the game from the repository, as a restart of the app does.
+  renderPlay(storage)
+  const resumed = mockProps!.start
+  expect(resumed).toEqual(payload)
+  expect(resumed).toMatchObject({ mistakes: 1, selected: cell, playedMs: 4200 })
+  expect(resumed.entries[cell]).toBe(first.solution[cell])
+  expect(resumed.undoSteps.length).toBeGreaterThan(0)
+})

@@ -400,7 +400,9 @@ export const en = {
   'home.noStats': 'No finished games yet. Your stats show up here.',
   'home.scan': 'Scan a puzzle',
   'home.settings': 'Settings',
-  'home.tectonic.soon': 'Tectonic games are coming soon.',
+  'home.tectonic.new': 'New game, {rows} by {cols}, {level}',
+  'tectonic.cell.place':
+    'Row {row}, column {column}, region {region} of {regions}, {size, plural, one {# cell} other {# cells}}',
   // The game
   'common.backHome': 'Back to home',
   'game.newPuzzle': 'New puzzle',

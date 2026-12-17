@@ -1,0 +1,138 @@
+import { fireEvent, render, screen, within } from '@testing-library/react-native'
+import { MAX_MISTAKES } from '@sudoku/core'
+import { sampleSession } from '@/tectonic/sample.testkit'
+import { GameScreen } from './GameScreen'
+
+const session = sampleSession()
+const { layout } = session
+const empties = session.givens.flatMap((given, cell) => (given === 0 ? [cell] : []))
+const largest = Math.max(...layout.regions.map((cells) => cells.length))
+
+const renderScreen = () => {
+  const props = { start: session, onBack: jest.fn(), onNewPuzzle: jest.fn(), onRetry: jest.fn() }
+  render(<GameScreen {...props} />)
+  // The board draws the grid after it knows its size.
+  fireEvent(screen.getByTestId('tectonic-board'), 'layout', { nativeEvent: { layout: { width: 358, height: 480 } } })
+  return props
+}
+
+const press = (testID: string) => fireEvent.press(screen.getByTestId(testID))
+const wrongDigit = (cell: number) => (session.solution[cell] === 1 ? 2 : 1)
+const makeMistake = (cell: number) => {
+  press(`tectonic-cell-${cell}`)
+  press(`tectonic-key-${wrongDigit(cell)}`)
+}
+
+it('shows the header, the grid, the tools and the keypad', () => {
+  renderScreen()
+  expect(screen.getByLabelText('Back to home')).toBeTruthy()
+  expect(screen.getByTestId('tectonic-timer')).toBeTruthy()
+  expect(screen.getByLabelText('0 of 3 mistakes')).toBeTruthy()
+  expect(screen.getAllByTestId(/^tectonic-cell-\d+$/)).toHaveLength(layout.rows * layout.cols)
+  expect(screen.getByLabelText('Undo')).toBeTruthy()
+  expect(screen.getByLabelText('Erase')).toBeTruthy()
+})
+
+it('shows the keys 1 to the largest region size (TF-11)', () => {
+  renderScreen()
+  expect(screen.getAllByTestId(/^tectonic-key-\d+$/)).toHaveLength(largest)
+  expect(screen.getByTestId(`tectonic-key-${largest}`)).toBeTruthy()
+  expect(screen.queryByTestId(`tectonic-key-${largest + 1}`)).toBeNull()
+})
+
+it('names the region and its size on every cell (TF-87)', () => {
+  renderScreen()
+  const cell = empties[0]!
+  const size = layout.regions[layout.regionOf[cell]!]!.length
+  const label = screen.getByTestId(`tectonic-cell-${cell}`).props.accessibilityLabel as string
+  expect(label).toContain(`region ${layout.regionOf[cell]! + 1} of ${layout.regions.length}, ${size} cells`)
+})
+
+it('draws the tint of the region on each cell (TF-10)', () => {
+  renderScreen()
+  const colours = new Set(layout.regionOf.map((_region, cell) => StyleOf(`tectonic-cell-${cell}`)))
+  // A 5 x 4 grid has more than one region, and touching regions differ, so more than one tint shows.
+  expect(colours.size).toBeGreaterThan(1)
+})
+
+function StyleOf(testID: string): unknown {
+  const style = screen.getByTestId(testID).props.style as { backgroundColor?: string } | { backgroundColor?: string }[]
+  return (Array.isArray(style) ? Object.assign({}, ...style) : style).backgroundColor
+}
+
+it('places a right digit without a mistake, then undoes it', () => {
+  renderScreen()
+  const cell = empties[0]!
+  press(`tectonic-cell-${cell}`)
+  press(`tectonic-key-${session.solution[cell]}`)
+  expect(within(screen.getByTestId(`tectonic-cell-${cell}`)).getByText(String(session.solution[cell]))).toBeTruthy()
+  expect(screen.getByLabelText('0 of 3 mistakes')).toBeTruthy()
+  press('tectonic-tool-undo')
+  expect(within(screen.getByTestId(`tectonic-cell-${cell}`)).queryByText(String(session.solution[cell]))).toBeNull()
+})
+
+it('counts a wrong digit as a mistake (TF-12), and erase empties the cell', () => {
+  renderScreen()
+  makeMistake(empties[0]!)
+  expect(screen.getByLabelText('1 of 3 mistakes')).toBeTruthy()
+  press('tectonic-tool-erase')
+  expect(
+    within(screen.getByTestId(`tectonic-cell-${empties[0]}`)).queryByText(String(wrongDigit(empties[0]!))),
+  ).toBeNull()
+})
+
+it('shows the hatch cell fill on both cells of a repeat in a region (TF-15)', () => {
+  renderScreen()
+  const [first, second] = layout.regions
+    .map((cells) => cells.filter((cell) => empties.includes(cell)))
+    .find((cells) => cells.length >= 2)!
+  for (const cell of [first!, second!]) {
+    press(`tectonic-cell-${cell}`)
+    press('tectonic-key-1')
+  }
+  expect(screen.getByTestId(`tectonic-cell-${first}-conflict`)).toBeTruthy()
+  expect(screen.getByTestId(`tectonic-cell-${second}-conflict`)).toBeTruthy()
+})
+
+// The pause layer is modal for the screen reader, so the queries skip the grid under it unless they ask for hidden elements.
+const hidden = { includeHiddenElements: true }
+
+it('pauses with the timer, hides the board, and resumes with a tap (TF-13)', () => {
+  renderScreen()
+  const given = session.givens.findIndex((digit) => digit !== 0)
+  const digit = String(session.givens[given])
+  expect(within(screen.getByTestId(`tectonic-cell-${given}`)).getByText(digit)).toBeTruthy()
+  press('tectonic-timer')
+  expect(screen.getByTestId('tectonic-pause-layer')).toBeTruthy()
+  expect(within(screen.getByTestId(`tectonic-cell-${given}`, hidden)).queryByText(digit, hidden)).toBeNull()
+  press('tectonic-pause-layer')
+  expect(screen.queryByTestId('tectonic-pause-layer')).toBeNull()
+  expect(within(screen.getByTestId(`tectonic-cell-${given}`)).getByText(digit)).toBeTruthy()
+})
+
+it('shows the game over sheet at the mistake limit and answers its buttons (TF-14)', () => {
+  const { onRetry, onNewPuzzle, onBack } = renderScreen()
+  expect(screen.queryByTestId('tectonic-game-over')).toBeNull()
+  empties.slice(0, MAX_MISTAKES).forEach(makeMistake)
+  expect(screen.getByTestId('tectonic-game-over')).toBeTruthy()
+  press('tectonic-retry')
+  press('tectonic-new-puzzle')
+  press('tectonic-home')
+  expect([onRetry, onNewPuzzle, onBack].map((callback) => callback.mock.calls.length)).toEqual([1, 1, 1])
+})
+
+it('calls back from the header', () => {
+  const { onBack } = renderScreen()
+  press('tectonic-back')
+  expect(onBack).toHaveBeenCalledTimes(1)
+})
+
+it('turns off the keys above the size of the selected region', () => {
+  renderScreen()
+  const cell = empties.find((candidate) => layout.regions[layout.regionOf[candidate]!]!.length < largest) ?? empties[0]!
+  const size = layout.regions[layout.regionOf[cell]!]!.length
+  press(`tectonic-cell-${cell}`)
+  for (let digit = 1; digit <= largest; digit++) {
+    expect(screen.getByTestId(`tectonic-key-${digit}`).props.accessibilityState.disabled).toBe(digit > size)
+  }
+})

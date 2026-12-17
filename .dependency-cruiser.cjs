@@ -13,6 +13,9 @@ const CROSS_FEATURE_ALLOWLIST = [
   // scan/useScannedStart and home/HomeScreen start a game. scan/useCorrectionSession reads newGame.utils.
   '^mobile/src/sudoku/hooks/usePuzzleStart/index\\.ts$',
   '^mobile/src/sudoku/utils/newGame\\.utils\\.ts$',
+  // home/HomeScreen starts a Tectonic game and names its default size.
+  '^mobile/src/tectonic/hooks/useTectonicStart/index\\.ts$',
+  '^mobile/src/tectonic/constants/start\\.constants\\.ts$',
   // scan/CorrectionCell draws the conflict hatch.
   '^mobile/src/sudoku/components/ConflictHatch/index\\.ts$',
   // home/HomeScreen and home/HomeMenu show the stats.

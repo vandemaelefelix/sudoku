@@ -1,0 +1,49 @@
+import { sampleSession } from '@/tectonic/sample.testkit'
+import { createSaveQueue } from './saveQueue.utils'
+
+const game = sampleSession()
+const moved = (mistakes: number) => ({ ...game, mistakes })
+const turns = async () => {
+  // oxlint-disable-next-line no-await-in-loop -- each turn must wait for the one before.
+  for (let turn = 0; turn < 6; turn++) await Promise.resolve()
+}
+
+it('keeps only the newest game while a write runs', async () => {
+  const done: (() => void)[] = []
+  const write = jest.fn(() => new Promise<void>((resolve) => done.push(resolve)))
+  const save = createSaveQueue(write, jest.fn())
+  save(moved(0))
+  save(moved(1))
+  save(moved(2))
+  expect(write).toHaveBeenCalledTimes(1)
+  done[0]!()
+  await turns()
+  expect(write).toHaveBeenCalledTimes(2)
+  expect(write).toHaveBeenLastCalledWith(moved(2))
+})
+
+it('writes a lost game after a slow write that runs, and drops the waiting game', async () => {
+  const order: number[] = []
+  const done: (() => void)[] = []
+  const write = jest.fn((saved: { mistakes: number }) => {
+    order.push(saved.mistakes)
+    return saved.mistakes === 0 ? new Promise<void>((resolve) => done.push(resolve)) : Promise.resolve()
+  })
+  const save = createSaveQueue(write, jest.fn())
+  save(moved(0))
+  save(moved(1))
+  save({ ...moved(3), status: 'lost' })
+  await turns()
+  expect(order).toEqual([0])
+  done[0]!()
+  await turns()
+  expect(order).toEqual([0, 3])
+})
+
+it('reports a failure', async () => {
+  const failed = jest.fn()
+  const error = new Error('disk full')
+  createSaveQueue(() => Promise.reject(error), failed)({ ...game, status: 'lost' })
+  await turns()
+  expect(failed).toHaveBeenCalledWith(error)
+})
