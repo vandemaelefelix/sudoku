@@ -2,7 +2,7 @@ import { memo } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { ConflictHatch } from '@/tectonic/components/ConflictHatch'
 import type { CellView } from '@/tectonic/utils/cell.utils'
-import { DIGIT_SHARE } from './Cell.constants'
+import { DIGIT_SHARE, NOTE_PLACES, NOTE_SHARE } from './Cell.constants'
 import { styles } from './Cell.styles'
 
 type CellProps = CellView & {
@@ -19,6 +19,7 @@ export const Cell = memo(function Cell({
   size,
   digit,
   digitStyle,
+  notes,
   fill,
   selected,
   tint,
@@ -41,6 +42,23 @@ export const Cell = memo(function Cell({
       )}
       {fill === 'conflict' && <ConflictHatch />}
       {selected && <View testID={`tectonic-cell-${cell}-tile`} style={[styles.overlay, styles.selected]} />}
+      {digit === 0 && notes !== '' && (
+        <View style={styles.notes} pointerEvents="none">
+          {NOTE_PLACES.map((place) => (
+            <View key={place} style={styles.noteSlot}>
+              {notes.includes(place) && (
+                <Text
+                  testID={`tectonic-note-${place}`}
+                  allowFontScaling={false}
+                  style={[styles.note, { fontSize: Math.round(size * NOTE_SHARE) }, selected && styles.noteSelected]}
+                >
+                  {place}
+                </Text>
+              )}
+            </View>
+          ))}
+        </View>
+      )}
       {digit !== 0 && (
         <Text allowFontScaling={false} style={[styles[digitStyle], { fontSize: Math.round(size * DIGIT_SHARE) }]}>
           {digit}

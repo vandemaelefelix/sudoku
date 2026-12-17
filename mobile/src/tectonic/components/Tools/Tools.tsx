@@ -6,28 +6,28 @@ import { canErase, canUndo } from '@/tectonic/utils/session.utils'
 import { pressedStyles } from '@/theme/pressed.styles'
 import { styles } from './Tools.styles'
 
-type ToolProps = { icon: IconName; label: string; enabled: boolean; onPress(): void }
+type ToolProps = { icon: IconName; label: string; enabled: boolean; selected?: boolean; onPress(): void }
 
-function Tool({ icon, label, enabled, onPress }: ToolProps) {
+function Tool({ icon, label, enabled, selected = false, onPress }: ToolProps) {
   return (
     <Pressable
       testID={`tectonic-tool-${icon}`}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: !enabled }}
+      accessibilityState={{ disabled: !enabled, selected }}
       disabled={!enabled}
       onPress={onPress}
       style={({ pressed }) => [styles.tool, !enabled && styles.off, pressed && pressedStyles.pressed]}
     >
-      <Icon name={icon} tone="text" />
+      <Icon name={icon} tone={selected ? 'accent' : 'text'} />
     </Pressable>
   )
 }
 
-/** Undo and erase (TF-13). The notes and hint tools come with their own issues. */
+/** Undo, erase (TF-13) and notes (TF-19). The hint tool comes with its own issue. */
 export function Tools() {
   const intl = useIntl()
-  const { board, paused } = useGameState()
+  const { board, paused, notesMode } = useGameState()
   const actions = useGameActions()
   const live = !paused && board.status === 'playing'
   return (
@@ -43,6 +43,13 @@ export function Tools() {
         label={intl.formatMessage({ id: 'game.tool.erase' })}
         enabled={live && canErase(board)}
         onPress={actions.erase}
+      />
+      <Tool
+        icon="notes"
+        label={intl.formatMessage({ id: 'game.tool.notes' })}
+        enabled={live}
+        selected={notesMode}
+        onPress={actions.toggleNotesMode}
       />
     </View>
   )

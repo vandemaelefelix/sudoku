@@ -14,6 +14,8 @@ export type DigitStyle = 'given' | 'entry' | 'wrong'
 export type CellView = {
   digit: number
   digitStyle: DigitStyle
+  /** The note digits in order, for example "35". Empty on a filled cell and while paused. */
+  notes: string
   fill: CellFill
   selected: boolean
   tint: number
@@ -45,6 +47,7 @@ export function cellViews(game: TectonicGame, tints: readonly number[], paused: 
     const wrong = conflicts.has(cell)
     return {
       digit: paused ? 0 : tectonicValueAt(game, cell),
+      notes: paused || tectonicValueAt(game, cell) !== 0 ? '' : game.notes[cell]!.join(''),
       digitStyle: given !== 0 ? 'given' : wrong ? 'wrong' : 'entry',
       fill: wrong ? 'conflict' : 'plain',
       selected: !paused && game.selected === cell,

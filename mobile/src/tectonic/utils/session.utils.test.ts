@@ -61,3 +61,64 @@ it('does not pause a game that is over, and stops the clock', () => {
   expect(run(startSession(lost), { type: 'pause' }).paused).toBe(false)
   expect(run(startSession(lost), { type: 'tick', elapsedMs: 1000 }).game.playedMs).toBe(0)
 })
+
+describe('notes (TF-19, TF-20)', () => {
+  const empty = session.givens.findIndex((given) => given === 0)
+  const size = session.layout.regions[session.layout.regionOf[empty]!]!.length
+  const inNotes = (...actions: SessionAction[]) =>
+    run(startSession(session), select(empty), { type: 'toggleNotesMode' }, ...actions)
+
+  it('starts with no notes and the notes mode off (TF-20)', () => {
+    const start = startSession(session)
+    expect(start.notesMode).toBe(false)
+    expect(start.game.notes.every((notes) => notes.length === 0)).toBe(true)
+  })
+
+  it('toggles a note instead of placing a digit while the notes mode is on', () => {
+    const noted = inNotes({ type: 'digit', digit: 1 })
+    expect(noted.game.notes[empty]).toEqual([1])
+    expect(noted.game.entries[empty]).toBe(0)
+    expect(run(noted, { type: 'digit', digit: 1 }).game.notes[empty]).toEqual([])
+  })
+
+  it('accepts the notes 1 to the region size only', () => {
+    const noted = inNotes({ type: 'digit', digit: size + 1 })
+    expect(noted.game.notes[empty]).toEqual([])
+    expect(noted.game.undoSteps).toHaveLength(0)
+  })
+
+  it('undoes a note change', () => {
+    const noted = inNotes({ type: 'digit', digit: 1 })
+    expect(canUndo(noted.game)).toBe(true)
+    expect(run(noted, { type: 'undo' }).game.notes[empty]).toEqual([])
+  })
+
+  it('keeps the notes mode across a selection and turns it off again', () => {
+    const noted = inNotes(select(empty + 1))
+    expect(noted.notesMode).toBe(true)
+    expect(run(noted, { type: 'toggleNotesMode' }).notesMode).toBe(false)
+  })
+
+  it('does not change the notes mode while paused or when the game is over', () => {
+    const paused = run(startSession(session), { type: 'pause' })
+    expect(run(paused, { type: 'toggleNotesMode' })).toBe(paused)
+    const lost = startSession({ ...session, status: 'lost' })
+    expect(run(lost, { type: 'toggleNotesMode' })).toBe(lost)
+  })
+
+  it('removes a placed digit from the notes of the touching cells and the region', () => {
+    const peer = session.layout.regions[session.layout.regionOf[empty]!]!.find(
+      (cell) => cell !== empty && session.givens[cell] === 0,
+    )!
+    const noted = run(
+      startSession(session),
+      select(peer),
+      { type: 'toggleNotesMode' },
+      { type: 'digit', digit: session.solution[empty]! },
+      { type: 'toggleNotesMode' },
+      select(empty),
+      { type: 'digit', digit: session.solution[empty]! },
+    )
+    expect(noted.game.notes[peer]).toEqual([])
+  })
+})

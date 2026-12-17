@@ -8,6 +8,7 @@ export type GameActions = {
   digit(digit: number): void
   erase(): void
   undo(): void
+  toggleNotesMode(): void
   pause(): void
   resume(): void
 }
@@ -91,6 +92,7 @@ export function createGameSession(start: TectonicSession): GameSession {
     digit: (digit) => dispatch({ type: 'digit', digit }),
     erase: () => dispatch({ type: 'erase' }),
     undo: () => dispatch({ type: 'undo' }),
+    toggleNotesMode: () => dispatch({ type: 'toggleNotesMode' }),
     pause,
     resume: () => dispatch({ type: 'resume' }),
   }

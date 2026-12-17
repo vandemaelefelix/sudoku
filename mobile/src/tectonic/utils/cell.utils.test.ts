@@ -56,3 +56,19 @@ it('hides the digits and the selection while the game is paused, but keeps the r
   expect(views.every((view) => view.digit === 0 && !view.selected)).toBe(true)
   expect(views.map((view) => view.tint)).toEqual(cellViews(session, tints, false).map((view) => view.tint))
 })
+
+describe('notes (TF-19)', () => {
+  const empty = session.givens.findIndex((given) => given === 0)
+  const noted = { ...session, notes: session.notes.map((notes, cell) => (cell === empty ? [1, 2] : notes)) }
+
+  it('shows the notes of an empty cell as digits in order', () => {
+    expect(cellViews(noted, tints, false)[empty]!.notes).toBe('12')
+  })
+
+  it('shows no notes on a filled cell, on a new game or while paused', () => {
+    expect(cellViews(session, tints, false).every((view) => view.notes === '')).toBe(true)
+    expect(cellViews(noted, tints, true)[empty]!.notes).toBe('')
+    const filled = { ...noted, entries: noted.entries.map((digit, cell) => (cell === empty ? 1 : digit)) }
+    expect(cellViews(filled, tints, false)[empty]!.notes).toBe('')
+  })
+})

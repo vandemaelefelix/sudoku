@@ -7,7 +7,7 @@ export function cellLabel(
   intl: Formatter,
   layout: TectonicLayout,
   cell: number,
-  view: Pick<CellView, 'digit' | 'digitStyle'>,
+  view: Pick<CellView, 'digit' | 'digitStyle' | 'notes'>,
 ): string {
   const region = layout.regionOf[cell]!
   const place = intl.formatMessage(
@@ -20,6 +20,9 @@ export function cellLabel(
       size: layout.regions[region]!.length,
     },
   )
+  if (view.digit === 0 && view.notes !== '') {
+    return intl.formatMessage({ id: 'cell.notes' }, { place, notes: [...view.notes].join(' ') })
+  }
   if (view.digit === 0) return intl.formatMessage({ id: 'cell.empty' }, { place })
   const id = view.digitStyle === 'given' ? 'cell.given' : view.digitStyle === 'wrong' ? 'cell.wrong' : 'cell.entry'
   return intl.formatMessage({ id }, { place, digit: view.digit })
