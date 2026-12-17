@@ -23,6 +23,8 @@ Add a row before you use a new term in `nl.ts`. Do not use a second Dutch word f
 | candidate | kandidaat | A digit that can still go in a cell |
 | empty | leeg | |
 | region | gebied | A group of Tectonic cells inside thick walls |
+| wall | muur | The thick line between two regions (needs a native check) |
+| lattice | rooster | The grid of cells of a Tectonic game. Same word as grid |
 | neighbours | buren | The 8 cells that touch a Tectonic cell, also on the diagonal |
 
 ## The game
