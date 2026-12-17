@@ -294,3 +294,36 @@ describe('the hint roles (ADR-032)', () => {
     expect(theming).not.toHaveBeenCalled()
   })
 })
+
+describe('cell digit fit', () => {
+  it('scales digits down for small cell sizes and sets Android-safe text metrics', () => {
+    render(<Cell {...base} digit={7} size={34} onSelect={jest.fn()} />)
+    const digit = StyleSheet.flatten(screen.getByText('7').props.style)
+    expect(digit).toMatchObject({
+      fontSize: 19,
+      lineHeight: 23,
+      includeFontPadding: false,
+      textAlignVertical: 'center',
+      textAlign: 'center',
+      paddingHorizontal: 2,
+    })
+  })
+
+  it('caps scaled digits at the theme scale on large cells', () => {
+    render(<Cell {...base} digit={7} size={70} onSelect={jest.fn()} />)
+    const digit = StyleSheet.flatten(screen.getByText('7').props.style)
+    expect(digit.fontSize).toBe(cobalt.type.entry.scale)
+  })
+
+  it('scales notes down for small cell sizes', () => {
+    render(<Cell {...base} notes="3" size={34} onSelect={jest.fn()} />)
+    const note = StyleSheet.flatten(screen.getByText('3').props.style)
+    expect(note).toMatchObject({
+      fontSize: 9,
+      lineHeight: 11,
+      includeFontPadding: false,
+      textAlignVertical: 'center',
+      textAlign: 'center',
+    })
+  })
+})

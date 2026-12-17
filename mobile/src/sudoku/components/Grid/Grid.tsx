@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { View, type LayoutChangeEvent } from 'react-native'
+import { UnistylesRuntime } from 'react-native-unistyles'
 import { BOXES } from '@sudoku/core'
 import { Cell } from '@/sudoku/components/Cell'
 import { useCellViews } from '@/sudoku/hooks/useCellViews'
@@ -16,6 +17,7 @@ import { styles } from './Grid.styles'
 import { useIntl } from '@/i18n/hooks/useIntl'
 
 const THREE = [0, 1, 2] as const
+const LINE_CELLS = 9
 
 type GridProps = {
   /** false: a board to look at, for example a preview. VoiceOver skips it and no cell takes a tap. */
@@ -44,6 +46,8 @@ export function Grid({ interactive = true, digitSize = 'full', highlight }: Grid
   // The tile of the selected cell moves from cell to cell, so it needs the side of the grid.
   const [side, setSide] = useState(0)
   const measure = ({ nativeEvent }: LayoutChangeEvent) => setSide(nativeEvent.layout.width)
+  const { outer, box: boxLine, cell: line } = UnistylesRuntime.getTheme().shape.gridLine
+  const cellSize = side > 0 ? (side - 2 * outer - 2 * boxLine - (LINE_CELLS - 3) * line) / LINE_CELLS : 0
   const selected = views.findIndex((view) => view.selected)
   const tile = useSelectionTile(selected === -1 ? null : selected, side)
   const drawCell = (cell: number) => {
@@ -61,6 +65,7 @@ export function Grid({ interactive = true, digitSize = 'full', highlight }: Grid
         onSelect={select}
         interactive={interactive}
         digitSize={digitSize}
+        size={cellSize}
         markKind={marked ? mark.kind : undefined}
         markId={marked ? mark.id : undefined}
       />

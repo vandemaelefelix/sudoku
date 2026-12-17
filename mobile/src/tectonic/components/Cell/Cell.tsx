@@ -7,7 +7,8 @@ import { ConflictHatch } from '@/tectonic/components/ConflictHatch'
 import { CellPulse } from './CellPulse'
 import type { CellView } from '@/tectonic/utils/cell.utils'
 import { ASSIST_SHADE_OPACITY } from '@/tectonic/constants/assists.constants'
-import { DIGIT_SHARE, NOTE_PLACES, NOTE_SHARE } from './Cell.constants'
+import { cellDigitMetrics, cellNoteMetrics, fittedDigitSize, fittedNoteSize } from '@/theme/typography'
+import { NOTE_PLACES } from './Cell.constants'
 import { styles } from './Cell.styles'
 
 // A hint role fades in and out. A layout animation follows the system setting, so with Reduce Motion a role shows at once.
@@ -81,7 +82,11 @@ export const Cell = memo(function Cell({
                 <Text
                   testID={`tectonic-note-${place}`}
                   allowFontScaling={false}
-                  style={[styles.note, { fontSize: Math.round(size * NOTE_SHARE) }, selected && styles.noteSelected]}
+                  style={[
+                    styles.note,
+                    cellNoteMetrics(fittedNoteSize(size, styles.note.fontSize)),
+                    selected && styles.noteSelected,
+                  ]}
                 >
                   {place}
                 </Text>
@@ -91,7 +96,10 @@ export const Cell = memo(function Cell({
         </View>
       )}
       {digit !== 0 && (
-        <Text allowFontScaling={false} style={[styles[digitStyle], { fontSize: Math.round(size * DIGIT_SHARE) }]}>
+        <Text
+          allowFontScaling={false}
+          style={[styles[digitStyle], cellDigitMetrics(fittedDigitSize(size, styles[digitStyle].fontSize))]}
+        >
           {digit}
         </Text>
       )}
