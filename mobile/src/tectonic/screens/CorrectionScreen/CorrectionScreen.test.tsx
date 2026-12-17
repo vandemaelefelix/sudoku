@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import type { ScanData } from '@/tectonic/utils/correction.utils'
 import { CorrectionScreen } from './CorrectionScreen'
 
@@ -40,66 +40,78 @@ function open(onDone = jest.fn(), onBack = jest.fn()) {
   return { onDone, onBack }
 }
 
-it('shows the scanned digits and marks the uncertain cell and edge', () => {
+it('shows the scanned digits and marks the uncertain cell and edge', async () => {
   open()
   expect(screen.getByLabelText(/Row 1, column 1, region 1 of 2, 4 cells, given 1/)).toBeTruthy()
   expect(screen.getByTestId('tectonic-correct-check-5')).toBeTruthy()
   expect(screen.getByTestId('tectonic-correct-edge-2').props.accessibilityHint).toBe('The scan is not sure of this one')
 })
 
-it('edits a digit and turns it into a given', () => {
+it('edits a digit and turns it into a given', async () => {
   const { onDone } = open()
   fireEvent.press(screen.getByTestId('tectonic-cell-1'))
   fireEvent.press(screen.getByTestId('tectonic-correct-key-4'))
   fireEvent.press(screen.getByTestId('tectonic-correct-kind-given'))
-  fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
+  await act(async () => fireEvent.press(screen.getByTestId('tectonic-correct-continue')))
   const { puzzle, entries } = onDone.mock.calls[0]![0]
   expect(puzzle.givens).toEqual([1, 4, 0, 0, 0, 0])
   expect(entries).toEqual([0, 0, 0, 0, 0, 1])
 })
 
-it('offers only the digits up to the size of the region, and empties a cell', () => {
+it('offers only the digits up to the size of the region, and empties a cell', async () => {
   const { onDone } = open()
   fireEvent.press(screen.getByTestId('tectonic-cell-2'))
   expect(screen.queryByTestId('tectonic-correct-key-3')).toBeNull()
   expect(screen.getByTestId('tectonic-correct-key-2')).toBeTruthy()
   fireEvent.press(screen.getByTestId('tectonic-cell-5'))
   fireEvent.press(screen.getByTestId('tectonic-correct-clear'))
-  fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
+  await act(async () => fireEvent.press(screen.getByTestId('tectonic-correct-continue')))
   expect(onDone.mock.calls[0]![0].entries).toEqual([0, 2, 0, 0, 0, 0])
 })
 
-it('removes a wall: the regions join, and the wall that is left is flagged and blocks Continue', () => {
+it('removes a wall: the regions join, and the wall that is left is flagged and blocks Continue', async () => {
   const { onDone } = open()
   fireEvent.press(screen.getByTestId('tectonic-correct-edge-2'))
   expect(screen.getByTestId('tectonic-correct-loose')).toBeTruthy()
   expect(screen.getByTestId('tectonic-correct-edge-2').props.accessibilityHint).toBeUndefined()
-  fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
+  await act(async () => fireEvent.press(screen.getByTestId('tectonic-correct-continue')))
   expect(onDone).not.toHaveBeenCalled()
   fireEvent.press(screen.getByTestId('tectonic-correct-edge-6'))
   expect(screen.queryByTestId('tectonic-correct-loose')).toBeNull()
-  fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
+  await act(async () => fireEvent.press(screen.getByTestId('tectonic-correct-continue')))
   expect(onDone.mock.calls[0]![0].puzzle.layout.regions).toEqual([[0, 1, 2, 3, 4, 5]])
 })
 
-it('flags a digit that no longer fits after walls cut its region down', () => {
+it('flags a digit that no longer fits after walls cut its region down', async () => {
   const { onDone } = open()
   // The cell 1 holds the digit 2. Walls on edges 0 and 3 make it a region of one cell.
   fireEvent.press(screen.getByTestId('tectonic-correct-edge-0'))
   fireEvent.press(screen.getByTestId('tectonic-correct-edge-3'))
   expect(screen.getByTestId('tectonic-correct-digit')).toBeTruthy()
-  fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
+  await act(async () => fireEvent.press(screen.getByTestId('tectonic-correct-continue')))
   expect(onDone).not.toHaveBeenCalled()
 })
 
-it('flags a region of more than 9 cells', () => {
+it('flags a region of more than 9 cells', async () => {
   const edges = Array.from({ length: 9 }, (_x, c) => ({ r: 0, c, down: false, thick: false, confidence: 1 }))
   render(<CorrectionScreen scan={{ rows: 1, cols: 10, edges, uncertain: [] }} onBack={jest.fn()} onDone={jest.fn()} />)
   expect(screen.getByTestId('tectonic-correct-big')).toBeTruthy()
 })
 
-it('goes back', () => {
+it('goes back', async () => {
   const { onBack } = open()
   fireEvent.press(screen.getByRole('button', { name: 'Back' }))
   expect(onBack).toHaveBeenCalled()
+})
+
+it('shows the busy state while the gate checks, then the reason it gives', async () => {
+  const answers: ((block: 'none') => void)[] = []
+  const { onDone } = open(jest.fn(() => new Promise<'none'>((resolve) => answers.push(resolve))))
+  fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
+  expect(screen.getByText('Checking the puzzle')).toBeTruthy()
+  fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
+  expect(onDone).toHaveBeenCalledTimes(1)
+  await act(async () => answers[0]!('none'))
+  expect(screen.getByTestId('tectonic-correct-block-none')).toBeTruthy()
+  expect(screen.getByText('Continue')).toBeTruthy()
 })

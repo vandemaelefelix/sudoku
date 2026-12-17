@@ -9,10 +9,13 @@ import { useReducedMotion } from 'react-native-reanimated'
 import {
   createGame,
   generate,
+  generateTectonic,
   grade,
   hintMessage,
+  makeTectonicPuzzle,
   planHint,
   planTectonicHint,
+  tectonicRegionSizeOf,
   TECTONIC_HINT_TECHNIQUE_ID,
   type Game,
 } from '@sudoku/core'
@@ -28,6 +31,8 @@ import ScanRoute from '@/app/scan'
 import SettingsRoute from '@/app/settings'
 import TectonicRoute from '@/app/tectonic'
 import TectonicCorrectRoute from '@/app/tectonic/correct'
+import type { ScanData } from '@/tectonic/utils/correction.utils'
+import { checkTectonicPlay } from '@/tectonic/utils/play.utils'
 import { offeredScan, offerScan } from '@/tectonic/utils/scanHandoff'
 import TechniqueRoute from '@/app/techniques/[technique]'
 import TechniquesRoute from '@/app/techniques/index'
@@ -612,5 +617,113 @@ describe('the Tectonic correction screen', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Back' }))
     expect(offeredScan()).toBeNull()
     offerScan(null)
+  })
+})
+
+describe('the Tectonic play gate after the correction screen', () => {
+  const made = generateTectonic(1, 5, 4, 'medium')
+
+  // The scan of the generated puzzle: a wall on each edge between two regions, the givens as printed digits.
+  function scanOf(givens: readonly number[]): ScanData {
+    const { rows, cols, regionOf } = made.layout
+    const edges: ScanData['edges'][number][] = []
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cell = r * cols + c
+        if (c + 1 < cols) edges.push({ r, c, down: false, thick: regionOf[cell] !== regionOf[cell + 1], confidence: 1 })
+        if (r + 1 < rows)
+          edges.push({ r, c, down: true, thick: regionOf[cell] !== regionOf[cell + cols], confidence: 1 })
+      }
+    }
+    return { rows, cols, edges, uncertain: [], givens }
+  }
+
+  // Two givens that fit and clash with nothing, yet leave no solution.
+  function noSolutionGivens(): number[] {
+    for (const cell of made.givens.keys()) {
+      if (made.givens[cell] !== 0) continue
+      for (let digit = 1; digit <= tectonicRegionSizeOf(made.layout, cell); digit++) {
+        const givens = made.givens.map((old, n) => (n === cell ? digit : old))
+        const check = checkTectonicPlay(
+          makeTectonicPuzzle(made.layout, givens),
+          givens.map(() => 0),
+        )
+        if (!check.ok && check.block === 'none') return givens
+      }
+    }
+    throw new Error('No fixture')
+  }
+
+  async function openCorrection(storage: GameStorage, givens: readonly number[]) {
+    renderApp(storage)
+    offerScan(scanOf(givens))
+    act(() => router.push('/tectonic/correct'))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic/correct'))
+    fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
+  }
+
+  it('clears the offered scan when the screen unmounts, as on a hardware back', async () => {
+    await openCorrection(
+      createMemoryStorage(),
+      made.givens.map(() => 0),
+    )
+    await screen.findByTestId('tectonic-correct-block-several')
+    expect(offeredScan()).not.toBeNull()
+    act(() => router.dismissTo('/'))
+    await waitFor(() => expect(offeredScan()).toBeNull())
+  })
+
+  it('starts a unique scan as a scanned game at the level of its grade', async () => {
+    const storage = createMemoryStorage()
+    await openCorrection(storage, made.givens)
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
+    expect(await storage.puzzles.current('tectonic')).toMatchObject({ source: 'scanned', level: made.level })
+  })
+
+  it('blocks a scan with several solutions and lets the player correct it', async () => {
+    const storage = createMemoryStorage()
+    await openCorrection(
+      storage,
+      made.givens.map(() => 0),
+    )
+    expect(await screen.findByTestId('tectonic-correct-block-several')).toBeTruthy()
+    expect(screen).toHavePathname('/tectonic/correct')
+    expect(await storage.puzzles.current('tectonic')).toBeNull()
+    fireEvent(screen.getByTestId('tectonic-correct-board'), 'layout', {
+      nativeEvent: { layout: { width: 358, height: 400 } },
+    })
+    fireEvent.press(screen.getByTestId('tectonic-cell-0'))
+    fireEvent.press(screen.getByTestId('tectonic-correct-key-1'))
+    expect(screen.queryByTestId('tectonic-correct-block-several')).toBeNull()
+  })
+
+  it('blocks a scan with no solution', async () => {
+    const storage = createMemoryStorage()
+    await openCorrection(storage, noSolutionGivens())
+    expect(await screen.findByTestId('tectonic-correct-block-none')).toBeTruthy()
+    expect(await storage.puzzles.current('tectonic')).toBeNull()
+  })
+
+  it('asks before a scan replaces the Tectonic game in progress', async () => {
+    const storage = createMemoryStorage()
+    const live = await storage.puzzles.start({
+      gameType: 'tectonic',
+      level: 'easy',
+      source: 'generated',
+      game: sampleSession(),
+      owner: null,
+    })
+    const alert = answerAlert('Cancel')
+    await openCorrection(storage, made.givens)
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith('Start a new Tectonic game?', expect.any(String), expect.any(Array)),
+    )
+    expect(screen).toHavePathname('/tectonic/correct')
+    expect((await storage.puzzles.current('tectonic'))?.id).toBe(live.id)
+    alert.mockRestore()
+    answerAlert('New game')
+    fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
+    expect((await storage.puzzles.current('tectonic'))?.source).toBe('scanned')
   })
 })
