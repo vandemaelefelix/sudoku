@@ -7,7 +7,7 @@ publish: allowed for the Google consent screen. Check again before the App Store
 
 <!-- Source of the public page. `web/build.mjs` renders it at build time. See ../../web/README.md. Check this policy again before the App Store submission. -->
 
-Last changed: 2026-10-16
+Last changed: 2026-12-17
 
 ## Who
 
@@ -16,7 +16,7 @@ Felix Vandemaele runs the Sudoku app. Contact: <vandemaelefelix@gmail.com>.
 ## Without an account
 
 The app works without an account. The games, the settings and the stats stay on the phone. The only data that can leave
-the phone is a finished scan. See the section "Scans that help improve the app".
+the phone is a finished Sudoku scan. See the section "Scans that help improve the app".
 
 ## With an account
 
@@ -37,8 +37,9 @@ address, to run the sign-in. AWS DynamoDB in Ireland keeps the history and the d
 ## Scans that help improve the app
 
 The setting "Help improve the app" is on by default. You can turn it off at any time in Settings, under Scanning.
-When it is on, the app sends each finished scan of the camera. A scan is finished when you leave the correction screen,
-except through Retake. We use the scans to train the digit reader in the app. A scan of an image from your photo library
+It covers Sudoku scans only. When it is on, the app sends each finished Sudoku scan of the camera. A scan is finished
+when you leave the correction screen, except through Retake. We use the scans to train the digit reader in the app.
+A Tectonic scan never leaves the device, also when the setting is on. A scan of an image from your photo library
 never leaves the phone, also when the setting is on.
 
 | Data | Why | Where |
@@ -74,7 +75,8 @@ We process this data under Article 6(1)(b) of the GDPR: it is needed to perform 
 
 ## What the app does not collect
 
-- Camera frames and cell images. A scan runs on the phone. Only a finished scan can leave it, when "Help improve the app" is on.
+- Camera frames and cell images. A scan runs on the phone. Only a finished Sudoku scan can leave it, when "Help improve the app" is on.
+- Tectonic scans. A Tectonic scan never leaves the device.
 - Images from your photo library. The app sees only the image that you pick. A scan of it never leaves the phone.
 - The settings and the game in progress.
 - Your location.
