@@ -25,6 +25,7 @@ test-ts:
     node --test 'tools/icons/*.test.mjs'
     node --test 'tools/layout/*.test.mjs'
     node --test 'tools/boundaries/*.test.mjs'
+    node --test 'tools/levels/*.test.mjs'
     node --test 'tools/delete-scans/*.test.mjs'
     node --test 'backend/infra/*.test.ts'
 
