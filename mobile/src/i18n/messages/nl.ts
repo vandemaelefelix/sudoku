@@ -408,6 +408,7 @@ export const nl: Record<MessageId, string> = {
   'tectonic.size.large': 'Groot',
   'tectonic.size.busy': 'Je puzzel wordt gemaakt',
   'tectonic.game.caption': '{level} · {rows} bij {cols}',
+  'tectonic.stats.size': '{rows} bij {cols}',
   'tectonic.size.option': '{name}, {rows} bij {cols}',
   'tectonic.cell.place':
     'Rij {row}, kolom {column}, gebied {region} van {regions}, {size, plural, one {# vakje} other {# vakjes}}',

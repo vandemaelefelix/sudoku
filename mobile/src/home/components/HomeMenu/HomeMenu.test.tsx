@@ -161,11 +161,12 @@ describe('the game slider', () => {
     expect(screen.queryByTestId('tectonic-level-easy')).toBeNull()
   })
 
-  it('shows no Sudoku levels, no stats card and no scan link on the Tectonic side', () => {
+  it('shows no Sudoku levels and no scan link on the Tectonic side, but the Tectonic stats card', () => {
     renderMenu(null, { winRate: 0.5, played: 2, streak: 1 }, 'tectonic')
     expect(screen.queryByTestId('new-game-easy')).toBeNull()
     expect(screen.queryByTestId('home-scan')).toBeNull()
-    expect(screen.queryByLabelText(/day streak/)).toBeNull()
+    expect(screen.getByTestId('tectonic-stats-card')).toBeTruthy()
+    expect(screen.getByLabelText('50% won, 1 day streak. Open stats')).toBeTruthy()
     expect(screen.getByTestId('tectonic-level-easy')).toBeTruthy()
     expect(screen.getByTestId('home-settings')).toBeTruthy()
   })

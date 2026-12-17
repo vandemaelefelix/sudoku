@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
-import type { Level } from '@sudoku/core'
+import type { GameType, Level } from '@sudoku/core'
 import { useHomeGame } from '@/preferences/hooks/useHomeGame'
 import { usePuzzleStart } from '@/sudoku/hooks/usePuzzleStart'
 import { useTectonicStart } from '@/tectonic/hooks/useTectonicStart'
@@ -33,7 +33,11 @@ export function HomeScreen() {
   })
   const [starting, setStarting] = useState(false)
   const [pickedLevel, setPickedLevel] = useState<Level | null>(null)
-  const [homeStats, setHomeStats] = useState<HomeStats | null | undefined>(undefined)
+  // One entry per game, so a switch of the slider shows the numbers of its side at once.
+  const [homeStats, setHomeStats] = useState<Record<GameType, HomeStats | null | undefined>>({
+    sudoku: undefined,
+    tectonic: undefined,
+  })
 
   useFocusEffect(
     useCallback(() => {
@@ -57,15 +61,17 @@ export function HomeScreen() {
           devWarn('storage', `The Tectonic game in progress does not load: ${errorMessage(error)}`)
           if (live) setTectonicLevel(null)
         })
-      loadHomeStats(stats, { includeScanned, owner })
-        .then((loaded) => {
-          if (live) setHomeStats(loaded)
-        })
-        .catch((error: unknown) => {
-          devWarn('storage', `The stats do not load: ${errorMessage(error)}`)
-          // The menu waits for an answer. Without one it shows without the card: a new game still works.
-          if (live) setHomeStats(null)
-        })
+      for (const side of ['sudoku', 'tectonic'] as const) {
+        loadHomeStats(stats, { includeScanned, owner }, side)
+          .then((loaded) => {
+            if (live) setHomeStats((all) => ({ ...all, [side]: loaded }))
+          })
+          .catch((error: unknown) => {
+            devWarn('storage', `The stats do not load: ${errorMessage(error)}`)
+            // The menu waits for an answer. Without one it shows without the card: a new game still works.
+            if (live) setHomeStats((all) => ({ ...all, [side]: null }))
+          })
+      }
       return () => {
         live = false
       }
@@ -104,7 +110,7 @@ export function HomeScreen() {
       <HomeMenu
         game={game}
         continueLevel={shownContinue}
-        stats={homeStats}
+        stats={homeStats[game]}
         onGameChange={setGame}
         onNewGame={newGame}
         onTectonicLevel={setPickedLevel}
