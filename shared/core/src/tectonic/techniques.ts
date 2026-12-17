@@ -1,7 +1,7 @@
 import type { Level } from '../common/level'
 import { computeCandidates } from './candidates'
 import { findConflicts } from './rules'
-import { peersOf, type Layout } from './layout'
+import { peersOf, touching, type Layout } from './layout'
 
 export type TechniqueId =
   | 'nakedSingle'
@@ -77,13 +77,15 @@ const bitOf = (digit: number): number => 1 << (digit - 1)
  * The notes of the player are not an input: the candidates come from the board only.
  */
 export function stateFromBoard(layout: Layout, board: readonly number[]): State | null {
-  if (findConflicts(layout, board).length > 0) return null
-  const lists = computeCandidates(layout, board)
+  const near = touching(layout.rows, layout.cols)
+  const peers = peersOf(layout, near)
+  if (findConflicts(layout, board, near).length > 0) return null
+  const lists = computeCandidates(layout, board, peers)
   const cands = lists.map((digits, cell) =>
     board[cell] !== 0 ? bitOf(board[cell]!) : digits.reduce((mask, digit) => mask | bitOf(digit), 0),
   )
   if (cands.some((mask) => mask === 0)) return null
-  return { layout, peers: peersOf(layout), cands, values: [...board] }
+  return { layout, peers, cands, values: [...board] }
 }
 
 export function copyState(state: State): State {
@@ -138,7 +140,7 @@ export function propagate(state: State): boolean {
     changed = false
     for (let cell = 0; cell < cands.length; cell++) {
       const mask = cands[cell]!
-      if (values[cell] === 0 && (mask & (mask - 1)) === 0) {
+      if (values[cell] === 0 && mask !== 0 && (mask & (mask - 1)) === 0) {
         if (!placeDigit(state, cell, digitsOf(mask)[0]!)) return false
         changed = true
       }
@@ -162,7 +164,7 @@ export type Finder = (state: State) => Step | null
 const rawNakedSingle: Finder = (state) => {
   for (let cell = 0; cell < state.cands.length; cell++) {
     const mask = state.cands[cell]!
-    if (state.values[cell] === 0 && (mask & (mask - 1)) === 0) {
+    if (state.values[cell] === 0 && mask !== 0 && (mask & (mask - 1)) === 0) {
       const digit = digitsOf(mask)[0]!
       return {
         technique: 'nakedSingle',
