@@ -41,7 +41,7 @@ One branch per issue of the epic #300 (Tectonic as the second game). Each PR has
 | 35 | `feat/335-port-the-scan-transition-animation` | `feat/334-read-tectonic-regions-from-the` | #335 | #380 | Open |
 | 36 | `feat/336-add-the-tectonic-correction-screen` | `feat/335-port-the-scan-transition-animation` | #336 | #381 | Open |
 | 37 | `feat/337-grade-a-tectonic-scan-and` | `feat/336-add-the-tectonic-correction-screen` | #337 | #382 | Open |
-| 38 | `feat/338-route-the-scan-link-by` | `feat/337-grade-a-tectonic-scan-and` | #338 | | |
+| 38 | `feat/338-route-the-scan-link-by` | `feat/337-grade-a-tectonic-scan-and` | #338 | #383 | Open |
 | 39 | `chore/339-measure-tectonic-scan-smoothness-and` | `feat/338-route-the-scan-link-by` | #339 | | |
 | 40 | `docs/340-add-the-tectonic-scan-statement` | `chore/339-measure-tectonic-scan-smoothness-and` | #340 | | |
 | 41 | `feat/341-add-the-tectonic-maestro-flows` | `docs/340-add-the-tectonic-scan-statement` | #341 | | |
