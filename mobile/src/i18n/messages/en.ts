@@ -471,6 +471,8 @@ export const en = {
   'game.name.sudoku': 'Sudoku',
   'game.name.tectonic': 'Tectonic',
   'finish.title': 'Solved · {level}',
+  'tectonic.finish.size': '{rows} by {cols}',
+  'tectonic.finish.streak': '{count, plural, one {# day streak} other {# days streak}}',
   'finish.newBest': 'New best',
   'finish.hints': '{count} hints',
   'finish.best': 'Best {best}',

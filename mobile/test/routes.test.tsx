@@ -21,7 +21,7 @@ import { createAppIntl } from '@/i18n/utils/intl.utils'
 import { hintText } from '@/utils/hintText.utils'
 import { formatPuzzleNumber } from '@/sudoku/utils/finish.utils'
 import { createMemoryStorage, type GameStorage } from '@/storage'
-import { newGame, wonGame } from '@/storage/contract/fixtures.testkit'
+import { newGame, nearlyWon, wonGame } from '@/storage/contract/fixtures.testkit'
 import GameRoute from '@/app/game'
 import HomeRoute from '@/app/index'
 import ScanRoute from '@/app/scan'
@@ -458,9 +458,21 @@ it('the finish card shows no New best when the stored best time is not beaten', 
 
 it('the next game compares against the best time of the game that just finished', async () => {
   jest.mocked(useReducedMotion).mockReturnValue(true)
-  const storage = renderApp()
-  const first = await startGame(storage)
-  winGame(first.game)
+  const storage = createMemoryStorage()
+  // The first game is one move from won, so only the second game is played in full: two full games pass the 5 s limit.
+  await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'easy',
+    source: 'generated',
+    game: nearlyWon(),
+    owner: null,
+  })
+  renderApp(storage)
+  fireEvent.press(await screen.findByRole('button', { name: 'Continue, Easy' }))
+  await waitFor(() => expect(screen).toHavePathname('/game'))
+  await layOutBoard()
+  fireEvent.press(screen.getByTestId('cell-2'))
+  fireEvent.press(screen.getByLabelText('Enter 4'))
   await screen.findByText('New best')
   fireEvent.press(await screen.findByRole('button', { name: 'New puzzle' }))
   await waitFor(() => expect(screen.queryByTestId('finish')).toBeNull())

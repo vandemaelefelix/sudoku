@@ -475,6 +475,8 @@ export const nl: Record<MessageId, string> = {
   'game.name.sudoku': 'Sudoku',
   'game.name.tectonic': 'Tectonic',
   'finish.title': 'Opgelost · {level}',
+  'tectonic.finish.size': '{rows} bij {cols}',
+  'tectonic.finish.streak': '{count, plural, one {# dag op rij} other {# dagen op rij}}',
   'finish.newBest': 'Nieuw record',
   'finish.hints': '{count, plural, one {# hint} other {# hints}}',
   'finish.best': 'Beste {best}',

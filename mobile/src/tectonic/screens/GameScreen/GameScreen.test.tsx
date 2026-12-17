@@ -129,13 +129,28 @@ it('pauses with the timer, hides the board, and resumes with a tap (TF-13)', () 
 
 it('shows the game over sheet at the mistake limit and answers its buttons (TF-14)', () => {
   const { onRetry, onNewPuzzle, onBack } = renderScreen()
-  expect(screen.queryByTestId('tectonic-game-over')).toBeNull()
+  expect(screen.queryByTestId('tectonic-gameover')).toBeNull()
   empties.slice(0, MAX_MISTAKES).forEach(makeMistake)
-  expect(screen.getByTestId('tectonic-game-over')).toBeTruthy()
-  press('tectonic-retry')
-  press('tectonic-new-puzzle')
-  press('tectonic-home')
+  expect(screen.getByTestId('tectonic-gameover')).toBeTruthy()
+  press('tectonic-gameover-retry')
+  press('tectonic-gameover-new-puzzle')
+  press('tectonic-gameover-home')
   expect([onRetry, onNewPuzzle, onBack].map((callback) => callback.mock.calls.length)).toEqual([1, 1, 1])
+})
+
+it('moves the screen reader focus to the game over sheet', () => {
+  const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+  renderScreen()
+  empties.slice(0, MAX_MISTAKES).forEach(makeMistake)
+  expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus')
+})
+
+it('warns at a mistake and gives an error at the mistake that ends the game', () => {
+  renderScreen()
+  makeMistake(empties[0]!)
+  expect(Haptics.notificationAsync).toHaveBeenLastCalledWith(Haptics.NotificationFeedbackType.Warning)
+  empties.slice(1, MAX_MISTAKES).forEach(makeMistake)
+  expect(Haptics.notificationAsync).toHaveBeenLastCalledWith(Haptics.NotificationFeedbackType.Error)
 })
 
 it('calls back from the header', () => {
@@ -376,5 +391,99 @@ describe('the hint (TF-24)', () => {
     const saved = save.mock.calls.at(-1)![0]
     expect(saved.hintsUsed).toBe(1)
     expect(saved.entries.filter((digit: number) => digit !== 0)).toHaveLength(1)
+  })
+})
+
+const thuds = () => jest.mocked(Haptics.impactAsync).mock.calls.filter(([style]) => style === 'medium').length
+
+// The card is modal once the game is won, so a cell may be gone before the loop ends.
+const win = () => empties.forEach((cell) => screen.queryByTestId(`tectonic-cell-${cell}`) && fill(cell))
+const renderFinish = (finish: Parameters<typeof GameScreen>[0]['finish']) => {
+  const props = { onBack: jest.fn(), onNewPuzzle: jest.fn(), onRetry: jest.fn() }
+  render(<GameScreen start={session} level="medium" finish={finish} {...props} />)
+  fireEvent(screen.getByTestId('tectonic-board'), 'layout', { nativeEvent: { layout: { width: 358, height: 480 } } })
+  return props
+}
+
+describe('the finish card (TF-18, TF-79)', () => {
+  const info = { level: 'medium', source: 'generated', bestBeforeMs: 60_000, streak: 3 } as const
+  it('shows nothing while the game is playing', () => {
+    renderFinish(info)
+    expect(screen.queryByTestId('tectonic-finish')).toBeNull()
+  })
+
+  it('shows the real level, the size, the best time and the streak after a win', () => {
+    renderFinish(info)
+    win()
+    expect(screen.getByTestId('tectonic-finish-title')).toHaveTextContent('Solved · Medium')
+    expect(screen.getByTestId('tectonic-finish-size')).toHaveTextContent(`${layout.rows} by ${layout.cols}`)
+    expect(screen.getByTestId('tectonic-finish-best')).toHaveTextContent('Best 00:00')
+    expect(screen.getByTestId('tectonic-finish-streak')).toHaveTextContent('3 days streak')
+  })
+
+  it('moves the screen reader focus to the card, and succeeds with a thud for a new best', () => {
+    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+    renderFinish(info)
+    win()
+    expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus')
+    expect(Haptics.notificationAsync).toHaveBeenLastCalledWith(Haptics.NotificationFeedbackType.Success)
+    expect(Haptics.impactAsync).toHaveBeenLastCalledWith(Haptics.ImpactFeedbackStyle.Medium)
+  })
+
+  it('plays the thud only for a new best', () => {
+    // The last right digit of a region already plays a medium impact for its pulse, so the two wins are compared.
+    renderFinish(info)
+    win()
+    const newBest = thuds()
+    screen.unmount()
+    jest.clearAllMocks()
+    renderFinish({ ...info, bestBeforeMs: 0 })
+    win()
+    expect(newBest - thuds()).toBe(1)
+  })
+
+  it('says new best when the time beats the best of the level and size', () => {
+    renderFinish(info)
+    win()
+    expect(screen.getByTestId('tectonic-finish-new-best')).toBeTruthy()
+  })
+
+  it('never says new best after a hint (TF-77)', () => {
+    renderFinish(info)
+    press('tectonic-tool-hint')
+    press('tectonic-hint-answer')
+    press('tectonic-hint-fill')
+    win()
+    expect(screen.getByTestId('tectonic-finish')).toBeTruthy()
+    expect(screen.queryByTestId('tectonic-finish-new-best')).toBeNull()
+    expect(screen.getByTestId('tectonic-finish-best')).toHaveTextContent('Best 01:00')
+  })
+
+  it('never says new best for a scanned game (TF-53)', () => {
+    renderFinish({ ...info, source: 'scanned', bestBeforeMs: null })
+    win()
+    expect(screen.queryByTestId('tectonic-finish-new-best')).toBeNull()
+    expect(screen.queryByTestId('tectonic-finish-best')).toBeNull()
+  })
+
+  it('shows no card without finish info', () => {
+    renderFinish(undefined)
+    win()
+    expect(screen.queryByTestId('tectonic-finish')).toBeNull()
+  })
+
+  it('answers New puzzle and Back to home', () => {
+    const { onNewPuzzle, onBack } = renderFinish(info)
+    win()
+    press('tectonic-finish-new-puzzle')
+    press('tectonic-finish-home')
+    expect([onNewPuzzle, onBack].map((callback) => callback.mock.calls.length)).toEqual([1, 1])
+  })
+
+  it('shows the game over sheet, not the card, at the third mistake', () => {
+    renderFinish(info)
+    empties.slice(0, MAX_MISTAKES).forEach(makeMistake)
+    expect(screen.getByTestId('tectonic-gameover')).toBeTruthy()
+    expect(screen.queryByTestId('tectonic-finish')).toBeNull()
   })
 })
