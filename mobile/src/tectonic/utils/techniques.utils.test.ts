@@ -18,6 +18,7 @@ import {
 
 const english = createAppIntl('en')
 const dutch = createAppIntl('nl')
+const cells = (items: readonly { cell: number }[]) => items.map((item) => item.cell)
 
 it('lists the six techniques with their namespaced ids, easiest first', () => {
   expect(tectonicTechniqueIds()).toEqual(TECTONIC_TECHNIQUE_ORDER.map((id) => TECTONIC_HINT_TECHNIQUE_ID[id]))
@@ -55,7 +56,6 @@ describe.each(TECTONIC_TECHNIQUE_ORDER)('the example of %s', (technique) => {
     const highlight = exampleHighlight(example)
     expect(highlight.pattern).toEqual(example.step.pattern)
     const { placements, eliminations, pattern } = example.step
-    const cells = (items: readonly { cell: number }[]) => items.map((item) => item.cell)
     // A placement is the target. Trial and error marks its trial cell. Else the cells that lose a digit.
     const target =
       placements.length > 0 ? cells(placements) : technique === 'trialAndError' ? pattern : cells(eliminations)
