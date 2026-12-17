@@ -27,7 +27,7 @@ export function introCellAlpha(elapsed: number, diagonal: number, look: IntroLoo
 }
 
 /** Milliseconds from the mount of the grid to the end of the entrance. */
-export function introDuration(look: IntroLook): number {
+export function introDuration(look: IntroLook, lastDiagonal = INTRO_LAST_DIAGONAL): number {
   if (look.reduced) return look.reducedMs
-  return INTRO_SWEEP_DELAY_MS + INTRO_LAST_DIAGONAL * INTRO_STEP_MS + INTRO_FADE_MS
+  return INTRO_SWEEP_DELAY_MS + lastDiagonal * INTRO_STEP_MS + INTRO_FADE_MS
 }

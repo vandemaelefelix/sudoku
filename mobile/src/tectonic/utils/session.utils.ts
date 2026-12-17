@@ -155,6 +155,9 @@ export function reduceSession(session: Session, action: SessionAction): Session 
     if (move?.mistake) mark = { id: ++effectId, cell: effectCell, kind: 'mistake' }
     else if (kind === 'hint') mark = { id: ++effectId, cell: effectCell, kind: 'hint' }
     else if (kind === 'undo' && changedCell !== -1) mark = { id: ++effectId, cell: changedCell, kind: 'undo' }
+    else mark = null
+  } else if (kind !== null) {
+    mark = null
   }
   let pulseTrigger = next.pulseTrigger
   if (kind !== null && kind !== 'undo' && !move?.mistake) {

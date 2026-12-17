@@ -2,7 +2,15 @@ import type { Digit } from '@sudoku/core'
 import { NO_PULSE, POP_PEAK_AT, WAVE_PEAK_AT } from '@/constants/pulse.constants'
 import { cobalt } from '@/theme/themes/cobalt'
 import { forest } from '@/theme/themes/forest'
-import { popScale, pulseDelays, pulseDuration, pulseLook, solvePulseDuration, waveOpacity } from './pulse.utils'
+import {
+  delaysForCells,
+  popScale,
+  pulseDelays,
+  pulseDuration,
+  pulseLook,
+  solvePulseDuration,
+  waveOpacity,
+} from './pulse.utils'
 import { sampleStart } from '@/sudoku/utils/sample.utils'
 import { reduceSession, startSession, type Session } from '@/sudoku/utils/session.utils'
 
@@ -111,4 +119,11 @@ it('pops the digit to its peak scale and back', () => {
 it('leaves a cell outside the pulse still', () => {
   expect(waveOpacity(look.waveMs * WAVE_PEAK_AT, NO_PULSE, look)).toBe(0)
   expect(popScale(look.popMs * POP_PEAK_AT, NO_PULSE, look)).toBe(1)
+})
+
+it('computes Manhattan delays for arbitrary grid widths', () => {
+  const delays = delaysForCells(20, 4, 1, [1, 11], STEP)
+  expect(delays[1]).toBe(0)
+  expect(delays[11]).toBe(4 * STEP)
+  expect(delays[0]).toBe(NO_PULSE)
 })

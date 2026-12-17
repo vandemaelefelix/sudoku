@@ -98,7 +98,7 @@ export function Grid({ layout, cellSize }: GridProps) {
     [board, tints, paused, assists, highlight],
   )
   const pulse = useCellPulse(layout.rows * layout.cols, layout.cols, pulseTrigger)
-  const intro = useGridIntro()
+  const intro = useGridIntro(layout.rows + layout.cols - 2)
   const selected = views.findIndex((view) => view.selected)
   const tile = useSelectionTile(selected === -1 ? null : selected, layout.cols, cellSize)
   return (

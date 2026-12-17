@@ -19,8 +19,8 @@ export function Board({ layout }: { layout: TectonicLayout }) {
     if (box !== undefined) setSpace({ width: box.width, height: box.height })
   }, [])
   const measure = ({ nativeEvent }: LayoutChangeEvent) => setSpace(nativeEvent.layout)
-  const { outer, box } = UnistylesRuntime.getTheme().shape.gridLine
-  const cellSize = cellSizeIn(space.width, space.height, layout, 2 * outer + 2 * box)
+  const { outer } = UnistylesRuntime.getTheme().shape.gridLine
+  const cellSize = cellSizeIn(space.width, space.height, layout, 2 * outer)
   return (
     <View ref={board} testID="tectonic-board" style={styles.board} onLayout={measure}>
       {cellSize > 0 && (
