@@ -1,4 +1,4 @@
-// The only entry point into the scanner (SUD-05).
+// The only entry point into the scanner (SUD-05). The Tectonic scanner lives in tectonic/ and has its own names here.
 export { probeOpenCV } from './opencvProbe'
 export {
   type CellResult,
@@ -16,3 +16,13 @@ export type { GridDetection } from './quad'
 export { type CornerSource, NO_GRID, type RecogniseResult, type RecogniseTimings } from './recognise'
 export { createScanner, type Scanner } from './scanner'
 export { type GridDetector, type TrackedGrid, useGridDetector } from './useGridDetector'
+export type { Cv as TectonicCv } from './tectonic/cv/cv'
+export { fastOpencv as tectonicFastOpencv } from './tectonic/cv/fastOpencv'
+export { type LatticeScan, scanLattice, scanPhoto } from './tectonic/grid/pipeline'
+export type { Lattice } from './tectonic/types'
+export { NO_LATTICE, type ShownLattice } from './tectonic/live/latticeTrack'
+export {
+  type GridDetector as TectonicGridDetector,
+  type TrackedGrid as TectonicTrackedGrid,
+  useGridDetector as useTectonicGridDetector,
+} from './tectonic/live/useGridDetector'
