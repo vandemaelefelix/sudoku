@@ -1,4 +1,4 @@
-import { KEY_DONE } from '@/sudoku/constants/keypad.constants'
+import { KEY_DONE } from '@/gameKit/constants/keypad.constants'
 
 export type KeyLook = { opacity: number; scale: number }
 

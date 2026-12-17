@@ -5,7 +5,7 @@ import { useUnistyles } from 'react-native-unistyles'
 import { HintCard } from '@/sudoku/components/HintCard'
 import { Keypad } from '@/sudoku/components/Keypad'
 import { Tools } from '@/sudoku/components/Tools'
-import { HINT_SLIDE } from '@/sudoku/constants/hint.constants'
+import { HINT_SLIDE } from '@/gameKit/constants/hint.constants'
 import { useEased } from '@/hooks/useEased'
 import { useGameState } from '@/sudoku/hooks/useGameState'
 

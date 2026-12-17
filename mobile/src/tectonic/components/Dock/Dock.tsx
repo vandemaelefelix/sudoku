@@ -6,7 +6,7 @@ import { useEased } from '@/hooks/useEased'
 import { HintCard } from '@/tectonic/components/HintCard'
 import { Keypad } from '@/tectonic/components/Keypad'
 import { Tools } from '@/tectonic/components/Tools'
-import { HINT_SLIDE } from '@/tectonic/constants/hint.constants'
+import { HINT_SLIDE } from '@/gameKit/constants/hint.constants'
 import { useGameState } from '@/tectonic/hooks/useTectonicGame'
 import { styles } from './Dock.styles'
 

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import * as Haptics from 'expo-haptics'
 import { AccessibilityInfo, StyleSheet } from 'react-native'
-import { LOST_HOLD_MS } from '@/sudoku/components/GameOverSheet/GameOverSheet.constants'
+import { LOST_HOLD_MS } from '@/gameKit/components/GameOverSheet/GameOverSheet.constants'
 import { sampleStart } from '@/sudoku/utils/sample.utils'
 import { GameScreen } from './GameScreen'
 
