@@ -23,7 +23,7 @@ const CONTINUE_OUT = FadeOut.duration(MENU_FADE_MS).easing(easeOut).reduceMotion
 const GLIDE = LinearTransition.duration(MENU_FADE_MS).easing(easeOut)
 
 type HomeMenuProps = {
-  /** The game of the slider. The level list, the stats card, the scan link and Continue belong to it. */
+  /** The game of the slider. The level list, the stats card and Continue belong to it. The scan link is on both sides: the route opens the scan of this game. */
   game: GameType
   /** The level of the game in progress. Null when no game is in progress, undefined until the store answers. */
   continueLevel: Level | null | undefined
@@ -138,16 +138,14 @@ export function HomeMenu({
             </Animated.View>
           )}
           <Animated.View layout={GLIDE} style={styles.links}>
-            {game === 'sudoku' && (
-              <Pressable
-                testID="home-scan"
-                accessibilityRole="button"
-                onPress={onScan}
-                style={({ pressed }) => [styles.button, styles.link, pressed && pressedStyles.pressed]}
-              >
-                <Text style={styles.label}>{intl.formatMessage({ id: 'home.scan' })}</Text>
-              </Pressable>
-            )}
+            <Pressable
+              testID="home-scan"
+              accessibilityRole="button"
+              onPress={onScan}
+              style={({ pressed }) => [styles.button, styles.link, pressed && pressedStyles.pressed]}
+            >
+              <Text style={styles.label}>{intl.formatMessage({ id: 'home.scan' })}</Text>
+            </Pressable>
             <Pressable
               testID="home-settings"
               accessibilityRole="button"

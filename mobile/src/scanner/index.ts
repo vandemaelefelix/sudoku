@@ -54,3 +54,4 @@ export {
   type ScanOptions as TectonicScanOptions,
   scanBoard as scanTectonicBoard,
 } from './tectonic/scan'
+export { createTectonicScanner, type TectonicScanner } from './tectonic/scanner'

@@ -83,6 +83,8 @@ Add a row before you use a new term in `nl.ts`. Do not use a second Dutch word f
 | photo library | fotobibliotheek | |
 | camera | camera | |
 | retake | opnieuw | "Neem de foto opnieuw" |
+| try again | opnieuw proberen | A button after a failed scan |
+| fix by hand | zelf aanpassen | A button that opens the correction of a failed scan |
 | printed | gedrukt | A kind of a scanned digit |
 | handwritten | handgeschreven | |
 | check (a cell) | nakijken | The check of an uncertain cell |

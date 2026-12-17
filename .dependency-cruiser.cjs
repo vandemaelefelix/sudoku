@@ -20,6 +20,9 @@ const CROSS_FEATURE_ALLOWLIST = [
   // home/HomeScreen starts a Tectonic game and names its default size.
   '^mobile/src/tectonic/hooks/useTectonicStart/index\\.ts$',
   '^mobile/src/tectonic/constants/start\\.constants\\.ts$',
+  // scan/TectonicScanScreen hands the scan to the Tectonic correction route.
+  '^mobile/src/tectonic/utils/scanHandoff\\.ts$',
+  '^mobile/src/tectonic/utils/correction\\.utils\\.ts$',
   // scan/CorrectionCell draws the conflict hatch.
   '^mobile/src/sudoku/components/ConflictHatch/index\\.ts$',
   // home/HomeScreen and home/HomeMenu show the stats.

@@ -20,11 +20,22 @@ function ChooseButton({ onChooseImage, color }: { onChooseImage: (() => void) | 
 /** waiting: the permission prompt is open. denied: the user said no. missing: the phone has no back camera. */
 export type CameraBlock = 'waiting' | 'denied' | 'missing'
 
+/** The text of the denied screen: one per game. */
+export type DeniedMessage = 'scan.camera.denied' | 'tectonic.scan.denied'
+
 /**
  * The screen in place of the camera, when the app cannot use it. onChooseImage: a scan of an image from the photo library still
  * works without the camera, so the denied and missing screens offer it.
  */
-export function CameraPermission({ block, onChooseImage }: { block: CameraBlock; onChooseImage?: () => void }) {
+export function CameraPermission({
+  block,
+  onChooseImage,
+  deniedMessage = 'scan.camera.denied',
+}: {
+  block: CameraBlock
+  onChooseImage?: () => void
+  deniedMessage?: DeniedMessage
+}) {
   const { theme } = useUnistyles()
   const intl = useIntl()
   if (block === 'waiting') {
@@ -38,7 +49,7 @@ export function CameraPermission({ block, onChooseImage }: { block: CameraBlock;
     return (
       <View testID="camera-denied" style={styles.message}>
         <StatusBar style={theme.statusBar} />
-        <Text style={styles.text}>{intl.formatMessage({ id: 'scan.camera.denied' })}</Text>
+        <Text style={styles.text}>{intl.formatMessage({ id: deniedMessage })}</Text>
         <Button
           testID="open-settings"
           title={intl.formatMessage({ id: 'scan.camera.openSettings' })}
