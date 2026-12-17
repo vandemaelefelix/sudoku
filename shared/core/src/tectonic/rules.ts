@@ -12,7 +12,11 @@ export type Conflict = {
  * of its region is `outOfRange` and takes no part in the other conflicts. Two equal digits in one
  * region are one `regionDuplicate`, not a `touching` pair. Throws a RangeError for a board of the wrong length.
  */
-export function findConflicts(layout: Layout, board: readonly number[]): Conflict[] {
+export function findConflicts(
+  layout: Layout,
+  board: readonly number[],
+  near: readonly (readonly number[])[] = touching(layout.rows, layout.cols),
+): Conflict[] {
   const total = layout.rows * layout.cols
   if (board.length !== total) throw new RangeError(`A board has ${total} cells, not ${board.length}`)
   const conflicts: Conflict[] = []
@@ -32,7 +36,6 @@ export function findConflicts(layout: Layout, board: readonly number[]): Conflic
       if (same.length > 1) conflicts.push({ kind: 'regionDuplicate', cells: same, digit })
     }
   }
-  const near = touching(layout.rows, layout.cols)
   valid.forEach((digit, cell) => {
     if (digit === 0) return
     for (const other of near[cell]!) {

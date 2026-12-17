@@ -63,6 +63,21 @@ export type { Layout as TectonicLayout, Puzzle as TectonicPuzzle } from './tecto
 export { findConflicts as findTectonicConflicts, isComplete as isTectonicComplete } from './tectonic/rules'
 export type { Conflict as TectonicConflict } from './tectonic/rules'
 export { computeCandidates as computeTectonicCandidates } from './tectonic/candidates'
+export { gradePuzzle as gradeTectonic, solveByTechnique as solveTectonicByTechnique } from './tectonic/grade'
+export type { Grade as TectonicGrade } from './tectonic/grade'
+export {
+  applyStep as applyTectonicStep,
+  nextStep as nextTectonicStep,
+  stateFromBoard as tectonicStateFromBoard,
+  TECHNIQUE_LEVEL as TECTONIC_TECHNIQUE_LEVEL,
+  TECHNIQUE_ORDER as TECTONIC_TECHNIQUE_ORDER,
+} from './tectonic/techniques'
+export type {
+  CellDigit as TectonicCellDigit,
+  State as TectonicState,
+  Step as TectonicStep,
+  TechniqueId as TectonicTechniqueId,
+} from './tectonic/techniques'
 export { solve as solveTectonic } from './tectonic/solver'
 export type { SolveResult as TectonicSolveResult } from './tectonic/solver'
 export {

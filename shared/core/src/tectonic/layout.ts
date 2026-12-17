@@ -156,9 +156,12 @@ export function makePuzzle(layout: Layout, givens: readonly number[]): Puzzle {
 }
 
 /** For each cell, the other cells that must hold another digit: the touching cells and the region. */
-export function peersOf(layout: Layout): number[][] {
-  return touching(layout.rows, layout.cols).map((near, cell) => {
-    const peers = new Set(near)
+export function peersOf(
+  layout: Layout,
+  near: readonly (readonly number[])[] = touching(layout.rows, layout.cols),
+): number[][] {
+  return near.map((around, cell) => {
+    const peers = new Set(around)
     for (const mate of layout.regions[layout.regionOf[cell]!]!) if (mate !== cell) peers.add(mate)
     return [...peers]
   })
