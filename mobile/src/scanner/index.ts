@@ -26,3 +26,16 @@ export {
   type TrackedGrid as TectonicTrackedGrid,
   useGridDetector as useTectonicGridDetector,
 } from './tectonic/live/useGridDetector'
+export { cutCells as tectonicCutCells } from './tectonic/digits/cells'
+export {
+  type CellScores as TectonicCellScores,
+  type CellValues as TectonicCellValues,
+  decodeScores as tectonicDecodeScores,
+  type DigitReading as TectonicDigitReading,
+  toValues as tectonicToValues,
+} from './tectonic/digits/classifier'
+export {
+  type DigitModel as TectonicDigitModel,
+  loadDigitModel as loadTectonicDigitModel,
+} from './tectonic/digits/model'
+export { readCells as tectonicReadCells } from './tectonic/digits/read'
