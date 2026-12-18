@@ -45,7 +45,7 @@ const quadOf = (x0: number, y0: number, x1: number, y1: number) =>
     { x: x0, y: y1 },
   ] as never
 
-const good = { ok: true, confidence: 0.9, timings: [['lattice', 5]] }
+const good = { ok: true, confidence: 0.9, quad: [], corners: null, timings: [['lattice', 5]] }
 
 function fresh() {
   let module: typeof import('./scanner') | undefined
@@ -171,5 +171,24 @@ describe('the locked outline', () => {
     const photo = { toImage: () => image(4000, 3000, { width: 100, height: 200 }) } as unknown as Photo
     const result = await (await module.createTectonicScanner()).scanPhoto(photo, quadOf(0.25, 0.5, 0.75, 1))
     expect(result).toMatchObject({ ok: false, confidence: 0.3 })
+  })
+
+  it('offsets cropped quad and corners back to upright photo coordinates', async () => {
+    const module = fresh()
+    // Crop origin for quadOf(0.25, 0.5, 0.75, 1) on 100 x 200 is x=17, y=85.
+    jest.mocked(scanBoard).mockReturnValueOnce({
+      ok: true,
+      confidence: 0.9,
+      quad: [{ x: 8, y: 15 }],
+      corners: [{ x: 10, y: 20 }],
+      timings: [],
+    } as never)
+    const photo = { toImage: () => image(4000, 3000, { width: 100, height: 200 }) } as unknown as Photo
+    const result = await (await module.createTectonicScanner()).scanPhoto(photo, quadOf(0.25, 0.5, 0.75, 1))
+    expect(result).toMatchObject({
+      ok: true,
+      quad: [{ x: 25, y: 100 }],
+      corners: [{ x: 27, y: 105 }],
+    })
   })
 })

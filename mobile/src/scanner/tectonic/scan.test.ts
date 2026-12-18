@@ -229,4 +229,22 @@ describe('scanBoard', () => {
     const big = ['AAABBB', 'AAABBB', 'AAABBB', 'AAABBB']
     expect(scanBoard(cv, photo(big), model, OUTPUTS, { retry: false }).attempts).toHaveLength(1)
   })
+
+  it('still tries the detected outline when the hint sits on the same corners', () => {
+    const rows = MAP.length
+    const cols = MAP[0]!.length
+    const hint = [
+      { x: X0, y: Y0 },
+      { x: X0 + cols * CELL, y: Y0 },
+      { x: X0 + cols * CELL, y: Y0 + rows * CELL },
+      { x: X0, y: Y0 + rows * CELL },
+    ]
+    // Make the first (locked outline) lattice throw so only the detected contour attempt can succeed.
+    jest.mocked(readWalls).mockImplementationOnce(() => {
+      throw new Error('weak')
+    })
+    const result = scanBoard(cv, photo(MAP), model, OUTPUTS, { hint, retry: true })
+    expect(result.ok).toBe(true)
+    expect(result.attempts.map(([name]) => name)).toContain('default outline 1')
+  })
 })

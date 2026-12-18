@@ -84,7 +84,7 @@ function readImage(
     const resized = Date.now()
     const crop = cropAround(quad, raw.width, raw.height)
     const rgb = rawToRgb(fastOpencv, raw, crop ?? undefined)
-    const converted = Date.now()
+    let rgbMs = Date.now() - resized
     const read = (pixels: Img, hint: Point[] | undefined, budgetMs: number): BoardScan =>
       scanBoard(fastOpencv, pixels, model, outputs, {
         budgetMs,
@@ -93,18 +93,25 @@ function readImage(
         ...(hint === undefined ? {} : { hint }),
       })
     const origin = crop ?? { x: 0, y: 0 }
+    const offset = (p: Point): Point => ({ x: p.x + origin.x, y: p.y + origin.y })
     const hint =
       quad === null ? undefined : quad.map((p) => ({ x: p.x * raw.width - origin.x, y: p.y * raw.height - origin.y }))
     let result = read(rgb, hint, BUDGET_MS)
+    if (crop !== null && result.ok) {
+      result = { ...result, quad: result.quad.map(offset), corners: result.corners?.map(offset) ?? null }
+    }
     if (crop !== null && !(result.ok && result.confidence >= CROP_FALLBACK_BELOW)) {
       // The outline may be wrong: the search must see the whole photo.
       const left = BUDGET_MS - (Date.now() - started)
-      const whole = read(rawToRgb(fastOpencv, raw), undefined, Math.max(left, MIN_FALLBACK_MS))
+      const rgbStarted = Date.now()
+      const fullRgb = rawToRgb(fastOpencv, raw)
+      rgbMs += Date.now() - rgbStarted
+      const whole = read(fullRgb, undefined, Math.max(left, MIN_FALLBACK_MS))
       result = better(whole, result) ? whole : result
     }
     return {
       ...result,
-      timings: [['resize', resized - started], ['rgb', converted - resized], ...result.timings],
+      timings: [['resize', resized - started], ['rgb', rgbMs], ...result.timings],
     }
   } catch (error) {
     return failed(errorMessage(error))

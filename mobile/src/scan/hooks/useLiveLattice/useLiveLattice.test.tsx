@@ -1,9 +1,9 @@
-import { renderHook, waitFor } from '@testing-library/react-native'
+import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { useAnimatedReaction } from 'react-native-reanimated'
 import type { FrameDetection } from '@/scan/hooks/useFrameTracking'
 import { DEFAULT_LIVE_LATTICE, useLiveLattice } from './useLiveLattice'
 
-type Reaction = [() => number, (key: number) => void]
+type Reaction = [() => number, (key: number, previous: number | undefined) => void]
 
 function setup() {
   const detection = { value: null as FrameDetection | null } as never
@@ -34,16 +34,21 @@ it('starts with a 5 x 5 lattice without box lines', () => {
 it('takes the rows and columns of the live lattice', async () => {
   const { hook, prepare, react, set } = setup()
   set(frame({ rows: 7, cols: 8 }))
-  react(prepare())
+  act(() => react(prepare(), undefined))
   await waitFor(() => expect(hook.result.current).toEqual({ rows: 7, cols: 8, box: 0 }))
 })
 
 it('keeps the last lattice when a frame has none', async () => {
   const { hook, prepare, react, set } = setup()
   set(frame({ rows: 7, cols: 8 }))
-  react(prepare())
+  act(() => react(prepare(), undefined))
   await waitFor(() => expect(hook.result.current).toEqual({ rows: 7, cols: 8, box: 0 }))
+  const first = hook.result.current
   set(frame())
-  expect(prepare()).toBe(0)
-  expect(hook.result.current).toEqual({ rows: 7, cols: 8, box: 0 })
+  const emptyKey = prepare()
+  expect(emptyKey).toBe(0)
+  act(() => react(emptyKey, 708))
+  set(frame({ rows: 7, cols: 8 }))
+  act(() => react(prepare(), 0))
+  expect(hook.result.current).toBe(first)
 })

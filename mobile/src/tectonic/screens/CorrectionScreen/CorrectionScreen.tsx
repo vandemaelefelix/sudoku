@@ -7,7 +7,7 @@ import { ThemeStatusBar } from '@/components/ThemeStatusBar'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { CorrectionGrid } from '@/tectonic/components/CorrectionGrid'
 import { CorrectionPad } from '@/tectonic/components/CorrectionPad'
-import { cellSizeIn } from '@/tectonic/utils/boardSize.utils'
+import { cellSizeIn } from '@/utils/tectonicBoardSize.utils'
 import {
   checkDraft,
   type Draft,

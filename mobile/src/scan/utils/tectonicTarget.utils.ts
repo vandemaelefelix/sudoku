@@ -1,4 +1,4 @@
-import { cellSizeIn } from '@/tectonic/utils/boardSize.utils'
+import { cellSizeIn } from '@/utils/tectonicBoardSize.utils'
 import type { Rect, ViewSize } from '@/utils/geometry.utils'
 
 /** The room that the Tectonic correction screen leaves around its board, in points. */

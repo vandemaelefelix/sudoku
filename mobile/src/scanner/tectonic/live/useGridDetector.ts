@@ -114,7 +114,10 @@ export function useGridDetector(cv?: Cv): GridDetector | undefined {
         const chosen = chooseGrid(choice.getBlocking(), grids, frame.timestamp, aspect)
         choice.setBlocking(chosen.state)
         if (chosen.grid == null) {
-          if (cv != null) lattice.setBlocking(NO_LATTICE)
+          if (cv != null) {
+            lattice.setBlocking(NO_LATTICE)
+            frameCount.setBlocking(0)
+          }
           return null
         }
         const tracked: TrackedGrid = { quad: chosen.grid.quad, score: chosen.grid.score, switched: chosen.switched }

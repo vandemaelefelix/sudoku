@@ -1,10 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { useRouter } from 'expo-router'
+import { useAnimatedReaction } from 'react-native-reanimated'
 import { usePhotoOutput } from 'react-native-vision-camera'
 import { EffectCanvas } from '@/scan/effects/components/EffectCanvas'
 import { createTectonicScanner } from '@/scanner'
 import type { Quad } from '@/utils/geometry.utils'
 import { TectonicScanScreen } from './TectonicScanScreen'
+
+let mockWaiting = { value: false, get: () => false }
 
 jest.mock('@/scan/hooks/useTransitionClock', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react')
@@ -16,7 +19,7 @@ jest.mock('@/scan/hooks/useTransitionClock', () => {
       }, [gates.results, onEnd])
       return {
         clock: { get: () => 0 },
-        waiting: { value: false, get: () => false },
+        waiting: mockWaiting,
         captureFrame: { get: () => null },
         stepClock: () => undefined,
       }
@@ -60,6 +63,7 @@ function session() {
 
 beforeEach(() => {
   jest.clearAllMocks()
+  mockWaiting = { value: false, get: () => false }
   photoShape = { width: 1080, height: 1920, orientation: 'up' }
   jest.mocked(useRouter).mockReturnValue({ replace: jest.fn(), dismissTo: jest.fn() } as never)
   jest
@@ -108,4 +112,36 @@ it('starts one read when the lock-on and the shutter come together, and a retry 
   fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
   await waitFor(() => expect(scanPhoto).toHaveBeenCalledTimes(2))
   expect(scanPhoto.mock.calls[1]![1]).toEqual(quad)
+})
+
+it('keeps EffectCanvas mounted when waiting flips true so the clock keeps running until the read ends', async () => {
+  let finish: ((value: unknown) => void) | undefined
+  scanPhoto.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+  render(<TectonicScanScreen />)
+  const callsBefore = jest.mocked(EffectCanvas).mock.calls.length
+  act(() => session().startCapture(quad, 'auto'))
+  const [, react] = jest.mocked(useAnimatedReaction).mock.calls.find((call) => call[0]() === false) as unknown as [
+    () => boolean,
+    (next: boolean, prev: boolean) => void,
+  ]
+  act(() => {
+    mockWaiting.value = true
+    react(true, false)
+  })
+  expect(await screen.findByTestId('tectonic-scan-busy')).toBeTruthy()
+  // EffectCanvas stays mounted across the slow re-render instead of unmounting.
+  expect(jest.mocked(EffectCanvas).mock.calls.length).toBeGreaterThan(callsBefore)
+  await act(async () =>
+    finish?.({
+      ok: true,
+      board: { rows: 1, cols: 2, edges: [], uncertain: [] },
+      confidence: 0.9,
+      quad: [],
+      corners: null,
+      attempts: [],
+      warnings: [],
+      timings: [],
+    }),
+  )
+  await waitFor(() => expect(jest.mocked(useRouter)().replace).toHaveBeenCalledWith('/tectonic/correct'))
 })

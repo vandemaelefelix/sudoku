@@ -228,4 +228,32 @@ describe('useGridDetector', () => {
     expect(warn).toHaveBeenCalledWith('[scanner] the frame resizer failed: no Metal device')
     warn.mockRestore()
   })
+
+  it('resets the lattice warm-up when the grid is lost', () => {
+    givenResizer()
+    const crossings = Float32Array.from(
+      [trapezoid[0], trapezoid[1], trapezoid[3], trapezoid[2]].flatMap((p) => [p.x, p.y]),
+    )
+    const estimate = jest
+      .mocked(estimateLattice)
+      .mockReset()
+      .mockReturnValue({ rows: 1, cols: 1, crossings, confidence: 0.9 })
+    find.mockReturnValue([{ quad: trapezoid, score: 0.4 }])
+    const { result } = renderHook(() => useGridDetector({} as Cv))
+    // Run past WARM_FRAMES so the detector enters the strided state.
+    for (let i = 0; i < 2 * SWITCH_FRAMES + 1; i++) result.current!(frameAt(1 + i / 30))
+    const beforeLoss = estimate.mock.calls.length
+    // Lose the grid past LOSS_HOLD (0.25 s).
+    find.mockReturnValue([])
+    result.current!(frameAt(2))
+    result.current!(frameAt(2.5))
+    expect(estimate.mock.calls.length).toBe(beforeLoss)
+    // Re-acquire: warm-up must run on every frame so SWITCH_FRAMES consecutive frames lock the lattice without waiting for LATTICE_STRIDE.
+    find.mockReturnValue([{ quad: trapezoid, score: 0.4 }])
+    let reacquired = null
+    for (let i = 0; i < SWITCH_FRAMES; i++) reacquired = result.current!(frameAt(3 + i / 30))
+    expect(estimate.mock.calls.length).toBe(beforeLoss + SWITCH_FRAMES)
+    expect(reacquired?.lattice).not.toBeNull()
+    find.mockReset()
+  })
 })
