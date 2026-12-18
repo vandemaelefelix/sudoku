@@ -77,7 +77,7 @@ export function useCaptureSession({
   detection: SharedValue<FrameDetection | null>
   viewSize: SharedValue<ViewSize>
 }): CaptureSession {
-  const [attempt, change] = useReducer(reduceAttempt, LIVE)
+  const [attempt, change] = useReducer(reduceAttempt<CaptureResult>, LIVE)
   const reduceMotion = useReducedMotion()
   const { play } = useHaptics()
   const output = useRef(photoOutput)

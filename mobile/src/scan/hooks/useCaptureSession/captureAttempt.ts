@@ -3,6 +3,9 @@ import type { CaptureResult, ScanOrigin } from '@/scan/utils/captureResult.utils
 import type { Gates } from '@/scan/utils/transition.utils'
 import type { Quad } from '@/utils/geometry.utils'
 
+/** What a result must tell: did the scan read a grid. The Sudoku and the Tectonic scans give their own results. */
+export type Outcome = { ok: boolean }
+
 /** live: the camera. capturing: lock-on to the end of the transition. review: the static correction screen. */
 export type CapturePhase = 'live' | 'capturing' | 'review'
 
@@ -10,25 +13,25 @@ export type CapturePhase = 'live' | 'capturing' | 'review'
  * lockedView: quad in view points, or null. image: null until it is ready. imageFailed: no image will come, because the photo or its
  * conversion failed.
  */
-export type Attempt = {
+export type Attempt<R extends Outcome = CaptureResult> = {
   phase: CapturePhase
   origin: ScanOrigin
   quad: Quad | null
   lockedView: Quad | null
   image: SkImage | null
   imageFailed: boolean
-  result: CaptureResult | null
+  result: R | null
 }
 
-export type Change =
+export type Change<R extends Outcome = CaptureResult> =
   | { type: 'start'; quad: Quad | null; lockedView: Quad | null; origin: ScanOrigin }
   | { type: 'image'; image: SkImage }
   | { type: 'imageFailed' }
   | { type: 'dropQuad' }
-  | { type: 'result'; result: CaptureResult }
+  | { type: 'result'; result: R }
   | { type: 'end' }
 
-export const LIVE: Attempt = {
+export const LIVE: Attempt<never> = {
   phase: 'live',
   origin: 'camera',
   quad: null,
@@ -39,7 +42,7 @@ export const LIVE: Attempt = {
 }
 
 /** A start begins a new attempt. Any other change before it is a late callback of a dead attempt, and the live state ignores it. */
-export function reduceAttempt(attempt: Attempt, change: Change): Attempt {
+export function reduceAttempt<R extends Outcome>(attempt: Attempt<R>, change: Change<R>): Attempt<R> {
   if (change.type === 'start') {
     return { ...LIVE, phase: 'capturing', origin: change.origin, quad: change.quad, lockedView: change.lockedView }
   }
@@ -60,7 +63,7 @@ export function reduceAttempt(attempt: Attempt, change: Change): Attempt {
 }
 
 // Without a locked grid or a photo, nothing can flatten (scan-pipeline concept).
-export function crossFadeOf(attempt: Attempt, reduceMotion: boolean): boolean {
+export function crossFadeOf(attempt: Attempt<Outcome>, reduceMotion: boolean): boolean {
   return (
     attempt.phase !== 'live' &&
     (reduceMotion || attempt.quad == null || attempt.lockedView == null || attempt.imageFailed)
@@ -68,7 +71,7 @@ export function crossFadeOf(attempt: Attempt, reduceMotion: boolean): boolean {
 }
 
 /** The photo gate opens when the image is ready or will never come. Only an ok result opens the results gate. */
-export function gatesOf(attempt: Attempt): Gates {
+export function gatesOf(attempt: Attempt<Outcome>): Gates {
   const live = attempt.phase === 'live'
   return {
     photo: !live && (attempt.image != null || attempt.quad == null || attempt.imageFailed),

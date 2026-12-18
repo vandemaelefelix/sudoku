@@ -10,11 +10,29 @@ import { useScanShare } from '@/scanShare/hooks/useScanShare'
 import { offeredScan, offerScan } from '@/tectonic/utils/scanHandoff'
 import { TectonicScanScreen } from './TectonicScanScreen'
 
+jest.mock('@/scan/hooks/useTransitionClock', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react')
+  return {
+    // The clock steps on the UI thread, which Jest does not run. This one ends the transition as soon as the results gate opens.
+    useTransitionClock: ({ gates, onEnd }: { gates: { results: boolean }; onEnd: () => void }) => {
+      useEffect(() => {
+        if (gates.results) onEnd()
+      }, [gates.results, onEnd])
+      return {
+        clock: { get: () => 0 },
+        waiting: { value: false, get: () => false },
+        captureFrame: { get: () => null },
+        stepClock: () => undefined,
+      }
+    },
+  }
+})
 jest.mock('expo-router', () => ({ useRouter: jest.fn() }))
 jest.mock('@/scanner', () => ({
   ...jest.requireActual('@/scanner'),
   createTectonicScanner: jest.fn(),
 }))
+jest.mock('@/scan/utils/photoImage.utils', () => ({ photoToSkImage: jest.fn(async () => ({ dispose: jest.fn() })) }))
 jest.mock('@/scanShare/hooks/useScanShare', () => ({
   useScanShare: jest.fn(() => ({ enqueueScan: jest.fn(), discardPhoto: jest.fn() })),
 }))
@@ -130,7 +148,7 @@ it('does not route when the player leaves during the read', async () => {
   scanPhoto.mockReturnValue(new Promise((resolve) => (finish = resolve)))
   const view = render(<TectonicScanScreen />)
   fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
-  await screen.findByTestId('tectonic-scan-busy')
+  await waitFor(() => expect(scanPhoto).toHaveBeenCalled())
   view.unmount()
   await act(async () => finish?.(ok))
   expect(replace).not.toHaveBeenCalled()
@@ -156,7 +174,6 @@ describe('a read that never settles', () => {
     scanPhoto.mockReturnValueOnce(new Promise((resolve) => (late = resolve)))
     render(<TectonicScanScreen />)
     fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
-    await screen.findByTestId('tectonic-scan-busy')
     await act(async () => {
       await jest.advanceTimersByTimeAsync(READ_TIMEOUT_MS)
     })
@@ -180,12 +197,25 @@ describe('a read that never settles', () => {
     jest.mocked(createTectonicScanner).mockReturnValueOnce(new Promise(() => undefined))
     render(<TectonicScanScreen />)
     fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
-    await screen.findByTestId('tectonic-scan-busy')
     await act(async () => {
       await jest.advanceTimersByTimeAsync(READ_TIMEOUT_MS)
     })
     expect(screen.getByTestId('tectonic-scan-failure')).toBeTruthy()
   })
+})
+
+it('plays the transition while the read runs, hides the shutter, and opens the correction route when it ends', async () => {
+  let finish: ((value: unknown) => void) | undefined
+  scanPhoto.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+  render(<TectonicScanScreen />)
+  expect(screen.queryByTestId('transition-canvas')).toBeNull()
+  fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
+  expect(await screen.findByTestId('transition-canvas')).toBeTruthy()
+  expect(screen.queryByTestId('tectonic-scan-shutter')).toBeNull()
+  expect(replace).not.toHaveBeenCalled()
+  await act(async () => finish?.(ok))
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/tectonic/correct'))
+  expect(offeredScan()).toBe(board)
 })
 
 it('logs the stages of the read', async () => {
@@ -230,10 +260,9 @@ describe('the camera and the photo', () => {
     render(<TectonicScanScreen />)
     expect(screen.getByTestId('camera').props.isActive).toBe(true)
     fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
-    await screen.findByTestId('tectonic-scan-busy')
     expect(screen.getByTestId('camera').props.isActive).toBe(true)
     await act(async () => take?.(photo))
-    expect(screen.getByTestId('camera').props.isActive).toBe(false)
+    await waitFor(() => expect(screen.getByTestId('camera').props.isActive).toBe(false))
   })
 
   it('takes the photo before it asks for the scanner', async () => {
@@ -242,8 +271,7 @@ describe('the camera and the photo', () => {
     render(<TectonicScanScreen />)
     jest.mocked(createTectonicScanner).mockClear()
     fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
-    await screen.findByTestId('tectonic-scan-busy')
-    expect(capture).toHaveBeenCalled()
+    await waitFor(() => expect(capture).toHaveBeenCalled())
     expect(createTectonicScanner).not.toHaveBeenCalled()
   })
 

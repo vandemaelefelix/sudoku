@@ -56,3 +56,4 @@ One branch per issue of the epic #300 (Tectonic as the second game). Each PR has
 | 49 | `feat/399-find-the-tectonic-grid-live` | `fix/398-end-the-tectonic-scan-read` | #399 | #402 | Open |
 | 50 | `fix/403-take-the-tectonic-photo-and-read-faster` | `feat/399-find-the-tectonic-grid-live` | #403 | #404 | Open |
 | 51 | `fix/405-find-the-tectonic-grid-live-more-often` | `fix/403-take-the-tectonic-photo-and-read-faster` | #405 | #406 | Open |
+| 52 | `feat/400-play-the-tectonic-scan-transition` | `fix/405-find-the-tectonic-grid-live-more-often` | #400 | #407 | Open |

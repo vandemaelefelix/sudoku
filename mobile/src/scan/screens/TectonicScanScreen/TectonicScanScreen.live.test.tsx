@@ -6,6 +6,23 @@ import { createTectonicScanner } from '@/scanner'
 import type { Quad } from '@/utils/geometry.utils'
 import { TectonicScanScreen } from './TectonicScanScreen'
 
+jest.mock('@/scan/hooks/useTransitionClock', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react')
+  return {
+    // The clock steps on the UI thread, which Jest does not run. This one ends the transition as soon as the results gate opens.
+    useTransitionClock: ({ gates, onEnd }: { gates: { results: boolean }; onEnd: () => void }) => {
+      useEffect(() => {
+        if (gates.results) onEnd()
+      }, [gates.results, onEnd])
+      return {
+        clock: { get: () => 0 },
+        waiting: { value: false, get: () => false },
+        captureFrame: { get: () => null },
+        stepClock: () => undefined,
+      }
+    },
+  }
+})
 jest.mock('expo-router', () => ({ useRouter: jest.fn() }))
 jest.mock('@/scanner', () => ({ ...jest.requireActual('@/scanner'), createTectonicScanner: jest.fn() }))
 jest.mock('@/scan/effects/components/EffectCanvas', () => ({ EffectCanvas: jest.fn(() => null) }))
