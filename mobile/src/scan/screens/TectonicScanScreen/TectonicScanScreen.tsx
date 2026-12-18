@@ -257,7 +257,7 @@ function TectonicCamera({
       return
     }
     if (pick.kind !== 'picked') return
-    if (!claimImport()) {
+    if (!mounted.current || !claimImport()) {
       deletePickedImage(pick.uri)
       return
     }

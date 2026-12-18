@@ -191,4 +191,25 @@ describe('the locked outline', () => {
       corners: [{ x: 27, y: 105 }],
     })
   })
+
+  it('adds fallback rawToRgb time to the rgb timing', async () => {
+    const module = fresh()
+    let now = 1000
+    const spy = jest.spyOn(Date, 'now').mockImplementation(() => now)
+    jest.mocked(fastOpencv.toRgb).mockImplementation((img: { width: number; height: number }) => {
+      now += 25
+      return { data: new Uint8Array(img.width * img.height * 3), width: img.width, height: img.height, channels: 3 }
+    })
+    jest.mocked(scanBoard).mockReturnValueOnce({ ok: false, confidence: 0.1, timings: [] } as never)
+    jest
+      .mocked(scanBoard)
+      .mockReturnValueOnce({ ok: true, confidence: 0.7, quad: [], corners: null, timings: [] } as never)
+    try {
+      const photo = { toImage: () => image(4000, 3000, { width: 100, height: 200 }) } as unknown as Photo
+      const result = await (await module.createTectonicScanner()).scanPhoto(photo, quadOf(0.25, 0.5, 0.75, 1))
+      expect(result.timings).toContainEqual(['rgb', 50])
+    } finally {
+      spy.mockRestore()
+    }
+  })
 })
