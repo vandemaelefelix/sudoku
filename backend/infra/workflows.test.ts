@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
 import { AWS_REGION } from './config.ts'
@@ -55,5 +55,18 @@ describe('workflows and actions', () => {
 
   it('use the region of backend/infra/config.ts', () => {
     assert.match(read('actions/aws-guard/action.yml'), new RegExp(`aws-region: ${AWS_REGION}$`, 'm'))
+  })
+
+  it('trigger the dev deploy on every shared package that backend/api depends on', () => {
+    const pkg = JSON.parse(readFileSync(new URL('../api/package.json', import.meta.url), 'utf8'))
+    const shared = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })
+      .filter((name) => name.startsWith('@sudoku/'))
+      .map((name) => name.slice('@sudoku/'.length))
+      .filter((dir) => existsSync(new URL(`../../shared/${dir}/`, import.meta.url)))
+    assert.ok(shared.length > 0)
+    const text = read(`workflows/${DEV_WORKFLOW}`)
+    for (const dir of shared) {
+      assert.ok(text.includes(`- shared/${dir}/**`), `${DEV_WORKFLOW} lacks shared/${dir}/**`)
+    }
   })
 })
