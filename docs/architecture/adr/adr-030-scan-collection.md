@@ -157,7 +157,7 @@ Decision:
    - Each signal keeps its evidence, so the app can name it.
 4. **The sudoku signals need no model.** A rule break is a digit twice in a row, a column or a box of a scan. A scan is
    not unique when its printed givens have more than one solution. A small solution counter in
-   `ml/src/sudoku_ml/doubt.py` finds this. SUD-07 forbids an import of the TypeScript solver. The signals only nudge the
+   `ml/src/sudoku_ml/training/doubt.py` finds this. SUD-07 forbids an import of the TypeScript solver. The signals only nudge the
    order. They never block a cell, because some photos do not give a solvable grid.
    `ml/dataset/work/doubt-sudoku.json` caches them per scan, keyed by the corners and the labels.
 5. **A bulk confirm needs a threshold.** "Confirm the sure cells" takes the cells where the model reads the label with

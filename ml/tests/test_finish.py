@@ -5,11 +5,11 @@ import pytest
 from cells import Clock, save_kinds, settle_kinds
 from photos import valid_root
 
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.finish import finish
-from sudoku_ml.label_store import LabelStore
-from sudoku_ml.status import read_last_finish
-from sudoku_ml.tables import read_photos
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.tables import read_photos
+from sudoku_ml.labelling.finish import finish
+from sudoku_ml.labelling.label_store import LabelStore
+from sudoku_ml.labelling.status import read_last_finish
 
 
 def tree(paths: DataPaths) -> dict[str, int]:

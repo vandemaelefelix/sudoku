@@ -2,7 +2,7 @@ import pytest
 from cells import probs
 
 from sudoku_ml.contract import DIGIT_CLASSES
-from sudoku_ml.doubt import (
+from sudoku_ml.training.doubt import (
     clamp_doubt,
     count_solutions,
     digit_doubt_raw,

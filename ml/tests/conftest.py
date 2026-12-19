@@ -3,8 +3,8 @@ from collections.abc import Callable
 import pytest
 from cells import Clock
 
-from sudoku_ml.data_paths import IMAGES_ENV, DataPaths
-from sudoku_ml.label_store import LabelStore
+from sudoku_ml.dataset.data_paths import IMAGES_ENV, DataPaths
+from sudoku_ml.labelling.label_store import LabelStore
 
 
 @pytest.fixture(autouse=True)

@@ -5,13 +5,13 @@ from pathlib import Path
 import pytest
 from cells import Clock, build, save_kinds, settle_kinds
 
-from sudoku_ml import manifest
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.finish import finish
-from sudoku_ml.label_server import main as server_main
-from sudoku_ml.label_store import LabelStore
-from sudoku_ml.manifest import repair_and_write, write_cells_manifest
-from sudoku_ml.relabel import apply_relabels
+from sudoku_ml.dataset import manifest
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.manifest import repair_and_write, write_cells_manifest
+from sudoku_ml.labelling.finish import finish
+from sudoku_ml.labelling.label_server import main as server_main
+from sudoku_ml.labelling.label_store import LabelStore
+from sudoku_ml.labelling.relabel import apply_relabels
 
 HINT = "Check SUDOKU_IMAGES or restore the images. The table was not changed."
 

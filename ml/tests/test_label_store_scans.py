@@ -1,19 +1,18 @@
 from pathlib import Path
 
 import pytest
-from cells import Clock, settle_kinds
+from cells import Clock, load_cells, settle_kinds
 from scans import CORNERS, places, pulled, shared_cells
 
-from sudoku_ml.data_check import check_data
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.dataset import load_cells
-from sudoku_ml.finish import finish
-from sudoku_ml.journal import read_journal
-from sudoku_ml.label_store import LabelStore
-from sudoku_ml.manifest import confirmed_cells
-from sudoku_ml.scan_outlines import main as reset_main
-from sudoku_ml.scan_outlines import read_scores
-from sudoku_ml.tables import read_cells, read_photos, stem_of, write_photos
+from sudoku_ml.dataset.data_check import check_data
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.manifest import confirmed_cells
+from sudoku_ml.dataset.tables import read_cells, read_photos, stem_of, write_photos
+from sudoku_ml.ingest.scan_outlines import main as reset_main
+from sudoku_ml.ingest.scan_outlines import read_scores
+from sudoku_ml.labelling.finish import finish
+from sudoku_ml.labelling.journal import read_journal
+from sudoku_ml.labelling.label_store import LabelStore
 
 # Half a cell too far right and down: every cell of the scan is cut wrong.
 OFF = [[x + 0.03, y + 0.035] for x, y in CORNERS]

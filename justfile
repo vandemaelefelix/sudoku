@@ -177,11 +177,11 @@ docs-check:
 
 # Regenerate the preprocessing reference fixtures (synthetic only, ADR-013)
 preprocess-fixtures:
-    uv run --directory ml python -m sudoku_ml.fixtures ../shared/fixtures/preprocess
+    uv run --directory ml python -m sudoku_ml.training.fixtures ../shared/fixtures/preprocess
 
 # Train a model from a config in ml/configs/ (default: the cell classifier). It uses only the cells that a person verified (ADR-030)
 train config="cell-classifier":
-    uv run --directory ml python -m sudoku_ml.train configs/{{config}}.toml
+    uv run --directory ml python -m sudoku_ml.training.train configs/{{config}}.toml
 
 # Open the explainer notebooks in ml/notebooks/ in JupyterLab
 notebooks:
@@ -189,19 +189,19 @@ notebooks:
 
 # Export a training run to TFLite and check it against PyTorch and TFLite 2.17
 export run:
-    uv run --directory ml python -m sudoku_ml.export {{run}}
+    uv run --directory ml python -m sudoku_ml.training.export {{run}}
 
 # Copy an exported run into the app, without the promote gate (M0, ADR-007). The run path is relative to ml/
 install-model run version="1.0.0":
-    uv run --directory ml python -m sudoku_ml.install {{run}} ../mobile/assets/models {{version}}
+    uv run --directory ml python -m sudoku_ml.training.install {{run}} ../mobile/assets/models {{version}}
 
 # Rewrite ml/dataset/cells.csv from the cell folders and the journal. --forget-missing drops the rows of vanished cells
 dataset-manifest *flags:
-    uv run --directory ml python -m sudoku_ml.manifest {{flags}}
+    uv run --directory ml python -m sudoku_ml.dataset.manifest {{flags}}
 
 # Copy a folder of sudoku photos into the image store and find the grid in each. Options: --source, --licence
 import-photos folder *flags:
-    folder="$(realpath "{{folder}}")" && uv run --directory ml python -m sudoku_ml.photo_import "$folder" {{flags}}
+    folder="$(realpath "{{folder}}")" && uv run --directory ml python -m sudoku_ml.ingest.photo_import "$folder" {{flags}}
 
 # Copy the scans that the player corrected on the phone to a folder on the Mac (#77). Find the device with: xcrun devicectl list devices. For the development variant, pass app=com.vandemaelefelix.sudoku.dev
 pull-device-scans device destination="$HOME/scan-corrections" app="com.vandemaelefelix.sudoku":
@@ -210,11 +210,11 @@ pull-device-scans device destination="$HOME/scan-corrections" app="com.vandemael
 
 # Download the uploaded scans of a stage into ml/dataset/ (ADR-030). Needs just aws-login. Pass the table and the bucket of the stage. The Fetch step of the labelling app finds them itself
 pull-scans table bucket:
-    {{sudoku_aws}} uv run --directory ml python -m sudoku_ml.pull_scans --table "{{table}}" --bucket "{{bucket}}"
+    {{sudoku_aws}} uv run --directory ml python -m sudoku_ml.ingest.pull_scans --table "{{table}}" --bucket "{{bucket}}"
 
 # Set the uploaded scans with the status accepted back to unchecked, for the Outlines step (ADR-030). Run it once, for the scans of the first pull
 reset-scan-outlines:
-    uv run --directory ml python -m sudoku_ml.scan_outlines
+    uv run --directory ml python -m sudoku_ml.ingest.scan_outlines
 
 # Delete the scans of one contributor ID or user ID, photo and row (ADR-030). Needs just aws-login. Pass the table and the bucket of the stage
 delete-scans table bucket owner:
@@ -222,16 +222,16 @@ delete-scans table bucket owner:
 
 # Move cells to the digits in a relabel CSV (header file,new_label), then rewrite ml/dataset/cells.csv
 relabel file:
-    file="$(realpath "{{file}}")" && uv run --directory ml python -m sudoku_ml.relabel "$file"
+    file="$(realpath "{{file}}")" && uv run --directory ml python -m sudoku_ml.labelling.relabel "$file"
     just dataset-manifest
 
 # Rank the likely wrong digit and kind labels into ml/dataset/work/suspects.csv, for the doubtful labels tool of the start page. The app runs it too
 suspects:
-    uv run --directory ml python -m sudoku_ml.suspects
+    uv run --directory ml python -m sudoku_ml.training.suspects
 
 # Pre-label the cells of unlabeled/ and the digit folders with the full probabilities. The labelling app does this by itself. The run path is relative to ml/
 prelabel-cells run="":
-    uv run --directory ml python -m sudoku_ml.prelabel {{run}}
+    uv run --directory ml python -m sudoku_ml.training.prelabel {{run}}
 
 # Open the labelling app on 127.0.0.1 (ADR-034). It builds the app when a source is newer than the build. At the start the server repairs a stopped session, rewrites ml/dataset/cells.csv and pre-labels the open cells. Option: port=8799
 label-cells port="8765":
@@ -241,15 +241,15 @@ label-cells port="8765":
     if [ ! -f "$built" ] || [ -n "$(find tools/label-app/src tools/label-app/index.html tools/label-app/package.json tools/label-app/vite.config.ts -newer "$built" -print -quit)" ]; then
       pnpm --filter @sudoku/label-app build
     fi
-    uv run --directory ml python -m sudoku_ml.label_server --port "{{port}}"
+    uv run --directory ml python -m sudoku_ml.labelling.label_server --port "{{port}}"
 
 # Check that the images and the two tables in ml/dataset/ agree, and print a report. Exit code 1 on a problem
 check-data:
-    uv run --directory ml python -m sudoku_ml.data_check
+    uv run --directory ml python -m sudoku_ml.dataset.data_check
 
 # Reverse every change of one unfinished labelling session. A finished session needs git
 label-rollback session:
-    uv run --directory ml python -m sudoku_ml.label_server rollback {{session}}
+    uv run --directory ml python -m sudoku_ml.labelling.label_server rollback {{session}}
     just dataset-manifest
 
 # SST reads AWS_* variables before its own profile. These recipes remove them, so only the profile sudoku is used (ADR-027)

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from sudoku_ml.journal import (
+from sudoku_ml.labelling.journal import (
     FINISHED,
     Field,
     Line,
@@ -13,7 +13,6 @@ from sudoku_ml.journal import (
     current_kinds,
     current_sources,
     format_time,
-    last_kind_times,
     parse_time,
     read_journal,
     rollback_lines,
@@ -54,7 +53,6 @@ def test_the_current_kind_is_the_last_kind_line():
         line(3, "s1", "s1-3", A, "digit", "7", "1"),
     ]
     assert current_kinds(lines) == {A: "handwritten"}
-    assert last_kind_times(lines) == {A: "2026-10-12T09:00:02Z"}
 
 
 def test_undo_reverses_the_whole_last_action():

@@ -82,7 +82,7 @@ only. A cell whose kind is unknown adds no kind loss.
 
 The code on `develop` proves this decision. The status moves from Proposed to Accepted. The decision does not change.
 
-- `CellClassifier` in `ml/src/sudoku_ml/model.py` has three convolution stages, global average pooling and the two
+- `CellClassifier` in `ml/src/sudoku_ml/training/model.py` has three convolution stages, global average pooling and the two
   heads `digit` and `kind` (#13).
 - `mobile/src/scanner/classifier.ts` reads both heads on the iPhone (#25, #29).
 - [ADR-020](adr-020-full-cell-input.md) changed the part of the cell that the model reads (contract 2.0, #80). The

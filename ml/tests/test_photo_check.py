@@ -6,11 +6,11 @@ import pytest
 from photos import FULL, grid_photo, save_photo
 from PIL import Image
 
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.journal import current_sources, read_journal
-from sudoku_ml.photo_check import MIN_CELLS, PhotoCheck, clear_temp
-from sudoku_ml.photo_import import import_folder
-from sudoku_ml.tables import read_photos
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.tables import read_photos
+from sudoku_ml.ingest.photo_check import MIN_CELLS, PhotoCheck, clear_temp
+from sudoku_ml.ingest.photo_import import import_folder
+from sudoku_ml.labelling.journal import current_sources, read_journal
 
 
 def clock() -> datetime:

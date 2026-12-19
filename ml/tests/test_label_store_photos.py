@@ -7,9 +7,9 @@ import pytest
 from cells import Clock, build, save_kinds
 from photos import FULL, grid_photo, save_photo
 
-from sudoku_ml.label_store import LabelStore
-from sudoku_ml.photo_import import import_folder
-from sudoku_ml.tables import read_photos
+from sudoku_ml.dataset.tables import read_photos
+from sudoku_ml.ingest.photo_import import import_folder
+from sudoku_ml.labelling.label_store import LabelStore
 
 
 def imported(tmp_path: Path, photos: int = 1) -> tuple[LabelStore, list[str]]:

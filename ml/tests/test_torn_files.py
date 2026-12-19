@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from cells import build, save_kinds
 
-from sudoku_ml.manifest import write_cells_manifest
-from sudoku_ml.photo_import import read_detections
-from sudoku_ml.tables import read_cells
+from sudoku_ml.dataset.manifest import write_cells_manifest
+from sudoku_ml.dataset.tables import read_cells
+from sudoku_ml.ingest.photo_import import read_detections
 
 
 def test_the_manifest_is_written_through_a_part_file(tmp_path: Path):
@@ -57,7 +57,7 @@ def test_a_torn_prelabels_file_counts_as_missing(tmp_path: Path, make_store):
 
 
 def test_a_torn_prelabels_file_is_recomputed_by_write_prelabels(tmp_path: Path, monkeypatch):
-    from sudoku_ml import prelabel
+    from sudoku_ml.training import prelabel
 
     paths, ids = build(tmp_path, {"unlabeled": 1})
     out = paths.work / "prelabels.json"

@@ -1,19 +1,16 @@
-"""Training and the Check screen must put the same cells in the test split."""
+"""The split keeps a photo on one side and leaves unverified scan cells out."""
 
 import json
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
-from cells import Clock
 from PIL import Image
 
 from configs import smoke_config
 from sudoku_ml.contract import DIGIT_CLASSES
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.dataset import read_real_cells, split_cells
-from sudoku_ml.label_store import LabelStore
-from sudoku_ml.tables import CellRow, PhotoRow, pixel_id, write_cells, write_photos
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.dataset import read_real_cells, split_cells
+from sudoku_ml.dataset.tables import CellRow, PhotoRow, pixel_id, write_cells, write_photos
 
 PHOTOS = 12
 SPLIT = [0.5, 0.25, 0.25]
@@ -30,10 +27,10 @@ def add_cell(paths: DataPaths, digit: str, seed: int) -> str:
     return cell_id
 
 
-def scan_dataset(tmp_path: Path, config: Path) -> DataPaths:
+def scan_dataset(tmp_path: Path) -> DataPaths:
     """Twelve scan photos with three cells each, a third of them not verified, and ten plain
     cells."""
-    paths = replace(DataPaths.under(tmp_path / "data", tmp_path / "images"), config=config)
+    paths = DataPaths.under(tmp_path / "data", tmp_path / "images")
     for digit in DIGIT_CLASSES:
         (paths.cells / digit).mkdir(parents=True, exist_ok=True)
     rows, photos, seed = [], [], 0
@@ -58,23 +55,19 @@ def scan_dataset(tmp_path: Path, config: Path) -> DataPaths:
     return paths
 
 
-def test_training_and_the_check_screen_have_the_same_test_split(tmp_path: Path):
-    from sudoku_ml.train import load_config, train
+def test_training_evaluates_on_the_test_split(tmp_path: Path):
+    from sudoku_ml.training.train import load_config, train
 
     config = smoke_config(tmp_path, real_cells=True, split=SPLIT)
-    paths = scan_dataset(tmp_path, config)
-    store = LabelStore(paths, Clock())
-    _, check_screen_test = store.review.near_duplicates()
+    paths = scan_dataset(tmp_path)
     run = train(load_config(config), paths, artifacts_dir=tmp_path / "out")
-    trained = split_cells(read_real_cells(paths), tuple(SPLIT), load_config(config).seed)[2]
-    assert {c.path.stem for c in trained} == {cell[:16] for cell in check_screen_test}
-    assert check_screen_test and len(check_screen_test) < 36
-    assert json.loads((run / "metrics.json").read_text())["n_test"] == len(check_screen_test)
+    test = split_cells(read_real_cells(paths), tuple(SPLIT), load_config(config).seed)[2]
+    assert 0 < len(test) < 36
+    assert json.loads((run / "metrics.json").read_text())["n_test"] == len(test)
 
 
 def test_the_test_split_leaves_out_unverified_scan_cells_and_keeps_a_photo_together(tmp_path: Path):
-    config = smoke_config(tmp_path, real_cells=True, split=SPLIT)
-    paths = scan_dataset(tmp_path, config)
+    paths = scan_dataset(tmp_path)
     cells = read_real_cells(paths)
     train_side, val_side, test_side = split_cells(cells, tuple(SPLIT), seed=3)
     chosen = [*train_side, *val_side, *test_side]

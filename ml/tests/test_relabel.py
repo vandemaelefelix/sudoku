@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from sudoku_ml.relabel import apply_relabels, move_cells
+from sudoku_ml.labelling.relabel import apply_relabels, move_cells
 
 
 def tree(tmp_path: Path) -> Path:
@@ -121,8 +121,8 @@ def test_move_cells_checks_everything_before_it_moves(tmp_path: Path):
 
 
 def test_main_prints_one_line_and_returns_1_on_a_value_error(tmp_path, capsys):
-    from sudoku_ml.data_paths import DataPaths
-    from sudoku_ml.relabel import main
+    from sudoku_ml.dataset.data_paths import DataPaths
+    from sudoku_ml.labelling.relabel import main
 
     bad = tmp_path / "bad.csv"
     bad.write_text("name,label\n")
