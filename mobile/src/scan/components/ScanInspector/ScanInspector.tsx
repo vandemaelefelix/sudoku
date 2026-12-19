@@ -3,7 +3,7 @@ import { Text } from 'react-native'
 import { useUnistyles } from 'react-native-unistyles'
 import type { CaptureOk } from '@/scan/utils/captureResult.utils'
 import { FLAT_SIDE } from '@/scan/utils/flatImage.utils'
-import { cornerLabel, fitRect, MODEL_CROP, projectGrid, quadInRect } from '@/scan/utils/inspector.utils'
+import { cornerLabel, fitRect, projectGrid, quadInRect } from '@/scan/utils/inspector.utils'
 import type { Quad, Rect } from '@/utils/geometry.utils'
 import { BAR_HEIGHT, DOT_RADIUS, EDGE_WIDTH, LINE_WIDTH } from './ScanInspector.constants'
 import { styles } from './ScanInspector.styles'
@@ -54,27 +54,9 @@ export function ScanInspector({ view, result, region, threshold }: Props) {
   if (view === 'cutout') {
     const box = fitRect(FLAT_SIDE, FLAT_SIDE, local)
     const cell = box.width / 9
-    const inner = (cell * MODEL_CROP.size) / MODEL_CROP.cell
-    const margin = (cell * MODEL_CROP.start) / MODEL_CROP.cell
     return (
       <Canvas testID="inspector-cutout" style={canvasStyle}>
         {flat && <SkiaImage image={flat} x={box.x} y={box.y} width={box.width} height={box.height} fit="fill" />}
-        {Array.from({ length: 81 }, (_, n) => {
-          const { left, top } = cellRect(box, cell, n)
-          return (
-            <SkiaRect
-              // oxlint-disable-next-line react/no-array-index-key -- the index is the cell position, a fixed identity of 81 cells
-              key={n}
-              x={left + margin}
-              y={top + margin}
-              width={inner}
-              height={inner}
-              style="stroke"
-              strokeWidth={1}
-              color={theme.colors.warningText}
-            />
-          )
-        })}
         {Array.from({ length: 10 }, (_, i) => (
           <Line
             key={`v${i}`}
