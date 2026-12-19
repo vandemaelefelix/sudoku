@@ -180,6 +180,22 @@ it('never throws when the crop fails', async () => {
   expect(await queue.next(1_000)).toBeNull()
 })
 
+it('deletes the written photo when the enqueue rejects', async () => {
+  const failing = {
+    enqueue: async () => {
+      throw new Error('disk full')
+    },
+  }
+  await expect(
+    createScanShare({ ...deps, queue: async () => failing as unknown as typeof queue }).enqueueScan(
+      '/tmp/photo.jpg',
+      OK,
+      FINAL_GRID,
+    ),
+  ).resolves.toBeUndefined()
+  expect(deleted).toContain(`/q/${UUID_SCAN}.jpg`)
+})
+
 const turnOffThenCrop: ScanShareDeps['crop'] = async (path, result) => {
   on = false
   return deps.crop(path, result)
