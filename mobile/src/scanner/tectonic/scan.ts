@@ -405,7 +405,6 @@ export function scanBoard(
     const ys = options.hint.map((p) => p.y)
     const share =
       ((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))) / (image.width * image.height)
-    seen.push(options.hint)
     done = attempt('locked outline', { ...s, pad: HINT_PAD }, options.hint, share, null)
   }
   const top = done ? undefined : quads(view(s), s, true)[0]

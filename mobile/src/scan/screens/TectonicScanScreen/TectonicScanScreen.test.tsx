@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router'
 import { AppState } from 'react-native'
 import { deletePickedImage, stillPhoto } from '@/scan/photoFile'
 import { launchImageLibraryAsync } from 'expo-image-picker'
-import { usePhotoOutput } from 'react-native-vision-camera'
+import { useCameraPermission, usePhotoOutput } from 'react-native-vision-camera'
 import { createTectonicScanner, TECTONIC_NO_GRID } from '@/scanner'
 import { READ_TIMEOUT_MS } from '@/scan/constants/tectonicRead.constants'
 import { useScanShare } from '@/scanShare/hooks/useScanShare'
@@ -282,4 +282,46 @@ describe('the camera and the photo', () => {
     fireEvent.press(await screen.findByTestId('tectonic-scan-retry'))
     expect(screen.getByTestId('camera').props.isActive).toBe(true)
   })
+})
+
+it('shows the busy view during a library import even when camera permission is denied', async () => {
+  const permission = jest.mocked(useCameraPermission)
+  const previous = permission.getMockImplementation()
+  permission.mockReturnValue({
+    hasPermission: false,
+    canRequestPermission: false,
+    requestPermission: jest.fn(async () => false),
+  } as never)
+  try {
+    let finish: ((value: unknown) => void) | undefined
+    scanStill.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+    jest.mocked(launchImageLibraryAsync).mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: 'file:///cache/denied-pick.jpg' }],
+    } as never)
+    render(<TectonicScanScreen />)
+    fireEvent.press(screen.getByTestId('choose-image'))
+    expect(await screen.findByTestId('tectonic-scan-busy')).toBeTruthy()
+    await act(async () => finish?.(ok))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/tectonic/correct'))
+  } finally {
+    if (previous) permission.mockImplementation(previous)
+    else permission.mockRestore()
+  }
+})
+
+it('deletes the picked image when a live capture already claimed the session', async () => {
+  let resolvePick: ((value: unknown) => void) | undefined
+  jest.mocked(launchImageLibraryAsync).mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolvePick = resolve
+    }) as never,
+  )
+  scanPhoto.mockReturnValueOnce(new Promise(() => undefined))
+  render(<TectonicScanScreen />)
+  fireEvent.press(screen.getByTestId('scan-library'))
+  fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
+  await act(async () => resolvePick?.({ canceled: false, assets: [{ uri: 'file:///cache/raced.jpg' }] }))
+  expect(deletePickedImage).toHaveBeenCalledWith('file:///cache/raced.jpg')
+  expect(scanStill).not.toHaveBeenCalled()
 })

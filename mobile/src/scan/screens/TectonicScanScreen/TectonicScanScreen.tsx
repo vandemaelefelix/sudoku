@@ -1,7 +1,16 @@
 import { useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ActivityIndicator,
+  Alert,
+  AppState,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native'
 import { useAnimatedReaction, useSharedValue } from 'react-native-reanimated'
 import { useUnistyles } from 'react-native-unistyles'
 import { scheduleOnRN } from 'react-native-worklets'
@@ -135,9 +144,10 @@ function TectonicCamera({
   const { theme, rt } = useUnistyles()
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission()
   const device = useCameraDevice('back')
+  const window = useWindowDimensions()
   const [isActive, setIsActive] = useState(AppState.currentState === 'active')
   const [phase, setPhase] = useState<Phase>({ kind: 'live' })
-  const [view, setView] = useState<ViewSize>({ width: 0, height: 0 })
+  const [view, setView] = useState<ViewSize>({ width: window.width, height: window.height })
   const [slow, setSlow] = useState(false)
   const photoOutput = usePhotoOutput({
     targetResolution: CommonResolutions.UHD_16_9,
@@ -152,14 +162,18 @@ function TectonicCamera({
   )
   const lattice = useLiveLattice(detection)
   // The transition ends on the board of the correction screen: below its header and help, above its button.
-  const grid = tectonicBoardRect(
-    view,
-    {
-      top: rt.insets.top + theme.size.header + theme.space.sm + HELP_HEIGHT,
-      bottom: rt.insets.bottom + theme.space.lg + BUTTON_HEIGHT + theme.space.sm,
-      side: contentInset(theme, rt.screen.width),
-    },
-    lattice,
+  const grid = useMemo(
+    () =>
+      tectonicBoardRect(
+        view,
+        {
+          top: rt.insets.top + theme.size.header + 2 * theme.space.sm + HELP_HEIGHT,
+          bottom: rt.insets.bottom + theme.space.lg + BUTTON_HEIGHT + theme.space.sm,
+          side: contentInset(theme, rt.screen.width),
+        },
+        lattice,
+      ),
+    [view, rt.insets.top, rt.insets.bottom, rt.screen.width, theme, lattice],
   )
   const session = useTectonicCapture({ photoOutput, grid, detection, viewSize })
   const busy = useRef(false)
@@ -232,6 +246,7 @@ function TectonicCamera({
     [onOpen, onFailed],
   )
 
+  const { claimImport } = session
   const chooseImage = useCallback(async () => {
     const pick = await library.choose()
     if (pick.kind === 'failed') {
@@ -242,6 +257,10 @@ function TectonicCamera({
       return
     }
     if (pick.kind !== 'picked') return
+    if (!mounted.current || !claimImport()) {
+      deletePickedImage(pick.uri)
+      return
+    }
     await read(async () => {
       const scanner = await createTectonicScanner()
       try {
@@ -255,7 +274,20 @@ function TectonicCamera({
         deletePickedImage(pick.uri)
       }
     })
-  }, [library, read, intl])
+  }, [library, claimImport, read, intl])
+
+  const reading = phase.kind === 'reading'
+  if (reading) {
+    return (
+      <View testID="tectonic-scan-screen" style={StyleSheet.absoluteFill}>
+        <StatusBar style="auto" />
+        <View testID="tectonic-scan-busy" style={styles.centre}>
+          <ActivityIndicator />
+          <Text style={styles.reason}>{intl.formatMessage({ id: 'tectonic.scan.reading' })}</Text>
+        </View>
+      </View>
+    )
+  }
 
   let block: CameraBlock | null = null
   if (!hasPermission) block = canRequestPermission ? 'waiting' : 'denied'
@@ -269,8 +301,7 @@ function TectonicCamera({
     )
   }
 
-  const reading = phase.kind === 'reading'
-  const live = capture === 'live' && !reading
+  const live = capture === 'live'
   return (
     <View
       testID="tectonic-scan-screen"
@@ -286,7 +317,7 @@ function TectonicCamera({
           style={StyleSheet.absoluteFill}
           device={device}
           // The camera stays on until the photo is an image: a closed camera takes no photo.
-          isActive={isActive && !session.photoShown && !library.picking && !reading}
+          isActive={isActive && !session.photoShown && !library.picking}
           outputs={[frameOutput, photoOutput]}
           orientationSource="interface"
         />
@@ -294,23 +325,22 @@ function TectonicCamera({
       <Text testID="tectonic-scan-hint" style={styles.hint}>
         {intl.formatMessage({ id: 'tectonic.scan.hint' })}
       </Text>
-      {capture === 'capturing' && (
+      {capture === 'capturing' && grid.width > 0 && (
         <TransitionCanvas session={session} view={viewSize} side={grid.width} lattice={lattice} />
       )}
-      {reading || (capture === 'capturing' && slow) ? (
-        <View testID="tectonic-scan-busy" style={styles.centre}>
+      <EffectCanvas
+        outline={outline}
+        view={viewSize}
+        effect={effect}
+        frameQuad={frameQuad}
+        session={session}
+        lattice={lattice}
+      />
+      {capture === 'capturing' && slow && (
+        <View testID="tectonic-scan-busy" pointerEvents="none" style={styles.centre}>
           <ActivityIndicator />
           <Text style={styles.reason}>{intl.formatMessage({ id: 'tectonic.scan.reading' })}</Text>
         </View>
-      ) : (
-        <EffectCanvas
-          outline={outline}
-          view={viewSize}
-          effect={effect}
-          frameQuad={frameQuad}
-          session={session}
-          lattice={lattice}
-        />
       )}
       {live && (
         <>

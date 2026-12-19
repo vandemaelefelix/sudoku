@@ -4,7 +4,7 @@ import { UnistylesRuntime } from 'react-native-unistyles'
 import type { TectonicLayout } from '@sudoku/core'
 import { Grid } from '@/tectonic/components/Grid'
 import { PauseLayer } from '@/tectonic/components/PauseLayer'
-import { cellSizeIn } from '@/tectonic/utils/boardSize.utils'
+import { cellSizeIn } from '@/utils/tectonicBoardSize.utils'
 import { styles } from './Board.styles'
 
 /**

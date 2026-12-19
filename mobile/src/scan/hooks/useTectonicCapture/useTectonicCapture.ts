@@ -4,13 +4,7 @@ import { type SharedValue, useReducedMotion, useSharedValue } from 'react-native
 import type { CameraPhotoOutput } from 'react-native-vision-camera'
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
 import type { TectonicBoardScan } from '@/scanner'
-import {
-  type CapturePhase,
-  crossFadeOf,
-  gatesOf,
-  LIVE,
-  reduceAttempt,
-} from '@/scan/hooks/useCaptureSession/captureAttempt'
+import { type CapturePhase, crossFadeOf, gatesOf, LIVE, reduceAttempt } from '@/scan/hooks/useCaptureSession'
 import type { FrameDetection } from '@/scan/hooks/useFrameTracking'
 import { useTransitionClock } from '@/scan/hooks/useTransitionClock'
 import { claimLock, createLockLatch, type LockSource } from '@/scan/utils/lockOn.utils'
@@ -32,6 +26,7 @@ export type TectonicCaptureSession = {
   quad: Quad | null
   photoShown: boolean
   crossFade: boolean
+  claimImport: () => boolean
   startCapture: (quad: Quad | null, source?: LockSource) => void
   stepClock: (timestamp: number) => void
   clock: SharedValue<number>
@@ -123,6 +118,8 @@ export function useTectonicCapture({
     [detection, viewSize],
   )
 
+  const claimImport = useCallback(() => claimLock(latch.current, 'import', Date.now()), [])
+
   const finish = useCallback(() => {
     const done = latest.current
     if (done.phase !== 'capturing' || done.result?.ok !== true) return
@@ -145,6 +142,7 @@ export function useTectonicCapture({
     quad: attempt.quad,
     photoShown: attempt.image != null,
     crossFade,
+    claimImport,
     startCapture,
     stepClock,
     clock,

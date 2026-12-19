@@ -3,7 +3,7 @@ import { createTectonicScanner, type TectonicBoardScan } from '@/scanner'
 import { photoToSkImage } from '@/scan/utils/photoImage.utils'
 import { READ_TIMEOUT_MS } from '@/scan/constants/tectonicRead.constants'
 import type { Quad } from '@/utils/geometry.utils'
-import type { Change } from '@/scan/hooks/useCaptureSession/captureAttempt'
+import type { Change } from '@/scan/hooks/useCaptureSession'
 import { READ_TIMED_OUT_REASON, runTectonicCapture } from './tectonicCaptureRun'
 
 jest.mock('@/scanner', () => ({ ...jest.requireActual('@/scanner'), createTectonicScanner: jest.fn() }))

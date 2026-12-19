@@ -229,4 +229,37 @@ describe('scanBoard', () => {
     const big = ['AAABBB', 'AAABBB', 'AAABBB', 'AAABBB']
     expect(scanBoard(cv, photo(big), model, OUTPUTS, { retry: false }).attempts).toHaveLength(1)
   })
+
+  it('still tries the detected outline when the hint sits on the same corners', () => {
+    const rows = MAP.length
+    const cols = MAP[0]!.length
+    const img = photo(MAP)
+    const ink = (x: number, y: number) => img.data.fill(30, (y * W + x) * 3, (y * W + x) * 3 + 3)
+    // Draw a larger page border around the grid so loose detection picks it first as 'default outline 1'.
+    for (let x = 40; x <= W - 40; x++) {
+      for (let d = -2; d <= 2; d++) {
+        ink(x, 40 + d)
+        ink(x, H - 40 + d)
+      }
+    }
+    for (let y = 40; y <= H - 40; y++) {
+      for (let d = -2; d <= 2; d++) {
+        ink(40 + d, y)
+        ink(W - 40 + d, y)
+      }
+    }
+    const hint = [
+      { x: X0, y: Y0 },
+      { x: X0 + cols * CELL, y: Y0 },
+      { x: X0 + cols * CELL, y: Y0 + rows * CELL },
+      { x: X0, y: Y0 + rows * CELL },
+    ]
+    // Make the locked outline fail so outlines(s, 'default') must still try the inner grid at the same corners.
+    jest.mocked(readWalls).mockImplementationOnce(() => {
+      throw new Error('weak')
+    })
+    const result = scanBoard(cv, img, model, OUTPUTS, { hint, retry: true })
+    expect(result.ok).toBe(true)
+    expect(result.attempts.map(([name]) => name)).toContain('default outline 2')
+  })
 })
