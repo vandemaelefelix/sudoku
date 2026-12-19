@@ -55,7 +55,8 @@ async function scan(deps: ScanDeps, event: APIGatewayProxyEventV2, fields: LogFi
     fields.userId = userId
   }
 
-  await putScan(deps, record, userId)
+  if (await putScan(deps, record, userId)) fields.stored = 1
+  else fields.noop = 1
   const answer: ScanAnswer = { uploadUrl: await deps.presignPut(photoKey(record.scanId), bytes) }
   return json(200, answer)
 }

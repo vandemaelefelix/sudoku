@@ -1,7 +1,7 @@
-import { API_AUDIENCE, SCANS_ROUTE_KEY } from './backend-settings.ts'
+import { API_AUDIENCE, SCANS_ROUTE_KEY, clerkIssuerOf } from './backend-settings.ts'
 import { API_FUNCTION_NAMES } from '../kill-switch/src/flag.ts'
 import { announceScansRoute, api } from './api.ts'
-import { CLERK_ISSUER, type Stage } from './config.ts'
+import { CLERK_ISSUER } from './config.ts'
 import { scansBucket } from './scans-bucket.ts'
 import { table } from './storage.ts'
 
@@ -14,7 +14,7 @@ export const scansFunction = new sst.aws.Function(API_FUNCTION_NAMES.scans, {
   link: [table, scansBucket, scanAppKey],
   environment: {
     // The handler verifies the optional token itself, because the route has no authorizer.
-    CLERK_ISSUER: CLERK_ISSUER[$app.stage as Stage] ?? '',
+    CLERK_ISSUER: clerkIssuerOf($app.stage, CLERK_ISSUER),
     CLERK_AUDIENCE: API_AUDIENCE,
   },
 })

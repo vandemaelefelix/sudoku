@@ -95,7 +95,7 @@ export function createAwsOps(clients: AwsClients, options: { alertTopicArn?: str
       let marker: string | undefined
       do {
         // oxlint-disable-next-line eslint/no-await-in-loop -- Each page needs the marker of the page before it.
-        const page = await lambda.send(new ListFunctionsCommand({ Marker: marker }))
+        const page = await named('ListFunctions', () => lambda.send(new ListFunctionsCommand({ Marker: marker })))
         for (const fn of page.Functions ?? []) {
           const name = fn.FunctionName
           if (name && apiFunctionPrefixes(stage).some((prefix) => name.startsWith(prefix))) names.push(name)
@@ -108,32 +108,43 @@ export function createAwsOps(clients: AwsClients, options: { alertTopicArn?: str
     startApi: (apiId, throttle: Throttle, routeThrottles) =>
       setThrottle(apiId, throttle.throttlingRateLimit, throttle.throttlingBurstLimit, routeThrottles),
     async stopFunction(name) {
-      await lambda.send(new PutFunctionConcurrencyCommand({ FunctionName: name, ReservedConcurrentExecutions: 0 }))
+      await named('PutFunctionConcurrency', () =>
+        lambda.send(new PutFunctionConcurrencyCommand({ FunctionName: name, ReservedConcurrentExecutions: 0 })),
+      )
     },
     async startFunction(name) {
-      await lambda.send(new DeleteFunctionConcurrencyCommand({ FunctionName: name }))
+      await named('DeleteFunctionConcurrency', () =>
+        lambda.send(new DeleteFunctionConcurrencyCommand({ FunctionName: name })),
+      )
     },
     async setFlag(stage: string, value: FlagValue) {
-      await ssm.send(
-        new PutParameterCommand({
-          Name: killSwitchFlagName(stage),
-          Type: 'String',
-          Tier: 'Standard',
-          Overwrite: true,
-          Value: JSON.stringify(value),
-        }),
+      await named('PutParameter', () =>
+        ssm.send(
+          new PutParameterCommand({
+            Name: killSwitchFlagName(stage),
+            Type: 'String',
+            Tier: 'Standard',
+            Overwrite: true,
+            Value: JSON.stringify(value),
+          }),
+        ),
       )
     },
     async clearFlag(stage) {
-      try {
-        await ssm.send(new DeleteParameterCommand({ Name: killSwitchFlagName(stage) }))
-      } catch (error) {
-        if (!(error instanceof Error) || error.name !== 'ParameterNotFound') throw error
-      }
+      await named('DeleteParameter', async () => {
+        try {
+          await ssm.send(new DeleteParameterCommand({ Name: killSwitchFlagName(stage) }))
+        } catch (error) {
+          if (!(error instanceof Error) || error.name !== 'ParameterNotFound') throw error
+        }
+      })
     },
     async notify(subject, body) {
       if (!options.alertTopicArn) throw new Error('No alert topic is set.')
-      await sns.send(new PublishCommand({ TopicArn: options.alertTopicArn, Subject: subject, Message: body }))
+      const topicArn = options.alertTopicArn
+      await named('Publish', () =>
+        sns.send(new PublishCommand({ TopicArn: topicArn, Subject: subject, Message: body })),
+      )
     },
   }
 }
