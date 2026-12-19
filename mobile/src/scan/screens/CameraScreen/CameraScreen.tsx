@@ -49,6 +49,7 @@ import { styles } from './CameraScreen.styles'
  * It gets the result that the player leaves, so the parent can delete its photo. next is library when the player chose another
  * image after an import without a grid: the parent then mounts the new screen with pickAtStart.
  * pickAtStart: the photo picker opens when the screen mounts.
+ * keepPhoto: the capture saves the upright photo to a file. The parent sets it, so this screen does not know about scan sharing.
  * The library button opens the photo picker. The import needs no camera, so the denied and missing screens offer it too.
  * onScanAnother: the same new CameraScreen after the player accepted the scan. The parent keeps the photo, because onExit hands
  * the scan to the upload queue when the correction screen unmounts.
@@ -66,6 +67,7 @@ export function CameraScreen({
   onExit,
   onSave,
   pickAtStart = false,
+  keepPhoto,
 }: {
   layout: CorrectionLayout
   onRetake: (result: CaptureResult | null, next?: ScanOrigin) => void
@@ -76,6 +78,7 @@ export function CameraScreen({
   onExit: (result: CaptureResult | null, finalGrid: FinalGrid) => void
   onSave?: (result: CaptureResult | null, finalGrid: FinalGrid) => Promise<boolean>
   pickAtStart?: boolean
+  keepPhoto: boolean
 }) {
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission()
   const device = useCameraDevice('back')
@@ -88,7 +91,7 @@ export function CameraScreen({
     qualityPrioritization: device?.supportsSpeedQualityPrioritization === true ? 'speed' : 'balanced',
   })
   const { frameOutput, detection, outline, frameQuad } = useFrameTracking(viewSize)
-  const session = useCaptureSession({ photoOutput, layout, detection, viewSize })
+  const session = useCaptureSession({ photoOutput, layout, detection, viewSize, keepPhoto })
   const { phase, origin, result, captureFrame } = session
   useScanMeasures({ detection, outline, phase, origin, result })
   const library = useImageImport()

@@ -51,7 +51,7 @@ const onClose = jest.fn()
 const onSave = jest.fn(async () => true)
 
 function props() {
-  return { layout: LAYOUT, onRetake, onScanAnother, onPlay, onHome, onClose, onExit, onSave }
+  return { layout: LAYOUT, onRetake, onScanAnother, onPlay, onHome, onClose, onExit, onSave, keepPhoto: false }
 }
 
 function givenPermission(status: 'authorized' | 'denied' | 'not-determined') {

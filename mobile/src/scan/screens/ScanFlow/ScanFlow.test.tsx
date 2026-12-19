@@ -13,8 +13,9 @@ jest.mock('@/scan/correctionStore', () => ({ saveScanCorrection: (...args: unkno
 
 const mockDiscard = jest.fn()
 const mockEnqueue = jest.fn()
+let mockCanShare = true
 jest.mock('@/scanShare/hooks/useScanShare', () => ({
-  useScanShare: () => ({ enqueueScan: mockEnqueue, discardPhoto: mockDiscard }),
+  useScanShare: () => ({ enqueueScan: mockEnqueue, discardPhoto: mockDiscard, canShare: mockCanShare }),
 }))
 
 const mockMounts: number[] = []
@@ -89,6 +90,18 @@ describe('in a release build', () => {
   const dev = __DEV__
   beforeEach(() => Object.assign(globalThis, { __DEV__: false }))
   afterEach(() => Object.assign(globalThis, { __DEV__: dev }))
+
+  it('keeps no photo when the scan cannot upload', () => {
+    mockCanShare = false
+    render(<ScanFlow />)
+    expect(camera().keepPhoto).toBe(false)
+  })
+
+  it('keeps the photo when the scan can upload', () => {
+    mockCanShare = true
+    render(<ScanFlow />)
+    expect(camera().keepPhoto).toBe(true)
+  })
 
   it('has no Save', () => {
     render(<ScanFlow />)
