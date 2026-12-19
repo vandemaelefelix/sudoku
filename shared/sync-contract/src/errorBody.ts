@@ -12,4 +12,3 @@ export const errorBodySchema = z.object({
 })
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>
-export type ErrorBody = z.infer<typeof errorBodySchema>

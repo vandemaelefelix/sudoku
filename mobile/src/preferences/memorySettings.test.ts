@@ -1,4 +1,4 @@
-import { createMemorySettings } from './memorySettings'
+import { createMemorySettings } from './memorySettings.testkit'
 
 describe('createMemorySettings', () => {
   it('gives null for a key that was never set', async () => {

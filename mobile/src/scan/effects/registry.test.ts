@@ -1,4 +1,4 @@
-import { DEFAULT_EFFECT, DEFAULT_INDEX, EFFECTS, effectAt, effectIndex, findEffect } from './registry'
+import { DEFAULT_EFFECT, DEFAULT_INDEX, EFFECTS, effectAt, effectIndex } from './registry'
 
 const FAMILIES = ['path', 'shader', 'screen', 'simulation']
 
@@ -17,14 +17,8 @@ describe('the effect registry', () => {
     expect(DEFAULT_EFFECT.id).toBe('gathering-dots')
   })
 
-  it('finds an effect by id', () => {
-    expect(findEffect('gathering-dots')).toBe(EFFECTS[effectIndex('gathering-dots')])
-  })
-
   it('gives the default effect for an unknown id', () => {
     expect(effectIndex('deleted-effect')).toBe(DEFAULT_INDEX)
-    expect(findEffect('deleted-effect')).toBe(DEFAULT_EFFECT)
-    expect(findEffect(null)).toBe(DEFAULT_EFFECT)
   })
 
   it('gives the default effect for an index out of range', () => {

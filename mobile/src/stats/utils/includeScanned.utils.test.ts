@@ -1,4 +1,4 @@
-import { createMemorySettings } from '@/preferences/memorySettings'
+import { createMemorySettings } from '@/preferences/memorySettings.testkit'
 import { createSettingStore } from '@/preferences/settingStore'
 import { INCLUDE_SCANNED_KEY } from '@/stats/constants/scanned.constants'
 import { INCLUDE_SCANNED_SETTING, parseIncludeScanned } from './includeScanned.utils'

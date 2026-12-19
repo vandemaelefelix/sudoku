@@ -1,4 +1,4 @@
-import { openNodeDatabase, type NodeDatabase } from '@/storage/nodeDatabase'
+import { openNodeDatabase, type NodeDatabase } from '@/storage/nodeDatabase.testkit'
 import { createScanQueue, type ScanQueue } from './queue'
 
 let db: NodeDatabase
