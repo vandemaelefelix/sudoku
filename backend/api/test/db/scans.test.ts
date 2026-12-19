@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
+import { DeleteCommand, PutCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import { describe, expect, it } from 'vitest'
 import type { LogFields } from '../../src/log'
 import { handleScan, type ScanDeps } from '../../src/scans/scan'
+import { InvalidToken } from '../../src/scans/token'
 import { identityKey } from '../../src/tableDesign'
 import { getItem, makeDeps, queryPartition, suiteTable } from './harness'
 import type { APIGatewayProxyEventV2 } from 'aws-lambda'
@@ -36,7 +38,8 @@ describe('POST /v1/scans', () => {
     appKey: KEY,
     verifyToken: async (token) => {
       if (token === 'good') return 'user_clerk_1'
-      throw new Error('bad token')
+      if (token === 'outage') throw new Error('JWKS fetch failed')
+      throw new InvalidToken('bad token')
     },
     presignPut: async (key, bytes) => {
       presigned.push(`${key}:${bytes}`)
@@ -165,5 +168,61 @@ describe('POST /v1/scans', () => {
     expect(response.statusCode).toBe(401)
     expect(await row(`CONTRIB#${record.contributorId}`, `SCAN#${record.scanId}`)).toBeUndefined()
     expect(presigned).toEqual([])
+  })
+
+  it('answers 500 and logs errorName for a JWKS outage, and writes nothing', async () => {
+    reset()
+    const record: Record<string, unknown> = { ...fixture('good-1'), scanId: '33333333-3333-4333-8333-333333333333' }
+    const response = await handleScan(deps(), event(record, { 'x-app-key': KEY, ...JPEG, authorization: 'Bearer outage' }))
+    expect(response.statusCode).toBe(500)
+    expect(logged[0]).toMatchObject({ status: 500, errorName: 'Error' })
+    expect(await row(`CONTRIB#${record.contributorId}`, `SCAN#${record.scanId}`)).toBeUndefined()
+    expect(presigned).toEqual([])
+  })
+
+  it('answers 410 for a tombstoned account and writes nothing', async () => {
+    reset()
+    const record: Record<string, unknown> = { ...fixture('good-1'), scanId: '44444444-4444-4444-8444-444444444444' }
+    await table.db.send(
+      new PutCommand({
+        TableName: table.tableName,
+        Item: { ...identityKey('user_clerk_1'), deletedAt: NOW.toISOString() },
+      }),
+    )
+    const response = await handleScan(deps(), event(record, { 'x-app-key': KEY, ...JPEG, authorization: 'Bearer good' }))
+    expect(response.statusCode).toBe(410)
+    expect(JSON.parse(response.body ?? '').code).toBe('account_deleted')
+    expect(await row(`CONTRIB#${record.contributorId}`, `SCAN#${record.scanId}`)).toBeUndefined()
+    expect(presigned).toEqual([])
+    await table.db.send(new DeleteCommand({ TableName: table.tableName, Key: identityKey('user_clerk_1') }))
+  })
+
+  it('answers 410 and writes no row when a delete tombstones the account after the identity read', async () => {
+    reset()
+    const record: Record<string, unknown> = { ...fixture('good-1'), scanId: '55555555-5555-4555-8555-555555555555' }
+    const base = deps()
+    const racing: ScanDeps = {
+      ...base,
+      db: {
+        send: async (command: unknown) => {
+          if (command instanceof TransactWriteCommand) {
+            await base.db.send(
+              new UpdateCommand({
+                TableName: table.tableName,
+                Key: identityKey('user_clerk_1'),
+                UpdateExpression: 'SET deletedAt = :at',
+                ExpressionAttributeValues: { ':at': NOW.toISOString() },
+              }),
+            )
+          }
+          return base.db.send(command as never)
+        },
+      } as unknown as ScanDeps['db'],
+    }
+    const response = await handleScan(racing, event(record, { 'x-app-key': KEY, ...JPEG, authorization: 'Bearer good' }))
+    expect(response.statusCode).toBe(410)
+    const identity = await getItem(table, identityKey('user_clerk_1'))
+    expect(await row(`USER#${String(identity?.userId)}`, `SCAN#${record.scanId}`)).toBeUndefined()
+    await table.db.send(new DeleteCommand({ TableName: table.tableName, Key: identityKey('user_clerk_1') }))
   })
 })
