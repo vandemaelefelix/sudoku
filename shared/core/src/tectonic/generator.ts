@@ -1,0 +1,336 @@
+import { fallbackRank, LEVELS, type Level } from '../common/level'
+import { createRandom, shuffled, type Random } from '../common/random'
+import { gradePuzzle, solvableUpTo } from './grade'
+import { makeLayout, touching, type Layout } from './layout'
+
+/**
+ * The attempts for the requested level before the generator takes the nearest level. Python tried 30. The numbers of
+ * the spike show that 30 hits Easy, Medium and Expert at the allowed sizes (ADR-011, amendment "generation by technique").
+ */
+export const MAX_ATTEMPTS = 30
+
+/** The layouts that one attempt may try before the generator gives up. A layout fails when the repair budget runs out. */
+const LAYOUT_TRIES = 20
+
+const MIN_REGION_SIZE = 2
+
+/**
+ * Identity of a puzzle is the seed, the size and the requested level. `level` is the real grade, which
+ * differs from `requested` after a miss (ADR-036).
+ */
+export type GeneratedPuzzle = {
+  readonly seed: number
+  readonly rows: number
+  readonly cols: number
+  readonly requested: Level
+  readonly level: Level
+  readonly layout: Layout
+  readonly givens: readonly number[]
+  readonly solution: readonly number[]
+}
+
+export type GenerateOptions = {
+  /** The attempts for the requested level. The default is MAX_ATTEMPTS. At least 1. */
+  readonly maxAttempts?: number
+}
+
+type CarveOption = {
+  /**
+   * The level whose techniques may remove givens. It defaults to the requested level. A test sets a higher one
+   * to get a puzzle that is too hard, which the miss rule must then fix.
+   */
+  readonly carveLevel?: Level
+}
+
+/**
+ * Random regions and a valid full solution. The greedy fill takes the free cell with the fewest usable digits and
+ * grows a region there. When a cell cannot be served, the regions around it dissolve and fill again. Returns
+ * null when 30 steps per cell are not enough.
+ */
+export function randomFilledLayout(
+  rows: number,
+  cols: number,
+  random: Random,
+  maxSize = rows > 12 || cols > 12 ? 6 : 5,
+): { layout: Layout; solution: number[] } | null {
+  const total = rows * cols
+  const around = touching(rows, cols)
+  const orth = around.map((near, cell) =>
+    near.filter(
+      (other) =>
+        Math.abs(Math.floor(other / cols) - Math.floor(cell / cols)) + Math.abs((other % cols) - (cell % cols)) === 1,
+    ),
+  )
+  const owner = Array.from({ length: total }, () => -1)
+  const value = Array.from({ length: total }, () => 0)
+  const regions = new Map<number, number[]>()
+  let nextId = 0
+  const free = new Set(Array.from({ length: total }, (_, cell) => cell))
+  // The free cells that touch a filled cell. Only these are worth ranking.
+  const edge = new Set<number>()
+
+  const refresh = (cells: readonly number[]): void => {
+    const touched = new Set<number>()
+    for (const cell of cells) {
+      touched.add(cell)
+      for (const other of around[cell]!) touched.add(other)
+    }
+    for (const cell of touched) {
+      if (free.has(cell) && around[cell]!.some((other) => owner[other] !== -1)) edge.add(cell)
+      else edge.delete(cell)
+    }
+  }
+
+  const usable = (cell: number): number[] => {
+    const near = new Set(around[cell]!.map((other) => value[other]!))
+    const digits: number[] = []
+    for (let digit = 1; digit <= maxSize; digit++) if (!near.has(digit)) digits.push(digit)
+    return digits
+  }
+
+  const freeExits = (cell: number): number => orth[cell]!.filter((other) => owner[other] === -1).length
+
+  const grow = (start: number, size: number): number[] => {
+    const cells = [start]
+    owner[start] = nextId
+    while (cells.length < size) {
+      const frontier = [...new Set(cells.flatMap((cell) => orth[cell]!.filter((other) => owner[other] === -1)))]
+      // oxlint-disable-next-line unicorn/no-array-sort -- sorts the fresh array of this call
+      frontier.sort((a, b) => a - b)
+      if (frontier.length === 0) break
+      const exits = frontier.map(freeExits)
+      // The cells that are about to lose every other way out go first.
+      const fewest = Math.min(...exits)
+      const pool = random() < 0.6 ? frontier.filter((_, index) => exits[index] === fewest) : frontier
+      const cell = pool[Math.floor(random() * pool.length)]!
+      owner[cell] = nextId
+      cells.push(cell)
+    }
+    return cells
+  }
+
+  /** Gives the region a permutation of 1 to its size that fits the filled cells around it. */
+  const assign = (cells: readonly number[]): boolean => {
+    const used = new Set<number>()
+    const place = (position: number): boolean => {
+      if (position === cells.length) return true
+      const cell = cells[position]!
+      const near = new Set(around[cell]!.map((other) => value[other]!))
+      const options: number[] = []
+      for (let digit = 1; digit <= cells.length; digit++) if (!used.has(digit) && !near.has(digit)) options.push(digit)
+      for (const digit of shuffled(options, random)) {
+        value[cell] = digit
+        used.add(digit)
+        if (place(position + 1)) return true
+        used.delete(digit)
+        value[cell] = 0
+      }
+      return false
+    }
+    return place(0)
+  }
+
+  /** The new region may not cut off a free pocket of 1 to 3 cells. Those almost never get a valid fill. */
+  const pocketTooSmall = (cells: readonly number[]): boolean => {
+    const limit = Math.min(maxSize, 4)
+    const left = free.size - cells.length
+    const starts = new Set(cells.flatMap((cell) => orth[cell]!.filter((other) => owner[other] === -1)))
+    for (const start of starts) {
+      const seen = new Set([start])
+      const todo = [start]
+      while (todo.length > 0 && seen.size < limit) {
+        for (const other of orth[todo.pop()!]!) {
+          if (owner[other] === -1 && !seen.has(other)) {
+            seen.add(other)
+            todo.push(other)
+          }
+        }
+      }
+      if (seen.size < limit && seen.size !== left) return true
+    }
+    return false
+  }
+
+  /** No free cell next to the new region may be left without a usable digit. */
+  const viable = (cells: readonly number[]): boolean => {
+    if (pocketTooSmall(cells)) return false
+    const near = new Set(cells.flatMap((cell) => around[cell]!))
+    for (const cell of near) {
+      if (owner[cell] !== -1) continue
+      const options = usable(cell)
+      const alone = orth[cell]!.every((other) => owner[other] !== -1)
+      if (alone ? !options.includes(1) : options.length === 0) return false
+    }
+    return true
+  }
+
+  const tryRegion = (start: number, smallest: number): boolean => {
+    const tries = 14
+    for (let attempt = 0; attempt < tries; attempt++) {
+      const size = random() < 0.4 ? MIN_REGION_SIZE + Math.floor(random() * (maxSize - MIN_REGION_SIZE + 1)) : maxSize
+      const cells = grow(start, Math.max(size, smallest))
+      if ((cells.length >= MIN_REGION_SIZE || attempt >= Math.floor(tries / 2)) && assign(cells) && viable(cells)) {
+        regions.set(nextId, cells)
+        nextId++
+        for (const cell of cells) free.delete(cell)
+        refresh(cells)
+        return true
+      }
+      for (const cell of cells) {
+        owner[cell] = -1
+        value[cell] = 0
+      }
+    }
+    return false
+  }
+
+  /** Frees the regions that touch the cell: each one with chance 0.7, and at least one. */
+  const dissolveAround = (cell: number): void => {
+    const near = [...new Set(around[cell]!.map((other) => owner[other]!).filter((id) => id !== -1))]
+    // oxlint-disable-next-line unicorn/no-array-sort -- sorts the fresh array of this call
+    near.sort((a, b) => a - b)
+    if (near.length === 0) return
+    const keepOne = near[Math.floor(random() * near.length)]!
+    for (const id of near) {
+      if (id === keepOne || random() < 0.7) {
+        const cells = regions.get(id)!
+        regions.delete(id)
+        for (const other of cells) {
+          owner[other] = -1
+          value[other] = 0
+          free.add(other)
+        }
+        refresh(cells)
+      }
+    }
+  }
+
+  for (let step = 0; step <= 30 * total; step++) {
+    if (free.size === 0) {
+      const regionOf = Array.from({ length: total }, () => -1)
+      const ids = new Map<number, number>()
+      for (const [id, cells] of regions) for (const cell of cells) regionOf[cell] = id
+      // The ids follow the first cell of each region, so that the layout does not depend on the fill order.
+      const renumbered = regionOf.map((id) => {
+        if (!ids.has(id)) ids.set(id, ids.size)
+        return ids.get(id)!
+      })
+      return { layout: makeLayout(rows, cols, renumbered), solution: value }
+    }
+    if (step === 30 * total) break
+    let start = -1
+    let best: [number, number, number] | undefined
+    for (const cell of edge.size > 0 ? edge : free) {
+      const key: [number, number, number] = [usable(cell).length, freeExits(cell), cell]
+      if (
+        best === undefined ||
+        key[0] < best[0] ||
+        (key[0] === best[0] && (key[1] < best[1] || (key[1] === best[1] && key[2] < best[2])))
+      ) {
+        best = key
+        start = cell
+      }
+    }
+    const options = usable(start)
+    if (options.length === 0 || !tryRegion(start, options[0]!)) dissolveAround(start)
+  }
+  return null
+}
+
+/**
+ * Drops givens in random order. A drop stays only when the techniques up to `level` still solve the
+ * puzzle. A sound solve proves that the puzzle has one solution.
+ */
+function carveGivens(layout: Layout, solution: readonly number[], level: Level, random: Random): number[] {
+  const givens = [...solution]
+  for (const cell of shuffled(Array.from(givens.keys()), random)) {
+    const kept = givens[cell]!
+    givens[cell] = 0
+    if (!solvableUpTo({ layout, givens }, level)) givens[cell] = kept
+  }
+  return givens
+}
+
+/** Reveals givens of the solution, in random order, until the grade fits the level. A full grid is easy. */
+function reveal(
+  layout: Layout,
+  givens: readonly number[],
+  solution: readonly number[],
+  level: Level,
+  random: Random,
+): number[] {
+  const revealed = [...givens]
+  const fits = (): boolean => LEVELS.indexOf(gradePuzzle({ layout, givens: revealed }).level) <= LEVELS.indexOf(level)
+  const hidden = Array.from(revealed.keys()).filter((cell) => revealed[cell] === 0)
+  for (const cell of shuffled(hidden, random)) {
+    if (fits()) break
+    revealed[cell] = solution[cell]!
+  }
+  return revealed
+}
+
+type Attempt = { layout: Layout; givens: number[]; solution: number[]; graded: Level }
+
+/**
+ * Tries `maxAttempts` layouts from one random stream and keeps the first puzzle that grades as `level`. When none
+ * does, it keeps the attempt that `fallbackRank` ranks first. A puzzle that is too hard gets givens until its
+ * grade fits. A puzzle that is too easy stays, and `level` reports its real grade. The puzzle has one solution.
+ */
+export function generateAtLevel(
+  seed: number,
+  rows: number,
+  cols: number,
+  requested: Level,
+  { maxAttempts = MAX_ATTEMPTS, carveLevel = requested }: GenerateOptions & CarveOption = {},
+): GeneratedPuzzle {
+  const random = createRandom(seed)
+  let best: Attempt | undefined
+  for (let attempt = 0; attempt < Math.max(1, maxAttempts); attempt++) {
+    let built: ReturnType<typeof randomFilledLayout> = null
+    for (let tries = 0; built === null && tries < LAYOUT_TRIES; tries++) built = randomFilledLayout(rows, cols, random)
+    if (built === null) continue
+    const givens = carveGivens(built.layout, built.solution, carveLevel, random)
+    const graded = gradePuzzle({ layout: built.layout, givens }).level
+    if (graded === requested)
+      return { seed, rows, cols, requested, level: graded, layout: built.layout, givens, solution: built.solution }
+    if (best === undefined || fallbackRank(graded, requested) < fallbackRank(best.graded, requested)) {
+      best = { layout: built.layout, givens, solution: built.solution, graded }
+    }
+  }
+  if (best === undefined) throw new RangeError(`No ${rows} x ${cols} layout was found for the seed ${seed}`)
+  const givens =
+    LEVELS.indexOf(best.graded) > LEVELS.indexOf(requested)
+      ? reveal(best.layout, best.givens, best.solution, requested, random)
+      : best.givens
+  const level = gradePuzzle({ layout: best.layout, givens }).level
+  return { seed, rows, cols, requested, level, layout: best.layout, givens, solution: best.solution }
+}
+
+/**
+ * The puzzle for a seed, a size and a level. The same input gives the same puzzle on every device. It gives a puzzle
+ * with one solution, but `level` can differ from the request. Throws a RangeError for an unknown level, a seed that is
+ * not an integer from 0 to 0xffffffff, or a size that is not a whole number of 1 or more. It also throws when no
+ * layout is found after 20 tries in every attempt. That did not happen at the offered sizes (ADR-036).
+ */
+export function generate(
+  seed: number,
+  rows: number,
+  cols: number,
+  level: Level,
+  options?: GenerateOptions,
+): GeneratedPuzzle {
+  if (!LEVELS.includes(level)) throw new RangeError(`Unknown level ${String(level)}`)
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
+    throw new RangeError(`A seed is an integer from 0 to ${0xffffffff}, not ${seed}`)
+  }
+  if (!Number.isInteger(rows) || !Number.isInteger(cols) || rows < 1 || cols < 1) {
+    throw new RangeError(`A grid of ${rows} x ${cols} cells is not possible`)
+  }
+  return generateAtLevel(
+    seed,
+    rows,
+    cols,
+    level,
+    options?.maxAttempts === undefined ? {} : { maxAttempts: options.maxAttempts },
+  )
+}

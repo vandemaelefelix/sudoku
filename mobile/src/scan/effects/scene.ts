@@ -1,6 +1,7 @@
 import type { Channels } from '@/scan/utils/transition.utils'
 import { largestCornerStep, type Quad, type ViewSize } from '@/utils/geometry.utils'
 import { type Homography, invert, unitToQuad } from '@/utils/homography.utils'
+import { type EffectLattice, SUDOKU_LATTICE } from './common/lattice'
 import { STEADY_SPEED, MOTION_TIME, STEADY_MOTION, JUMP, MAX_STEP, PRESENCE_TIME } from './scene.constants'
 
 export type GridEvent = 'found' | 'lost' | 'none'
@@ -12,6 +13,7 @@ export type GridEvent = 'found' | 'lost' | 'none'
  * presence and motion: 0..1. motion and steady drive the overlay. steadyAt: the time the scene last became steady. speed and changedAt belong to stepScene.
  * lockProgress: 0..1. lockedAt: the time of lock-on, or -1. The lock-on tracker owns the rule (ADR-019), and the engine copies these two values in after each stepScene.
  * From lock-on, the scene keeps the locked quad and ignores new detections.
+ * lattice: the lines the effects draw on (rows, cols, box). The default is the sudoku grid.
  * capture: the transition channels in the capture phase, where advanceCapture moves the quad; null in the live phase.
  */
 export type Scene = {
@@ -36,6 +38,7 @@ export type Scene = {
   speed: number
   changedAt: number
   capture: Channels | null
+  lattice: EffectLattice
 }
 
 /** Moves value toward target by at most step, so a fade over T seconds uses step = dt / T. */
@@ -49,7 +52,7 @@ export function diagonal(quad: Quad): number {
   return Math.hypot(quad[2].x - quad[0].x, quad[2].y - quad[0].y)
 }
 
-export function createScene(view: ViewSize): Scene {
+export function createScene(view: ViewSize, lattice: EffectLattice = SUDOKU_LATTICE): Scene {
   'worklet'
   return {
     t: -1,
@@ -73,6 +76,7 @@ export function createScene(view: ViewSize): Scene {
     speed: STEADY_SPEED,
     changedAt: -1,
     capture: null,
+    lattice,
   }
 }
 

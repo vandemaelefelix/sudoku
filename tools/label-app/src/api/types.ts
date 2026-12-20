@@ -1,4 +1,4 @@
-// The JSON of the label server (ml/src/sudoku_ml/label_server.py). ml/tests/api_schemas.py holds the
+// The JSON of the label server (ml/src/sudoku_ml/labelling/label_server.py). ml/tests/api_schemas.py holds the
 // same shapes as JSON Schemas: a change of one needs the same change in the other (ADR-034).
 
 export const DIGITS = ['empty', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const

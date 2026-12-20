@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { View } from 'react-native'
-import { DisplayGameProvider } from '@/game/components/DisplayGameProvider'
-import { Grid } from '@/game/components/Grid'
+import { DisplayGameProvider } from '@/sudoku/components/DisplayGameProvider'
+import { Grid } from '@/sudoku/components/Grid'
 import { previewBoard } from '@/settings/utils/assistPreview.utils'
 import { styles } from './AssistPreview.styles'
 

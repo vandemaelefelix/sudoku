@@ -1,4 +1,14 @@
-import { createGame, fillHint, planHint, place, select, tick, type Game } from '@sudoku/core'
+import {
+  createGame,
+  createTectonicGame,
+  fillHint,
+  planHint,
+  place,
+  select,
+  tick,
+  type Game,
+  type TectonicSession,
+} from '@sudoku/core'
 import type { GameStorage } from '@/storage/gameStorage.types'
 import type { SyncPageInput } from '@/storage/HistoryRepository'
 import type { HistoryRecord, Level, PuzzleSource, StorageDeps } from '@/storage/storage.types'
@@ -17,6 +27,30 @@ function digits(text: string): number[] {
 
 export function newGame(): Game {
   return createGame({ givens: GIVENS, solution: SOLUTION })
+}
+
+/** A Tectonic game of one region of two cells in a 1 by 2 grid, with the time and the hints that the history needs. */
+export function tectonicGame(): TectonicSession {
+  const layout = { rows: 1, cols: 2, regionOf: [0, 0], regions: [[0, 1]] }
+  return { ...createTectonicGame({ layout, givens: [1, 0], solution: [1, 2] }), playedMs: 0, hintsUsed: 0 }
+}
+
+/** A Tectonic game with one wrong number: it has a move and a mistake. */
+export function tectonicMoved(playedMs = 5_000): TectonicSession {
+  const game = tectonicGame()
+  return {
+    ...game,
+    selected: 1,
+    entries: [0, 1],
+    mistakes: 1,
+    undoSteps: [{ entries: [0, 0], notes: [[], []] }],
+    playedMs,
+  }
+}
+
+/** The Tectonic game after the right number in the last cell. */
+export function tectonicWon(playedMs = 9_000): TectonicSession {
+  return { ...tectonicMoved(playedMs), entries: [0, 2], status: 'won' }
 }
 
 /** Every open cell is filled except cell 2. */
@@ -80,7 +114,7 @@ export async function finishGame(
   source: PuzzleSource = 'generated',
   owner: string | null = null,
 ): Promise<string> {
-  const { id } = await storage.puzzles.start({ level, source, game: newGame(), owner })
+  const { id } = await storage.puzzles.start({ gameType: 'sudoku', level, source, game: newGame(), owner })
   await storage.puzzles.save(id, game, owner)
   return id
 }
@@ -97,6 +131,9 @@ export function remote(n: number, changes: Partial<HistoryRecord> = {}): History
   const at = '2026-10-01T09:00:00.000Z'
   return {
     id: uuid(900 + n),
+    game: 'sudoku',
+    rows: 9,
+    cols: 9,
     level: 'easy',
     source: 'generated',
     seed: null,
@@ -108,6 +145,7 @@ export function remote(n: number, changes: Partial<HistoryRecord> = {}): History
     createdAt: at,
     updatedAt: at,
     deletedAt: null,
+    ...(changes.game === 'tectonic' ? { rows: 8, cols: 7 } : {}),
     ...changes,
   }
 }

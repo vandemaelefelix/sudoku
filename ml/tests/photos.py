@@ -6,11 +6,11 @@ import numpy as np
 from cells import Clock
 from PIL import Image, ImageDraw, ImageFont
 
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.manifest import write_cells_manifest
-from sudoku_ml.photo_check import PhotoCheck
-from sudoku_ml.photo_import import import_folder
-from sudoku_ml.tables import pixel_id
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.manifest import write_cells_manifest
+from sudoku_ml.dataset.tables import pixel_id
+from sudoku_ml.ingest.photo_check import PhotoCheck
+from sudoku_ml.ingest.photo_import import import_folder
 
 FULL = [[200, 100], [740, 100], [740, 640], [200, 640]]  # the grid of grid_photo()
 

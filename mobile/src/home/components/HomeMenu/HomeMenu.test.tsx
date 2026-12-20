@@ -1,22 +1,36 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
+import type { ReactNode } from 'react'
 import { IntlProvider } from 'react-intl'
+import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { CATALOGUES } from '@/i18n/messages'
 import { SplashContext } from '@/splash/hooks/useSplash'
 import { HomeMenu } from './HomeMenu'
 
+import type { GameType } from '@sudoku/core'
 import type { HomeStats } from '@/home/utils/homeStats.utils'
 
-function renderMenu(continueLevel: 'medium' | null = null, stats: HomeStats | null | undefined = null) {
+const tectonicOn = ({ children }: { children: ReactNode }) => (
+  <FeatureFlagsContext value={new Set(['tectonic'] as const)}>{children}</FeatureFlagsContext>
+)
+
+function renderMenu(
+  continueLevel: 'medium' | null = null,
+  stats: HomeStats | null | undefined = null,
+  game: GameType = 'sudoku',
+) {
   const props = {
     continueLevel,
     stats,
+    game,
+    onGameChange: jest.fn(),
     onNewGame: jest.fn(),
+    onTectonicLevel: jest.fn(),
     onContinue: jest.fn(),
     onScan: jest.fn(),
     onSettings: jest.fn(),
     onStats: jest.fn(),
   }
-  render(<HomeMenu {...props} />)
+  render(<HomeMenu {...props} />, { wrapper: tectonicOn })
   return props
 }
 
@@ -71,7 +85,10 @@ it('tells the splash that it is ready when the store has answered, and not befor
   const markReady = jest.fn()
   const props = {
     stats: null,
+    game: 'sudoku' as const,
+    onGameChange: jest.fn(),
     onNewGame: jest.fn(),
+    onTectonicLevel: jest.fn(),
     onContinue: jest.fn(),
     onScan: jest.fn(),
     onSettings: jest.fn(),
@@ -110,8 +127,11 @@ it('shows the menu in Dutch', () => {
     <IntlProvider locale="nl-BE" messages={CATALOGUES.nl}>
       <HomeMenu
         continueLevel="medium"
+        game="sudoku"
+        onGameChange={jest.fn()}
         stats={{ played: 4, winRate: 0.75, streak: 2 }}
         onNewGame={jest.fn()}
+        onTectonicLevel={jest.fn()}
         onContinue={jest.fn()}
         onScan={jest.fn()}
         onSettings={jest.fn()}
@@ -125,4 +145,75 @@ it('shows the menu in Dutch', () => {
   }
   expect(screen.getByText('Nieuw spel')).toBeTruthy()
   expect(screen.getByRole('button', { name: '75% gewonnen, 2 dagen op rij. Open de statistieken' })).toBeTruthy()
+})
+
+describe('the game slider', () => {
+  it('shows the two games as tabs and marks the selected one', () => {
+    renderMenu(null, null, 'tectonic')
+    expect(screen.getByRole('tab', { name: 'Tectonic', selected: true })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Sudoku', selected: false })).toBeTruthy()
+  })
+
+  it('asks for the other game on a tap, with the test IDs of the flows', () => {
+    const { onGameChange } = renderMenu()
+    fireEvent.press(screen.getByTestId('home-game-tectonic'))
+    expect(onGameChange).toHaveBeenCalledWith('tectonic')
+  })
+
+  it('shows the Sudoku levels, the stats card and the scan link on the Sudoku side', () => {
+    renderMenu(null, { winRate: 0.5, played: 2, streak: 1 })
+    expect(screen.getByTestId('new-game-easy')).toBeTruthy()
+    expect(screen.getByTestId('home-scan')).toBeTruthy()
+    expect(screen.queryByTestId('tectonic-level-easy')).toBeNull()
+  })
+
+  it('shows no Sudoku levels but the scan link on the Tectonic side, and the Tectonic stats card', () => {
+    renderMenu(null, { winRate: 0.5, played: 2, streak: 1 }, 'tectonic')
+    expect(screen.queryByTestId('new-game-easy')).toBeNull()
+    expect(screen.getByTestId('home-scan')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-stats-card')).toBeTruthy()
+    expect(screen.getByLabelText('50% won, 1 day streak. Open stats')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-level-easy')).toBeTruthy()
+    expect(screen.getByTestId('home-settings')).toBeTruthy()
+  })
+
+  it('lists the Tectonic levels that a size allows, and a tap asks for that level', () => {
+    const { onTectonicLevel } = renderMenu(null, null, 'tectonic')
+    expect(screen.queryByTestId('tectonic-level-hard')).toBeNull()
+    for (const level of ['easy', 'medium', 'expert']) {
+      fireEvent.press(screen.getByTestId(`tectonic-level-${level}`))
+      expect(onTectonicLevel).toHaveBeenLastCalledWith(level)
+    }
+  })
+
+  it('shows the Tectonic levels with Continue while a Tectonic game is in progress', () => {
+    renderMenu('medium', null, 'tectonic')
+    expect(screen.getByTestId('continue')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-level-easy')).toBeTruthy()
+  })
+
+  it('shows the Continue of the selected side', () => {
+    const { onContinue } = renderMenu('medium', null, 'tectonic')
+    fireEvent.press(screen.getByTestId('continue'))
+    expect(onContinue).toHaveBeenCalledTimes(1)
+  })
+})
+
+it('hides the game slider while the Tectonic flag is off', () => {
+  render(
+    <HomeMenu
+      continueLevel={null}
+      stats={null}
+      game="sudoku"
+      onGameChange={jest.fn()}
+      onNewGame={jest.fn()}
+      onTectonicLevel={jest.fn()}
+      onContinue={jest.fn()}
+      onScan={jest.fn()}
+      onSettings={jest.fn()}
+      onStats={jest.fn()}
+    />,
+  )
+  expect(screen.queryByTestId('home-game')).toBeNull()
+  expect(screen.getByTestId('new-game-easy')).toBeTruthy()
 })

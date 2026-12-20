@@ -3,9 +3,14 @@ from pathlib import Path
 
 import pytest
 
-from sudoku_ml.journal import Line, current_kinds, parse_time
-from sudoku_ml.kind_check import CheckLine
-from sudoku_ml.kind_review import check_items, model_items, near_duplicate_items, open_items
+from sudoku_ml.labelling.journal import Line, current_kinds, parse_time
+from sudoku_ml.labelling.kind_check import CheckLine
+from sudoku_ml.labelling.kind_review import (
+    check_items,
+    model_items,
+    near_duplicate_items,
+    open_items,
+)
 
 A, B, C = "a" * 64, "b" * 64, "c" * 64
 HEADER = "field,file,label,predicted,p_label,p_predicted\n"

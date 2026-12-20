@@ -130,8 +130,8 @@ The code on `develop` proves this decision. The status moves from Proposed to Ac
 - These points stand: the manifest in git (point 2) and no stored synthetic data (point 3). The photo import, the
   work folder, Finish and the data check also stand.
 - `just dataset-manifest`, `just import-photos` and `just check-data` exist (#10, #76). Finish is
-  `ml/src/sudoku_ml/finish.py`. The data check is `ml/src/sudoku_ml/data_check.py`.
-- `ml/src/sudoku_ml/synthetic.py` renders the synthetic cells at training time.
+  `ml/src/sudoku_ml/labelling/finish.py`. The data check is `ml/src/sudoku_ml/dataset/data_check.py`.
+- `ml/src/sudoku_ml/dataset/synthetic.py` renders the synthetic cells at training time.
 - [ADR-018](adr-018-one-data-folder-two-tables.md) replaced the layout, the kind log and the photo list. Its proof is
   in that ADR.
 - DVC is not adopted. Its reassessment trigger has not fired.

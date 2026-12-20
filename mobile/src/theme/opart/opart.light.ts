@@ -1,9 +1,12 @@
 import type { Theme } from '@/theme/theme.types'
-import { rgb } from './opart.colour.utils'
+import { mixHex, rgb } from './opart.colour.utils'
 import { SHARED_PALETTE as w, type OpartPalette } from './opart.types'
 
 /** What an appearance decides: the colours and the parts of the components that hold colours. The rest of the theme is shared. */
 export type Look = Pick<Theme, 'statusBar' | 'scrollIndicator' | 'colors' | 'elevation' | 'components'>
+
+/** The share of the accent in each region tint, from the faintest to the strongest. */
+const REGION_TINTS = [0, 0.035, 0.07, 0.105, 0.14]
 
 /** The Light appearance (ADR-025): a white page, one ink colour and coloured content. */
 export function lightLook(p: OpartPalette): Look {
@@ -86,6 +89,7 @@ export function lightLook(p: OpartPalette): Look {
         // A pencil grey, so the answer never reads as a support digit in the accent.
         hintGhost: colors.text,
         hintGhostOpacity: 0.55,
+        regionTints: REGION_TINTS.map((k) => mixHex(w.white, p.accent, k)),
       },
       key: { fill: p.tint100, digit: colors.text, noteDigit: colors.accent },
       // Boxy toggle: an accent track with a white thumb when on, an outlined track with an accent thumb when off.

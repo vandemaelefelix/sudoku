@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { nextSteps } from '../src/technique/nextSteps'
-import { benchPositions } from '../src/technique/samplePositions'
+import { nextSteps } from '../src/sudoku/technique/nextSteps'
+import { benchPositions } from '../src/sudoku/technique/samplePositions'
 
 const TARGET_MS = 5
 

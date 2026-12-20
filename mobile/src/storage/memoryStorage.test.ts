@@ -6,6 +6,6 @@ describeGameStorage('the in-memory storage', async (deps) => createMemoryStorage
 describe('createMemoryStorage', () => {
   it('works without deps, for screen tests', async () => {
     const storage = createMemoryStorage()
-    await expect(storage.puzzles.current()).resolves.toBeNull()
+    await expect(storage.puzzles.current('sudoku')).resolves.toBeNull()
   })
 })

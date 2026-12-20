@@ -4,10 +4,10 @@ from pathlib import Path
 
 from cells import Clock, add_cell, build, move_digit, pattern, save_kinds
 
-from sudoku_ml.label_server import main
-from sudoku_ml.label_store import LabelStore
-from sudoku_ml.manifest import write_cells_manifest
-from sudoku_ml.relabel import move_cells
+from sudoku_ml.dataset.manifest import write_cells_manifest
+from sudoku_ml.labelling.label_server import main
+from sudoku_ml.labelling.label_store import LabelStore
+from sudoku_ml.labelling.relabel import move_cells
 
 
 def reopened(paths) -> LabelStore:
@@ -85,7 +85,7 @@ def test_the_start_cleans_leftovers_and_prints_what_waits(tmp_path: Path, monkey
         def server_close(self):
             pass
 
-    monkeypatch.setattr("sudoku_ml.label_server.make_server", lambda store, **_: Stop())
-    monkeypatch.setattr("sudoku_ml.label_server.webbrowser.open", lambda url: None)
+    monkeypatch.setattr("sudoku_ml.labelling.label_server.make_server", lambda store, **_: Stop())
+    monkeypatch.setattr("sudoku_ml.labelling.label_server.webbrowser.open", lambda url: None)
     assert main(["label_server"], paths) == 0
     assert list(tmp.glob("*")) == [] and not (paths.cells / "unlabeled" / "tmp-cut.png").exists()

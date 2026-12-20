@@ -4,6 +4,7 @@ import { roleSized, roleText } from '@/theme/typography'
 export const styles = StyleSheet.create((theme) => ({
   titleBlock: { height: theme.size.titleBlock, justifyContent: 'flex-end', marginBottom: theme.space.md },
   display: { ...roleText(theme.type.display), color: theme.colors.text },
+  controls: { gap: theme.space.md, marginBottom: theme.space.md },
   card: { marginBottom: theme.space.xl + theme.space.xs },
   message: { ...roleSized(theme.type.body), color: theme.colors.textMuted },
   stripHeader: {

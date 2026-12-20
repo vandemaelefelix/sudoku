@@ -6,6 +6,7 @@ import * as SecureStore from 'expo-secure-store'
 import type { ReactNode } from 'react'
 import { Text } from 'react-native'
 import { useAccount } from '@/account/hooks/useAccount'
+import { useFeatureFlag } from '@/hooks/useFeatureFlag'
 import { useOwner } from '@/storage/hooks/useOwner'
 import { OWNER_CACHE_KEY, PENDING_SIGN_OUT_KEY } from '@/account/constants/account.constants'
 import { clerkSignedIn, clerkSignedOut } from '@/account/account.testkit'
@@ -229,5 +230,36 @@ describe('after the server deleted the account', () => {
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith(PENDING_SIGN_OUT_KEY))
     await waitFor(() => expect(result.current.owner).toBeNull())
+  })
+})
+
+const renderFlag = () => renderHook(() => useFeatureFlag('tectonic'), { wrapper: withKey('pk_test_abc') })
+
+const withMetadata = (publicMetadata: unknown) =>
+  jest.mocked(useUser).mockReturnValue({
+    isLoaded: true,
+    isSignedIn: true,
+    user: { primaryEmailAddress: { emailAddress: 'a@b.c' }, publicMetadata },
+  } as unknown as UserResult)
+
+describe('feature flags', () => {
+  it('turns the flag on for a signed-in user whose metadata lists it', async () => {
+    clerkSignedIn('user_1')
+    withMetadata({ features: ['tectonic'] })
+    const { result } = renderFlag()
+    await waitFor(() => expect(result.current).toBe(true))
+  })
+
+  it('keeps the flag off for a user whose metadata does not list it', async () => {
+    clerkSignedIn('user_1')
+    withMetadata({})
+    const { result } = renderFlag()
+    await waitFor(() => expect(result.current).toBe(false))
+  })
+
+  it('keeps the flag off while signed out', async () => {
+    signedOut()
+    const { result } = renderFlag()
+    await waitFor(() => expect(result.current).toBe(false))
   })
 })

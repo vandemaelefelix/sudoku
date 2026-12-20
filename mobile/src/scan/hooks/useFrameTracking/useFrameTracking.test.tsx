@@ -1,12 +1,10 @@
 import { renderHook } from '@testing-library/react-native'
 import { useAnimatedReaction } from 'react-native-reanimated'
 import { useFrameOutput } from 'react-native-vision-camera'
-import { type GridDetector, useGridDetector } from '@/scanner'
+import type { GridDetector } from '@/scanner'
 import * as frameRate from '@/scan/utils/tracking.utils'
 import type { Quad } from '@/utils/geometry.utils'
 import { type FrameDetection, useFrameTracking } from './useFrameTracking'
-
-jest.mock('@/scanner', () => ({ ...jest.requireActual('@/scanner'), useGridDetector: jest.fn(() => undefined) }))
 
 type FakeFrame = {
   timestamp: number
@@ -28,9 +26,8 @@ function frameAt(timestamp: number, dispose: () => void = jest.fn()): FakeFrame 
 }
 
 function setup(detectGrid?: GridDetector | (() => never), size = { width: 360, height: 640 }) {
-  jest.mocked(useGridDetector).mockReturnValue(detectGrid as GridDetector | undefined)
   const viewSize = { value: size, get: () => size } as never
-  const hook = renderHook(() => useFrameTracking(viewSize))
+  const hook = renderHook(() => useFrameTracking(viewSize, detectGrid as GridDetector | undefined))
   const config = jest.mocked(useFrameOutput).mock.calls.at(-1)![0] as unknown as { onFrame: (frame: FakeFrame) => void }
   const [prepare, react] = jest.mocked(useAnimatedReaction).mock.calls.at(-1)! as unknown as [
     () => FrameDetection | null,
@@ -70,6 +67,14 @@ describe('useFrameTracking', () => {
     onFrame(frame)
     expect(detectGrid).toHaveBeenCalledWith(frame)
     expect(prepare()).toEqual({ quad, timestamp: 5, aspect: 1080 / 1920, switches: 0 })
+  })
+
+  it('publishes the size of the live lattice when the detector has one', () => {
+    const lattice = { rows: 7, cols: 8, crossings: new Float32Array(0), unit: new Float32Array(0) }
+    const detectGrid = jest.fn(() => ({ quad, score: 0.36, switched: false, lattice }))
+    const { onFrame, prepare } = setup(detectGrid as unknown as GridDetector)
+    onFrame(frameAt(5))
+    expect(prepare()).toEqual({ quad, timestamp: 5, aspect: 1080 / 1920, switches: 0, lattice: { rows: 7, cols: 8 } })
   })
 
   it('publishes an empty detection while the detector loads', () => {
@@ -164,5 +169,16 @@ describe('useFrameTracking', () => {
     react({ quad, timestamp: 5, aspect: 0.5625, switches: 0 })
     react({ quad: next, timestamp: 5 + 1 / 30, aspect: 0.5625, switches: 0 })
     expect(hook.result.current.frameQuad.value).not.toEqual(next)
+  })
+
+  it('runs the detector that the caller gives', () => {
+    const own = jest.fn(() => ({ quad, score: 1, switched: false }))
+    const viewSize = { value: { width: 360, height: 640 }, get: () => ({ width: 360, height: 640 }) } as never
+    renderHook(() => useFrameTracking(viewSize, own as unknown as GridDetector))
+    const config = jest.mocked(useFrameOutput).mock.calls.at(-1)![0] as unknown as {
+      onFrame: (frame: FakeFrame) => void
+    }
+    config.onFrame(frameAt(100))
+    expect(own).toHaveBeenCalledTimes(1)
   })
 })

@@ -55,3 +55,9 @@ The model reads the whole 64 × 64 cell. The resize to 32 × 32 is the exact are
 
 - A set of 10 or more saved phone scans (about 800 cells) shows no gain from the full cell. Then reconsider the `[2, 62)` crop.
 - The kind accuracy keeps dropping. Then consider masking the grid lines.
+
+## Amendment 2026-12-15: the walls in the model input
+
+[ADR-036](adr-036-tectonic-second-game.md) adds a note for Tectonic.
+
+The model reads the full cell, with the grid lines. In a Tectonic cell, the thick region walls are part of this input. The model must ignore them like the thin lines. The contract does not change.

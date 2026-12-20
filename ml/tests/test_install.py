@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from sudoku_ml.install import install
+from sudoku_ml.training.install import install
 
 
 def make_run(tmp_path: Path, contract: str = "2.0") -> Path:

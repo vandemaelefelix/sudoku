@@ -1,7 +1,7 @@
 import pytest
 
-from sudoku_ml.journal import Field, Line, Screen
-from sudoku_ml.label_lines import Action, check_digit, check_kind, kind_for
+from sudoku_ml.labelling.journal import Field, Line, Screen
+from sudoku_ml.labelling.label_lines import Action, check_digit, check_kind, kind_for
 
 CELL = "ab" * 32
 ACTION = Action("2026-10-12T09:00:00Z", "s1", "s1-3")

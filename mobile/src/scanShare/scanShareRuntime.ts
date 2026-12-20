@@ -27,6 +27,7 @@ const uploader =
         getToken: readToken,
         readPhoto,
       })
+export const scanApiConfigured = api !== null
 const isOn = () => api !== null && shareStore.get()
 
 export const drainQueue = createDrain({

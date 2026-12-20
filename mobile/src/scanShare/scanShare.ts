@@ -96,7 +96,12 @@ async function enqueue(
     // The player can turn sharing off while the crop runs. The check comes right before the write.
     if (!deps.isOn()) return
     const path = deps.writePhoto(scanId, cropped.jpeg)
-    await (await deps.queue()).enqueue({ scanId, record: JSON.stringify(record), photoPath: path }, deps.now())
+    try {
+      await (await deps.queue()).enqueue({ scanId, record: JSON.stringify(record), photoPath: path }, deps.now())
+    } catch (error) {
+      discard(deps, path)
+      throw error
+    }
     if (!deps.isOn()) {
       await clearQueue(deps)
       return

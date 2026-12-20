@@ -1,1 +1,1 @@
-export { useAuthRequest, type AuthRequest, type ClerkResult } from './useAuthRequest'
+export { useAuthRequest, type AuthRequest } from './useAuthRequest'

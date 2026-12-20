@@ -17,6 +17,9 @@ const CONFLICT_HATCH = { color: DANGER, opacity: 0.25, width: 1.6, pitch: 5 }
  */
 const PAGE_DARKEN = 0.3
 
+/** The white laid over the page in each region tint, from the faintest to the strongest. */
+const REGION_TINTS = [0.04, 0.08, 0.12, 0.16, 0.2]
+
 /**
  * The Colour appearance (ADR-026): the accent is the page and the content is white or light. Every surface is white laid over
  * the page, so one hue carries the whole screen. The values come from the accent and the entry tint of the colourway.
@@ -112,6 +115,7 @@ export function colourLook(p: OpartPalette): Look {
         hintStrikeWidth: 2,
         hintGhost: w.white,
         hintGhostOpacity: 0.75,
+        regionTints: REGION_TINTS.map(white),
       },
       key: { fill: white(0.14), digit: w.white, noteDigit: w.white },
       // Boxy toggle: a white track with a page-coloured thumb when on, an outlined track with a white thumb when off.

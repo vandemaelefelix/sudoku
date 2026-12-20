@@ -3,6 +3,7 @@ import type { CellResult } from '@/scanner'
 import { PaintStyle, Skia, type SkCanvas, type SkPaint } from '@shopify/react-native-skia'
 import { project, type Homography } from '@/utils/homography.utils'
 import { PANEL_HEIGHT, REVIEW_CONFIDENCE } from '@/scan/constants/correction.constants'
+import { type EffectLattice, SUDOKU_LATTICE } from '@/scan/effects/common/lattice'
 import type { Theme } from '@/theme/theme.types'
 
 export type Insets = { top: number; bottom: number; left: number; right: number }
@@ -102,36 +103,45 @@ export function boardLinesMatrix(side: number, frameWidth: number): Homography {
   return [side - 2 * inset, 0, inset, 0, side - 2 * inset, inset, 0, 0]
 }
 
-/** 0: a cell line, 1: a box line, 2: a frame line. i: the line index, 0..9. */
-function lineKind(i: number): number {
+/** 0: a cell line, 1: a box line, 2: a frame line. i: the line index, 0..count. box: the cells between box lines, 0 for none. */
+function lineKind(i: number, count: number, box: number): number {
   'worklet'
-  if (i === 0 || i === 9) return 2
-  return i % 3 === 0 ? 1 : 0
+  if (i === 0 || i === count) return 2
+  return box > 0 && i % box === 0 ? 1 : 0
 }
 
-/** Draws the 20 lines of the grid that m maps the unit square onto. grow 0..1: each line grows from its middle. */
+/**
+ * Draws the lines of the grid that m maps the unit square onto: rows + 1 across and cols + 1 down. A sudoku has 20.
+ * A lattice has box lines only when its box is above 0. grow 0..1: each line grows from its middle.
+ */
 export function drawGridLines(
   canvas: SkCanvas,
   paint: SkPaint,
   m: Homography,
   grow: number,
   style: GridLineStyle,
+  lattice: EffectLattice = SUDOKU_LATTICE,
 ): void {
   'worklet'
   if (grow <= 0) return
   const from = 0.5 - grow / 2
   const to = 0.5 + grow / 2
+  const { rows, cols, box } = lattice
   paint.setStyle(PaintStyle.Stroke)
   // The frame comes last and the cell lines first, so a crossing shows the stronger line.
   for (let kind = 0; kind <= 2; kind++) {
     paint.setColor(Skia.Color(kind === 2 ? style.frame : kind === 1 ? style.box : style.cell))
     paint.setStrokeWidth(kind === 2 ? style.frameWidth : kind === 1 ? style.boxWidth : style.cellWidth)
-    for (let i = 0; i <= 9; i++) {
-      if (lineKind(i) !== kind) continue
-      const t = i / 9
+    for (let i = 0; i <= rows; i++) {
+      if (lineKind(i, rows, box) !== kind) continue
+      const t = i / rows
       const h0 = project(m, from, t)
       const h1 = project(m, to, t)
       canvas.drawLine(h0.x, h0.y, h1.x, h1.y, paint)
+    }
+    for (let i = 0; i <= cols; i++) {
+      if (lineKind(i, cols, box) !== kind) continue
+      const t = i / cols
       const v0 = project(m, t, from)
       const v1 = project(m, t, to)
       canvas.drawLine(v0.x, v0.y, v1.x, v1.y, paint)

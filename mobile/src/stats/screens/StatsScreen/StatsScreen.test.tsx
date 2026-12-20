@@ -5,11 +5,23 @@ import { isDevelopmentVariant } from '@/utils/appVariant.utils'
 import { useIncludeScanned } from '@/stats/hooks/useIncludeScanned'
 import { createMemoryStorage, type GameStorage } from '@/storage'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
-import { lostGame, newGame, wonGame } from '@/storage/contract/fixtures.testkit'
+import {
+  ALICE,
+  finishGame,
+  lostGame,
+  newGame,
+  remote,
+  sending,
+  tectonicGame,
+  tectonicWon,
+  wonGame,
+} from '@/storage/contract/fixtures.testkit'
+import { OwnerContext } from '@/storage/hooks/useOwner'
 import type { Theme } from '@/theme/theme.types'
 import { THEMES } from '@/theme/themes/registry'
 import { IntlProvider } from 'react-intl'
 import { CATALOGUES } from '@/i18n/messages'
+import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { StatsScreen } from './StatsScreen'
 
 jest.mock('@/utils/appVariant.utils', () => ({ isDevelopmentVariant: jest.fn(() => false) }))
@@ -28,7 +40,13 @@ afterEach(async () => {
 })
 
 async function finish(storage: GameStorage, game: Game) {
-  const { id } = await storage.puzzles.start({ level: 'medium', source: 'generated', game: newGame(), owner: null })
+  const { id } = await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'medium',
+    source: 'generated',
+    game: newGame(),
+    owner: null,
+  })
   await storage.puzzles.save(id, game, null)
 }
 
@@ -99,7 +117,13 @@ it('shows the empty numbers on a device without games', async () => {
 
 it('counts a scanned game after the switch turns on', async () => {
   const storage = createMemoryStorage()
-  const { id } = await storage.puzzles.start({ level: 'easy', source: 'scanned', game: newGame(), owner: null })
+  const { id } = await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'easy',
+    source: 'scanned',
+    game: newGame(),
+    owner: null,
+  })
   await storage.puzzles.save(id, wonGame(30_000), null)
   renderScreen(storage)
   await waitFor(() => screen.getByLabelText('Easy, Played: 0'))
@@ -148,7 +172,7 @@ it.each(['cobalt', 'forest', 'bordeaux'] as const)(
 it('has no reset button outside the development variant', async () => {
   renderScreen(await storageWithGames())
   await waitFor(() => screen.getByRole('tab', { name: 'All' }))
-  expect(screen.queryByRole('button', { name: 'Reset stats' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Reset all stats' })).toBeNull()
 })
 
 it('resets the stats from the development variant, and shows the empty numbers', async () => {
@@ -156,7 +180,7 @@ it('resets the stats from the development variant, and shows the empty numbers',
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined)
   renderScreen(await storageWithGames())
   await waitFor(() => screen.getByLabelText('50% won, 1 day streak'))
-  fireEvent.press(screen.getByRole('button', { name: 'Reset stats' }))
+  fireEvent.press(screen.getByRole('button', { name: 'Reset all stats' }))
   const buttons = alert.mock.calls[0]?.[2] as AlertButton[]
   await act(async () => buttons.find((button) => button.text === 'Reset')?.onPress?.())
   await waitFor(() => expect(screen.getByLabelText('No games finished, 0 day streak')).toBeTruthy())
@@ -186,4 +210,87 @@ it('reads the numbers again when the refresh key changes', async () => {
   await finish(storage, wonGame(50_000))
   rerender(tree(1))
   await waitFor(() => expect(screen.getByLabelText('Medium, Played: 3')).toBeTruthy())
+})
+
+async function tectonicStorage() {
+  const storage = createMemoryStorage()
+  await storage.history.applySyncPage(
+    sending(ALICE, [
+      remote(1, { playedMs: 90_000, finishedAt: '2026-10-01T09:00:00.000Z' }),
+      remote(2, { game: 'tectonic', rows: 8, cols: 7, playedMs: 60_000 }),
+      remote(3, { game: 'tectonic', rows: 8, cols: 7, playedMs: 1_000, hintsUsed: 1 }),
+      remote(4, { game: 'tectonic', rows: 5, cols: 4, playedMs: 30_000 }),
+    ]),
+  )
+  return storage
+}
+
+function renderOwned(storage: GameStorage) {
+  render(
+    <FeatureFlagsContext value={new Set(['tectonic'] as const)}>
+      <GameStorageContext value={storage}>
+        <OwnerContext value={ALICE}>
+          <StatsScreen onBack={jest.fn()} />
+        </OwnerContext>
+      </GameStorageContext>
+    </FeatureFlagsContext>,
+  )
+}
+
+describe('the Tectonic side', () => {
+  it('shows the numbers of the picked game and the best time per size', async () => {
+    renderOwned(await tectonicStorage())
+    await waitFor(() => expect(screen.getByLabelText('Easy, Played: 1')).toBeTruthy())
+    expect(screen.getByLabelText('Easy, Best time: 01:30')).toBeTruthy()
+    expect(screen.queryByTestId('tectonic-stats-size-5x4')).toBeNull()
+
+    await act(async () => fireEvent.press(screen.getByTestId('stats-game-tectonic')))
+    await waitFor(() => expect(screen.getByLabelText('Easy, Best time: 00:30')).toBeTruthy())
+    await act(async () => fireEvent.press(screen.getByTestId('tectonic-stats-size-8x7')))
+    // The win with a hint takes 1 second. It counts as played but never as a best time.
+    await waitFor(() => expect(screen.getByLabelText('Easy, Best time: 01:00')).toBeTruthy())
+    expect(screen.getByLabelText('Easy, Played: 2')).toBeTruthy()
+  })
+
+  it('counts a day with a win in either game for the streak', async () => {
+    const storage = createMemoryStorage()
+    const { id } = await storage.puzzles.start({
+      gameType: 'tectonic',
+      level: 'easy',
+      source: 'generated',
+      game: tectonicGame(),
+      owner: ALICE,
+    })
+    await storage.puzzles.save(id, tectonicWon(), ALICE)
+    renderOwned(storage)
+    const game = await screen.findByTestId('stats-game-tectonic')
+    await act(async () => fireEvent.press(game))
+    await waitFor(() => expect(screen.getByLabelText('No games finished, 1 day streak')).toBeTruthy())
+  })
+
+  it('hides the scanned switch on the Tectonic side', async () => {
+    renderOwned(await tectonicStorage())
+    const game = await screen.findByTestId('stats-game-tectonic')
+    await act(async () => fireEvent.press(game))
+    await waitFor(() => expect(screen.getByTestId('tectonic-stats-size-5x4')).toBeTruthy())
+    expect(screen.queryByLabelText('Include scanned puzzles')).toBeNull()
+  })
+
+  it('counts a scanned Sudoku win for the shared streak when scanned games are included', async () => {
+    const storage = createMemoryStorage()
+    await finishGame(storage, 'easy', wonGame(60_000), 'scanned', ALICE)
+    const { result, unmount } = renderHook(() => useIncludeScanned())
+    await act(async () => result.current.setIncludeScanned(true))
+    unmount()
+    renderOwned(storage)
+    const game = await screen.findByTestId('stats-game-tectonic')
+    await act(async () => fireEvent.press(game))
+    await waitFor(() => expect(screen.getByLabelText('No games finished, 1 day streak')).toBeTruthy())
+  })
+})
+
+it('shows no game switch while the Tectonic flag is off', async () => {
+  renderScreen(await storageWithGames())
+  await waitFor(() => expect(screen.getByLabelText('50% won, 1 day streak')).toBeTruthy())
+  expect(screen.queryByTestId('stats-game-tectonic')).toBeNull()
 })

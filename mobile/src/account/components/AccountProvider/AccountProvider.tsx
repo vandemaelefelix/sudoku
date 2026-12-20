@@ -6,7 +6,9 @@ import { resumePendingSignOut } from '@/account/accountLifecycle'
 import { AccountContext, UNCONFIGURED_ACCOUNT, type Account, type AccountStatus } from '@/account/hooks/useAccount'
 import { createClerkAdapter, trySignOut } from '@/account/utils/clerkAdapter.utils'
 import { readPublishableKey } from '@/account/utils/clerkConfig.utils'
+import { flagsFromMetadata } from '@/account/utils/featureFlags.utils'
 import { keychainOwnerCache } from '@/account/utils/ownerCache.utils'
+import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { OwnerContext } from '@/storage/hooks/useOwner'
 
 type AccountProviderProps = { publishableKey?: string | null; children: ReactNode }
@@ -55,6 +57,9 @@ function ClerkBridge({ children }: { children: ReactNode }) {
   const ready = cachedOwner !== undefined || status !== 'loading'
   const markDeleted = useCallback(() => setDeleted(true), [])
   const email = status === 'signedIn' ? (user?.primaryEmailAddress?.emailAddress ?? null) : null
+  // The flags belong to the signed-in user. Until Clerk answers, every flag is off.
+  const metadata = status === 'signedIn' ? user?.publicMetadata : undefined
+  const flags = useMemo(() => flagsFromMetadata(metadata), [metadata])
   const clerk = useMemo(() => createClerkAdapter({ getToken, signOut }), [getToken, signOut])
   // The retry below depends on signOut only, so a new token function does not start a second sign-out.
   const signOutOfClerk = useCallback(() => trySignOut(signOut), [signOut])
@@ -78,7 +83,9 @@ function ClerkBridge({ children }: { children: ReactNode }) {
   )
   return (
     <AccountContext value={account}>
-      <OwnerContext value={owner}>{ready ? children : null}</OwnerContext>
+      <FeatureFlagsContext value={flags}>
+        <OwnerContext value={owner}>{ready ? children : null}</OwnerContext>
+      </FeatureFlagsContext>
     </AccountContext>
   )
 }

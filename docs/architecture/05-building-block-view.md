@@ -11,7 +11,7 @@ sudoku/
 ├── mobile/                  # Expo / React Native app: game UI, scan UI, local storage
 │   ├── src/app/             # routes (Expo Router, ADR-016): each file renders one screen
 │   ├── src/home/            # home UI: the levels, Continue, Scan and Settings
-│   ├── src/game/            # game UI: screens/, components/, hooks/, utils/, constants/
+│   ├── src/sudoku/          # Sudoku UI: screens/, components/, hooks/, utils/, constants/
 │   ├── src/settings/        # settings UI: assists, theme, language
 │   ├── src/preferences/     # the saved settings: SettingsRepository, the setting store, useSettingValue, useHaptics
 │   ├── src/scan/            # scan UI: screens/, components/, hooks/, utils/, constants/, effects/
@@ -40,7 +40,7 @@ sudoku/
 │   └── infra/               # SST infrastructure, one file per area (ADR-027)
 ├── web/                     # static site on Vercel: home page, privacy policy
 ├── shared/
-│   ├── core/                # @sudoku/core: board, rules, generator, solver, hints. Pure TS
+│   ├── core/                # @sudoku/core: common/, sudoku/, tectonic/. Pure TS
 │   ├── sync-contract/       # zod schemas of the sync API, shared by the app and the Lambda
 │   ├── model-contract/      # model contract and data formats shared by ml/ and the app (plain files)
 │   └── fixtures/            # plain files that Python and TypeScript both read

@@ -1,11 +1,13 @@
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react-native'
 import * as Haptics from 'expo-haptics'
 import Storage from 'expo-sqlite/kv-store'
 import type { ReactNode } from 'react'
 import { Linking, ScrollView, StyleSheet } from 'react-native'
 import { AccountContext, UNCONFIGURED_ACCOUNT } from '@/account/hooks/useAccount'
-import { ASSISTS_KEY, DEFAULT_ASSISTS, type AssistName } from '@/game/constants/assists.constants'
-import { useAssists } from '@/game/hooks/useAssists'
+import { ASSISTS_KEY, DEFAULT_ASSISTS, type AssistName } from '@/sudoku/constants/assists.constants'
+import { useAssists } from '@/sudoku/hooks/useAssists'
+import { TECTONIC_ASSISTS_KEY } from '@/tectonic/constants/assists.constants'
+import { useTectonicAssists } from '@/tectonic/hooks/useTectonicAssists'
 import { HAPTICS_KEY } from '@/preferences/constants/haptics.constants'
 import { useHaptics } from '@/preferences/hooks/useHaptics'
 import { POLICY_URL, SHARE_SCANS_KEY } from '@/scanShare/constants/scanShare.constants'
@@ -14,7 +16,12 @@ import { APPEARANCE_PREFERENCE_KEY, THEME_PREFERENCE_KEY } from '@/theme/prefere
 import { resetThemeSession } from '@/theme/session'
 import { cobalt, cobaltColour } from '@/theme/themes/cobalt'
 import { I18nProvider } from '@/i18n/components/I18nProvider'
+import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { SettingsScreen } from './SettingsScreen'
+
+function TectonicOn({ children }: { children: ReactNode }) {
+  return <FeatureFlagsContext value={new Set(['tectonic'] as const)}>{children}</FeatureFlagsContext>
+}
 
 const LABELS = ['Row and column', 'Box', 'Selected cell', 'Same numbers']
 
@@ -33,12 +40,17 @@ afterEach(async () => {
 
 it('lists the four assists in the canvas order, all on by default', () => {
   render(<SettingsScreen onBack={jest.fn()} onSignIn={jest.fn()} onTechniques={jest.fn()} />)
-  const labels = screen.getAllByText(/^(Row and column|Box|Selected cell|Same numbers)$/, {
-    includeHiddenElements: true,
-  })
+  const labels = within(screen.getByTestId('assist-card')).getAllByText(
+    /^(Row and column|Box|Selected cell|Same numbers)$/,
+    {
+      includeHiddenElements: true,
+    },
+  )
   expect(labels.map((label) => label.props.children)).toEqual(LABELS)
   for (const label of LABELS)
-    expect(screen.getByLabelText(label).props.accessibilityState).toMatchObject({ checked: true })
+    expect(within(screen.getByTestId('assist-card')).getByLabelText(label).props.accessibilityState).toMatchObject({
+      checked: true,
+    })
 })
 
 it('turns an assist off and saves it', async () => {
@@ -136,9 +148,9 @@ it('draws the scroll bars in the colour of the theme, so they show on a dark Col
 })
 
 describe('the Op-art look of the page (ADR-026)', () => {
-  it('puts a short wavy rule under each of the seven headings', () => {
-    render(<SettingsScreen onBack={jest.fn()} onSignIn={jest.fn()} onTechniques={jest.fn()} />)
-    expect(screen.getAllByTestId('decoration-opart-section-rule')).toHaveLength(7)
+  it('puts a short wavy rule under each of the eight headings', () => {
+    render(<SettingsScreen onBack={jest.fn()} onSignIn={jest.fn()} onTechniques={jest.fn()} />, { wrapper: TectonicOn })
+    expect(screen.getAllByTestId('decoration-opart-section-rule')).toHaveLength(8)
   })
 
   it('draws the assists in one framed block with square corners and the border of the stats card', () => {
@@ -245,5 +257,52 @@ describe('the language', () => {
     expect(screen.getByRole('header', { name: 'Settings' })).toBeTruthy()
     // Back to System, so the other tests of the file start there.
     fireEvent.press(screen.getByText('System'))
+  })
+})
+
+describe('Tectonic assists (TF-22, TF-23, TF-88)', () => {
+  const NAMES = ['region', 'neighbours', 'sameNumbers'] as const
+
+  afterEach(async () => {
+    const { result, unmount } = renderHook(() => useTectonicAssists())
+    await act(async () => {
+      NAMES.forEach((name) => result.current.setAssist(name, true))
+    })
+    unmount()
+  })
+
+  it('shows a section with a preview and three switches, all on by default', () => {
+    render(<SettingsScreen onBack={jest.fn()} onSignIn={jest.fn()} onTechniques={jest.fn()} />, { wrapper: TectonicOn })
+    expect(screen.getByText('Tectonic assists')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-assist-preview', { includeHiddenElements: true })).toBeTruthy()
+    for (const name of NAMES)
+      expect(screen.getByTestId(`tectonic-assist-${name}`).props.accessibilityState).toMatchObject({ checked: true })
+  })
+
+  it('saves under its own key and leaves game.assists alone', async () => {
+    render(<SettingsScreen onBack={jest.fn()} onSignIn={jest.fn()} onTechniques={jest.fn()} />, { wrapper: TectonicOn })
+    await act(async () => fireEvent.press(screen.getByTestId('tectonic-assist-neighbours')))
+    expect(Storage.setItemAsync).toHaveBeenLastCalledWith(
+      TECTONIC_ASSISTS_KEY,
+      JSON.stringify({ region: true, neighbours: false, sameNumbers: true }),
+    )
+    expect(Storage.setItemAsync).not.toHaveBeenCalledWith(ASSISTS_KEY, expect.anything())
+    expect(screen.getByLabelText('Box').props.accessibilityState).toMatchObject({ checked: true })
+  })
+
+  it('shares the one haptics switch: a tick on a Tectonic switch', async () => {
+    render(<SettingsScreen onBack={jest.fn()} onSignIn={jest.fn()} onTechniques={jest.fn()} />, { wrapper: TectonicOn })
+    jest.mocked(Haptics.selectionAsync).mockClear()
+    await act(async () => fireEvent.press(screen.getByTestId('tectonic-assist-region')))
+    expect(Haptics.selectionAsync).toHaveBeenCalled()
+    expect(screen.getAllByLabelText('Haptics')).toHaveLength(1)
+  })
+})
+
+describe('the Tectonic feature flag', () => {
+  it('hides the Tectonic assists while the flag is off', () => {
+    render(<SettingsScreen onBack={jest.fn()} onSignIn={jest.fn()} onTechniques={jest.fn()} />)
+    expect(screen.queryByTestId('tectonic-assist-card')).toBeNull()
+    expect(screen.queryByText('Tectonic assists')).toBeNull()
   })
 })

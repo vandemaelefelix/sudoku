@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from sudoku_ml.scan_render import OUTLINE_COLOUR, grid_png, outline_jpeg
+from sudoku_ml.labelling.scan_render import OUTLINE_COLOUR, grid_png, outline_jpeg
 
 PHOTO = np.full((400, 600, 3), 200, dtype=np.uint8)
 SQUARE = [[100.0, 50.0], [500.0, 50.0], [500.0, 350.0], [100.0, 350.0]]

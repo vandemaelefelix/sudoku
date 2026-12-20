@@ -18,6 +18,9 @@ const recordMatches: Same<Omit<ContractHistoryEntry, 'schemaVersion'>, HistoryRe
 
 const RECORD: HistoryRecord = {
   id: '11111111-1111-4111-8111-111111111111',
+  game: 'sudoku',
+  rows: 9,
+  cols: 9,
   level: 'easy',
   source: 'generated',
   seed: 7,
@@ -46,6 +49,20 @@ describe('toWireEntry', () => {
   })
 })
 
+describe('a Tectonic record', () => {
+  const tectonic: HistoryRecord = { ...RECORD, game: 'tectonic', rows: 8, cols: 7 }
+
+  it('travels to the wire and back with its game and size', () => {
+    expect(toWireEntry(tectonic)).toMatchObject({ game: 'tectonic', rows: 8, cols: 7 })
+    expect(parseChanges([toWireEntry(tectonic)])).toEqual({ records: [tectonic], dropped: 0 })
+  })
+
+  it('meets the contract', () => {
+    expect(meetsContract(tectonic)).toBe(true)
+    expect(meetsContract({ ...tectonic, rows: 0 })).toBe(false)
+  })
+})
+
 describe('meetsContract', () => {
   it('accepts a valid record and refuses a record that the server would refuse', () => {
     expect(meetsContract(RECORD)).toBe(true)
@@ -57,6 +74,11 @@ describe('meetsContract', () => {
 describe('parseChanges', () => {
   it('turns valid changes into records without the schema version', () => {
     expect(parseChanges([toWireEntry(RECORD)])).toEqual({ records: [RECORD], dropped: 0 })
+  })
+
+  it('reads a change from an old server as a 9 by 9 Sudoku', () => {
+    const { game: _game, rows: _rows, cols: _cols, ...old } = toWireEntry(RECORD)
+    expect(parseChanges([old])).toEqual({ records: [RECORD], dropped: 0 })
   })
 
   it('drops a bad change and keeps the rest', () => {

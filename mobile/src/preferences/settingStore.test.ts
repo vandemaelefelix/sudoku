@@ -1,4 +1,4 @@
-import { createMemorySettings } from '@/preferences/memorySettings'
+import { createMemorySettings } from '@/preferences/memorySettings.testkit'
 import { createSettingStore, type SettingDefinition } from './settingStore'
 
 const FLAG: SettingDefinition<boolean> = {

@@ -1,7 +1,7 @@
 import numpy as np
 from photos import grid_photo
 
-from sudoku_ml.grid_detect import MIN_LINES, find_grid
+from sudoku_ml.ingest.grid_detect import MIN_LINES, find_grid
 
 
 def test_a_printed_grid_is_found_at_its_outer_edge():

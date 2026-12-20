@@ -71,16 +71,19 @@ export function useCaptureSession({
   layout,
   detection,
   viewSize,
+  keepPhoto,
 }: {
   photoOutput: Pick<CameraPhotoOutput, 'capturePhoto'>
   layout: CorrectionLayout
   detection: SharedValue<FrameDetection | null>
   viewSize: SharedValue<ViewSize>
+  keepPhoto: boolean
 }): CaptureSession {
-  const [attempt, change] = useReducer(reduceAttempt, LIVE)
+  const [attempt, change] = useReducer(reduceAttempt<CaptureResult>, LIVE)
   const reduceMotion = useReducedMotion()
   const { play } = useHaptics()
   const output = useRef(photoOutput)
+  const keep = useRef(keepPhoto)
   const generation = useRef(0)
   const latch = useRef(createLockLatch())
   const latest = useRef(attempt)
@@ -94,7 +97,8 @@ export function useCaptureSession({
 
   useEffect(() => {
     output.current = photoOutput
-  }, [photoOutput])
+    keep.current = keepPhoto
+  }, [photoOutput, keepPhoto])
 
   useEffect(() => {
     latest.current = attempt
@@ -160,7 +164,7 @@ export function useCaptureSession({
       })
       // The haptic is the feedback. No shutter sound (ADR-002).
       const takePhoto = () => output.current.capturePhoto({ enableShutterSound: false }, {})
-      void runCapture(begin(), takePhoto, quad, aspect)
+      void runCapture(begin(), takePhoto, quad, aspect, keep.current)
     },
     [begin, detection, viewSize, play],
   )

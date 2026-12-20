@@ -3,6 +3,11 @@ appId: com.vandemaelefelix.sudoku.dev
 ---
 - launchApp:
     clearState: true
+# The splash can still cover Home on a slow runner, so wait for it before the tap.
+- extendedWaitUntil:
+    visible:
+      id: home-settings
+    timeout: 60000
 - tapOn:
     id: home-settings
 - scrollUntilVisible:

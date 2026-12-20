@@ -1,0 +1,126 @@
+import { generateTectonic, makeTectonicPuzzle } from '@sudoku/core'
+import { createMemoryStorage } from '@/storage'
+import { createTectonicStart } from './puzzleStart.utils'
+
+const size = { rows: 5, cols: 4 }
+
+function setup(answer = true) {
+  const { puzzles } = createMemoryStorage()
+  const confirmReplace = jest.fn().mockResolvedValue(answer)
+  return {
+    puzzles,
+    confirmReplace,
+    start: createTectonicStart({ puzzles, owner: null, confirmReplace, random: () => 0.000007 }),
+  }
+}
+
+it('asks nothing when no Tectonic game is in progress', async () => {
+  const { start, confirmReplace } = setup()
+  await start.newGame(size, 'easy')
+  expect(confirmReplace).not.toHaveBeenCalled()
+})
+
+it('asks before it replaces the live game, and a yes starts the new game', async () => {
+  const { start, puzzles, confirmReplace } = setup()
+  const first = await start.newGame(size, 'easy')
+  const second = await start.newGame(size, 'medium')
+  expect(confirmReplace).toHaveBeenCalledWith('tectonic')
+  expect(second).not.toBeNull()
+  expect(second?.id).not.toBe(first?.id)
+  expect((await puzzles.current('tectonic'))?.id).toBe(second?.id)
+})
+
+it('keeps the live game and gives null when the player cancels', async () => {
+  const { start, puzzles } = setup(false)
+  const first = await start.newGame(size, 'easy')
+  const opened = jest.fn()
+  expect(await start.newGame(size, 'medium', opened)).toBeNull()
+  expect(opened).not.toHaveBeenCalled()
+  expect((await puzzles.current('tectonic'))?.id).toBe(first?.id)
+})
+
+it('stores the real level when the generator returns another level', async () => {
+  const { start } = setup()
+  const started = await start.newGame({ rows: 8, cols: 7 }, 'expert')
+  expect(started?.level).toBe(generateTectonic(7, 8, 7, 'expert').level)
+})
+
+it('asks nothing for a new puzzle or a retry', async () => {
+  const { start, confirmReplace } = setup()
+  const first = await start.newGame(size, 'easy')
+  await start.newPuzzle(first!)
+  await start.retry(first!)
+  expect(confirmReplace).not.toHaveBeenCalled()
+})
+
+it('starts a generated game of the size and records it as the live Tectonic game', async () => {
+  const { puzzles, start } = setup()
+  const opened = jest.fn()
+  const started = await start.newGame(size, 'easy', opened)
+  expect(opened).toHaveBeenCalledTimes(1)
+  expect(started).toMatchObject({ source: 'generated', seed: 7, game: { playedMs: 0, hintsUsed: 0 } })
+  expect(started?.game.layout).toMatchObject(size)
+  expect(started?.game.givens).toEqual(generateTectonic(7, 5, 4, 'easy').givens)
+  expect(await puzzles.current('tectonic')).toMatchObject({ id: started?.id })
+  expect(await puzzles.current('sudoku')).toBeNull()
+})
+
+it('gives null while another start runs', async () => {
+  const { start } = setup()
+  const [first, second] = await Promise.all([start.newGame(size, 'easy'), start.newGame(size, 'easy')])
+  expect(first).not.toBeNull()
+  expect(second).toBeNull()
+})
+
+it('starts the same puzzle again from its first state', async () => {
+  const { start } = setup()
+  const first = await start.newGame(size, 'easy')
+  const again = await start.retry({ ...first!, game: { ...first!.game, mistakes: 2, playedMs: 9000 } })
+  expect(again?.id).not.toBe(first?.id)
+  expect(again?.seed).toBe(first?.seed)
+  expect(again?.game).toMatchObject({ mistakes: 0, playedMs: 0, givens: first?.game.givens })
+})
+
+it('starts a new puzzle of the same size', async () => {
+  const { start } = setup()
+  const first = await start.newGame(size, 'easy')
+  const next = await start.newPuzzle(first!)
+  expect(next?.game.layout).toMatchObject(size)
+})
+
+describe('playScan', () => {
+  const made = generateTectonic(1, 5, 4, 'medium')
+  const scan = {
+    puzzle: makeTectonicPuzzle(made.layout, made.givens),
+    solution: made.solution,
+    entries: made.givens.map((_x, cell) => (cell === made.givens.indexOf(0) ? made.solution[cell]! : 0)),
+    level: made.level,
+  }
+
+  it('starts the scan at its level and size, as a scanned game with no seed', async () => {
+    const { start, puzzles } = setup()
+    const opened = jest.fn()
+    const started = await start.playScan(scan, opened)
+    expect(opened).toHaveBeenCalledTimes(1)
+    expect(started).toMatchObject({ level: made.level, source: 'scanned', seed: null })
+    expect(started?.game.layout).toEqual(made.layout)
+    expect(started?.game.givens).toEqual(made.givens)
+    expect(started?.game.entries).toEqual(scan.entries)
+    expect((await puzzles.current('tectonic'))?.source).toBe('scanned')
+  })
+
+  it('asks before it replaces the live game, and keeps it when the player cancels', async () => {
+    const { start, puzzles, confirmReplace } = setup(false)
+    const live = await start.newGame(size, 'easy')
+    expect(await start.playScan(scan)).toBeNull()
+    expect(confirmReplace).toHaveBeenCalledWith('tectonic')
+    expect((await puzzles.current('tectonic'))?.id).toBe(live?.id)
+  })
+
+  it('replaces the live game when the player agrees', async () => {
+    const { start, puzzles } = setup()
+    await start.newGame(size, 'easy')
+    const started = await start.playScan(scan)
+    expect((await puzzles.current('tectonic'))?.id).toBe(started?.id)
+  })
+})

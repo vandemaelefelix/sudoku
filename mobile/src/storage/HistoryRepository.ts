@@ -11,7 +11,18 @@ import {
   WAITING_WHERE,
 } from './historySql'
 import type { SqlDatabase, SqlExecutor } from './sql.types'
-import type { GameResult, HistoryEntry, HistoryRecord, Level, PuzzleSource, StorageDeps } from './storage.types'
+import type {
+  GameResult,
+  GameType,
+  GameKey,
+  ClearScope,
+  HistoryEntry,
+  HistoryRecord,
+  Level,
+  PuzzleSource,
+  StorageDeps,
+} from './storage.types'
+import { sizeOf } from './storage.types'
 import { adoptKey, forgetOwnerState, readState, writeCursor, writeState } from './syncStateSql'
 import { readWaitingBatch } from './waitingBatch'
 import { parseChanges } from './wireEntry'
@@ -28,13 +39,15 @@ export type BestTimes = Partial<Record<Level, number>>
 export type HistoryRepository = {
   /** Newest first. */
   list(owner: string | null): Promise<HistoryEntry[]>
-  bestTimes(owner: string | null): Promise<BestTimes>
+  /** The best time of each level of one game and one grid size (ADR-023, amendment 2026-12-15). */
+  bestTimes(key: GameKey, owner: string | null): Promise<BestTimes>
   /**
-   * Removes every entry of the owner from the list and the stats. The rows stay as soft deletes (ADR-012),
+   * Removes every entry of the owner, of one game or of all games, from the list and the stats. The streak has no game
+   * of its own (TF-78): it keeps the days with a win in the other game. The rows stay as soft deletes (ADR-012),
    * and the game in progress stays. The development variant offers it to reset the stats while testing.
    * Each removed entry gets a newer updatedAt, so it goes back on the waiting list (ADR-028).
    */
-  clear(owner: string | null): Promise<void>
+  clear(owner: string | null, scope: ClearScope): Promise<void>
   /**
    * One batch for the next request (ADR-028): the entries of the owner that the server does not hold yet, where
    * pushed_at is null or differs from updated_at. It is the waiting list. Deleted entries are on it. The oldest change
@@ -107,7 +120,14 @@ type HistoryRow = {
   finished_at: string
 }
 
-type RecordRow = HistoryRow & { created_at: string; updated_at: string; deleted_at: string | null }
+type RecordRow = HistoryRow & {
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+  game: GameType
+  rows: number
+  cols: number
+}
 
 function entryOf(row: HistoryRow): HistoryEntry {
   return {
@@ -154,7 +174,7 @@ export function createSqliteHistoryRepository(
 ): HistoryRepository {
   const readWaiting = async (owner: string, limit: number) => {
     const rows = await db.getAllAsync<RecordRow>(
-      `SELECT ${ENTRY_COLUMNS}, created_at, updated_at, deleted_at FROM game_history
+      `SELECT ${ENTRY_COLUMNS}, created_at, updated_at, deleted_at, game, rows, cols FROM game_history
         WHERE ${WAITING_WHERE} ORDER BY updated_at ASC, rowid ASC LIMIT ?`,
       [owner, limit],
     )
@@ -163,13 +183,16 @@ export function createSqliteHistoryRepository(
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       deletedAt: row.deleted_at,
+      game: row.game,
+      rows: row.rows,
+      cols: row.cols,
     }))
   }
   return {
-    clear: (owner) =>
+    clear: (owner, scope) =>
       inOrder(async () => {
         const now = deps.now()
-        await db.runAsync(CLEAR_SQL, [now, now, owner])
+        await db.runAsync(CLEAR_SQL, [now, now, owner, scope, scope])
       }),
     async list(owner) {
       const rows = await db.getAllAsync<HistoryRow>(
@@ -179,13 +202,15 @@ export function createSqliteHistoryRepository(
       )
       return rows.map(entryOf)
     },
-    async bestTimes(owner) {
+    async bestTimes(key, owner) {
+      const { rows: rowCount, cols } = sizeOf(key)
       // The WHERE clause is countsForBestTime in SQL (ADR-023). The contract suite keeps both equal.
       const rows = await db.getAllAsync<{ level: Level; best: number }>(
         `SELECT level, MIN(played_ms) AS best FROM game_history
           WHERE result = 'won' AND hints_used = 0 AND source = 'generated' AND deleted_at IS NULL AND owner_id IS ?
+            AND game = ? AND rows = ? AND cols = ?
           GROUP BY level`,
-        [owner],
+        [owner, key.game, rowCount, cols],
       )
       const best: BestTimes = {}
       for (const row of rows) best[row.level] = row.best

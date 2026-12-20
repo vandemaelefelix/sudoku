@@ -4,10 +4,10 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.journal import Line, append_records, read_journal
-from sudoku_ml.manifest import confirmed_cells, repair_and_write, write_cells_manifest
-from sudoku_ml.tables import CELL_FIELDS, pixel_id, read_cells
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.manifest import confirmed_cells, repair_and_write, write_cells_manifest
+from sudoku_ml.dataset.tables import CELL_FIELDS, pixel_id, read_cells
+from sudoku_ml.labelling.journal import Line, append_records, read_journal
 
 PHOTO = "f" * 64
 

@@ -3,7 +3,6 @@ import { authErrorsOf, type AuthErrors } from '@/account/utils/authErrors.utils'
 import type { MessageId } from '@/i18n/messages'
 
 /** The Core 3 Clerk methods give their error in the result instead of a throw. */
-export type ClerkResult = { error: unknown }
 
 export type AuthRequest = {
   busy: boolean

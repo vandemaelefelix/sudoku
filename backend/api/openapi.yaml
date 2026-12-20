@@ -225,6 +225,23 @@ components:
         id:
           type: string
           format: uuid
+        game:
+          type: string
+          enum: [sudoku, tectonic]
+          default: sudoku
+          description: An entry from an app without Tectonic has no game. The server reads it as sudoku.
+        rows:
+          type: integer
+          minimum: 1
+          maximum: 32
+          default: 9
+          description: A Sudoku entry has 9 rows. OpenAPI cannot state this rule. Only the zod contract refuses a Sudoku entry of another size.
+        cols:
+          type: integer
+          minimum: 1
+          maximum: 32
+          default: 9
+          description: A Sudoku entry has 9 columns. See rows.
         level:
           $ref: '#/components/schemas/Level'
         source:

@@ -317,6 +317,16 @@ Do not run `sst secret list` in a session with an agent. It prints the values in
 - The access log keeps the request, the route, the status and the latency. It leaves out the IP
   and the user agent (ADR-027, amendment "the sync API").
 
+## Deploy the API before the app
+
+Deploy the API to a stage before an app build that uses a new field of the sync contract. An old API drops the fields that it
+does not know. The new fields `game`, `rows` and `cols` (ADR-028, amendment 2026-12-15) need this order:
+
+1. Merge the backend change to `develop`. The workflow `deploy-api-dev.yml` deploys `dev`. Or run `just deploy-api dev`.
+2. Check `dev` with `just smoke-api dev <user id>`.
+3. Ship the app build with Tectonic history.
+4. Before the production release, start `deploy-api-production`. Do this before you ship the production app.
+
 ## The kill switch
 
 At $9 actual, the kill switch stops every stage in the account (ADR-027, SUD-11, amendment "the

@@ -1,5 +1,5 @@
 import { openDatabaseAsync } from 'expo-sqlite'
-import { openNodeDatabase, type NodeDatabase } from './nodeDatabase'
+import { openNodeDatabase, type NodeDatabase } from './nodeDatabase.testkit'
 
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }))
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'uuid' }))

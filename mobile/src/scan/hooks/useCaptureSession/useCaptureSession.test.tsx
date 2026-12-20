@@ -87,7 +87,9 @@ function setup({ aspect = FRAME_ASPECT, view = VIEW }: { aspect?: number; view?:
   jest.mocked(photoToSkImage).mockReturnValue(image.promise)
   const detection = shared({ quad: null, timestamp: 0, aspect })
   const viewSize = shared(view)
-  const hook = renderHook(() => useCaptureSession({ photoOutput: output, layout: LAYOUT, detection, viewSize }))
+  const hook = renderHook(() =>
+    useCaptureSession({ photoOutput: output, layout: LAYOUT, detection, viewSize, keepPhoto: true }),
+  )
   return {
     hook,
     output,

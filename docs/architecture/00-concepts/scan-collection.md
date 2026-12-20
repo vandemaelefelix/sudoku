@@ -92,7 +92,7 @@ score adds the signals. Each signal keeps its evidence, so the app can name it.
 
 The score is at most 1. The kind probability is renormalised over printed and handwritten. The sudoku signals only
 nudge the order. They never block a cell, because some photos do not give a solvable grid. A small solution counter in
-`ml/src/sudoku_ml/doubt.py` stops at 2 solutions. `ml/dataset/work/doubt-sudoku.json` caches the cut and the signals of
+`ml/src/sudoku_ml/training/doubt.py` stops at 2 solutions. `ml/dataset/work/doubt-sudoku.json` caches the cut and the signals of
 each scan, keyed by the corners and the labels. The score is not in `cells.csv`.
 
 **Confirm the sure ones** confirms every sure cell of one tab as one action. The model must read the label with at

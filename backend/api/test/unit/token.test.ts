@@ -1,6 +1,6 @@
-import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose'
+import { SignJWT, createLocalJWKSet, errors, exportJWK, generateKeyPair } from 'jose'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { createTokenVerifier } from '../../src/scans/token'
+import { InvalidToken, createTokenVerifier } from '../../src/scans/token'
 
 const ISSUER = 'https://clerk.test'
 const AUDIENCE = 'sudoku-api'
@@ -28,15 +28,33 @@ describe('createTokenVerifier', () => {
   })
 
   it('refuses an expired token', async () => {
-    await expect(verify(await sign({ exp: Math.floor(Date.now() / 1000) - 3600 }))).rejects.toThrow(/.+/)
+    await expect(verify(await sign({ exp: Math.floor(Date.now() / 1000) - 3600 }))).rejects.toBeInstanceOf(InvalidToken)
   })
 
   it('refuses a wrong issuer and a wrong audience', async () => {
-    await expect(verify(await sign({ iss: 'https://evil.test' }))).rejects.toThrow(/.+/)
-    await expect(verify(await sign({ aud: 'other' }))).rejects.toThrow(/.+/)
+    await expect(verify(await sign({ iss: 'https://evil.test' }))).rejects.toBeInstanceOf(InvalidToken)
+    await expect(verify(await sign({ aud: 'other' }))).rejects.toBeInstanceOf(InvalidToken)
   })
 
   it('refuses a token that is not a JWT', async () => {
-    await expect(verify('nonsense')).rejects.toThrow(/.+/)
+    await expect(verify('nonsense')).rejects.toBeInstanceOf(InvalidToken)
+  })
+
+  it.each([
+    ['a JWKS timeout', () => new errors.JWKSTimeout()],
+    ['a generic JOSE error', () => new errors.JOSEError('fetch failed')],
+    ['a network error', () => new TypeError('fetch failed')],
+  ])('lets %s propagate as it is', async (_name, make) => {
+    const failure = make()
+    const outage = createTokenVerifier({
+      issuer: ISSUER,
+      audience: AUDIENCE,
+      keys: async () => {
+        throw failure
+      },
+    })
+    const error = await outage(await sign({})).catch((caught: unknown) => caught)
+    expect(error).toBe(failure)
+    expect(error).not.toBeInstanceOf(InvalidToken)
   })
 })

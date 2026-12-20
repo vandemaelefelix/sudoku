@@ -13,7 +13,7 @@ status: DRAFT
 
 ## Context
 
-`split_cells` in `ml/src/sudoku_ml/dataset.py` puts the real cells into a train, a validation and a test set.
+`split_cells` in `ml/src/sudoku_ml/dataset/dataset.py` puts the real cells into a train, a validation and a test set.
 Training and the Check screen of the labelling app both call it. A group of cells must stay on one side. Before this
 ADR, two rules made the groups:
 

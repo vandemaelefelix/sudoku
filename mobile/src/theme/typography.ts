@@ -31,3 +31,39 @@ export function roleText(role: TypeRole): RoleFont & { fontSize: number; letterS
 export function roleSized(role: TypeRole): RoleFont & { fontSize: number } {
   return { ...roleFont(role), fontSize: role.scale }
 }
+
+const DIGIT_CELL_SHARE = 0.55
+const NOTE_CELL_SHARE = 0.26
+
+/** Scales a cell digit with cellSize while capping at maxSize on large screens. */
+export function fittedDigitSize(cellSize: number, maxSize: number): number {
+  return Math.min(maxSize, Math.round(cellSize * DIGIT_CELL_SHARE))
+}
+
+/** Scales a cell note with cellSize while capping at maxSize on large screens. */
+export function fittedNoteSize(cellSize: number, maxSize: number): number {
+  return Math.min(maxSize, Math.round(cellSize * NOTE_CELL_SHARE))
+}
+
+/** Android-safe text metrics for cell digits: disables extra font padding and gives italic glyphs horizontal room. */
+export function cellDigitMetrics(fontSize: number) {
+  return {
+    fontSize,
+    lineHeight: Math.ceil(fontSize * 1.18),
+    includeFontPadding: false,
+    textAlignVertical: 'center' as const,
+    textAlign: 'center' as const,
+    paddingHorizontal: 2,
+  }
+}
+
+/** Android-safe text metrics for 3x3 cell notes. */
+export function cellNoteMetrics(fontSize: number) {
+  return {
+    fontSize,
+    lineHeight: Math.ceil(fontSize * 1.15),
+    includeFontPadding: false,
+    textAlignVertical: 'center' as const,
+    textAlign: 'center' as const,
+  }
+}

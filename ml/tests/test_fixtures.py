@@ -4,9 +4,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from sudoku_ml.fixtures import load_reference_inputs, write_preprocess_fixtures
+from sudoku_ml.dataset.synthetic import font_files
 from sudoku_ml.preprocess import preprocess_cell
-from sudoku_ml.synthetic import font_files
+from sudoku_ml.training.fixtures import load_reference_inputs, write_preprocess_fixtures
 
 ROOT = Path(__file__).parents[2]
 COMMITTED = ROOT / "shared" / "fixtures" / "preprocess"

@@ -94,7 +94,7 @@ it('plays the scan: printed digits are givens, handwritten digits are entries', 
   const storage = await playScan()
   expect(labelOf(givenCell)).toBe(`${place(givenCell)}, given ${givens[givenCell]}`)
   expect(labelOf(rightCell)).toBe(`${place(rightCell)}, ${solution[rightCell]}`)
-  expect(await storage.puzzles.current()).toMatchObject({ source: 'scanned', level: 'medium' })
+  expect(await storage.puzzles.current('sudoku')).toMatchObject({ source: 'scanned', level: 'medium' })
 })
 
 it('shows a wrong handwritten digit as wrong, without a mistake', async () => {

@@ -90,3 +90,15 @@ The code on `develop` proves this decision. The status moves from Proposed to Ac
 - `tools/icons/` draws the icons, and `just icons` renders them (#94, #159).
   [ADR-029](adr-029-repository-layout.md) moved `scripts/icons/` to `tools/icons/`.
 - Decision 5 is superseded by [ADR-024](adr-024-animated-splash.md).
+
+## Amendment 2026-12-15: the name stays Sudoku
+
+[ADR-036](adr-036-tectonic-second-game.md) adds a second game to the same app.
+
+- The app name stays "Sudoku". The bundle IDs, the scheme and the icons do not change. A new bundle ID would start with an empty history.
+- Both variants (development and production) show the two games.
+- The development variant ("Sudoku Dev") keeps its tools. They gain a game choice where the data differs, such as the reset of the stats (ADR-023).
+
+### Reassessment Triggers of the amendment
+
+- Tectonic ships to other people. Then decide a new display name. Keep the bundle ID.

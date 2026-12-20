@@ -221,3 +221,12 @@ keep the current look of the app. This amendment replaces decision 11 and the ro
    button and one text button.
 6. **"Learn more" is an inline link** at the end of the text. Its touch target is one line of text, smaller than 44 pt.
    WCAG 2.5.8 allows this for a link inside a sentence. VoiceOver reaches it as an action of the text.
+
+## Amendment 2026-12-15: four rungs for Tectonic
+
+[ADR-036](adr-036-tectonic-second-game.md) adds a second game. Decisions 1 to 9 hold for both games.
+
+1. A Tectonic step has the same four rungs: look, technique, why and answer.
+2. Tectonic has six techniques: naked single, hidden single, shared neighbour, naked subset, hidden subset and trial and error.
+3. Trial and error has no short why. It shows only the answer rung.
+4. A hint that shows the answer counts once, as in decision 7. The ids are `tectonic.technique.*`, apart from the Sudoku ids (ADR-033).

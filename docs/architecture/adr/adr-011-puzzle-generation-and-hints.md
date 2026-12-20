@@ -287,3 +287,12 @@ switch to `grade()` in their own issues. Until then the app still sets the level
   10 000 puzzles. It gives the level shares, the choice, the grade time (10 ms at most on a Mac)
   and the yield for the generator.
 - Hints that teach (#45) and the pool of point 4 stay as they were.
+
+## Amendment 2026-12-15: the level rule for two games
+
+[ADR-036](adr-036-tectonic-second-game.md) applies this ADR to Tectonic.
+
+1. The level is the level of the hardest technique. Tectonic has its own six techniques.
+2. The generator miss rule is the same: reveal givens when too hard, take the nearest lower level when too easy. At a size that the app does not offer, `generate` can throw a RangeError when no layout is found.
+3. A Tectonic puzzle is identified by seed, rows, cols and level. There is no generator version.
+4. The pool of point 4 is still pending (the iPhone check of #204). Until it exists, the cold start of QR-12 includes generation.

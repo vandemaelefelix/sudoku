@@ -82,7 +82,7 @@ describe('push', () => {
     const id = await finishGame(storage, ALICE)
     const { api, requests } = scriptedApi([
       async () => {
-        await storage.history.clear(ALICE)
+        await storage.history.clear(ALICE, 'all')
         return OK({ acceptedIds: [id] })
       },
       OK(),
@@ -320,6 +320,9 @@ async function remoteRecord(n: number) {
   const at = `2026-10-14T09:00:0${n}.000Z`
   return {
     id,
+    game: 'sudoku' as const,
+    rows: 9,
+    cols: 9,
     level: 'easy' as const,
     source: 'generated' as const,
     seed: null,

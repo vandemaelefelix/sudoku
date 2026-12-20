@@ -68,7 +68,7 @@ afterEach(() => jest.restoreAllMocks())
 describe('runCapture', () => {
   it('settles an ok result and keeps the converted image', async () => {
     const { context, changes, takePhoto, photo } = setup()
-    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT)
+    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT, true)
     expect(changes.map((change) => change.type).sort()).toEqual(['image', 'result'])
     expect(resultOf(changes)).toMatchObject({ result: { ok: true, photoPath: '/tmp/photo.jpg' } })
     expect(context.keepImage).toHaveBeenCalledTimes(1)
@@ -78,14 +78,14 @@ describe('runCapture', () => {
   it('fails with no image when the photo fails, so the transition cross-fades', async () => {
     const { context, changes, takePhoto } = setup()
     takePhoto.mockRejectedValue(new Error('no camera'))
-    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT)
+    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT, true)
     expect(changes).toEqual([{ type: 'imageFailed' }, { type: 'result', result: { ok: false, reason: 'no camera' } }])
   })
 
   it('fails with no image when the scanner does not load', async () => {
     const { context, changes, takePhoto } = setup()
     jest.mocked(createScanner).mockRejectedValue(new Error('no model'))
-    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT)
+    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT, true)
     expect(takePhoto).not.toHaveBeenCalled()
     expect(changes).toEqual([{ type: 'imageFailed' }, { type: 'result', result: { ok: false, reason: 'no model' } }])
   })
@@ -97,7 +97,7 @@ describe('runCapture', () => {
         throw new Error('model error')
       }),
     })
-    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT)
+    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT, true)
     expect(changes).toContainEqual({ type: 'result', result: { ok: false, reason: 'model error' } })
     expect(changes).not.toContainEqual({ type: 'imageFailed' })
     expect(photo.dispose).toHaveBeenCalledTimes(1)
@@ -106,7 +106,7 @@ describe('runCapture', () => {
   it('marks an image failure and goes on with the scan', async () => {
     const { context, changes, takePhoto } = setup()
     jest.mocked(photoToSkImage).mockRejectedValue(new Error('no pixels'))
-    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT)
+    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT, true)
     expect(changes).toContainEqual({ type: 'imageFailed' })
     expect(resultOf(changes)).toMatchObject({ result: { ok: true } })
   })
@@ -115,14 +115,14 @@ describe('runCapture', () => {
     const { context, changes, takePhoto } = setup()
     const recognise = jest.fn(async () => OK)
     scanner({ recognise })
-    await runCapture(context, takePhoto, QUAD, 1)
+    await runCapture(context, takePhoto, QUAD, 1, true)
     expect(changes).toContainEqual({ type: 'dropQuad' })
     expect(recognise).toHaveBeenCalledWith(expect.anything(), null)
   })
 
   it('does not drop a quad that fits the photo', async () => {
     const { context, changes, takePhoto } = setup()
-    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT)
+    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT, true)
     expect(changes).not.toContainEqual({ type: 'dropQuad' })
   })
 
@@ -133,7 +133,7 @@ describe('runCapture', () => {
       state.live = false
       return converted as unknown as SkImage
     })
-    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT)
+    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT, true)
     expect(changes).toEqual([])
     expect(context.keepImage).not.toHaveBeenCalled()
     expect(converted.dispose).toHaveBeenCalledTimes(1)
@@ -143,8 +143,18 @@ describe('runCapture', () => {
   it('keeps no photo file when saving it fails', async () => {
     const { context, changes, takePhoto } = setup()
     jest.mocked(saveUprightPhoto).mockRejectedValueOnce(new Error('disk full'))
-    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT)
+    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT, true)
     expect(resultOf(changes)).toMatchObject({ result: { ok: true } })
+    expect(resultOf(changes)).not.toMatchObject({ result: { photoPath: expect.anything() } })
+  })
+})
+
+describe('runCapture without keepPhoto', () => {
+  it('writes no photo file and settles without a photo path', async () => {
+    const { context, changes, takePhoto } = setup()
+    jest.mocked(saveUprightPhoto).mockClear()
+    await runCapture(context, takePhoto, QUAD, FRAME_ASPECT, false)
+    expect(saveUprightPhoto).not.toHaveBeenCalled()
     expect(resultOf(changes)).not.toMatchObject({ result: { photoPath: expect.anything() } })
   })
 })

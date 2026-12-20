@@ -1,8 +1,9 @@
 import json
 from pathlib import Path
 
-from sudoku_ml.journal import Field, Line, Screen
-from sudoku_ml.open_cells import (
+from sudoku_ml.dataset.tables import PhotoRow
+from sudoku_ml.labelling.journal import Field, Line, Screen
+from sudoku_ml.labelling.open_cells import (
     OpenWork,
     Prelabels,
     awaiting_kind,
@@ -14,8 +15,7 @@ from sudoku_ml.open_cells import (
     suggestion,
     unconfirmed,
 )
-from sudoku_ml.scan_book import ScanState
-from sudoku_ml.tables import PhotoRow
+from sudoku_ml.labelling.scan_book import ScanState
 
 PHOTO = "f" * 64
 LOOSE, FRESH, APP, DONE, SEVEN = ("1", "2", "3", "4", "5")

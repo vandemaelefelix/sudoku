@@ -24,6 +24,7 @@ handwritten digits on the device, and load the puzzle to play, solve or get a hi
 | Where each folder lives | `docs/architecture/adr/adr-029-repository-layout.md` |
 | How a scan works | `docs/architecture/00-concepts/scan-pipeline.md` |
 | How the game screen works | `docs/architecture/00-concepts/game-screen.md` |
+| What Tectonic must do (requirements TF-01 to TF-100) | `docs/architecture/00-concepts/tectonic.md` |
 | How the history sync works | `docs/architecture/00-concepts/history-sync.md` |
 | What the model must accept and return | `docs/architecture/00-concepts/model-contract.md` |
 | Words and their meaning | `docs/architecture/12-glossary.md` |

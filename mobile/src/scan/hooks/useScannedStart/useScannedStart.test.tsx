@@ -3,7 +3,7 @@ import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-li
 import { Alert, Pressable, Text, type AlertButton } from 'react-native'
 import { createGame, generate, isWrong } from '@sudoku/core'
 import type { ScannedStart } from '@/scan/utils/play.utils'
-import { scannedLevel } from '@/game/utils/newGame.utils'
+import { scannedLevel } from '@/sudoku/utils/newGame.utils'
 import { createMemoryStorage, type GameStorage } from '@/storage'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
 import { OwnerContext } from '@/storage/hooks/useOwner'
@@ -52,7 +52,13 @@ const pressPlay = async () => fireEvent.press(await screen.findByRole('button', 
 
 async function startGenerated(storage: GameStorage) {
   const other = generate('easy', 9)
-  await storage.puzzles.start({ level: 'easy', source: 'generated', game: createGame(other), owner: null })
+  await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'easy',
+    source: 'generated',
+    game: createGame(other),
+    owner: null,
+  })
 }
 
 afterEach(() => jest.restoreAllMocks())
@@ -61,7 +67,7 @@ it('starts the scan as the game in progress, then opens the game', async () => {
   const storage = renderScan()
   await pressPlay()
   await waitFor(() => expect(screen).toHavePathname('/game'))
-  const progress = await storage.puzzles.current()
+  const progress = await storage.puzzles.current('sudoku')
   expect(progress).toMatchObject({ level: scannedLevel(givens), source: 'scanned' })
   expect(progress?.game.givens).toEqual(givens)
   expect(progress?.game.entries[open]).toBe(entries[open])
@@ -77,5 +83,5 @@ it('asks before it replaces a game in progress, and Cancel keeps that game', asy
   await pressPlay()
   await waitFor(() => expect(alert).toHaveBeenCalledTimes(1))
   expect(screen).toHavePathname('/scan')
-  expect(await storage.puzzles.current()).toMatchObject({ source: 'generated' })
+  expect(await storage.puzzles.current('sudoku')).toMatchObject({ source: 'generated' })
 })

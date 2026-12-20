@@ -7,6 +7,7 @@ on:
     paths:
       - backend/**
       - shared/sync-contract/**
+      - shared/scan-contract/**
       - sst.config.ts
       - package.json
       - pnpm-lock.yaml

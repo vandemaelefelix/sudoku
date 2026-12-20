@@ -13,6 +13,7 @@ type StatsCardProps = {
   streak: number
   /** The home screen gives it, to open the stats. The stats screen shows the card without it. */
   onPress?: () => void
+  testID?: string | undefined
 }
 
 function strong(chunks: ReactNode[]) {
@@ -24,7 +25,7 @@ function strong(chunks: ReactNode[]) {
 }
 
 /** The win rate and the day streak of all levels. */
-export function StatsCard({ winRate, streak, onPress }: StatsCardProps) {
+export function StatsCard({ winRate, streak, onPress, testID }: StatsCardProps) {
   const intl = useIntl()
   const rate = formatPercent(intl, winRate)
   const label =
@@ -56,13 +57,14 @@ export function StatsCard({ winRate, streak, onPress }: StatsCardProps) {
   )
   if (onPress === undefined) {
     return (
-      <View accessible accessibilityLabel={label}>
+      <View testID={testID} accessible accessibilityLabel={label}>
         {content}
       </View>
     )
   }
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={intl.formatMessage({ id: 'stats.card.open' }, { label })}
       onPress={onPress}

@@ -23,8 +23,8 @@ status: DRAFT
 | Maestro | The tool that runs the end-to-end flows. It finds elements by `testID` (ADR-010) |
 | Holdout | The fixture split that is not looked at while training, only scored at promote (ADR-007) |
 | Near-duplicate group | Cells with almost the same image, found by a difference hash, or the cells of one sudoku page. The split keeps a group in one set, so near-twins do not leak between training and test (ADR-035) |
-| Page key | The smallest photo id of the photos that show the same sudoku page. `page_keys` in `ml/src/sudoku_ml/dataset.py` finds it from the labelled digits. The cells of one page share it (ADR-035) |
-| Test split | The cells that the model never trains on. `split_cells` in `ml/src/sudoku_ml/dataset.py` computes it. Training and the Check screen both call it, so they use the same cells. It leaves out the cells that no person verified. It keeps the cells of one page together, and a hash of the group key gives the side, so new cells do not move old ones (ADR-035) |
+| Page key | The smallest photo id of the photos that show the same sudoku page. `page_keys` in `ml/src/sudoku_ml/dataset/dataset.py` finds it from the labelled digits. The cells of one page share it (ADR-035) |
+| Test split | The cells that the model never trains on. `split_cells` in `ml/src/sudoku_ml/dataset/dataset.py` computes it. Training calls it. It leaves out the cells that no person verified. It keeps the cells of one page together, and a hash of the group key gives the side, so new cells do not move old ones (ADR-035) |
 | Reference pair | A synthetic cell image in `shared/fixtures/preprocess/` with its expected 32 × 32 model input. Python and the app both test against it |
 | Temperature | A number that divides the digit logits before the softmax. Fitted on the validation set so that the confidence matches the accuracy |
 | Expected calibration error (ECE) | The average gap between the confidence of the model and its accuracy, in bins of confidence. Lower is better |
@@ -33,7 +33,7 @@ status: DRAFT
 | Work folder | `ml/dataset/work/`. It holds the journal and the derived files of the labelling tool. Outside git. A person may delete the derived files at any time. The journal holds the unfinished work (ADR-018) |
 | Finish | The last step of both flows of the labelling app. It folds the journal into `cells.csv`, runs the data check, writes `STATUS.md` and deletes the journal and the derived files. After Finish, Undo cannot reverse the finished changes (ADR-018) |
 | Data check | `just check-data`. It tests that ids and files are unique and that the images agree with `cells.csv` and `sudoku-photos.csv`. It prints a report (ADR-018) |
-| Technique solver | The solver in `shared/core/src/technique/` that finds the next step like a person. It knows the tier 1 techniques and the tier 2 techniques: quads, fish, single-digit patterns and wings. It also knows colouring, the unique rectangle and chains. The grading uses it. The hint plan uses its tier 1 and tier 2 techniques (ADR-011, ADR-032) |
+| Technique solver | The solver in `shared/core/src/sudoku/technique/` that finds the next step like a person. It knows the tier 1 techniques and the tier 2 techniques: quads, fish, single-digit patterns and wings. It also knows colouring, the unique rectangle and chains. The grading uses it. The hint plan uses its tier 1 and tier 2 techniques (ADR-011, ADR-032) |
 | Frame processor | A VisionCamera function that runs for every camera frame on a separate thread, off the JS thread |
 | Given | A digit printed in the puzzle. In a scan: a `printed` digit. Locked |
 | Grid-exact accuracy | The share of fixture scans with all 81 digits right. The metric that matters (10 §10.2, ADR-007) |
@@ -47,7 +47,7 @@ status: DRAFT
 | Lock latch | The JS-thread latch that lets the first of the shutter, the automatic lock-on and the import start the scan. It refuses the others. It lives in the lock-on tracker module. The capture session uses it |
 | Manifest (model) | `manifest.json` next to the promoted model: version, contract, metrics, dataset |
 | Manifest (dataset) | A file in git listing every image of a dataset version with hash and label. For the real cells: `ml/dataset/cells.csv` (ADR-018) |
-| Dataset tables | `ml/src/sudoku_ml/tables.py`. It is the only module that opens `cells.csv` and `sudoku-photos.csv`. It owns the typed rows, the validated readers and writers, the pixel id and the atomic write (ADR-018) |
+| Dataset tables | `ml/src/sudoku_ml/dataset/tables.py`. It is the only module that opens `cells.csv` and `sudoku-photos.csv`. It owns the typed rows, the validated readers and writers, the pixel id and the atomic write (ADR-018) |
 | Notes | Small pencil marks in a cell. In a scan: a kind, loaded as an empty cell. In the game: the candidate numbers that the player sets in notes mode |
 | Per-cell flattening | Flattening each cell from its own four intersections, which corrects curved pages piece by piece |
 | Promote | `just promote-model`: the only way a trained model reaches the app (ADR-007). Until M3, Install is the one exception (ADR-007). |
@@ -156,8 +156,9 @@ status: DRAFT
 | Support digit | A digit that the pattern uses to prove the step |
 | Struck candidate | A candidate that the technique removes. It shows only on a note that the player wrote |
 | Target cell | The cell where the hint ends. It gets the digit |
-| Hint highlight | The cells that an open hint marks on the grid: the focus units, the pattern cells, the support cells, the struck candidates and the target cells. A `Step` is a hint highlight as it is. `HintHighlight` in `src/game/utils/cell.utils.ts` |
+| Hint highlight | The cells that an open hint marks on the grid: the focus units, the pattern cells, the support cells, the struck candidates and the target cells. A `Step` is a hint highlight as it is. `HintHighlight` in `src/sudoku/utils/cell.utils.ts` |
 | Techniques screen | The screen that lists every technique that a hint teaches, easiest first. Settings and "Learn more" on the hint card open it |
+| Tectonic Learn list | The screen that lists the six Tectonic techniques, easiest first. Settings opens it when home shows Tectonic. "Learn more" on the Tectonic hint card opens the page of one technique |
 | Technique page | The page of one technique: its definition, an explanation of at most four sentences, the first level where it appears and an example board. `TECHNIQUE_PAGES` in `@sudoku/core` holds the example. The catalogues hold the text (ADR-033) |
 | Catalogue | The messages of one language: `mobile/src/i18n/messages/en.ts` or `nl.ts`. English is the source. Each message has an id and ICU syntax (ADR-033) |
 | Message id | The name of a message in the catalogues: `<feature>.<part>.<name>`, for example `settings.language.title`. The typecheck refuses an id that `en.ts` does not have (ADR-033) |
@@ -209,8 +210,8 @@ status: DRAFT
 | Route | One screen that the app can show, at one path, such as `/game`. A file in `src/app/` defines it (ADR-016) |
 | Route file | A file in `src/app/` that renders one screen from a feature folder and nothing else (ADR-016) |
 | Native stack | The stack of screens that uses the iOS screen stack: the push animation and the swipe back. Expo Router gives it (ADR-016) |
-| Game session | One game in progress, as plain TypeScript without React: `createGameSession` in `mobile/src/game/utils/gameSession.utils.ts`. It owns the session reducer, the clock, the pause when the app leaves the foreground and the save snapshot. `useGameSession` reads it and gives it the one `AppState` listener |
-| Puzzle start | The one way to start a game, as plain TypeScript without React: `createPuzzleStart` in `mobile/src/game/utils/puzzleStart.utils.ts`. It owns the busy guard, the Replace question, the seed, the level of a scanned grid, the start in the right order and the retry. The home, scan and game screens call it through `usePuzzleStart` and keep only their navigation |
+| Game session | One game in progress, as plain TypeScript without React: `createGameSession` in `mobile/src/sudoku/utils/gameSession.utils.ts`. It owns the session reducer, the clock, the pause when the app leaves the foreground and the save snapshot. `useGameSession` reads it and gives it the one `AppState` listener |
+| Puzzle start | The one way to start a game, as plain TypeScript without React: `createPuzzleStart` in `mobile/src/sudoku/utils/puzzleStart.utils.ts`. It owns the busy guard, the Replace question, the seed, the level of a scanned grid, the start in the right order and the retry. The home, scan and game screens call it through `usePuzzleStart` and keep only their navigation |
 | Retry | Try this puzzle again on the game over sheet. It starts the same puzzle from its first state as a new game in progress, with a new id and the same seed. The lost game stays one history entry |
 | Save queue | The queue in front of `PuzzleRepository.save`. One write runs at a time, and only the newest game waits |
 | Pause layer | The layer over the grid while a game is paused. It says "Paused" and "Tap to resume". It hides every digit and note |
@@ -253,7 +254,7 @@ status: DRAFT
 | Sign-in screen | The route `sign-in` (email, password and Google) or `sign-up` (create an account). The email code is a step inside each screen, not a route |
 | Email code | The 6-digit code that Clerk sends to the email. Sign-up needs it to prove the email. Sign-in needs it on a new device (client trust) |
 | Publishable key | The public Clerk key (`pk_test_…` or `pk_live_…`) that names the Clerk instance. It is in `app.config.ts` for the development variant. It grants no access |
-| API token | The Clerk JWT of the template `sudoku-api` that each sync request sends. It lives 60 s. Clerk keeps and renews it. `useApiToken` gives it (ADR-027) |
+| API token | The Clerk JWT of the template `sudoku-api` that each sync request sends. It lives 60 s. Clerk keeps and renews it. `getApiToken` on `AccountProvider` gives it (ADR-027) |
 | User ID | Our own UUID for a player, on the server only. Every row of the player in DynamoDB uses it. An identity row maps a login to it. The phone never holds it (ADR-027) |
 | Clerk user ID | The `sub` of a Clerk token, such as `user_2abc`. The app knows it at sign-in, also offline. It is the owner on the phone. The server maps it to a user ID (ADR-027, ADR-028) |
 | Identity row | The DynamoDB row `IDENTITY#<provider>#<subject>` that maps one login to a user ID. A new sign-in provider adds identity rows (ADR-027) |
@@ -321,3 +322,15 @@ status: DRAFT
 | Support cell | A cell with a digit on the board that causes a step, such as the cell that blocks a digit in a hidden single |
 | Test kit | A file named `<name>.testkit.ts` or `<name>.testkit.tsx`. It holds fixtures and fakes that more than one test file uses. Jest does not collect it. Only a test or another test kit imports it |
 | Service module | A module without UI that sits at the root of a feature folder: a repository, a store, a queue or an API client. A hook never counts as one |
+| Tectonic | The second game. A grid of regions of 1 to 9 cells. A region of size n holds each digit 1 to n once. Cells that touch, also on the diagonal, never hold the same digit. ADR-036 |
+| Region | A group of 1 to 9 connected cells in a Tectonic grid. Thick walls mark its edge |
+| Wall | A thick line between two Tectonic cells that belong to different regions |
+| Lattice | The grid of (rows + 1) × (columns + 1) intersections that the Tectonic scanner finds. The Sudoku grid has 100 |
+| Game type | Sudoku or Tectonic. Each has one live game, its own best times and its own sizes |
+| Size | The rows × columns of a Tectonic grid: Small 5 × 4, Medium 8 × 7, Large 11 × 9. ADR-036 |
+| Pair | A size and a level that the Tectonic generator offers together, such as 8 × 7 and Expert. ADR-036 |
+| Tectonic techniques | The six techniques of Tectonic: naked single, hidden single, shared neighbour, naked subset, hidden subset and trial and error. Trial and error is Expert. ADR-036 |
+| Tectonic hint | The hint of a Tectonic game. It has the four rungs of the Sudoku hint: look, technique, why and answer. Trial and error has the answer rung only. The core gives message ids with region parts, the app writes the text (ADR-032, ADR-033, TF-24, TF-25) |
+| Tectonic assists | The three shades of a Tectonic game: region, neighbours and same numbers. They have their own setting key `tectonic.assists`. The Sudoku key `game.assists` does not change (TF-22) |
+| Neighbours | The 8 cells that touch a Tectonic cell, also on the diagonal. The neighbours assist shades them |
+| Region tint | The fill of a Tectonic region. A theme holds five of them in `components.cell.regionTints`. The colouring function gives no two touching regions the same tint (TF-10) |

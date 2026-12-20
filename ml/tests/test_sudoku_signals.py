@@ -1,4 +1,4 @@
-from sudoku_ml.sudoku_signals import add_reason, reasons_of, signal_entry
+from sudoku_ml.labelling.sudoku_signals import add_reason, reasons_of, signal_entry
 
 CELLS = [f"c{n}" for n in range(81)]
 

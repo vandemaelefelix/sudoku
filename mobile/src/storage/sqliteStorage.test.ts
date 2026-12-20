@@ -1,9 +1,19 @@
 import { tick } from '@sudoku/core'
 import { migrate } from './migrations'
-import { openNodeDatabase, temporaryDatabaseFile, type NodeDatabase } from './nodeDatabase'
+import { openNodeDatabase, temporaryDatabaseFile, type NodeDatabase } from './nodeDatabase.testkit'
 import type { SyncPageInput } from './HistoryRepository'
 import { describeGameStorage } from './contract/describeGameStorage.testkit'
-import { movedGame, newGame, seedCursor, testDeps, uuid, wonGame } from './contract/fixtures.testkit'
+import {
+  movedGame,
+  newGame,
+  seedCursor,
+  tectonicGame,
+  tectonicMoved,
+  tectonicWon,
+  testDeps,
+  uuid,
+  wonGame,
+} from './contract/fixtures.testkit'
 import { createSqliteStorage } from './sqliteStorage'
 import type { SqlDatabase } from './sql.types'
 import type { HistoryRecord, Level } from './storage.types'
@@ -27,6 +37,9 @@ describeGameStorage('the SQLite storage', async (deps) => (await openStorage(und
 const REMOTE_AT = '2026-10-01T09:00:00.000Z'
 const record = (n: number, playedMs: number): HistoryRecord => ({
   id: uuid(900 + n),
+  game: 'sudoku',
+  rows: 9,
+  cols: 9,
   level: 'easy',
   source: 'generated',
   seed: null,
@@ -60,6 +73,7 @@ describe('createSqliteStorage', () => {
     try {
       const first = await openStorage(file.path)
       const { id } = await first.storage.puzzles.start({
+        gameType: 'sudoku',
         level: 'easy',
         source: 'generated',
         game: newGame(),
@@ -70,7 +84,7 @@ describe('createSqliteStorage', () => {
 
       // A killed app never closes its connection: the second one opens while the first stays open.
       const second = await openStorage(file.path)
-      const current = await second.storage.puzzles.current()
+      const current = await second.storage.puzzles.current('sudoku')
       expect(current?.id).toBe(id)
       expect(current?.game).toEqual(moved)
       expect(current?.game.playedMs).toBe(125_000)
@@ -82,7 +96,13 @@ describe('createSqliteStorage', () => {
 
   it('rolls back a finish whose history entry fails', async () => {
     const { db, storage } = await openStorage()
-    const started = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+    const started = await storage.puzzles.start({
+      gameType: 'sudoku',
+      level: 'easy',
+      source: 'generated',
+      game: newGame(),
+      owner: null,
+    })
     const at = '2026-01-01T00:00:00.000Z'
     await db.runAsync(
       `INSERT INTO game_history
@@ -92,7 +112,7 @@ describe('createSqliteStorage', () => {
     )
 
     await expect(storage.puzzles.save(started.id, wonGame(50_000), null)).rejects.toThrow('UNIQUE constraint failed')
-    await expect(storage.puzzles.current()).resolves.toEqual(started)
+    await expect(storage.puzzles.current('sudoku')).resolves.toEqual(started)
     await expect(storage.history.list(null)).resolves.toEqual([
       expect.objectContaining({ result: 'lost', playedMs: 1 }),
     ])
@@ -110,11 +130,17 @@ describe('createSqliteStorage', () => {
       withExclusiveTransactionAsync: (task) =>
         db.withExclusiveTransactionAsync(async (txn) => {
           await task(txn)
-          if (armed) clearing ??= storage.history.clear(null)
+          if (armed) clearing ??= storage.history.clear(null, 'all')
         }),
     }
     const storage = createSqliteStorage(interleaved, testDeps())
-    const { id } = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+    const { id } = await storage.puzzles.start({
+      gameType: 'sudoku',
+      level: 'easy',
+      source: 'generated',
+      game: newGame(),
+      owner: null,
+    })
     armed = true
     await storage.puzzles.save(id, wonGame(50_000), null)
     await expect(clearing).resolves.toBeUndefined()
@@ -170,7 +196,13 @@ describe('createSqliteStorage', () => {
         }),
     }
     const storage = createSqliteStorage(interleaved, testDeps())
-    const { id } = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+    const { id } = await storage.puzzles.start({
+      gameType: 'sudoku',
+      level: 'easy',
+      source: 'generated',
+      game: newGame(),
+      owner: null,
+    })
     armed = true
     await storage.puzzles.save(id, wonGame(50_000), null)
     await expect(Promise.all(writes)).resolves.toHaveLength(3)
@@ -179,11 +211,17 @@ describe('createSqliteStorage', () => {
   it('keeps a saved game that does not load, and gives null', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { db, storage } = await openStorage()
-    const { id } = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+    const { id } = await storage.puzzles.start({
+      gameType: 'sudoku',
+      level: 'easy',
+      source: 'generated',
+      game: newGame(),
+      owner: null,
+    })
     await db.runAsync('UPDATE game_in_progress SET saved_game = ? WHERE id = ?', ['{"version":99}', id])
 
-    await expect(storage.puzzles.current()).resolves.toBeNull()
-    await expect(storage.puzzles.current()).resolves.toBeNull()
+    await expect(storage.puzzles.current('sudoku')).resolves.toBeNull()
+    await expect(storage.puzzles.current('sudoku')).resolves.toBeNull()
     const deletedAt = async () =>
       (
         await db.getFirstAsync<{ deleted_at: string | null }>('SELECT deleted_at FROM game_in_progress WHERE id = ?', [
@@ -194,13 +232,25 @@ describe('createSqliteStorage', () => {
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
 
-    await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+    await storage.puzzles.start({
+      gameType: 'sudoku',
+      level: 'easy',
+      source: 'generated',
+      game: newGame(),
+      owner: null,
+    })
     expect(await deletedAt()).toEqual(expect.any(String))
   })
 
   it('soft-deletes a finished game and keeps its timestamps (ADR-012)', async () => {
     const { db, storage } = await openStorage()
-    const { id } = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+    const { id } = await storage.puzzles.start({
+      gameType: 'sudoku',
+      level: 'easy',
+      source: 'generated',
+      game: newGame(),
+      owner: null,
+    })
     await storage.puzzles.save(id, wonGame(50_000), null)
     const row = await db.getFirstAsync<{ created_at: string; updated_at: string; deleted_at: string | null }>(
       'SELECT created_at, updated_at, deleted_at FROM game_in_progress WHERE id = ?',
@@ -213,26 +263,50 @@ describe('createSqliteStorage', () => {
   it('refuses a level that is not one of the four', async () => {
     const { storage } = await openStorage()
     await expect(
-      storage.puzzles.start({ level: 'nightmare' as Level, source: 'generated', game: newGame(), owner: null }),
+      storage.puzzles.start({
+        gameType: 'sudoku',
+        level: 'nightmare' as Level,
+        source: 'generated',
+        game: newGame(),
+        owner: null,
+      }),
     ).rejects.toThrow('CHECK constraint failed')
   })
 
   it('starts a game over a saved game that does not load, and writes no history entry', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { db, storage } = await openStorage()
-    const { id } = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+    const { id } = await storage.puzzles.start({
+      gameType: 'sudoku',
+      level: 'easy',
+      source: 'generated',
+      game: newGame(),
+      owner: null,
+    })
     await db.runAsync('UPDATE game_in_progress SET saved_game = ? WHERE id = ?', ['{"version":99}', id])
 
-    const next = await storage.puzzles.start({ level: 'hard', source: 'generated', game: newGame(), owner: null })
+    const next = await storage.puzzles.start({
+      gameType: 'sudoku',
+      level: 'hard',
+      source: 'generated',
+      game: newGame(),
+      owner: null,
+    })
 
-    await expect(storage.puzzles.current()).resolves.toEqual(next)
+    await expect(storage.puzzles.current('sudoku')).resolves.toEqual(next)
     await expect(storage.history.list(null)).resolves.toEqual([])
     warn.mockRestore()
   })
 
   it('rolls back a start whose abandoned entry fails, and keeps the game in progress', async () => {
     const { db, storage } = await openStorage()
-    const first = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+    const first = await storage.puzzles.start({
+      gameType: 'sudoku',
+      level: 'easy',
+      source: 'generated',
+      game: newGame(),
+      owner: null,
+    })
     await storage.puzzles.save(first.id, movedGame(), null)
     // A history entry with the id of the game makes the abandoned entry fail on the primary key.
     const at = '2026-01-01T00:00:00.000Z'
@@ -244,8 +318,80 @@ describe('createSqliteStorage', () => {
     )
 
     await expect(
-      storage.puzzles.start({ level: 'hard', source: 'generated', game: newGame(), owner: null }),
+      storage.puzzles.start({ gameType: 'sudoku', level: 'hard', source: 'generated', game: newGame(), owner: null }),
     ).rejects.toThrow('UNIQUE constraint failed')
-    await expect(storage.puzzles.current()).resolves.toMatchObject({ id: first.id })
+    await expect(storage.puzzles.current('sudoku')).resolves.toMatchObject({ id: first.id })
+  })
+})
+
+describe('the game columns of the SQLite storage', () => {
+  type Shape = { id: string; game: string; rows: number; cols: number; result: string }
+  const shapes = (db: SqlDatabase) =>
+    db.getAllAsync<Shape>('SELECT id, game, rows, cols, result FROM game_history ORDER BY finished_at, id', [])
+
+  it('stores the game, rows and cols of finished and abandoned games', async () => {
+    const { db, storage } = await openStorage()
+    const sudoku = await storage.puzzles.start({
+      gameType: 'sudoku',
+      level: 'easy',
+      source: 'generated',
+      game: movedGame(),
+      owner: null,
+    })
+    const tectonic = await storage.puzzles.start({
+      gameType: 'tectonic',
+      level: 'easy',
+      source: 'generated',
+      game: tectonicGame(),
+      owner: null,
+    })
+    await storage.puzzles.save(tectonic.id, tectonicWon(), null)
+    await storage.puzzles.start({
+      gameType: 'sudoku',
+      level: 'easy',
+      source: 'generated',
+      game: newGame(),
+      owner: null,
+    })
+    await expect(shapes(db)).resolves.toEqual([
+      { id: tectonic.id, game: 'tectonic', rows: 1, cols: 2, result: 'won' },
+      { id: sudoku.id, game: 'sudoku', rows: 9, cols: 9, result: 'abandoned' },
+    ])
+  })
+
+  it('stores the game of an abandoned Tectonic game', async () => {
+    const { db, storage } = await openStorage()
+    const first = await storage.puzzles.start({
+      gameType: 'tectonic',
+      level: 'easy',
+      source: 'generated',
+      game: tectonicGame(),
+      owner: null,
+    })
+    await storage.puzzles.save(first.id, tectonicMoved(), null)
+    await storage.puzzles.start({
+      gameType: 'tectonic',
+      level: 'easy',
+      source: 'generated',
+      game: tectonicGame(),
+      owner: null,
+    })
+    await expect(shapes(db)).resolves.toEqual([
+      { id: first.id, game: 'tectonic', rows: 1, cols: 2, result: 'abandoned' },
+    ])
+  })
+
+  it('does not load a Tectonic row as a Sudoku game', async () => {
+    const { db, storage } = await openStorage()
+    const { id } = await storage.puzzles.start({
+      gameType: 'tectonic',
+      level: 'easy',
+      source: 'generated',
+      game: tectonicGame(),
+      owner: null,
+    })
+    await db.runAsync("UPDATE game_in_progress SET game = 'sudoku' WHERE id = ?", [id])
+    await expect(storage.puzzles.current('sudoku')).resolves.toBeNull()
+    await expect(storage.puzzles.current('tectonic')).resolves.toBeNull()
   })
 })

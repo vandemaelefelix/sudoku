@@ -31,7 +31,7 @@ export function ScanFlow() {
     [width, height, top, bottom, left, right, theme.size.titleBlock, theme.size.panelEdge, theme.size.content],
   )
   const play = useScannedStart()
-  const { enqueueScan, discardPhoto } = useScanShare()
+  const { enqueueScan, discardPhoto, canShare } = useScanShare()
   const router = useRouter()
   const home = useCallback(() => router.dismissTo('/'), [router])
   // A new key mounts a new CameraScreen: a new capture session, the effect scene, its warm-up and the flattened grid start new.
@@ -88,6 +88,7 @@ export function ScanFlow() {
         onClose={home}
         onExit={exit}
         pickAtStart={pickAtStart}
+        keepPhoto={__DEV__ || canShare}
         {...(__DEV__ ? { onSave: saveScanCorrection } : {})}
       />
     </Animated.View>

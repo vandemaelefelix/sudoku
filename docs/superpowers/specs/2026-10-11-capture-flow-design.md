@@ -5,7 +5,7 @@
 | Status | Draft, for review |
 | Date | 2026-10-11 |
 | Prototype | [Scan flow studies](https://claude.ai/artifact/QcWFdfZ8nQASvLDieeEcZV), sections 1d, 2 and 3 |
-| Related | [Scan experience design](2026-10-11-scan-experience-design.md), [scan pipeline](../../architecture/00-concepts/scan-pipeline.md), [model contract](../../architecture/00-concepts/model-contract.md), ADR-002, ADR-005, ADR-007, ADR-013, F-04, QR-07 |
+| Related | [scan pipeline](../../architecture/00-concepts/scan-pipeline.md), [model contract](../../architecture/00-concepts/model-contract.md), ADR-002, ADR-005, ADR-007, ADR-013, F-04, QR-07 |
 | Issues | [#5](https://github.com/vandemaelefelix/sudoku/issues/5) (model on the iPhone), [#6](https://github.com/vandemaelefelix/sudoku/issues/6) (capture and recognise), [#19](https://github.com/vandemaelefelix/sudoku/issues/19) (transition into the correction screen) |
 
 ## Goal

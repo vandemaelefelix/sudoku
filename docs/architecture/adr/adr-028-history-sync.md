@@ -213,7 +213,7 @@ The app code in `src/sync/` follows these rules. They do not change decisions 1 
 | Topic | Rule |
 | --- | --- |
 | The service | `SyncService` runs one sync at a time. A trigger during a run asks for one more run. A burst makes one extra run |
-| Triggers | A game end, the foreground, the network back and the sign-in. The storage tells the service about a game end through `GameStorage.subscribe`, so `game/` and `stats/` import nothing from `sync/` |
+| Triggers | A game end, the foreground, the network back and the sign-in. The storage tells the service about a game end through `GameStorage.subscribe`, so `sudoku/`, `tectonic/` and `stats/` import nothing from `sync/` |
 | A start | The sync starts only when Clerk has loaded signed in. A cached owner has no token |
 | The run | It pushes batches of 100 and pulls every page. It saves the cursor after each stored page. It stops after 20 requests with the result `partial`, which is not a failure and has no backoff. The service then starts at most 5 follow-up runs at once. After that, the next trigger continues |
 | A 401 | The run retries once at once with a token that skips the Clerk cache. A second 401 in a row is a failure with the normal backoff |
@@ -356,3 +356,20 @@ The code on `develop` proves this decision. The status moves from Proposed to Ac
 - `mobile/src/sync/` runs the sync in the app (#123).
 - `mobile/src/account/accountLifecycle.ts` holds the account lifecycle (#126, #182).
 - Epic #112 still holds the check with two iPhones. It does not change a decision.
+
+## Amendment 2026-12-15: game, rows and cols
+
+Tectonic is the second game (ADR-036). A history entry must say which game it records and how big the grid was.
+This change is additive. It does not change an earlier rule.
+
+1. **The entry has three new fields.** They are `game` (`sudoku` or `tectonic`), `rows` and `cols` (1 to 32).
+2. **Each field has a default.** The defaults are `sudoku`, 9 and 9. An entry from an app without Tectonic has none of the
+   fields. The server reads it as a 9 by 9 Sudoku. The contract does not change `schemaVersion`.
+3. **A Sudoku entry is 9 by 9.** The zod contract refuses another size. `openapi.yaml` cannot state this rule. The
+   drift test names it as a known gap.
+4. **The table does not change.** The game row keeps the fields of the entry as attributes. `toGameItem` spreads them.
+   `fromGameItem` applies the defaults to a row that was written before this change. No migration is needed.
+5. **Deploy the API before the app.** An old API drops the three fields. A new app build must not send a Tectonic entry
+   before the API accepts it. See "Deploy the API before the app" in `backend/infra/README.md`.
+6. **An old app build loses the fields on a pull.** Its schema strips `game`, `rows` and `cols`. It shows a Tectonic entry as a
+   Sudoku entry. No released build exists, so only development builds carry this risk.

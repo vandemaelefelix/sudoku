@@ -16,12 +16,12 @@ comes from a measured number by a stated calculation.
 
 ## 1. Method
 
-The code is in `shared/core/src/grading/`. The grade follows ADR-011 (amendment 2026-10-21).
+The code is in `shared/core/src/sudoku/grading/`. The grade follows ADR-011 (amendment 2026-10-21).
 `TECHNIQUE_LEVEL` in `levels.ts` holds the level of each technique. The weights are the Sudoku
 Explainer points of `TECHNIQUE_ORDER`. The grade runs the solver with `GRADE_ORDER`: the ranks of
 `TECHNIQUE_ORDER`, sorted by level, with the order of `TECHNIQUE_ORDER` inside a level.
 
-The measurement is `shared/core/src/grading/measure.test.ts`. It does nothing in a normal test
+The measurement is `shared/core/src/sudoku/grading/measure.test.ts`. It does nothing in a normal test
 run. This command runs it and prints the tables below:
 
 ```sh

@@ -12,11 +12,23 @@ export function describeSubscribe(open: StorageOpener): void {
     it('fires after a won game and after a lost game', async () => {
       const listener = jest.fn()
       storage.subscribe(listener)
-      const won = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: ALICE })
+      const won = await storage.puzzles.start({
+        gameType: 'sudoku',
+        level: 'easy',
+        source: 'generated',
+        game: newGame(),
+        owner: ALICE,
+      })
       listener.mockClear()
       await storage.puzzles.save(won.id, wonGame(60_000), ALICE)
       expect(listener).toHaveBeenCalledTimes(1)
-      const lost = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: ALICE })
+      const lost = await storage.puzzles.start({
+        gameType: 'sudoku',
+        level: 'easy',
+        source: 'generated',
+        game: newGame(),
+        owner: ALICE,
+      })
       listener.mockClear()
       await storage.puzzles.save(lost.id, lostGame(20_000), ALICE)
       expect(listener).toHaveBeenCalledTimes(1)
@@ -25,14 +37,21 @@ export function describeSubscribe(open: StorageOpener): void {
     it('fires after a start that can abandon a game, and after a clear', async () => {
       const listener = jest.fn()
       storage.subscribe(listener)
-      await storage.puzzles.start({ level: 'easy', source: 'generated', game: movedGame(), owner: ALICE })
+      await storage.puzzles.start({
+        gameType: 'sudoku',
+        level: 'easy',
+        source: 'generated',
+        game: movedGame(),
+        owner: ALICE,
+      })
       expect(listener).toHaveBeenCalledTimes(1)
-      await storage.history.clear(ALICE)
+      await storage.history.clear(ALICE, 'all')
       expect(listener).toHaveBeenCalledTimes(2)
     })
 
     it('does not fire for a move', async () => {
       const { id } = await storage.puzzles.start({
+        gameType: 'sudoku',
         level: 'easy',
         source: 'generated',
         game: newGame(),
@@ -46,6 +65,7 @@ export function describeSubscribe(open: StorageOpener): void {
 
     it('fires only after the write resolved, so the waiting list has the entry', async () => {
       const { id } = await storage.puzzles.start({
+        gameType: 'sudoku',
         level: 'easy',
         source: 'generated',
         game: newGame(),
@@ -70,6 +90,7 @@ export function describeSubscribe(open: StorageOpener): void {
       })
       off()
       const { id } = await storage.puzzles.start({
+        gameType: 'sudoku',
         level: 'easy',
         source: 'generated',
         game: newGame(),

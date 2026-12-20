@@ -4,7 +4,7 @@ import type { GameStorage } from './gameStorage.types'
 
 /**
  * Adds `subscribe` to a storage. The listeners run after a write that can change the history resolves: a start (it can
- * abandon a game), a save that finishes a game, and a clear. The sync listens here, because `game/` and `stats/` must not
+ * abandon a game), a save that finishes a game, and a clear. The sync listens here, because `sudoku/` and `stats/` must not
  * import `sync/` (ADR-028). A listener that throws never fails the write.
  */
 export function withChangeNotice(storage: Omit<GameStorage, 'subscribe'>): GameStorage {
@@ -30,7 +30,7 @@ export function withChangeNotice(storage: Omit<GameStorage, 'subscribe'>): GameS
       start: (input) => after(storage.puzzles.start(input)),
       save: (id, game, owner) => after(storage.puzzles.save(id, game, owner), resultOf(game) !== null),
     },
-    history: { ...storage.history, clear: (owner) => after(storage.history.clear(owner)) },
+    history: { ...storage.history, clear: (owner, scope) => after(storage.history.clear(owner, scope)) },
     subscribe(listener) {
       listeners.add(listener)
       return () => {

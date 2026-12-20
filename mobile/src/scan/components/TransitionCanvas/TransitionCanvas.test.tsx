@@ -5,6 +5,7 @@ import { TransitionCanvas } from './TransitionCanvas'
 import type { CaptureFrame } from '@/scan/hooks/useCaptureSession'
 import { transitionAt } from '@/scan/utils/transition.utils'
 import type { Quad } from '@/utils/geometry.utils'
+import { plainLattice } from '@/scan/effects/common/lattice'
 
 const QUAD: Quad = [
   { x: 40, y: 100 },
@@ -31,9 +32,27 @@ function Harness({ crossFade }: { crossFade: boolean }) {
   return <TransitionCanvas session={{ captureFrame, image, quad: locked, crossFade }} view={view} side={320} />
 }
 
+function Lattice() {
+  const captureFrame = useSharedValue<CaptureFrame | null>({
+    quad: QUAD,
+    grid: QUAD,
+    channels: transitionAt(1, false),
+    crossFade: false,
+  })
+  const image = useSharedValue<SkImage | null>(null)
+  const view = useSharedValue({ width: 402, height: 874 })
+  const session = { captureFrame, image, quad: null, crossFade: false }
+  return <TransitionCanvas session={session} view={view} side={320} lattice={plainLattice(4, 6)} />
+}
+
 it.each([false, true])('draws one picture over the view (cross-fade %s)', (crossFade) => {
   render(<Harness crossFade={crossFade} />)
   expect(screen.getByTestId('transition-canvas').props.pointerEvents).toBe('none')
   expect(screen.getByTestId('skia-picture')).toBeTruthy()
   expect(createPicture).toHaveBeenCalled()
+})
+
+it('takes the lattice of the scan', () => {
+  render(<Lattice />)
+  expect(screen.getByTestId('skia-picture')).toBeTruthy()
 })

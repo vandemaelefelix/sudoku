@@ -2,16 +2,16 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
+from cells import load_cells
 from PIL import Image
 
 from sudoku_ml.contract import UNKNOWN_KIND, kind_index
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.dataset import (
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.dataset import (
     SAME_PAGE_MIN_DIGITS,
     cell_paths,
     dhash,
     group_ids,
-    load_cells,
     page_keys,
     read_real_cells,
     side_of,
@@ -19,8 +19,14 @@ from sudoku_ml.dataset import (
     split_cells,
     stack,
 )
-from sudoku_ml.synthetic import Sample
-from sudoku_ml.tables import TRUSTED_LABEL_SOURCES, CellRow, PhotoRow, write_cells, write_photos
+from sudoku_ml.dataset.synthetic import Sample
+from sudoku_ml.dataset.tables import (
+    TRUSTED_LABEL_SOURCES,
+    CellRow,
+    PhotoRow,
+    write_cells,
+    write_photos,
+)
 
 
 def cell_tree(tmp_path: Path) -> DataPaths:

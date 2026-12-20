@@ -11,7 +11,17 @@ import { UnistylesRuntime } from 'react-native-unistyles'
 import { GRID_CELLS, type Game } from '@sudoku/core'
 import { NO_PULSE } from '@/constants/pulse.constants'
 import { useSystemReduceMotion } from '@/hooks/useSystemReduceMotion'
-import { pulseDelays, pulseDuration, pulseLook, type PulseLook, type PulseMove } from '@/utils/pulse.utils'
+import {
+  delaysForCells,
+  pulseDelays,
+  pulseDuration,
+  pulseLook,
+  type CellPulseTrigger,
+  type PulseLook,
+  type PulseMove,
+} from '@/utils/pulse.utils'
+
+export type { CellPulseTrigger }
 
 /** delays: one per cell in ms, or NO_PULSE. elapsed: ms since the move of the last pulse. look: the theme tokens of that pulse. */
 export type Pulse = {
@@ -53,5 +63,36 @@ export function usePulse(board: Game, move: PulseMove | null): Pulse {
     // Linear time: each cell applies its own delay and curve. Never: this hook already follows Reduce Motion live.
     elapsed.set(withTiming(end, { duration: end, easing: Easing.linear, reduceMotion: ReduceMotion.Never }))
   }, [board, move, reduceMotion, delays, elapsed, look])
+  return useMemo(() => ({ delays, elapsed, look }), [delays, elapsed, look])
+}
+
+/**
+ * Starts a radial wave + digit pop pulse for any grid size (rows x cols) when trigger.id changes.
+ * Runs on the UI thread and cancels live when Reduce Motion turns on.
+ */
+export function useCellPulse(cellCount: number, cols: number, trigger: CellPulseTrigger | null): Pulse {
+  const still = useMemo<readonly number[]>(() => Array.from({ length: cellCount }, () => NO_PULSE), [cellCount])
+  const delays = useSharedValue<readonly number[]>(still)
+  const elapsed = useSharedValue(0)
+  const look = useSharedValue<PulseLook>(pulseLook(UnistylesRuntime.getTheme()))
+  const stop = useCallback(() => {
+    cancelAnimation(elapsed)
+    delays.set(still)
+  }, [delays, elapsed, still])
+  const reduceMotion = useSystemReduceMotion(stop)
+  const pulsedId = useRef(trigger?.id ?? 0)
+  useEffect(() => {
+    if (trigger === null || trigger.id === pulsedId.current) return
+    pulsedId.current = trigger.id
+    if (reduceMotion.current || trigger.cells.length === 0) return
+    const nextLook = pulseLook(UnistylesRuntime.getTheme())
+    const next = delaysForCells(cellCount, cols, trigger.origin, trigger.cells, nextLook.stepMs)
+    const end = pulseDuration(next, nextLook)
+    cancelAnimation(elapsed)
+    elapsed.set(0)
+    look.set(nextLook)
+    delays.set(next)
+    elapsed.set(withTiming(end, { duration: end, easing: Easing.linear, reduceMotion: ReduceMotion.Never }))
+  }, [cellCount, cols, trigger, reduceMotion, delays, elapsed, look])
   return useMemo(() => ({ delays, elapsed, look }), [delays, elapsed, look])
 }

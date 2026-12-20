@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from sudoku_ml.data_paths import DATA_ROOT, IMAGES_ENV, ML_ROOT, REPO_ROOT, DataPaths
+from sudoku_ml.dataset.data_paths import DATA_ROOT, IMAGES_ENV, ML_ROOT, REPO_ROOT, DataPaths
 
 
 def test_the_images_default_to_the_data_folder(tmp_path: Path):

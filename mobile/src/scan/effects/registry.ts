@@ -21,7 +21,3 @@ export function effectIndex(id: string | null): number {
   const index = EFFECTS.findIndex((effect) => effect.id === id)
   return index < 0 ? DEFAULT_INDEX : index
 }
-
-export function findEffect(id: string | null): AnyEffect {
-  return effectAt(effectIndex(id))
-}

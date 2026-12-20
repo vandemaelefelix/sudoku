@@ -7,6 +7,9 @@ appId: com.vandemaelefelix.sudoku.dev
     commands:
       - launchApp:
           clearState: true
+      # clearState: home selects Sudoku, so its level buttons are there.
+      - assertVisible:
+          id: home-game-sudoku
       - tapOn:
           id: new-game-${output.levels[output.round]}
       - runFlow: common/place-digit.yaml
