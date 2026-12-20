@@ -13,8 +13,6 @@ const base = {
   shade: 'none' as const,
   hintFill: 'none' as const,
   tint: 0,
-  right: 'wall' as const,
-  bottom: 'line' as const,
   label: 'row 1 column 1',
   onSelect: jest.fn(),
 }

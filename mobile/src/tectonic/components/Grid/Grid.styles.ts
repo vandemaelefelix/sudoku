@@ -9,5 +9,7 @@ export const styles = StyleSheet.create((theme) => ({
     overflow: 'hidden',
     backgroundColor: theme.components.grid.frame,
   },
+  // A frame that draws nothing, for the correction board: it only keeps the room of the frame. A canvas draws the frame and the lines.
+  bareFrame: { alignSelf: 'center', padding: theme.shape.gridLine.outer },
   row: { flexDirection: 'row' },
 }))

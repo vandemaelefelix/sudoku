@@ -1,5 +1,4 @@
 import {
-  type SharedValue,
   useAnimatedReaction,
   useAnimatedStyle,
   useReducedMotion,
@@ -8,21 +7,19 @@ import {
 } from 'react-native-reanimated'
 import { panelAt, resultsGateReached, shiftOf, transitionAt, type SweepTiming } from '@/scan/utils/transition.utils'
 import { easeOut } from '@/utils/motion.utils'
-import { FAILURE_SLIDE_MS, PANEL_HIDDEN, WAITING_FADE_MS } from './useCorrectionMotion.constants'
+import { FAILURE_SLIDE_MS, PANEL_HIDDEN } from './useCorrectionMotion.constants'
 
 /**
  * The animated styles that the transition drives, and motion: the state changes of the panel may play their swap. motion is false
  * in the cross-fade and with Reduce Motion. Without a clock (the review) every layer shows.
- * waiting: the results gate held longer than SPINNER_DELAY. panelHeight: points, for the slide from off screen.
+ * panelHeight: points, for the slide from off screen.
  */
 export function useCorrectionMotion({
   timing,
-  waiting,
   failed,
   panelHeight,
 }: {
   timing: SweepTiming
-  waiting: SharedValue<boolean> | undefined
   failed: boolean
   panelHeight: number
 }) {
@@ -49,8 +46,5 @@ export function useCorrectionMotion({
     }
     return { transform: [{ translateY: (1 - slide) * PANEL_HIDDEN * panelHeight }] }
   })
-  const waitingStyle = useAnimatedStyle(() => ({
-    opacity: withTiming(waiting?.value ? 1 : 0, { duration: WAITING_FADE_MS, easing: easeOut }),
-  }))
-  return { motion, titleStyle, panelStyle, waitingStyle }
+  return { motion, titleStyle, panelStyle }
 }

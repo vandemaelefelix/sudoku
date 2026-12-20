@@ -11,7 +11,7 @@ import type { CorrectionLayout } from '@/scan/utils/correction.utils'
 import { claimLock, createLockLatch, type LockSource } from '@/scan/utils/lockOn.utils'
 import { deletePickedImage } from '@/scan/photoFile'
 import { toPreview } from '@/scan/utils/preview.utils'
-import type { CaptureFrame } from '@/scan/utils/transition.utils'
+import type { CaptureFrame, Shimmer } from '@/scan/utils/transition.utils'
 import { useHaptics } from '@/preferences/hooks/useHaptics'
 import type { Quad, ViewSize } from '@/utils/geometry.utils'
 import { devLog } from '@/utils/log.utils'
@@ -30,7 +30,7 @@ export type { CaptureFrame }
  * - crossFade: the transition has no movement (scan-pipeline concept, "Cross-fade path").
  *
  * UI thread, shared values that the clock writes:
- * - clock: seconds since lock-on. waiting: the results gate held longer than SPINNER_DELAY.
+ * - clock: seconds since lock-on. shimmer: the band that sweeps over the grid while the results gate holds.
  * - resultsAt: the clock value when the results gate opened, or -1. The clock writes it once.
  * - captureFrame: the moving grid and the channels, or null before the first step. image: the upright photo.
  *
@@ -55,7 +55,7 @@ export type CaptureSession = {
   startImport: (uri: string) => void
   stepClock: (timestamp: number) => void
   clock: SharedValue<number>
-  waiting: SharedValue<boolean>
+  shimmer: SharedValue<Shimmer>
   resultsAt: SharedValue<number>
   captureFrame: SharedValue<CaptureFrame | null>
   image: SharedValue<SkImage | null>
@@ -190,7 +190,7 @@ export function useCaptureSession({
     change({ type: 'end' })
   }, [])
 
-  const { clock, waiting, resultsAt, captureFrame, stepClock } = useTransitionClock({
+  const { clock, shimmer, resultsAt, captureFrame, stepClock } = useTransitionClock({
     started,
     crossFade,
     lockedView: attempt.lockedView,
@@ -210,7 +210,7 @@ export function useCaptureSession({
     startImport,
     stepClock,
     clock,
-    waiting,
+    shimmer,
     resultsAt,
     captureFrame,
     image,

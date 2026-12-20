@@ -13,7 +13,7 @@ const shared = <T,>(value: T) => ({ value }) as SharedValue<T>
 type Input = Parameters<typeof useCorrectionMotion>[0]
 const motionOf = (over: Partial<Input> & { timing: SweepTiming }) =>
   renderHook((props: Input) => useCorrectionMotion(props), {
-    initialProps: { waiting: undefined, failed: false, panelHeight: PANEL_HEIGHT, ...over },
+    initialProps: { failed: false, panelHeight: PANEL_HEIGHT, ...over },
   })
 
 /** The failure slide reaction of the last render: its condition and its handler. The mock runs neither. */
@@ -27,7 +27,6 @@ function slideReaction() {
 
 const failing = (clock: number, crossFade = false): Input => ({
   timing: { clock: shared(clock), resultsAt: shared(-1), crossFade },
-  waiting: undefined,
   failed: true,
   panelHeight: PANEL_HEIGHT,
 })
@@ -82,13 +81,6 @@ describe('the panel, the title and the spinner', () => {
       9,
     )
     expect(read(result.current.titleStyle).opacity).toBe(transitionAt(1.4, false).title)
-  })
-
-  it('fades the spinner in while the results wait, and out otherwise', () => {
-    const timing = { clock: shared(0.5), crossFade: false }
-    expect(read(motionOf({ timing, waiting: shared(true) }).result.current.waitingStyle).opacity).toBe(1)
-    expect(read(motionOf({ timing, waiting: shared(false) }).result.current.waitingStyle).opacity).toBe(0)
-    expect(read(motionOf({ timing }).result.current.waitingStyle).opacity).toBe(0)
   })
 })
 

@@ -468,7 +468,6 @@ export const en = {
   'tectonic.correct.issue.digit': 'A digit is higher than the size of its region.',
   'tectonic.correct.checking': 'Checking the puzzle',
   'tectonic.scan.hint': 'Take a photo of the whole puzzle, straight from above.',
-  'tectonic.scan.reading': 'Reading the puzzle',
   'tectonic.scan.denied': 'Tectonic needs the camera to scan a puzzle.',
   'tectonic.scan.failure.title': 'The scan failed',
   'tectonic.scan.failure.noGrid': 'The photo shows no grid. Take the photo straight above the page, in good light.',

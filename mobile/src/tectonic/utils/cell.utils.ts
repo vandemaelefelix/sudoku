@@ -2,9 +2,6 @@ import { findTectonicConflicts, tectonicTouching, tectonicValueAt, type Tectonic
 import { hintFillOf, type HintFill, type HintHighlight } from './hint.utils'
 import { DEFAULT_TECTONIC_ASSISTS, type TectonicAssists } from '@/tectonic/constants/assists.constants'
 
-/** A wall (thick) lies between two regions. A line (thin) lies inside one region. */
-export type Edge = 'none' | 'line' | 'wall'
-
 export type CellFill = 'plain' | 'conflict'
 
 /** The assist shade of a cell: the region or the touching cells (peer), or the cells with the selected number (same). */
@@ -13,8 +10,8 @@ export type Shade = 'none' | 'peer' | 'same'
 export type DigitStyle = 'given' | 'entry' | 'wrong'
 
 /**
- * What one cell shows. digit 0: no digit. tint: the index into the region tints of the theme.
- * right and bottom: the edge to the next cell. The last column and row have none, because the frame draws the edge.
+ * What one cell shows. digit 0: no digit. tint: the index into the region tints of the theme, or -1 for a cell without a tint (the correction board draws the tints in a layer of its own).
+ * A cell draws no edge: a canvas over the cells draws the walls and lines (`BoardLines`).
  */
 export type CellView = {
   digit: number
@@ -27,22 +24,6 @@ export type CellView = {
   /** The fill of a hint role over the tint. */
   hintFill: HintFill
   tint: number
-  right: Edge
-  bottom: Edge
-}
-
-function edge(exists: boolean, differs: boolean): Edge {
-  if (!exists) return 'none'
-  return differs ? 'wall' : 'line'
-}
-
-export function cellEdges(layout: TectonicGame['layout'], cell: number): { right: Edge; bottom: Edge } {
-  const row = Math.floor(cell / layout.cols)
-  const col = cell % layout.cols
-  return {
-    right: edge(col < layout.cols - 1, layout.regionOf[cell] !== layout.regionOf[cell + 1]),
-    bottom: edge(row < layout.rows - 1, layout.regionOf[cell] !== layout.regionOf[cell + layout.cols]),
-  }
 }
 
 /** The cells that break a rule: a repeat in a region, or a repeat between touching cells (TF-15). */
@@ -94,7 +75,6 @@ export function cellViews(
       shade: shade[cell]!,
       hintFill: paused ? 'none' : hintFillOf(cell, highlight),
       tint: tints[layout.regionOf[cell]!]!,
-      ...cellEdges(layout, cell),
     }
   })
 }

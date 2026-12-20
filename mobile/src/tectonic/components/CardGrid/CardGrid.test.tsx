@@ -61,3 +61,8 @@ it('hides the grid from VoiceOver: the card label says the result', () => {
     screen.getByTestId('tectonic-card-grid', { includeHiddenElements: true }).props.accessibilityElementsHidden,
   ).toBe(true)
 })
+
+it('draws the walls and lines in one canvas over the cells', () => {
+  render(<CardGrid board={solvedBoard()} />)
+  expect(screen.getAllByTestId('tectonic-board-lines', { includeHiddenElements: true })).toHaveLength(1)
+})

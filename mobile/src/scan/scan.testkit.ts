@@ -4,10 +4,7 @@ import type { CaptureSession } from '@/scan/hooks/useCaptureSession'
 import type { CaptureOk, CaptureResult, ScanOrigin } from '@/scan/utils/captureResult.utils'
 
 /** The part of the capture session that the correction screen and the correction session read. */
-export type ScanSession = Pick<
-  CaptureSession,
-  'phase' | 'origin' | 'result' | 'crossFade' | 'clock' | 'waiting' | 'resultsAt'
->
+export type ScanSession = Pick<CaptureSession, 'phase' | 'origin' | 'result' | 'crossFade' | 'clock' | 'resultsAt'>
 
 const shared = <T>(value: T) => ({ value }) as SharedValue<T>
 
@@ -43,20 +40,18 @@ export const review = (result: CaptureResult | null, origin: ScanOrigin = 'camer
   result,
   crossFade: false,
   clock: shared(0),
-  waiting: shared(false),
   resultsAt: shared(0),
 })
 
 /**
  * The transition: the clock drives the layers. The results arrived at 0 unless the test says otherwise, so the sweep does not
- * shift. clock, resultsAt and waiting take a value or a shared value. A test that changes the value later passes a shared value.
+ * shift. clock and resultsAt take a value or a shared value. A test that changes the value later passes a shared value.
  */
 export const capturing = (
   result: CaptureResult | null,
   over: {
     clock?: number | SharedValue<number>
     resultsAt?: number | SharedValue<number>
-    waiting?: boolean | SharedValue<boolean>
     crossFade?: boolean
   } = {},
 ): ScanSession => ({
@@ -65,6 +60,5 @@ export const capturing = (
   result,
   crossFade: over.crossFade ?? false,
   clock: share(over.clock, 0),
-  waiting: share(over.waiting, false),
   resultsAt: share(over.resultsAt, 0),
 })

@@ -473,7 +473,6 @@ export const nl: Record<MessageId, string> = {
   'tectonic.correct.issue.digit': 'Een cijfer is hoger dan de grootte van zijn gebied.',
   'tectonic.correct.checking': 'De puzzel wordt gecontroleerd',
   'tectonic.scan.hint': 'Maak een foto van de hele puzzel, recht van boven.',
-  'tectonic.scan.reading': 'De puzzel wordt gelezen',
   'tectonic.scan.denied': 'Tectonic heeft de camera nodig om een puzzel te scannen.',
   'tectonic.scan.failure.title': 'De scan is mislukt',
   'tectonic.scan.failure.noGrid': 'De foto toont geen rooster. Maak de foto recht boven de pagina, met goed licht.',

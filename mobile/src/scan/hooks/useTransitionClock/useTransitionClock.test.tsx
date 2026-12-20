@@ -1,5 +1,11 @@
 import { renderHook, waitFor } from '@testing-library/react-native'
-import { GATE_PHOTO, GATE_RESULTS, SPINNER_DELAY, TRANSITION_END } from '@/scan/constants/transition.constants'
+import {
+  GATE_PHOTO,
+  SHIMMER_DELAY,
+  SHIMMER_FADE,
+  GATE_RESULTS,
+  TRANSITION_END,
+} from '@/scan/constants/transition.constants'
 import { transitionAt } from '@/scan/utils/transition.utils'
 import type { Quad } from '@/utils/geometry.utils'
 import { useTransitionClock } from './useTransitionClock'
@@ -81,28 +87,34 @@ describe('the clock', () => {
     expect(result.current.clock.value).toBeGreaterThan(GATE_PHOTO)
   })
 
-  it('holds at the results gate, shows the spinner after SPINNER_DELAY and never calls onEnd', async () => {
+  it('holds at the results gate, shows the shimmer after SHIMMER_DELAY and never calls onEnd', async () => {
     const start = input({ gates: { photo: true, results: false } })
     const { result } = clockOf(start)
-    runFrames(result.current.stepClock, GATE_RESULTS + 0.5)
+    runFrames(result.current.stepClock, GATE_RESULTS + 0.05)
     expect(result.current.clock.value).toBe(GATE_RESULTS)
-    expect(result.current.waiting.value).toBe(false)
-    runFrames(result.current.stepClock, SPINNER_DELAY + 0.2)
-    expect(result.current.waiting.value).toBe(true)
+    expect(result.current.shimmer.value.level).toBe(0)
+    runFrames(result.current.stepClock, SHIMMER_DELAY + SHIMMER_FADE + 0.2)
+    expect(result.current.shimmer.value.level).toBe(1)
+    const phases = new Set<number>()
+    for (let n = 0; n < 20; n++) {
+      runFrames(result.current.stepClock, 0.05)
+      phases.add(result.current.shimmer.value.phase)
+    }
+    expect(phases.size).toBeGreaterThan(1)
     expect(result.current.resultsAt.value).toBe(-1)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(start.onEnd).not.toHaveBeenCalled()
   })
 
-  it('writes resultsAt once, when the results gate opens, and hides the spinner', () => {
+  it('writes resultsAt once, when the results gate opens, and the shimmer fades out', () => {
     const { result, rerender } = clockOf(input({ gates: { photo: true, results: false } }))
-    runFrames(result.current.stepClock, GATE_RESULTS + SPINNER_DELAY + 0.2)
-    expect(result.current.waiting.value).toBe(true)
+    runFrames(result.current.stepClock, GATE_RESULTS + SHIMMER_DELAY + 0.6)
+    expect(result.current.shimmer.value.level).toBeGreaterThan(0)
     rerender(input({ gates: { photo: true, results: true } }))
-    runFrames(result.current.stepClock, 0.1)
+    runFrames(result.current.stepClock, SHIMMER_FADE + 0.05)
     const at = result.current.resultsAt.value
     expect(at).toBeGreaterThanOrEqual(GATE_RESULTS)
-    expect(result.current.waiting.value).toBe(false)
+    expect(result.current.shimmer.value.level).toBe(0)
     runFrames(result.current.stepClock, 0.5)
     expect(result.current.resultsAt.value).toBe(at)
   })

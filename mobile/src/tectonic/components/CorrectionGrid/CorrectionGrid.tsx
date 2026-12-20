@@ -1,13 +1,17 @@
-import { useMemo } from 'react'
-import { Pressable, View } from 'react-native'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
+import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { useUnistyles } from 'react-native-unistyles'
 import { colourTectonicRegions, TECTONIC_TINT_COUNT, type TectonicLayout } from '@sudoku/core'
 import { useIntl } from '@/i18n/hooks/useIntl'
+import { BoardLines } from '@/tectonic/components/BoardLines'
+import { CorrectionDigits } from '@/tectonic/components/CorrectionDigits'
 import { CellRows } from '@/tectonic/components/Grid'
-import { EDGE_HIT } from '@/tectonic/constants/correction.constants'
+import { EDGE_HIT, NO_TINT } from '@/tectonic/constants/correction.constants'
 import { cellLabel } from '@/tectonic/utils/cellLabel.utils'
-import type { CellView, Edge } from '@/tectonic/utils/cell.utils'
-import { cellEdges, type Draft, type DraftIssues } from '@/tectonic/utils/correction.utils'
+import type { CellView } from '@/tectonic/utils/cell.utils'
+import type { Draft, DraftIssues } from '@/tectonic/utils/correction.utils'
+import type { Reveal } from '@/tectonic/utils/reveal.utils'
 import { styles } from './CorrectionGrid.styles'
 
 type CorrectionGridProps = {
@@ -19,10 +23,54 @@ type CorrectionGridProps = {
   cellSize: number
   onSelect(cell: number): void
   onToggleWall(edge: number): void
+  /** The scan transition reveals the board. Undefined in the review, when everything shows. */
+  reveal?: Reveal | undefined
+  /** Runs once, after the cells and the edge targets have mounted. The scan transition waits for it, so no part of the board appears late. */
+  onReady?: (() => void) | undefined
 }
 
-function edgeOf(edges: readonly boolean[], k: number): Edge {
-  return k === -1 ? 'none' : edges[k] ? 'wall' : 'line'
+/** One animated opacity for a whole layer: the tints, or the check rings and the edge targets. */
+function TintFade({
+  reveal,
+  children,
+  fill = false,
+}: {
+  reveal: Reveal | undefined
+  children: ReactNode
+  fill?: boolean
+}) {
+  const fade = useAnimatedStyle(() => ({ opacity: reveal ? reveal.tintAt() : 1 }))
+  return (
+    <Animated.View pointerEvents={fill ? 'box-none' : 'auto'} style={[fill && StyleSheet.absoluteFill, fade]}>
+      {children}
+    </Animated.View>
+  )
+}
+
+/** The tints, in rows under the walls. They fade in after the walls have been drawn. */
+function Tints({
+  layout,
+  tints,
+  cellSize,
+  reveal,
+}: {
+  layout: TectonicLayout
+  tints: readonly number[]
+  cellSize: number
+  reveal: Reveal | undefined
+}) {
+  const fade = useAnimatedStyle(() => ({ opacity: reveal ? reveal.tintAt() : 1 }))
+  return (
+    <Animated.View testID="tectonic-correct-tints" style={[styles.tints, fade]}>
+      {Array.from({ length: layout.rows }, (_row, row) => (
+        <View key={row} style={styles.tintRow}>
+          {Array.from({ length: layout.cols }, (_col, col) => (
+            <View key={col} style={styles.tint(cellSize, tints[layout.regionOf[row * layout.cols + col]!]!)} />
+          ))}
+        </View>
+      ))}
+    </Animated.View>
+  )
 }
 
 /**
@@ -37,12 +85,13 @@ export function CorrectionGrid({
   cellSize,
   onSelect,
   onToggleWall,
+  reveal,
+  onReady,
 }: CorrectionGridProps) {
   const intl = useIntl()
   const { theme } = useUnistyles()
   const outer = theme.shape.gridLine.outer
   const tints = useMemo(() => colourTectonicRegions(layout, TECTONIC_TINT_COUNT), [layout])
-  const links = useMemo(() => cellEdges(draft), [draft])
   const wrong = useMemo(() => new Set(issues.badDigits), [issues.badDigits])
   const views = useMemo(
     () =>
@@ -54,72 +103,92 @@ export function CorrectionGrid({
         selected: selected === cell,
         shade: 'none',
         hintFill: 'none',
-        tint: tints[layout.regionOf[cell]!]!,
-        right: edgeOf(draft.thick, links.right[cell]!),
-        bottom: edgeOf(draft.thick, links.bottom[cell]!),
+        tint: NO_TINT,
       })),
-    [draft, wrong, selected, tints, layout, links],
+    [draft, wrong, selected],
   )
+  // The edge targets are about 100 views. They mount one tick after the cells, so the cells commit first.
+  const [edgesReady, setEdgesReady] = useState(false)
+  useEffect(() => {
+    const id = setTimeout(() => setEdgesReady(true), 0)
+    return () => clearTimeout(id)
+  }, [])
+  const told = useRef(false)
+  useEffect(() => {
+    if (!edgesReady || told.current) return
+    told.current = true
+    onReady?.()
+  }, [edgesReady, onReady])
   const hit = Math.min(EDGE_HIT, cellSize)
+  const width = 2 * outer + layout.cols * cellSize
+  const height = 2 * outer + layout.rows * cellSize
   return (
-    <View testID="tectonic-correct-grid" style={styles.board}>
+    <View testID="tectonic-correct-grid" style={[styles.board, { width, height }]}>
+      <Tints layout={layout} tints={tints} cellSize={cellSize} reveal={reveal} />
       <CellRows
         layout={layout}
         views={views}
         cellSize={cellSize}
         label={(cell, view) => cellLabel(intl, layout, cell, view)}
         onSelect={onSelect}
+        hideDigits
+        bare
       />
-      {draft.unsureCells.map((cell) => (
-        <View
-          key={cell}
-          testID={`tectonic-correct-check-${cell}`}
-          style={[
-            styles.ring,
-            {
-              left: outer + (cell % draft.cols) * cellSize + 2,
-              top: outer + Math.floor(cell / draft.cols) * cellSize + 2,
-              width: cellSize - 4,
-              height: cellSize - 4,
-            },
-          ]}
-        />
-      ))}
-      {draft.edges.map(({ r, c, down }, k) => {
-        const thick = draft.thick[k]!
-        const unsure = draft.unsureEdges.includes(k)
-        const loose = issues.looseWalls.includes(k)
-        const id = `tectonic.correct.edge.${thick ? 'wall' : 'line'}${down ? 'Below' : 'Right'}` as const
-        const place = { row: r + 1, column: c + 1 }
-        return (
-          <Pressable
-            key={`${r}-${c}-${down}`}
-            testID={`tectonic-correct-edge-${k}`}
-            accessibilityRole="button"
-            accessibilityLabel={intl.formatMessage({ id }, place)}
-            accessibilityHint={unsure ? intl.formatMessage({ id: 'tectonic.correct.edge.unsure' }) : undefined}
-            onPress={() => onToggleWall(k)}
+      <BoardLines board={draft} width={width} height={height} reveal={reveal} />
+      <CorrectionDigits views={views} cols={draft.cols} cellSize={cellSize} outer={outer} reveal={reveal} />
+      <TintFade reveal={reveal} fill>
+        {draft.unsureCells.map((cell) => (
+          <View
+            key={cell}
+            testID={`tectonic-correct-check-${cell}`}
             style={[
-              styles.edge,
-              unsure && styles.unsure,
-              loose && styles.loose,
-              down
-                ? {
-                    left: outer + c * cellSize + hit / 2,
-                    top: outer + (r + 1) * cellSize - hit / 2,
-                    width: cellSize - hit,
-                    height: hit,
-                  }
-                : {
-                    left: outer + (c + 1) * cellSize - hit / 2,
-                    top: outer + r * cellSize + hit / 2,
-                    width: hit,
-                    height: cellSize - hit,
-                  },
+              styles.ring,
+              {
+                left: outer + (cell % draft.cols) * cellSize + 2,
+                top: outer + Math.floor(cell / draft.cols) * cellSize + 2,
+                width: cellSize - 4,
+                height: cellSize - 4,
+              },
             ]}
           />
-        )
-      })}
+        ))}
+        {edgesReady &&
+          draft.edges.map(({ r, c, down }, k) => {
+            const thick = draft.thick[k]!
+            const unsure = draft.unsureEdges.includes(k)
+            const loose = issues.looseWalls.includes(k)
+            const id = `tectonic.correct.edge.${thick ? 'wall' : 'line'}${down ? 'Below' : 'Right'}` as const
+            const place = { row: r + 1, column: c + 1 }
+            return (
+              <Pressable
+                key={`${r}-${c}-${down}`}
+                testID={`tectonic-correct-edge-${k}`}
+                accessibilityRole="button"
+                accessibilityLabel={intl.formatMessage({ id }, place)}
+                accessibilityHint={unsure ? intl.formatMessage({ id: 'tectonic.correct.edge.unsure' }) : undefined}
+                onPress={() => onToggleWall(k)}
+                style={[
+                  styles.edge,
+                  unsure && styles.unsure,
+                  loose && styles.loose,
+                  down
+                    ? {
+                        left: outer + c * cellSize + hit / 2,
+                        top: outer + (r + 1) * cellSize - hit / 2,
+                        width: cellSize - hit,
+                        height: hit,
+                      }
+                    : {
+                        left: outer + (c + 1) * cellSize - hit / 2,
+                        top: outer + r * cellSize + hit / 2,
+                        width: hit,
+                        height: cellSize - hit,
+                      },
+                ]}
+              />
+            )
+          })}
+      </TintFade>
     </View>
   )
 }

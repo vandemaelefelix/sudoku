@@ -1,5 +1,5 @@
-import { memo, useCallback } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { memo, useCallback, type ReactNode } from 'react'
+import { Pressable, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 import Animated, { FadeIn, FadeOut, useAnimatedStyle } from 'react-native-reanimated'
 import { NO_PULSE } from '@/constants/pulse.constants'
 import { CellFlash, MistakeShake } from '@/gameKit/components/CellEffects'
@@ -44,6 +44,113 @@ type CellProps = CellView & {
   onSelect(cell: number): void
 }
 
+// The three animated styles live in their own components. A cell without a pulse or an intro (the correction grid, the settings
+// preview) then makes no Reanimated style: 60 cells with three each took about 1 s to mount on a OnePlus 6T.
+function WaveLayer({ pulse, cell }: { pulse: Pulse; cell: number }) {
+  const { delays, elapsed, look } = pulse
+  const waveStyle = useAnimatedStyle(() => ({
+    opacity: waveOpacity(elapsed.get(), delays.get()[cell] ?? NO_PULSE, look.get()),
+  }))
+  return <Animated.View testID={`tectonic-cell-${cell}-wave`} style={[styles.wave, waveStyle]} />
+}
+
+function RiseView({
+  intro,
+  diagonal,
+  style,
+  pointerEvents,
+  children,
+}: {
+  intro: Intro | undefined
+  diagonal: number
+  style?: StyleProp<ViewStyle>
+  pointerEvents?: 'none' | undefined
+  children: ReactNode
+}) {
+  if (!intro)
+    return (
+      <View style={style} pointerEvents={pointerEvents}>
+        {children}
+      </View>
+    )
+  return (
+    <IntroView intro={intro} diagonal={diagonal} style={style} pointerEvents={pointerEvents}>
+      {children}
+    </IntroView>
+  )
+}
+
+function IntroView({
+  intro,
+  diagonal,
+  style,
+  pointerEvents,
+  children,
+}: {
+  intro: Intro
+  diagonal: number
+  style?: StyleProp<ViewStyle>
+  pointerEvents?: 'none' | undefined
+  children: ReactNode
+}) {
+  const introStyle = useAnimatedStyle(() => {
+    const alpha = introCellAlpha(intro.elapsed.get(), diagonal, intro.look)
+    const rise = intro.look.reduced ? 0 : (1 - alpha) * INTRO_RISE
+    return { opacity: alpha, transform: [{ translateY: rise }] }
+  })
+  return (
+    <Animated.View style={[style, introStyle]} pointerEvents={pointerEvents}>
+      {children}
+    </Animated.View>
+  )
+}
+
+function PopText({
+  pulse,
+  cell,
+  style,
+  children,
+}: {
+  pulse: Pulse | undefined
+  cell: number
+  style: StyleProp<TextStyle>
+  children: ReactNode
+}) {
+  if (!pulse)
+    return (
+      <Text allowFontScaling={false} style={style}>
+        {children}
+      </Text>
+    )
+  return (
+    <PulsedText pulse={pulse} cell={cell} style={style}>
+      {children}
+    </PulsedText>
+  )
+}
+
+function PulsedText({
+  pulse,
+  cell,
+  style,
+  children,
+}: {
+  pulse: Pulse
+  cell: number
+  style: StyleProp<TextStyle>
+  children: ReactNode
+}) {
+  const { delays, elapsed, look } = pulse
+  const popStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: popScale(elapsed.get(), delays.get()[cell] ?? NO_PULSE, look.get()) }],
+  }))
+  return (
+    <Animated.Text allowFontScaling={false} style={[style, popStyle]}>
+      {children}
+    </Animated.Text>
+  )
+}
+
 /** One cell. The props are primitives, plus onSelect, pulse and intro, which keep their identity: memo skips unchanged cells. */
 export const Cell = memo(function Cell({
   cell,
@@ -57,8 +164,6 @@ export const Cell = memo(function Cell({
   shade,
   hintFill,
   tint,
-  right,
-  bottom,
   label,
   pulse,
   intro,
@@ -68,33 +173,22 @@ export const Cell = memo(function Cell({
   markId,
   onSelect,
 }: CellProps) {
-  const { delays, elapsed, look } = pulse ?? {}
-  const waveStyle = useAnimatedStyle(() => ({
-    opacity: look ? waveOpacity(elapsed?.get() ?? 0, delays?.get()[cell] ?? NO_PULSE, look.get()) : 0,
-  }))
   const diagonal = Math.floor(cell / cols) + (cell % cols)
-  const introStyle = useAnimatedStyle(() => {
-    const alpha = intro ? introCellAlpha(intro.elapsed.get(), diagonal, intro.look) : 1
-    const rise = intro?.look.reduced ? 0 : (1 - alpha) * INTRO_RISE
-    return { opacity: alpha, transform: [{ translateY: rise }] }
-  })
-  const popStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: look ? popScale(elapsed?.get() ?? 0, delays?.get()[cell] ?? NO_PULSE, look.get()) : 1 }],
-  }))
   const shadeStyleFor = useCallback(
     (key: string) =>
       key === 'peer' ? [styles.peer, SHADE_OPACITY] : key === 'same' ? [styles.same, SHADE_OPACITY] : undefined,
     [],
   )
   const digitView = digit !== 0 && (
-    <Animated.View style={introStyle}>
-      <Animated.Text
-        allowFontScaling={false}
-        style={[styles[digitStyle], cellDigitMetrics(fittedDigitSize(size, styles[digitStyle].fontSize)), popStyle]}
+    <RiseView intro={intro} diagonal={diagonal}>
+      <PopText
+        pulse={pulse}
+        cell={cell}
+        style={[styles[digitStyle], cellDigitMetrics(fittedDigitSize(size, styles[digitStyle].fontSize))]}
       >
         {digit}
-      </Animated.Text>
-    </Animated.View>
+      </PopText>
+    </RiseView>
   )
   const content = (
     <>
@@ -123,13 +217,13 @@ export const Cell = memo(function Cell({
         <View testID={`tectonic-cell-${cell}-conflict`} style={[styles.overlay, styles.conflict]} />
       )}
       {fill === 'conflict' && <ConflictHatch testID="tectonic-conflict-hatch" />}
-      {pulse && <Animated.View testID={`tectonic-cell-${cell}-wave`} style={[styles.wave, waveStyle]} />}
+      {pulse && <WaveLayer pulse={pulse} cell={cell} />}
       {(markKind === 'hint' || markKind === 'undo') && (
         <CellFlash key={markId} kind={markKind} testIDPrefix={`tectonic-cell-${cell}-flash`} />
       )}
       {markKind === 'mistake' && digitView ? <MistakeShake key={markId}>{digitView}</MistakeShake> : digitView}
       {digit === 0 && notes !== '' && (
-        <Animated.View style={[styles.notes, introStyle]} pointerEvents="none">
+        <RiseView intro={intro} diagonal={diagonal} style={styles.notes} pointerEvents="none">
           {NOTE_PLACES.map((place) => (
             <View key={place} style={styles.noteSlot}>
               {notes.includes(place) && (
@@ -147,13 +241,13 @@ export const Cell = memo(function Cell({
               )}
             </View>
           ))}
-        </Animated.View>
+        </RiseView>
       )}
     </>
   )
   if (!interactive) {
     return (
-      <View testID={`tectonic-cell-${cell}`} style={styles.cell(size, tint, right, bottom)}>
+      <View testID={`tectonic-cell-${cell}`} style={styles.cell(size, tint)}>
         {content}
       </View>
     )
@@ -165,7 +259,7 @@ export const Cell = memo(function Cell({
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={() => onSelect(cell)}
-      style={styles.cell(size, tint, right, bottom)}
+      style={styles.cell(size, tint)}
     >
       {content}
     </Pressable>

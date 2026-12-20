@@ -1,14 +1,17 @@
 import { useMemo } from 'react'
 import { View } from 'react-native'
+import { useUnistyles } from 'react-native-unistyles'
 import { colourTectonicRegions, TECTONIC_TINT_COUNT, type TectonicLayout } from '@sudoku/core'
 import { useGridIntro, type Intro } from '@/gameKit/hooks/useGridIntro'
 import { useSelectionTile, type SelectionTile } from '@/gameKit/hooks/useSelectionTile'
 import type { Mark } from '@/gameKit/utils/mark.utils'
 import { useCellPulse, type Pulse } from '@/hooks/usePulse'
 import { useIntl } from '@/i18n/hooks/useIntl'
+import { BoardLines } from '@/tectonic/components/BoardLines'
 import { Cell } from '@/tectonic/components/Cell'
 import { useTectonicAssists } from '@/tectonic/hooks/useTectonicAssists'
 import { useGameActions, useGameState } from '@/tectonic/hooks/useTectonicGame'
+import { layoutEdges } from '@/tectonic/utils/boardLines.utils'
 import { cellViews, type CellView } from '@/tectonic/utils/cell.utils'
 import { cellLabel } from '@/tectonic/utils/cellLabel.utils'
 import { hintHighlight } from '@/tectonic/utils/hint.utils'
@@ -27,6 +30,10 @@ type CellRowsProps = {
   intro?: Intro
   tile?: SelectionTile
   mark?: Mark | null
+  /** The cells draw no digit. The correction grid draws the digits in a layer of its own, so they can sweep in apart from the tints. */
+  hideDigits?: boolean
+  /** The frame draws nothing and the grid draws no walls or lines: the caller draws them. Together with a cell tint of -1 the cells show nothing but their content. */
+  bare?: boolean
 }
 
 /** The framed rows of cells. The game grid and the settings preview both draw them. onSelect must keep its identity: memo skips unchanged cells. */
@@ -41,11 +48,16 @@ export function CellRows({
   intro,
   tile,
   mark = null,
+  hideDigits = false,
+  bare = false,
 }: CellRowsProps) {
+  const { theme } = useUnistyles()
+  const outer = theme.shape.gridLine.outer
+  const board = useMemo(() => layoutEdges(layout), [layout])
   return (
     <View
       testID="tectonic-grid"
-      style={styles.frame}
+      style={bare ? styles.bareFrame : styles.frame}
       accessibilityElementsHidden={!interactive}
       importantForAccessibility={interactive ? 'auto' : 'no-hide-descendants'}
     >
@@ -61,6 +73,7 @@ export function CellRows({
                 cols={layout.cols}
                 size={cellSize}
                 {...view}
+                {...(hideDigits ? { digit: 0 } : {})}
                 label={label(cell, view)}
                 {...(interactive && pulse ? { pulse } : {})}
                 {...(interactive && intro ? { intro } : {})}
@@ -74,6 +87,15 @@ export function CellRows({
           })}
         </View>
       ))}
+      {!bare && (
+        <BoardLines
+          board={board}
+          width={layout.cols * cellSize + 2 * outer}
+          height={layout.rows * cellSize + 2 * outer}
+          cell={cellSize}
+          drawFrame={false}
+        />
+      )}
     </View>
   )
 }

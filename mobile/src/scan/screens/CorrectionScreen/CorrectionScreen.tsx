@@ -1,7 +1,5 @@
 import { Canvas, Picture } from '@shopify/react-native-skia'
-import { ActivityIndicator, View } from 'react-native'
-import Animated from 'react-native-reanimated'
-import { useUnistyles } from 'react-native-unistyles'
+import { View } from 'react-native'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { CorrectionBar } from '@/scan/components/CorrectionBar'
 import { CorrectionCell } from '@/scan/components/CorrectionCell'
@@ -23,24 +21,22 @@ export type CorrectionProps = CorrectionExits & {
    * The capture session. In the capturing phase the clock drives every layer and the results may be null. In the review phase
    * everything shows and the player can edit.
    */
-  session: Pick<CaptureSession, 'phase' | 'origin' | 'result' | 'crossFade' | 'clock' | 'waiting' | 'resultsAt'>
+  session: Pick<CaptureSession, 'phase' | 'origin' | 'result' | 'crossFade' | 'clock' | 'resultsAt'>
   layout: CorrectionLayout
 }
 
 export function CorrectionScreen({ session: capture, layout, ...exits }: CorrectionProps) {
-  const { theme } = useUnistyles()
   const intl = useIntl()
   const correction = useCorrectionSession(capture, exits)
-  const { actions, editable, looks, openCell, timing, waiting, dev } = correction
+  const { actions, editable, looks, openCell, timing, dev } = correction
   const { grid } = layout
   const cellSize = grid.width / 9
   const digitSizes = useDigitSizes(cellSize)
   const { board, lines } = useCorrectionBoard(grid.width)
   const overlay = useDevOverlay({ editable, scan: dev.scan, looks, threshold: dev.threshold })
   const failed = correction.panel === 'failure'
-  const { motion, titleStyle, panelStyle, waitingStyle } = useCorrectionMotion({
+  const { motion, titleStyle, panelStyle } = useCorrectionMotion({
     timing,
-    waiting,
     failed,
     panelHeight: layout.panel.height,
   })
@@ -100,15 +96,6 @@ export function CorrectionScreen({ session: capture, layout, ...exits }: Correct
       <Canvas testID="correction-lines" pointerEvents="none" style={boardBox}>
         <Picture picture={lines} />
       </Canvas>
-      {correction.panel === null && waiting && (
-        <Animated.View
-          testID="correction-waiting"
-          pointerEvents="none"
-          style={[styles.waiting, { left: grid.x, top: grid.y, width: grid.width, height: grid.height }, waitingStyle]}
-        >
-          <ActivityIndicator color={theme.colors.textMuted} />
-        </Animated.View>
-      )}
       {correction.panel !== null && (
         <CorrectionPanel
           session={correction}

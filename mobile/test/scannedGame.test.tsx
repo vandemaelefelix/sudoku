@@ -52,7 +52,6 @@ const review: CorrectionProps['session'] = {
   result: scanResult(),
   crossFade: false,
   clock: { value: 0 } as SharedValue<number>,
-  waiting: { value: false } as SharedValue<boolean>,
   resultsAt: { value: 0 } as SharedValue<number>,
 }
 
