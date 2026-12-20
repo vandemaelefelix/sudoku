@@ -42,12 +42,9 @@ jest.mock('@/scan/photoFile', () => ({
   deletePickedImage: jest.fn(),
 }))
 
-// The board mounts under the transition after the correction board has a size, and its edge targets one tick later. The results gate
+// The board mounts under the transition, and its edge targets one tick later. The results gate
 // opens then, and the mocked clock ends the transition.
 async function layOutBoard() {
-  fireEvent(await screen.findByTestId('tectonic-correct-board'), 'layout', {
-    nativeEvent: { layout: { width: 358, height: 400 } },
-  })
   await screen.findByTestId('tectonic-correct-edge-0')
 }
 
@@ -119,9 +116,6 @@ it('offers the measured walls of a failed scan for a fix by hand', async () => {
   fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
   fireEvent.press(await screen.findByTestId('tectonic-scan-fix'))
   expect(screen.getByTestId('tectonic-correct-screen')).toBeTruthy()
-  fireEvent(screen.getByTestId('tectonic-correct-board'), 'layout', {
-    nativeEvent: { layout: { width: 358, height: 400 } },
-  })
   expect(screen.getByTestId('tectonic-cell-1')).toBeTruthy()
   expect(screen.queryByTestId('tectonic-cell-2')).toBeNull()
 })
@@ -138,11 +132,13 @@ it('reads an image from the photo library with the same transition, and no busy 
     canceled: false,
     assets: [{ uri: 'file:///cache/picked.jpg' }],
   } as never)
-  scanStill.mockResolvedValue(ok)
+  let finish: ((value: unknown) => void) | undefined
+  scanStill.mockReturnValue(new Promise((resolve) => (finish = resolve)))
   render(<TectonicScanScreen />)
   fireEvent.press(screen.getByTestId('scan-library'))
   expect(await screen.findByTestId('transition-canvas')).toBeTruthy()
   expect(screen.queryByTestId('tectonic-scan-busy')).toBeNull()
+  await act(async () => finish?.(ok))
   await layOutBoard()
   expect(screen.getByTestId('tectonic-correct-screen')).toBeTruthy()
   expect(scanPhoto).not.toHaveBeenCalled()
@@ -181,9 +177,6 @@ it('offers a blank board when the scan found no walls', async () => {
   render(<TectonicScanScreen />)
   fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
   fireEvent.press(await screen.findByTestId('tectonic-scan-fix'))
-  fireEvent(screen.getByTestId('tectonic-correct-board'), 'layout', {
-    nativeEvent: { layout: { width: 358, height: 400 } },
-  })
   expect(screen.getByTestId('tectonic-cell-55')).toBeTruthy()
   expect(screen.queryByTestId('tectonic-cell-56')).toBeNull()
 })
@@ -212,9 +205,6 @@ describe('a read that never settles', () => {
     fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
     await act(async () => {
       await jest.advanceTimersByTimeAsync(0)
-    })
-    fireEvent(screen.getByTestId('tectonic-correct-board'), 'layout', {
-      nativeEvent: { layout: { width: 358, height: 400 } },
     })
     await act(async () => {
       await jest.advanceTimersByTimeAsync(0)
@@ -251,15 +241,13 @@ it('plays the transition while the read runs, hides the shutter, and shows the c
   expect(screen.getByTestId('tectonic-correct-screen')).toBeTruthy()
 })
 
-it('keeps the transition on the results gate until the board has mounted', async () => {
+it('ends the transition once the board has mounted', async () => {
   scanPhoto.mockResolvedValue(ok)
   render(<TectonicScanScreen />)
   fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
-  await screen.findByTestId('tectonic-correct-board')
-  // The board has no size yet, so no grid has mounted and the transition has not ended.
-  expect(screen.getByTestId('transition-canvas')).toBeTruthy()
   await layOutBoard()
   await reviewReached()
+  expect(screen.getByTestId('tectonic-correct-screen')).toBeTruthy()
 })
 
 it('logs the stages of the read', async () => {
@@ -337,7 +325,8 @@ it('runs the transition for a library import even when camera permission is deni
     requestPermission: jest.fn(async () => false),
   } as never)
   try {
-    scanStill.mockResolvedValueOnce(ok)
+    let finish: ((value: unknown) => void) | undefined
+    scanStill.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
     jest.mocked(launchImageLibraryAsync).mockResolvedValueOnce({
       canceled: false,
       assets: [{ uri: 'file:///cache/denied-pick.jpg' }],
@@ -345,6 +334,7 @@ it('runs the transition for a library import even when camera permission is deni
     render(<TectonicScanScreen />)
     fireEvent.press(screen.getByTestId('choose-image'))
     expect(await screen.findByTestId('transition-canvas')).toBeTruthy()
+    await act(async () => finish?.(ok))
     await layOutBoard()
     expect(screen.getByTestId('tectonic-correct-screen')).toBeTruthy()
   } finally {

@@ -456,9 +456,6 @@ export const nl: Record<MessageId, string> = {
   'tectonic.learn.intro':
     'De manieren om een cijfer te vinden die de Tectonic-hints gebruiken, van de makkelijkste tot de moeilijkste.',
   'tectonic.correct.title': 'Controleer de scan',
-  'tectonic.correct.help':
-    'Tik op een vakje om het cijfer te wijzigen. Tik op een muur of een lijn om die te wijzigen. Een stippelrand toont waar de scan niet zeker van is.',
-  'tectonic.correct.continue': 'Verdergaan',
   'tectonic.correct.given': 'Gegeven cijfer',
   'tectonic.correct.mine': 'Mijn cijfer',
   'tectonic.correct.empty': 'Leeg',
@@ -471,7 +468,11 @@ export const nl: Record<MessageId, string> = {
   'tectonic.correct.issue.big': 'Een gebied heeft meer dan 9 vakjes. Voeg een muur toe.',
   'tectonic.correct.issue.loose': 'Een muur heeft aan beide kanten hetzelfde gebied. Haal hem weg.',
   'tectonic.correct.issue.digit': 'Een cijfer is hoger dan de grootte van zijn gebied.',
-  'tectonic.correct.checking': 'De puzzel wordt gecontroleerd',
+  'tectonic.check.isWall': 'Is dit een muur?',
+  'tectonic.check.isLine': 'Is dit een lijn?',
+  'tectonic.check.yes': 'Ja',
+  'tectonic.check.progress': '{done} van {total} nagekeken',
+  'tectonic.summary.toCheck': '{count, plural, one {# om na te kijken} other {# om na te kijken}}',
   'tectonic.scan.hint': 'Maak een foto van de hele puzzel, recht van boven.',
   'tectonic.scan.denied': 'Tectonic heeft de camera nodig om een puzzel te scannen.',
   'tectonic.scan.failure.title': 'De scan is mislukt',

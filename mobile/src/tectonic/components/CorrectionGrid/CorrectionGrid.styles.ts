@@ -25,5 +25,24 @@ export const styles = StyleSheet.create((theme) => ({
     borderStyle: 'dashed',
     borderColor: theme.components.checkRing.color,
   },
+  // The edge in the panel: a filled bar in the accent, over the wall or the line.
+  focus: { backgroundColor: theme.colors.accent },
+  // The dev menu number of an edge. It floats over the edge and takes no touch.
+  confidence: {
+    position: 'absolute',
+    alignSelf: 'center',
+    top: '50%',
+    left: '50%',
+    width: 24,
+    marginLeft: -12,
+    marginTop: -6,
+    fontSize: 9,
+    lineHeight: 12,
+    textAlign: 'center',
+    color: theme.colors.text,
+    backgroundColor: theme.colors.background,
+    pointerEvents: 'none',
+  },
+  confidenceLow: { color: theme.components.cell.conflict },
   loose: { borderWidth: theme.shape.stroke.dot, borderColor: theme.components.cell.conflict },
 }))

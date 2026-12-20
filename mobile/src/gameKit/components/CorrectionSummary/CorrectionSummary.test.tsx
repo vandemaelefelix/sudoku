@@ -72,3 +72,8 @@ it('hints why Check is off while two given digits clash', () => {
   render(<CorrectionSummary {...base} conflictCount={2} full={{ phase: 'ready', count: 0, ...handlers() }} />)
   expect(screen.getByTestId('verify').props.accessibilityHint).toBe('Two given digits clash')
 })
+
+it('shows the text of the game for the items to check', () => {
+  render(<CorrectionSummary {...base} toCheck={2} toCheckLabel="2 items to check" />)
+  expect(screen.getByText('2 items to check')).toBeTruthy()
+})

@@ -12,12 +12,13 @@ import {
   usePhotoOutput,
 } from 'react-native-vision-camera'
 import { PanelButton } from '@/components/PanelButton'
+import { useBoardSpaceLayout } from '@/gameKit/hooks/useBoardSpaceLayout'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { type CameraBlock, CameraPermission } from '@/scan/components/CameraPermission'
 import { CloseButton } from '@/scan/components/CloseButton'
 import { LibraryButton } from '@/scan/components/LibraryButton'
 import { TransitionCanvas } from '@/scan/components/TransitionCanvas'
-import { BLANK_COLS, BLANK_ROWS, BUTTON_HEIGHT, HELP_HEIGHT } from '@/scan/constants/tectonicRead.constants'
+import { BLANK_COLS, BLANK_ROWS } from '@/scan/constants/tectonicRead.constants'
 import { EffectCanvas } from '@/scan/effects/components/EffectCanvas'
 import { DEFAULT_INDEX } from '@/scan/effects/registry'
 import { useFrameTracking } from '@/scan/hooks/useFrameTracking'
@@ -26,7 +27,7 @@ import { useLiveLattice } from '@/scan/hooks/useLiveLattice'
 import { READ_TIMED_OUT_REASON, useTectonicCapture } from '@/scan/hooks/useTectonicCapture'
 import { tectonicBoardRect } from '@/scan/utils/tectonicTarget.utils'
 import { TECTONIC_DIGIT_DELAY } from '@/scan/constants/transition.constants'
-import { digitAlpha, panelAt, SCAN_CURVES, shiftOf, tintAt, transitionAt, wallsAt } from '@/scan/utils/transition.utils'
+import { digitAlpha, SCAN_CURVES, shiftOf, tintAt, wallsAt } from '@/scan/utils/transition.utils'
 import {
   createTectonicScanner,
   TECTONIC_NO_GRID,
@@ -39,14 +40,14 @@ import { CorrectionScreen, CorrectionShell } from '@/tectonic/screens/Correction
 import { blankScan, type ScanData } from '@/tectonic/utils/correction.utils'
 import type { Reveal } from '@/tectonic/utils/reveal.utils'
 import { pressedStyles } from '@/theme/pressed.styles'
-import { contentInset } from '@/theme/content'
-import type { Rect, ViewSize } from '@/utils/geometry.utils'
+import type { ViewSize } from '@/utils/geometry.utils'
 import { devLog, devWarn, errorMessage } from '@/utils/log.utils'
 import { styles } from './TectonicScanScreen.styles'
 
 type Failure = 'noGrid' | 'timeout' | 'other'
 type Failed = { failure: Failure; walls: ScanData | null }
 type OnDone = Parameters<typeof CorrectionScreen>[0]['onDone']
+type DevInfo = Parameters<typeof CorrectionScreen>[0]['dev']
 
 function failureOf(result: Extract<TectonicBoardScan, { ok: false }>): Failed {
   if (result.reason === TECTONIC_NO_GRID) return { failure: 'noGrid', walls: result.walls }
@@ -123,15 +124,13 @@ function TectonicCamera({
   onHome: () => void
 }) {
   const intl = useIntl()
-  const { theme, rt } = useUnistyles()
+  const { theme } = useUnistyles()
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission()
   const device = useCameraDevice('back')
   const window = useWindowDimensions()
   const [isActive, setIsActive] = useState(AppState.currentState === 'active')
   const [view, setView] = useState<ViewSize>({ width: window.width, height: window.height })
   const [boardReady, setBoardReady] = useState(false)
-  // Where the correction screen puts its board, once the screen has laid it out. Before that, an estimate.
-  const [measured, setMeasured] = useState<Rect | null>(null)
   const photoOutput = usePhotoOutput({
     targetResolution: CommonResolutions.UHD_16_9,
     // Android stills came out overexposed: the thin grid lines vanished and the lattice read as 1x1. A lower exposure and the
@@ -151,26 +150,14 @@ function TectonicCamera({
     useTectonicGridDetector(tectonicFastOpencv),
   )
   const lattice = useLiveLattice(detection)
-  // The transition ends on the board of the correction screen: below its header and help, above its button. The shell of that
-  // screen is on view from the first frame of the transition and reports the real place. The estimate serves until then.
-  const grid = useMemo(() => {
-    const side = contentInset(theme, rt.screen.width)
-    const top = rt.insets.top + theme.size.header + 2 * theme.space.sm + HELP_HEIGHT
-    const bottom = rt.insets.bottom + theme.space.lg + BUTTON_HEIGHT + theme.space.sm
-    const estimate = { x: side, y: top, width: view.width - 2 * side, height: view.height - top - bottom }
-    return tectonicBoardRect(view, measured ?? estimate, lattice, theme.shape.gridLine.outer)
-  }, [view, measured, rt.insets.top, rt.insets.bottom, rt.screen.width, theme, lattice])
+  // The transition ends on the board of the correction screen. Both read the same layout, so the last frame is the screen.
+  const layout = useBoardSpaceLayout()
+  const grid = useMemo(
+    () => tectonicBoardRect(view, layout.grid, lattice, theme.shape.gridLine.outer),
+    [view, layout.grid, lattice, theme.shape.gridLine.outer],
+  )
   const session = useTectonicCapture({ photoOutput, grid, detection, viewSize, boardReady })
   const onBoardReady = useCallback(() => setBoardReady(true), [])
-  const onBoardSpace = useCallback(
-    (next: Rect) =>
-      setMeasured((old) =>
-        old !== null && old.x === next.x && old.y === next.y && old.width === next.width && old.height === next.height
-          ? old
-          : next,
-      ),
-    [],
-  )
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => setIsActive(next === 'active'))
@@ -225,19 +212,22 @@ function TectonicCamera({
               const t = clock.get()
               return tintAt(t, crossFade, shiftOf(t, resultsAt, crossFade))
             },
-            titleAt: () => {
-              'worklet'
-              return transitionAt(clock.get(), crossFade).title
-            },
-            buttonAt: () => {
-              'worklet'
-              const t = clock.get()
-              return panelAt(t, crossFade, shiftOf(t, resultsAt, crossFade))
-            },
           },
     [capture, clock, resultsAt, crossFade],
   )
 
+  const devInfo = useMemo<DevInfo>(
+    () =>
+      result?.ok === true
+        ? {
+            confidence: result.confidence,
+            attempts: result.attempts.map((attempt) => JSON.stringify(attempt)),
+            timings: result.timings.map(([stage, took]) => `${stage} ${took} ms`),
+            warnings: result.warnings,
+          }
+        : undefined,
+    [result],
+  )
   const { startImport } = session
   const chooseImage = useCallback(async () => {
     const pick = await library.choose()
@@ -317,13 +307,13 @@ function TectonicCamera({
             <CorrectionScreen
               scan={result.board}
               reveal={reveal}
+              dev={devInfo}
               onBoardReady={onBoardReady}
-              onBoardSpace={onBoardSpace}
               onBack={onHome}
               onDone={onDone}
             />
           ) : (
-            reveal !== undefined && <CorrectionShell reveal={reveal} onBack={onHome} onBoardSpace={onBoardSpace} />
+            reveal !== undefined && <CorrectionShell reveal={reveal} onBack={onHome} />
           )}
         </View>
       )}

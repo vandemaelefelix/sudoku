@@ -219,6 +219,7 @@ status: DRAFT
 | Correction panel | The panel below the grid on the correction screen. It has three states: the summary state, the check state and the pick state |
 | Summary state | The correction panel state that shows the count of cells to check, the level, Play this puzzle and Solve |
 | Check state | The correction panel state for one uncertain cell: its crop from the photo and "Is this a N?" with No and Yes |
+| Check item | A cell or an edge that the Tectonic scan doubts. The panel counts both, in reading order |
 | Pick state | The correction panel state with the keypad 1–9 and Empty. It opens after No, or after a tap on a sure cell |
 | Check ring | The dashed ring around a cell that the scan doubts. The shared `BoardCell` draws it as an optional layer above the digit. Only the correction screens turn it on (ADR-037) |
 | Ring threshold | The confidence below which a cell gets a dashed ring on the correction screen: `REVIEW_CONFIDENCE`, 0.8 |

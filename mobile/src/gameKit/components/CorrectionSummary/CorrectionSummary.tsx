@@ -20,8 +20,10 @@ export type FullGridPanel = {
 }
 
 export type CorrectionSummaryProps = {
-  /** The cells that still have a ring. */
+  /** The items that still have a ring. */
   toCheck: number
+  /** The status text for the items to check. Without it, the text says cells. */
+  toCheckLabel?: string | undefined
   /** The givens that share a digit with another given (QR-04). */
   conflictCount: number
   /** The level name of the grade, for example "Hard". Empty while Play is blocked. */
@@ -50,6 +52,7 @@ type Status = 'check' | 'clash' | 'full' | 'ready' | 'blocked'
 /** The summary state of the correction panel: what is left to check, the level, Play and Solve. */
 export function CorrectionSummary({
   toCheck,
+  toCheckLabel,
   conflictCount,
   level,
   blockText,
@@ -83,7 +86,7 @@ export function CorrectionSummary({
             >
               <View style={styles.glyph} />
               <Text style={[styles.status, styles.statusWarning]}>
-                {intl.formatMessage({ id: 'scan.summary.toCheck' }, { count: toCheck })}
+                {toCheckLabel ?? intl.formatMessage({ id: 'scan.summary.toCheck' }, { count: toCheck })}
               </Text>
               <Icon name="next" tone="warningText" size={16} />
             </Pressable>

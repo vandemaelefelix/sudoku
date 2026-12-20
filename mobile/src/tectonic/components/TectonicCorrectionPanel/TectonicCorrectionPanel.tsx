@@ -1,0 +1,86 @@
+import { LEVEL_LABELS } from '@/constants/level.constants'
+import { CorrectionPanel } from '@/gameKit/components/CorrectionPanel'
+import type { useCorrectionMotion } from '@/gameKit/hooks/useCorrectionMotion'
+import type { CorrectionLayout } from '@/gameKit/utils/correctionLayout.types'
+import type { CorrectionPanelState } from '@/gameKit/utils/correctionPanel.types'
+import { useIntl } from '@/i18n/hooks/useIntl'
+import { TectonicCheck } from '@/tectonic/components/TectonicCheck'
+import type { TectonicCorrection } from '@/tectonic/hooks/useTectonicCorrection'
+import { BLOCK_TEXT, ISSUE_TEXT } from './TectonicCorrectionPanel.constants'
+
+type TectonicCorrectionPanelProps = {
+  correction: TectonicCorrection
+  layout: CorrectionLayout
+  style: ReturnType<typeof useCorrectionMotion>['panelStyle']
+  /** The state changes of the panel play their swap and resize. */
+  motion: boolean
+  /** The transition runs: the panel plays no swap, and the buttons do not rise in. */
+  transitioning: boolean
+}
+
+/** The bottom panel of the Tectonic scan: it gives the shared panel the summary or the check of one cell or edge. */
+export function TectonicCorrectionPanel({
+  correction,
+  layout,
+  style,
+  motion,
+  transitioning,
+}: TectonicCorrectionPanelProps) {
+  const intl = useIntl()
+  const { actions, checks, draft, issues, play } = correction
+  const state: CorrectionPanelState = checks.focus === null ? 'summary' : checks.picking ? 'pick' : 'check'
+  const issue =
+    issues.bigRegions.length > 0
+      ? 'big'
+      : issues.looseWalls.length > 0
+        ? 'loose'
+        : issues.badDigits.length > 0
+          ? 'digit'
+          : null
+  const blockId =
+    issue !== null
+      ? ISSUE_TEXT[issue]
+      : play.block !== null
+        ? BLOCK_TEXT[play.block]
+        : play.startBlock !== null
+          ? BLOCK_TEXT[play.startBlock]
+          : null
+  const regions = correction.layout
+  return (
+    <CorrectionPanel
+      state={state}
+      layout={layout}
+      style={style}
+      motion={motion}
+      transitioning={transitioning}
+      failure={null}
+      check={
+        <TectonicCheck
+          draft={draft}
+          checks={checks}
+          flow={correction.flow}
+          regionSize={(cell) => regions.regions[regions.regionOf[cell]!]!.length}
+          picking={checks.picking}
+          animate={motion}
+          onClose={actions.close}
+          onYes={actions.yes}
+          onNo={actions.no}
+          onDigit={actions.setDigit}
+        />
+      }
+      summary={{
+        toCheck: correction.toCheck,
+        toCheckLabel: intl.formatMessage({ id: 'tectonic.summary.toCheck' }, { count: correction.toCheck }),
+        conflictCount: 0,
+        level: play.level === null ? '' : intl.formatMessage({ id: LEVEL_LABELS[play.level] }),
+        blockText: blockId === null ? null : intl.formatMessage({ id: blockId }),
+        canPlay: play.canPlay,
+        canSolve: play.canSolve,
+        solutionShown: play.solution !== null,
+        onStartCheck: actions.startCheck,
+        onPlay: play.canPlay ? actions.play : undefined,
+        onToggleSolve: actions.toggleSolution,
+      }}
+    />
+  )
+}

@@ -57,6 +57,8 @@ export type TectonicPlay = {
 
 export type TectonicCorrection = {
   draft: Draft
+  /** The draft with the marks of the confirmed items removed: what the grid rings. */
+  shown: Draft
   layout: TectonicLayout
   issues: DraftIssues
   /** No issue: the draft is a valid layout with digits that fit their regions. */
@@ -75,7 +77,8 @@ export type TectonicCorrection = {
     close(): void
     yes(): void
     no(): void
-    setDigit(digit: number): void
+    /** given: the kind of the digit. Without it, the cell keeps its kind. */
+    setDigit(digit: number, given?: boolean): void
     setGiven(given: boolean): void
     toggleSolution(): void
     play(): void
@@ -109,6 +112,14 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
   const clean = issues.bigRegions.length + issues.looseWalls.length + issues.badDigits.length === 0
   const flow = useMemo(() => checkItems(draftFromScan(scan)), [scan])
   const remaining = useMemo(() => remainingItems(draft, checks), [draft, checks])
+  const shown = useMemo<Draft>(
+    () => ({
+      ...draft,
+      unsureCells: draft.unsureCells.filter((cell) => !checks.checkedCells.has(cell)),
+      unsureEdges: draft.unsureEdges.filter((edge) => !checks.checkedEdges.has(edge)),
+    }),
+    [draft, checks],
+  )
 
   // The solver runs when the panel shows the summary, never per key and never while the transition clock runs.
   const summary = checks.focus === null
@@ -163,11 +174,12 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
           if (item.kind === 'cell') return { ...old, checks: answerNoOnCell(old.checks) }
           return answered(old, toggleWall(old.draft, item.index), old.checks)
         }),
-      setDigit: (digit) =>
+      setDigit: (digit, given) =>
         edit((old) => {
           const item = old.checks.focus
           if (item?.kind !== 'cell') return old
-          return answered(old, setDigit(old.draft, item.index, digit), old.checks)
+          const set = setDigit(old.draft, item.index, digit)
+          return answered(old, given === undefined ? set : setGiven(set, item.index, given), old.checks)
         }),
       setGiven: (given) =>
         edit((old) => {
@@ -188,5 +200,5 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
     [edit, answered, draft, clean, checking, onDone],
   )
 
-  return { draft, layout, issues, clean, checks, flow, remaining, toCheck: remaining.length, play, actions }
+  return { draft, shown, layout, issues, clean, checks, flow, remaining, toCheck: remaining.length, play, actions }
 }

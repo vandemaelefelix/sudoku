@@ -25,8 +25,24 @@ export type Reveal = {
   tintAt(): number
   /** The opacity of the check rings of the cells. It follows the tints. */
   ringAt(): number
-  /** The opacity of the header and the help text. */
-  titleAt(): number
-  /** The opacity of the continue button. */
-  buttonAt(): number
+}
+
+/** The curves of a screen without a transition. The shared motion hook never reads them without a clock. */
+export const STILL_CURVES: MotionCurves = {
+  titleAt: () => {
+    'worklet'
+    return 1
+  },
+  panelAt: () => {
+    'worklet'
+    return 1
+  },
+  shiftOf: () => {
+    'worklet'
+    return 0
+  },
+  resultsGateReached: () => {
+    'worklet'
+    return true
+  },
 }

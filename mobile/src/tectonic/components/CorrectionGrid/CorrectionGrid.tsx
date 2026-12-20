@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { useUnistyles } from 'react-native-unistyles'
 import { colourTectonicRegions, TECTONIC_TINT_COUNT, type TectonicLayout } from '@sudoku/core'
@@ -9,7 +9,7 @@ import { BoardLines } from '@/gameKit/components/BoardLines'
 import { boardEdges, tectonicBoard } from '@/gameKit/utils/boardModel.utils'
 import { TECTONIC_LOOK } from '@/tectonic/constants/board.constants'
 import { CorrectionDigits } from '@/tectonic/components/CorrectionDigits'
-import { EDGE_HIT, NO_TINT } from '@/tectonic/constants/correction.constants'
+import { EDGE_HIT, LOW_EDGE_CONFIDENCE, NO_TINT } from '@/tectonic/constants/correction.constants'
 import { cellLabel } from '@/tectonic/utils/cellLabel.utils'
 import type { CellView } from '@/tectonic/utils/cell.utils'
 import type { Draft, DraftIssues } from '@/tectonic/utils/correction.utils'
@@ -24,6 +24,12 @@ type CorrectionGridProps = {
   layout: TectonicLayout
   issues: DraftIssues
   selected: number | null
+  /** The edge in the panel, which the grid highlights. */
+  focusEdge?: number | null | undefined
+  /** The solution digit of each cell while Solve shows it. The grid draws it in the empty cells. */
+  solution?: readonly number[] | null | undefined
+  /** The dev menu shows the confidence of each edge, in the order of the scan, as a small number on the edge. Null for none. */
+  edgeConfidences?: readonly number[] | null | undefined
   /** The side of a cell in points. */
   cellSize: number
   onSelect(cell: number): void
@@ -87,6 +93,9 @@ export function CorrectionGrid({
   layout,
   issues,
   selected,
+  focusEdge = null,
+  solution = null,
+  edgeConfidences = null,
   cellSize,
   onSelect,
   onToggleWall,
@@ -117,7 +126,15 @@ export function CorrectionGrid({
   const model = useMemo(() => tectonicBoard(layout), [layout])
   const edges = useMemo(() => boardEdges(model), [model])
   // The correction grid draws the digits in a layer of its own, so they can sweep in apart from the tints.
-  const shown = useMemo(() => views.map((view) => ({ ...view, digit: 0 })), [views])
+  const shown = useMemo(
+    () =>
+      views.map((view, cell) => ({
+        ...view,
+        digit: 0,
+        solutionDigit: solution === null || view.digit !== 0 ? 0 : (solution[cell] ?? 0),
+      })),
+    [views, solution],
+  )
   // The label names the digit, which the cells themselves do not draw.
   const label = useCallback((cell: number) => cellLabel(intl, layout, cell, views[cell]!), [intl, layout, views])
   // The edge targets are about 100 views. They mount one tick after the cells, so the cells commit first.
@@ -173,6 +190,7 @@ export function CorrectionGrid({
                 style={[
                   styles.edge,
                   unsureEdge && styles.unsure,
+                  focusEdge === k && styles.focus,
                   loose && styles.loose,
                   down
                     ? {
@@ -188,7 +206,16 @@ export function CorrectionGrid({
                         height: cellSize - hit,
                       },
                 ]}
-              />
+              >
+                {edgeConfidences !== null && (
+                  <Text
+                    testID={`tectonic-correct-edge-confidence-${k}`}
+                    style={[styles.confidence, (edgeConfidences[k] ?? 1) < LOW_EDGE_CONFIDENCE && styles.confidenceLow]}
+                  >
+                    {Math.round((edgeConfidences[k] ?? 1) * 100)}
+                  </Text>
+                )}
+              </Pressable>
             )
           })}
       </TintFade>

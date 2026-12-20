@@ -623,6 +623,9 @@ function TectonicCorrectRoute() {
   return offered === null ? null : <CorrectionScreen scan={offered} onBack={() => router.back()} onDone={play} />
 }
 
+// The panel opens Play only when the gate passes, so the player taps it once it is on.
+const play = () => fireEvent.press(screen.getByTestId('play'))
+
 describe('the Tectonic play gate after the correction screen', () => {
   const made = generateTectonic(1, 5, 4, 'medium')
 
@@ -662,12 +665,12 @@ describe('the Tectonic play gate after the correction screen', () => {
     offered = scanOf(givens)
     act(() => router.push('/tectonic/correct'))
     await waitFor(() => expect(screen).toHavePathname('/tectonic/correct'))
-    fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
   }
 
   it('starts a unique scan as a scanned game at the level of its grade', async () => {
     const storage = createMemoryStorage()
     await openCorrection(storage, made.givens)
+    play()
     await waitFor(() => expect(screen).toHavePathname('/tectonic'))
     expect(await storage.puzzles.current('tectonic')).toMatchObject({ source: 'scanned', level: made.level })
   })
@@ -678,21 +681,21 @@ describe('the Tectonic play gate after the correction screen', () => {
       storage,
       made.givens.map(() => 0),
     )
-    expect(await screen.findByTestId('tectonic-correct-block-several')).toBeTruthy()
+    expect(await screen.findByText(/more than one solution/)).toBeTruthy()
+    expect(screen.getByTestId('play').props.accessibilityState?.disabled).toBe(true)
     expect(screen).toHavePathname('/tectonic/correct')
     expect(await storage.puzzles.current('tectonic')).toBeNull()
-    fireEvent(screen.getByTestId('tectonic-correct-board'), 'layout', {
-      nativeEvent: { layout: { width: 358, height: 400 } },
-    })
+    // The player corrects the scan: a digit from the pad changes the cell.
+    await screen.findByTestId('tectonic-cell-0')
     fireEvent.press(screen.getByTestId('tectonic-cell-0'))
     fireEvent.press(screen.getByTestId('tectonic-correct-key-1'))
-    expect(screen.queryByTestId('tectonic-correct-block-several')).toBeNull()
+    expect(await screen.findByTestId('correction-summary')).toBeTruthy()
   })
 
   it('blocks a scan with no solution', async () => {
     const storage = createMemoryStorage()
     await openCorrection(storage, noSolutionGivens())
-    expect(await screen.findByTestId('tectonic-correct-block-none')).toBeTruthy()
+    expect(await screen.findByText(/no solution/)).toBeTruthy()
     expect(await storage.puzzles.current('tectonic')).toBeNull()
   })
 
@@ -707,6 +710,7 @@ describe('the Tectonic play gate after the correction screen', () => {
     })
     const alert = answerAlert('Cancel')
     await openCorrection(storage, made.givens)
+    play()
     await waitFor(() =>
       expect(alert).toHaveBeenCalledWith('Start a new Tectonic game?', expect.any(String), expect.any(Array)),
     )
@@ -714,7 +718,7 @@ describe('the Tectonic play gate after the correction screen', () => {
     expect((await storage.puzzles.current('tectonic'))?.id).toBe(live.id)
     alert.mockRestore()
     answerAlert('New game')
-    fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
+    play()
     await waitFor(() => expect(screen).toHavePathname('/tectonic'))
     expect((await storage.puzzles.current('tectonic'))?.source).toBe('scanned')
   })
