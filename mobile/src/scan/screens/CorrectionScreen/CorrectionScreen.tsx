@@ -1,17 +1,18 @@
 import { Canvas, Picture } from '@shopify/react-native-skia'
 import { View } from 'react-native'
+import { CorrectionBar } from '@/gameKit/components/CorrectionBar'
+import { useCorrectionMotion } from '@/gameKit/hooks/useCorrectionMotion'
+import type { CorrectionLayout } from '@/gameKit/utils/correctionLayout.types'
 import { useIntl } from '@/i18n/hooks/useIntl'
-import { CorrectionBar } from '@/scan/components/CorrectionBar'
 import { CorrectionCells } from '@/scan/components/CorrectionCells'
-import { CorrectionPanel } from '@/scan/components/CorrectionPanel'
 import { CorrectionTile } from '@/scan/components/CorrectionTile'
 import { DevMenu } from '@/scan/components/DevMenu'
+import { ScanCorrectionPanel } from '@/scan/components/ScanCorrectionPanel'
 import type { CaptureSession } from '@/scan/hooks/useCaptureSession'
 import { useCorrectionBoard } from '@/scan/hooks/useCorrectionBoard'
-import { useCorrectionMotion } from '@/scan/hooks/useCorrectionMotion'
 import { type CorrectionExits, useCorrectionSession } from '@/scan/hooks/useCorrectionSession'
 import { useDevOverlay } from '@/scan/hooks/useDevOverlay'
-import type { CorrectionLayout } from '@/scan/utils/correction.utils'
+import { SCAN_CURVES } from '@/scan/utils/transition.utils'
 import { cellRect } from '@/utils/grid.utils'
 import { styles } from './CorrectionScreen.styles'
 
@@ -37,6 +38,7 @@ export function CorrectionScreen({ session: capture, layout, ...exits }: Correct
     timing,
     failed,
     panelHeight: layout.panel.height,
+    curves: SCAN_CURVES,
   })
   const open = openCell?.cell ?? null
   const transitioning = timing.clock !== undefined
@@ -82,7 +84,7 @@ export function CorrectionScreen({ session: capture, layout, ...exits }: Correct
         <Picture picture={lines} />
       </Canvas>
       {correction.panel !== null && (
-        <CorrectionPanel
+        <ScanCorrectionPanel
           session={correction}
           layout={layout}
           style={panelStyle}

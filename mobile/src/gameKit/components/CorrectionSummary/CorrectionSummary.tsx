@@ -3,7 +3,7 @@ import { useIntl } from '@/i18n/hooks/useIntl'
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated'
 import { Icon } from '@/components/Icon'
 import { PanelButton } from '@/components/PanelButton'
-import { swapInButtons } from '@/scan/utils/swap.utils'
+import { swapInButtons } from '@/gameKit/utils/swap.utils'
 import { pressedStyles } from '@/theme/pressed.styles'
 import { easeOut } from '@/utils/motion.utils'
 import { STATUS_FADE_MS } from './CorrectionSummary.constants'
@@ -19,7 +19,7 @@ export type FullGridPanel = {
   onHome?: (() => void) | undefined
 }
 
-type CorrectionSummaryProps = {
+export type CorrectionSummaryProps = {
   /** The cells that still have a ring. */
   toCheck: number
   /** The givens that share a digit with another given (QR-04). */

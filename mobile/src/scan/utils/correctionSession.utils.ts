@@ -1,8 +1,8 @@
 import type { GridVerdict } from '@sudoku/core'
+import type { CorrectionPanelState } from '@/gameKit/utils/correctionPanel.types'
 import type { CorrectedGrid } from './correctionEdit.utils'
 
-/** failure: the scan failed. summary, check and pick: the three states of the correction panel. */
-export type PanelState = 'failure' | 'summary' | 'check' | 'pick'
+export type PanelState = CorrectionPanelState
 
 /**
  * The state of the correction panel. failed: the scanner found no grid. open: the cell in the panel, or null. picking: the panel

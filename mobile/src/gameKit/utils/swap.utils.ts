@@ -1,4 +1,4 @@
-import { SWAP_DELAY_MS, SWAP_MS, SWAP_RISE, SWAP_STAGGER_MS } from '@/scan/constants/swap.constants'
+import { SWAP_DELAY_MS, SWAP_MS, SWAP_RISE, SWAP_STAGGER_MS } from '@/gameKit/constants/swap.constants'
 import { riseIn } from '@/utils/motion.utils'
 
 /** The new content of the panel. */

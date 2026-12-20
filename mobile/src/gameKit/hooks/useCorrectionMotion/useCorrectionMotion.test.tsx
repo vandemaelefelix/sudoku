@@ -1,7 +1,8 @@
 import { renderHook } from '@testing-library/react-native'
 import { type SharedValue, useAnimatedReaction, useReducedMotion } from 'react-native-reanimated'
 import { GATE_RESULTS } from '@/scan/constants/transition.constants'
-import { panelAt, shiftOf, transitionAt, type SweepTiming } from '@/scan/utils/transition.utils'
+import type { SweepTiming } from '@/gameKit/utils/sweepTiming.types'
+import { panelAt, SCAN_CURVES, shiftOf, transitionAt } from '@/scan/utils/transition.utils'
 import { useCorrectionMotion } from './useCorrectionMotion'
 
 const PANEL_HEIGHT = 170
@@ -13,7 +14,7 @@ const shared = <T,>(value: T) => ({ value }) as SharedValue<T>
 type Input = Parameters<typeof useCorrectionMotion>[0]
 const motionOf = (over: Partial<Input> & { timing: SweepTiming }) =>
   renderHook((props: Input) => useCorrectionMotion(props), {
-    initialProps: { failed: false, panelHeight: PANEL_HEIGHT, ...over },
+    initialProps: { failed: false, panelHeight: PANEL_HEIGHT, curves: SCAN_CURVES, ...over },
   })
 
 /** The failure slide reaction of the last render: its condition and its handler. The mock runs neither. */
@@ -29,6 +30,7 @@ const failing = (clock: number, crossFade = false): Input => ({
   timing: { clock: shared(clock), resultsAt: shared(-1), crossFade },
   failed: true,
   panelHeight: PANEL_HEIGHT,
+  curves: SCAN_CURVES,
 })
 
 describe('the failure slide', () => {

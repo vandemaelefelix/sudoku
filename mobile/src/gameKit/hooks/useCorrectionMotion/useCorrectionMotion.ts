@@ -5,29 +5,33 @@ import {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
-import { panelAt, resultsGateReached, shiftOf, transitionAt, type SweepTiming } from '@/scan/utils/transition.utils'
+import type { MotionCurves, SweepTiming } from '@/gameKit/utils/sweepTiming.types'
 import { easeOut } from '@/utils/motion.utils'
 import { FAILURE_SLIDE_MS, PANEL_HIDDEN } from './useCorrectionMotion.constants'
 
 /**
  * The animated styles that the transition drives, and motion: the state changes of the panel may play their swap. motion is false
  * in the cross-fade and with Reduce Motion. Without a clock (the review) every layer shows.
- * panelHeight: points, for the slide from off screen.
+ * panelHeight: points, for the slide from off screen. curves: the maths of the slide and the fade.
  */
 export function useCorrectionMotion({
   timing,
   failed,
   panelHeight,
+  curves,
 }: {
   timing: SweepTiming
   failed: boolean
   panelHeight: number
+  curves: MotionCurves
 }) {
   const { clock, resultsAt, crossFade } = timing
+  // Each curve is a worklet of its own, so the styles capture it like an imported function.
+  const { titleAt, panelAt, shiftOf, resultsGateReached } = curves
   const systemReduceMotion = useReducedMotion()
   const motion = !(crossFade || systemReduceMotion)
 
-  const titleStyle = useAnimatedStyle(() => ({ opacity: clock ? transitionAt(clock.value, crossFade).title : 1 }))
+  const titleStyle = useAnimatedStyle(() => ({ opacity: clock ? titleAt(clock.value, crossFade, 0) : 1 }))
   // A failure keeps the results gate closed, so the clock never reaches the panel ramp. The failure panel slides in on its own
   // timing instead, from the moment the clock reaches the results gate (any held clock in the cross-fade).
   const failureSlide = useSharedValue(0)

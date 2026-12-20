@@ -1,4 +1,5 @@
 import type { SharedValue } from 'react-native-reanimated'
+import type { MotionCurves, SweepTiming } from '@/gameKit/utils/sweepTiming.types'
 import { lerpQuad, type Quad } from '@/utils/geometry.utils'
 import { type Homography, quadToQuad } from '@/utils/homography.utils'
 import { easeOut } from '@/utils/motion.utils'
@@ -12,6 +13,8 @@ import {
   SHIMMER_FADE,
   SHIMMER_PERIOD,
 } from '@/scan/constants/transition.constants'
+
+export type { SweepTiming }
 
 // Seconds from lock-on. docs/architecture/00-concepts/scan-pipeline.md describes the stages.
 
@@ -173,21 +176,20 @@ export function photoMatrix(photoWidth: number, photoHeight: number, locked: Qua
   return quadToQuad(inPixels, screenQuad)
 }
 
-/**
- * What a cell, a ring or the panel of the correction screen follows. Without a clock, everything shows (the review phase).
- * crossFade: the transition has no movement, so the layers fade (the cross-fade path of the scan pipeline concept).
- */
-export type SweepTiming = {
-  clock?: SharedValue<number> | undefined
-  resultsAt?: SharedValue<number> | undefined
-  crossFade: boolean
-}
-
 /** The sweep shift at clock time t. 0 before the results arrive. */
 export function shiftOf(t: number, resultsAt: SharedValue<number> | undefined, crossFade: boolean): number {
   'worklet'
   return resultsAt ? sweepShift(resultsAt.value, t, crossFade) : 0
 }
+
+/** The opacity of the bar and the title of the correction screen. */
+export function titleAt(t: number, crossFade: boolean, shift: number): number {
+  'worklet'
+  return transitionAt(t, crossFade, shift).title
+}
+
+/** The curves of the scan transition for the bar and the panel of the correction screen. */
+export const SCAN_CURVES: MotionCurves = { titleAt, panelAt, shiftOf, resultsGateReached }
 
 /**
  * m with the unit square shrunk by inset points on each side of a board of width x height points (a square when height is

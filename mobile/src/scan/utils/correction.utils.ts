@@ -1,3 +1,4 @@
+import type { CorrectionLayout } from '@/gameKit/utils/correctionLayout.types'
 import type { Rect, ViewSize } from '@/utils/geometry.utils'
 import type { CellResult } from '@/scanner'
 import { PaintStyle, Skia, type SkCanvas, type SkPaint } from '@shopify/react-native-skia'
@@ -7,12 +8,7 @@ import { type EffectLattice, SUDOKU_LATTICE } from '@/scan/effects/common/lattic
 import type { Theme } from '@/theme/theme.types'
 
 export type Insets = { top: number; bottom: number; left: number; right: number }
-/**
- * bar: Retake, the title and the dev menu. title: the large title block under the bar, 0 high in a theme without one.
- * panel: the bottom panel at its smallest, down to the bottom edge. panelInset: the extra side padding of the panel
- * content, so the content keeps the width of the bar and the grid. 0 on an iPhone.
- */
-export type CorrectionLayout = { bar: Rect; title: Rect; grid: Rect; panel: Rect; panelInset: number }
+export type { CorrectionLayout }
 
 const MARGIN = 16
 const BAR_HEIGHT = 48

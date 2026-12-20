@@ -1,4 +1,4 @@
-import { SWAP_RISE } from '@/scan/constants/swap.constants'
+import { SWAP_RISE } from '@/gameKit/constants/swap.constants'
 import { swapIn, swapInButtons } from './swap.utils'
 
 describe('swapIn', () => {
