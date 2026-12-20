@@ -59,7 +59,7 @@ async function stopAll(
       await attempt(report, `${kind.name} ${id}`, () => stop(id), severity)
     }
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
+    const reason = describe(error)
     report[severity].push(problem(`find the ${kind.noun}`, reason, severity))
   }
 }
