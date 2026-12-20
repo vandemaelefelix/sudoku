@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native'
-import { createMemorySettings } from '@/preferences/memorySettings'
+import { createMemorySettings } from '@/preferences/memorySettings.testkit'
 import { createSettingStore, type SettingDefinition } from '@/preferences/settingStore'
 import { useSettingValue } from './useSettingValue'
 

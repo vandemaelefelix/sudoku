@@ -1,6 +1,6 @@
 import { place, select, toSavedGame } from '@sudoku/core'
 import { MIGRATIONS, migrate } from './migrations'
-import { openNodeDatabase, temporaryDatabaseFile, type NodeDatabase } from './nodeDatabase'
+import { openNodeDatabase, temporaryDatabaseFile, type NodeDatabase } from './nodeDatabase.testkit'
 import { newGame, testDeps } from './contract/fixtures.testkit'
 import { createSqliteStorage } from './sqliteStorage'
 import type { SqlDatabase, SqlValue } from './sql.types'

@@ -1,4 +1,4 @@
-import { createMemorySettings } from '@/preferences/memorySettings'
+import { createMemorySettings } from '@/preferences/memorySettings.testkit'
 import { CONTRIBUTOR_ID_KEY, NOTICE_SEEN_KEY, SHARE_SCANS_KEY } from './constants/scanShare.constants'
 import { createSettingStore } from '@/preferences/settingStore'
 import { createContributorId, createNoticeStore, SHARE_SCANS_SETTING } from './scanShareSettings'

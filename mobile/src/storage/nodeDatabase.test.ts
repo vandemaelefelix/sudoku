@@ -1,4 +1,4 @@
-import { openNodeDatabase, type NodeDatabase } from './nodeDatabase'
+import { openNodeDatabase, type NodeDatabase } from './nodeDatabase.testkit'
 
 let db: NodeDatabase
 

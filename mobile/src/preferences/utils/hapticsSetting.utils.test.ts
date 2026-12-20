@@ -1,5 +1,5 @@
 import { HAPTICS_KEY } from '@/preferences/constants/haptics.constants'
-import { createMemorySettings } from '@/preferences/memorySettings'
+import { createMemorySettings } from '@/preferences/memorySettings.testkit'
 import { createSettingStore } from '@/preferences/settingStore'
 import { HAPTICS_SETTING, parseHapticsOn } from './hapticsSetting.utils'
 

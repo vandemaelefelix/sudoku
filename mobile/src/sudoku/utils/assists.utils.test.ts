@@ -1,5 +1,5 @@
 import { ASSISTS_KEY, DEFAULT_ASSISTS } from '@/sudoku/constants/assists.constants'
-import { createMemorySettings } from '@/preferences/memorySettings'
+import { createMemorySettings } from '@/preferences/memorySettings.testkit'
 import { createSettingStore } from '@/preferences/settingStore'
 import { ASSISTS_SETTING, parseAssists } from './assists.utils'
 

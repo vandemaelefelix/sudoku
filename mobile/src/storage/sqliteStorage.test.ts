@@ -1,6 +1,6 @@
 import { tick } from '@sudoku/core'
 import { migrate } from './migrations'
-import { openNodeDatabase, temporaryDatabaseFile, type NodeDatabase } from './nodeDatabase'
+import { openNodeDatabase, temporaryDatabaseFile, type NodeDatabase } from './nodeDatabase.testkit'
 import type { SyncPageInput } from './HistoryRepository'
 import { describeGameStorage } from './contract/describeGameStorage.testkit'
 import {

@@ -1,4 +1,4 @@
-import { openNodeDatabase, type NodeDatabase } from '@/storage/nodeDatabase'
+import { openNodeDatabase, type NodeDatabase } from '@/storage/nodeDatabase.testkit'
 import { BACKOFF_BASE_MS, BACKOFF_MAX_MS } from './constants/scanShare.constants'
 import { createScanQueue, type QueuedScan, type ScanQueue } from './queue'
 import { backoffMs, createDrain, createUploader, type FetchLike } from './uploader'
