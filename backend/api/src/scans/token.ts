@@ -5,11 +5,7 @@ export class InvalidToken extends Error {
 }
 
 // A JWKS timeout, a bad JWKS answer or a network failure says nothing about the token, so the caller must not answer 401.
-const TRANSIENT_CODES: ReadonlySet<string> = new Set([
-  'ERR_JWKS_TIMEOUT',
-  'ERR_JWKS_INVALID',
-  'ERR_JOSE_GENERIC',
-])
+const TRANSIENT_CODES: ReadonlySet<string> = new Set(['ERR_JWKS_TIMEOUT', 'ERR_JWKS_INVALID', 'ERR_JOSE_GENERIC'])
 
 function isInvalidToken(error: unknown): boolean {
   return error instanceof errors.JOSEError && !TRANSIENT_CODES.has(error.code)

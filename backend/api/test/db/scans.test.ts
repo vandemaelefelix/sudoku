@@ -173,7 +173,10 @@ describe('POST /v1/scans', () => {
   it('answers 500 and logs errorName for a JWKS outage, and writes nothing', async () => {
     reset()
     const record: Record<string, unknown> = { ...fixture('good-1'), scanId: '33333333-3333-4333-8333-333333333333' }
-    const response = await handleScan(deps(), event(record, { 'x-app-key': KEY, ...JPEG, authorization: 'Bearer outage' }))
+    const response = await handleScan(
+      deps(),
+      event(record, { 'x-app-key': KEY, ...JPEG, authorization: 'Bearer outage' }),
+    )
     expect(response.statusCode).toBe(500)
     expect(logged[0]).toMatchObject({ status: 500, errorName: 'Error' })
     expect(await row(`CONTRIB#${record.contributorId}`, `SCAN#${record.scanId}`)).toBeUndefined()
@@ -189,7 +192,10 @@ describe('POST /v1/scans', () => {
         Item: { ...identityKey('user_clerk_1'), deletedAt: NOW.toISOString() },
       }),
     )
-    const response = await handleScan(deps(), event(record, { 'x-app-key': KEY, ...JPEG, authorization: 'Bearer good' }))
+    const response = await handleScan(
+      deps(),
+      event(record, { 'x-app-key': KEY, ...JPEG, authorization: 'Bearer good' }),
+    )
     expect(response.statusCode).toBe(410)
     expect(JSON.parse(response.body ?? '').code).toBe('account_deleted')
     expect(await row(`CONTRIB#${record.contributorId}`, `SCAN#${record.scanId}`)).toBeUndefined()
@@ -219,7 +225,10 @@ describe('POST /v1/scans', () => {
         },
       } as unknown as ScanDeps['db'],
     }
-    const response = await handleScan(racing, event(record, { 'x-app-key': KEY, ...JPEG, authorization: 'Bearer good' }))
+    const response = await handleScan(
+      racing,
+      event(record, { 'x-app-key': KEY, ...JPEG, authorization: 'Bearer good' }),
+    )
     expect(response.statusCode).toBe(410)
     const identity = await getItem(table, identityKey('user_clerk_1'))
     expect(await row(`USER#${String(identity?.userId)}`, `SCAN#${record.scanId}`)).toBeUndefined()

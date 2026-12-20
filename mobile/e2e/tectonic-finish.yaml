@@ -64,7 +64,7 @@ appId: com.vandemaelefelix.sudoku.dev
 # On iOS the finish card is one accessible element, so the size is part of its label.
 - assertVisible:
     id: tectonic-finish-card
-    text: ".*5 by 4.*"
+    text: '.*5 by 4.*'
 - tapOn:
     id: tectonic-finish-home
 - assertVisible:
