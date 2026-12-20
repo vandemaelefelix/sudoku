@@ -1,3 +1,4 @@
+import { layOutGrid } from '@/sudoku/grid.testkit'
 import { techniqueExample } from '@sudoku/core'
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import { IntlProvider } from 'react-intl'
@@ -35,6 +36,7 @@ it('shows the page in Dutch', () => {
 
 it('draws the example board with the highlight roles of its step', () => {
   render(<TechniqueScreen technique="pointing" onBack={jest.fn()} />)
+  layOutGrid()
   const { step } = techniqueExample('pointing')!
   expect(screen.getAllByTestId(/^cell-\d+$/, hidden)).toHaveLength(81)
   for (const cell of step.pattern) expect(screen.getByTestId(`cell-${cell}-hint-pattern`, hidden)).toBeTruthy()
@@ -49,6 +51,7 @@ it('reads the example to VoiceOver as text', () => {
 
 it('shows the target cell with its ghost digit for a placement', () => {
   render(<TechniqueScreen technique="hiddenSingle" onBack={jest.fn()} />)
+  layOutGrid()
   const { cell } = techniqueExample('hiddenSingle')!.step.placements[0]!
   expect(screen.getByTestId(`cell-${cell}-hint-target`, hidden)).toBeTruthy()
 })

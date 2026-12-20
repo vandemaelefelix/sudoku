@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { View, type LayoutChangeEvent } from 'react-native'
 import { UnistylesRuntime } from 'react-native-unistyles'
 import { BoardCell } from '@/gameKit/components/BoardCell'
@@ -28,6 +28,8 @@ type BoardGridProps = {
   pulse?: Pulse | undefined
   intro?: Intro | undefined
   tile?: SelectionTile | undefined
+  /** Called with the cell size in points when it changes. The connector gives it to the selection tile. */
+  onCellSize?(size: number): void
   /** The mark of the last move. Only its cell gets the mark props, so memo skips the others. */
   mark?: Mark | null
   /** The frame draws nothing and the grid draws no walls or lines: the caller draws them. */
@@ -55,9 +57,11 @@ export function BoardGrid({
   tile,
   mark = null,
   bare = false,
+  onCellSize,
   testIDPrefix,
   testID = 'board-grid',
 }: BoardGridProps) {
+  const frame = useRef<View>(null)
   const [measured, setMeasured] = useState(0)
   const onLayout = ({ nativeEvent }: LayoutChangeEvent) => setMeasured(nativeEvent.layout.width)
   const { outer } = UnistylesRuntime.getTheme().shape.gridLine
@@ -65,8 +69,17 @@ export function BoardGrid({
   const lines = useMemo(() => edges ?? boardEdges(model), [edges, model])
   const side = width ?? measured
   const cellSize = side > 0 ? (side - 2 * outer) / cols : 0
+  // The new architecture knows the layout before the first paint, so a state set here draws the cells on the first frame.
+  // onLayout comes a frame later and follows a resize.
+  useLayoutEffect(() => {
+    if (width !== undefined) return
+    const box = frame.current?.getBoundingClientRect?.()
+    if (box !== undefined) setMeasured(box.width)
+  }, [width])
+  useEffect(() => onCellSize?.(cellSize), [cellSize, onCellSize])
   return (
     <View
+      ref={frame}
       testID={testID}
       style={[
         bare ? styles.bareFrame : styles.frame,

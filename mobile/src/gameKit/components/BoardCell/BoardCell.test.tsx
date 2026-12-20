@@ -1,8 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
 import * as Reanimated from 'react-native-reanimated'
+import type { SharedValue } from 'react-native-reanimated'
+import { NO_PULSE, POP_PEAK_AT, WAVE_PEAK_AT } from '@/constants/pulse.constants'
 import { HINT_FADE_MS } from '@/gameKit/constants/hint.constants'
-import { cobalt } from '@/theme/themes/cobalt'
+import type { SelectionTile } from '@/gameKit/hooks/useSelectionTile'
+import type { Pulse } from '@/hooks/usePulse'
+import { pulseLook } from '@/utils/pulse.utils'
+import { cobalt, cobaltColour } from '@/theme/themes/cobalt'
+import { forest } from '@/theme/themes/forest'
 import { BoardCell } from './BoardCell'
 
 const base = {
@@ -179,4 +185,213 @@ it('shows the board without a button when it is not interactive', () => {
   expect(screen.queryByRole('button', { includeHiddenElements: true })).toBeNull()
   fireEvent.press(screen.getByTestId('tectonic-cell-0'))
   expect(onSelect).not.toHaveBeenCalled()
+})
+
+// A fixed stand-in for a shared value. The Reanimated mock runs each animated style once, at render.
+const fixed = <T,>(value: T) => ({ value, get: () => value, set: jest.fn() }) as unknown as SharedValue<T>
+
+/** A tile at a row and a column, 40 points from one cell to the next. Cell 2 is row 0, column 2. */
+const tileAt = (row: number, column: number, shown = 1, step = 40): SelectionTile => ({
+  row: fixed(row),
+  column: fixed(column),
+  step: fixed(step),
+  shown: fixed(shown),
+})
+
+// The Sudoku board uses the prefix `cell`, an opaque shade and no tint.
+describe('a Sudoku cell', () => {
+  // Forest, not the Cobalt of the Unistyles mock: the strengths must come from the pulse, not from the styles.
+  const look = pulseLook(forest)
+  const pulseAt = (elapsed: number, delays: readonly number[] = Array(81).fill(NO_PULSE)): Pulse => ({
+    delays: fixed(delays),
+    elapsed: fixed(elapsed),
+    look: fixed(look),
+  })
+  const inPulse = Array.from({ length: 81 }, (_, cell) => (cell === 2 ? 0 : NO_PULSE))
+  const { tint: _tint, ...untinted } = base
+  const sudoku = { ...untinted, cell: 2, cols: 9, size: 70, shadeOpacity: 1, testIDPrefix: 'cell', pulse: pulseAt(0) }
+
+  it('draws the conflict fill under the selection tile', () => {
+    render(<BoardCell {...sudoku} digit={6} digitStyle="wrong" fill="conflict" selected />)
+    expect(screen.getAllByTestId(/^cell-2-(conflict|tile)$/).map((node) => node.props.testID)).toEqual([
+      'cell-2-conflict',
+      'cell-2-tile',
+    ])
+  })
+
+  it('draws a wrong entry in the conflict colours', () => {
+    render(<BoardCell {...sudoku} digit={6} digitStyle="wrong" fill="conflict" />)
+    expect(styleOf('cell-2-conflict')).toMatchObject({ backgroundColor: colours.conflictFill })
+    expect(StyleSheet.flatten(screen.getByText('6').props.style)).toMatchObject({ color: colours.conflict })
+  })
+
+  it('draws the notes at 11 pt or more, each in its own place of a 3 x 3 set', () => {
+    render(<BoardCell {...sudoku} digit={0} notes="39" />)
+    expect(StyleSheet.flatten(screen.getByText('3').props.style).fontSize).toBeGreaterThanOrEqual(11)
+    expect(screen.getAllByTestId(/^note-slot-/)).toHaveLength(9)
+  })
+
+  it('draws the wave in the accent colour at the peak opacity of the theme', () => {
+    render(<BoardCell {...sudoku} pulse={pulseAt(look.waveMs * WAVE_PEAK_AT, inPulse)} />)
+    const wave = styleOf('cell-2-wave')
+    expect(wave.backgroundColor).toBe(cobalt.colors.accent)
+    expect(wave.opacity).toBeCloseTo(forest.components.pulse.waveOpacity)
+  })
+
+  it('pops the digit to the peak scale of the theme', () => {
+    render(<BoardCell {...sudoku} pulse={pulseAt(look.popMs * POP_PEAK_AT, inPulse)} />)
+    expect(StyleSheet.flatten(screen.getByText('4').props.style).transform).toEqual([
+      { scale: expect.closeTo(forest.components.pulse.popScale) },
+    ])
+  })
+
+  it('shows no wave and no pop outside a pulse', () => {
+    render(<BoardCell {...sudoku} pulse={pulseAt(look.waveMs * WAVE_PEAK_AT)} />)
+    expect(styleOf('cell-2-wave').opacity).toBe(0)
+    expect(StyleSheet.flatten(screen.getByText('4').props.style).transform).toEqual([{ scale: 1 }])
+  })
+
+  it('draws a still cell without a pulse, for a grid outside a game', () => {
+    const { pulse: _none, ...still } = sudoku
+    render(<BoardCell {...still} />)
+    expect(screen.queryByTestId('cell-2-wave')).toBeNull()
+    expect(StyleSheet.flatten(screen.getByText('4').props.style).transform).toBeUndefined()
+  })
+
+  it('lets a tap through the wave', () => {
+    const onSelect = jest.fn()
+    render(<BoardCell {...sudoku} pulse={pulseAt(look.waveMs * WAVE_PEAK_AT, inPulse)} onSelect={onSelect} />)
+    expect(styleOf('cell-2-wave').pointerEvents).toBe('none')
+    fireEvent.press(screen.getByTestId('cell-2'))
+    expect(onSelect).toHaveBeenCalledWith(2)
+  })
+
+  it('stays a button with full-size digits by default', () => {
+    render(<BoardCell {...sudoku} digitStyle="given" />)
+    expect(screen.getByRole('button')).toBeTruthy()
+    expect(StyleSheet.flatten(screen.getByText('4').props.style).fontSize).toBe(cobalt.type.given.scale)
+  })
+
+  it('flashes the mark of the last move', () => {
+    render(<BoardCell {...sudoku} markKind="undo" markId={1} />)
+    expect(screen.getByTestId('cell-2-flash-undo')).toBeTruthy()
+  })
+
+  describe('the selection tile (ADR-026)', () => {
+    it('draws its part of the tile in the tile colour, with no border on the cell', () => {
+      render(<BoardCell {...sudoku} tile={tileAt(0, 2)} selected />)
+      expect(styleOf('cell-2-tile')).toMatchObject({
+        backgroundColor: colours.selectedTile,
+        opacity: 1,
+        transform: [{ translateX: 0 }, { translateY: 0 }],
+      })
+      expect(styleOf('cell-2').borderWidth).toBeUndefined()
+    })
+
+    it('moves the tile by its distance in cell sizes, so a tile on another cell lies outside this one', () => {
+      render(<BoardCell {...sudoku} tile={tileAt(1, 4)} />)
+      expect(styleOf('cell-2-tile').transform).toEqual([{ translateX: 80 }, { translateY: 40 }])
+    })
+
+    it('hides the tile until the grid has its size, so no cell flashes it', () => {
+      render(<BoardCell {...sudoku} tile={tileAt(1, 4, 1, 0)} />)
+      expect(styleOf('cell-2-tile').opacity).toBe(0)
+    })
+
+    it('hides the tile while no cell is selected', () => {
+      render(<BoardCell {...sudoku} tile={tileAt(0, 2, 0)} />)
+      expect(styleOf('cell-2-tile').opacity).toBe(0)
+    })
+
+    it('draws the notes of the selected cell in the note colour of the tile, and keeps the digit colours', () => {
+      render(<BoardCell {...sudoku} digit={0} notes="3" selected />)
+      expect(StyleSheet.flatten(screen.getByText('3').props.style).color).toBe(colours.selectedNote)
+      screen.unmount()
+      render(<BoardCell {...sudoku} selected />)
+      expect(StyleSheet.flatten(screen.getByText('4').props.style).color).toBe(colours.entry)
+    })
+  })
+
+  describe('the conflict hatch (ADR-026)', () => {
+    it('draws no hatch in Light, where the conflict fill marks the cell', () => {
+      render(<BoardCell {...sudoku} digitStyle="wrong" fill="conflict" />)
+      expect(screen.queryByTestId('conflict-hatch')).toBeNull()
+    })
+
+    it('draws the hatch only in a conflict cell, in Colour', () => {
+      const unistyles = jest.requireMock<typeof import('react-native-unistyles')>('react-native-unistyles')
+      jest
+        .spyOn(unistyles, 'useUnistyles')
+        .mockReturnValue({ theme: cobaltColour, rt: unistyles.UnistylesRuntime } as never)
+      render(
+        <>
+          <BoardCell {...sudoku} cell={1} digitStyle="wrong" fill="conflict" />
+          <BoardCell {...sudoku} cell={2} fill="plain" />
+        </>,
+      )
+      expect(screen.getAllByTestId('conflict-hatch')).toHaveLength(1)
+      jest.restoreAllMocks()
+    })
+  })
+
+  describe('a display fill (ADR-031)', () => {
+    it('crossfades: the old shade stays under the new one, which starts clear', () => {
+      const view = render(<BoardCell {...sudoku} interactive={false} shade="none" />)
+      view.rerender(<BoardCell {...sudoku} interactive={false} shade="peer" />)
+      expect(styleOf('cell-2-shade-under').backgroundColor).toBeUndefined()
+      expect(styleOf('cell-2-shade')).toMatchObject({ backgroundColor: colours.peer })
+      expect(styleOf('cell-2-shade-fade')).toMatchObject({ opacity: 0 })
+    })
+
+    it('takes its colours from the theme hook, not from the cell styles', () => {
+      const unistyles = jest.requireMock<typeof import('react-native-unistyles')>('react-native-unistyles')
+      const theming = jest.spyOn(unistyles, 'useUnistyles').mockReturnValue({ theme: forest } as never)
+      render(<BoardCell {...sudoku} interactive={false} shade="peer" />)
+      expect(styleOf('cell-2-shade').backgroundColor).toBe(forest.components.cell.peer)
+      theming.mockRestore()
+    })
+  })
+
+  describe('the hint roles (ADR-032)', () => {
+    it.each([
+      ['focus', colours.hintFocusFill],
+      ['pattern', colours.hintPatternFill],
+      ['target', colours.hintTargetFill],
+    ] as const)('lays the %s fill over the cell fill, without an outline', (hintFill, colour) => {
+      render(<BoardCell {...sudoku} hintFill={hintFill} />)
+      const layer = styleOf(`cell-2-hint-${hintFill}`)
+      expect(layer).toMatchObject({ backgroundColor: colour, position: 'absolute' })
+      expect(layer.borderWidth ?? 0).toBe(0)
+      expect(styleOf('cell-2')).toMatchObject({ backgroundColor: colours.fill })
+    })
+
+    it('draws no ghost digit in a small cell, as it draws no notes', () => {
+      render(<BoardCell {...sudoku} digit={0} ghostDigit={4} digitSize="small" />)
+      expect(screen.queryByText('4')).toBeNull()
+    })
+  })
+
+  describe('the digit fit', () => {
+    it('scales digits down for small cells and sets Android-safe text metrics', () => {
+      render(<BoardCell {...sudoku} digit={7} size={34} />)
+      expect(StyleSheet.flatten(screen.getByText('7').props.style)).toMatchObject({
+        fontSize: 19,
+        lineHeight: 23,
+        includeFontPadding: false,
+        textAlignVertical: 'center',
+        textAlign: 'center',
+        paddingHorizontal: 2,
+      })
+    })
+
+    it('caps scaled digits at the theme scale on large cells', () => {
+      render(<BoardCell {...sudoku} digit={7} size={70} />)
+      expect(StyleSheet.flatten(screen.getByText('7').props.style).fontSize).toBe(cobalt.type.entry.scale)
+    })
+
+    it('scales notes down for small cells', () => {
+      render(<BoardCell {...sudoku} digit={0} notes="3" size={34} />)
+      expect(StyleSheet.flatten(screen.getByText('3').props.style)).toMatchObject({ fontSize: 9, lineHeight: 11 })
+    })
+  })
 })

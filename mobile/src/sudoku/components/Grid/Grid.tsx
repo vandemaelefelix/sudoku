@@ -1,23 +1,22 @@
 import { useMemo, useState } from 'react'
-import { View, type LayoutChangeEvent } from 'react-native'
-import { UnistylesRuntime } from 'react-native-unistyles'
-import { BOXES } from '@sudoku/core'
-import { Cell } from '@/sudoku/components/Cell'
+import { BoardGrid } from '@/gameKit/components/BoardGrid'
+import { useGridIntro } from '@/gameKit/hooks/useGridIntro'
+import { useSelectionTile } from '@/gameKit/hooks/useSelectionTile'
+import { boardEdges, sudokuBoard } from '@/gameKit/utils/boardModel.utils'
+import type { BoardLook } from '@/gameKit/utils/cellView.utils'
+import { usePulse } from '@/hooks/usePulse'
+import { useIntl } from '@/i18n/hooks/useIntl'
+import { SUDOKU_SHADE_OPACITY } from '@/sudoku/constants/board.constants'
 import { useCellViews } from '@/sudoku/hooks/useCellViews'
 import { useGameActions } from '@/sudoku/hooks/useGameActions'
 import { useGameState } from '@/sudoku/hooks/useGameState'
-import { useGridIntro } from '@/gameKit/hooks/useGridIntro'
-import { usePulse } from '@/hooks/usePulse'
-import { useSelectionTile } from '@/sudoku/hooks/useSelectionTile'
 import type { DigitSize, HintHighlight } from '@/sudoku/utils/cell.utils'
 import { cellLabel } from '@/sudoku/utils/cellLabel.utils'
 import { hintHighlight } from '@/sudoku/utils/hint.utils'
 import { markOf } from '@/sudoku/utils/mark.utils'
-import { styles } from './Grid.styles'
-import { useIntl } from '@/i18n/hooks/useIntl'
 
-const THREE = [0, 1, 2] as const
-const LINE_CELLS = 9
+const BOARD = sudokuBoard()
+const EDGES = boardEdges(BOARD)
 
 type GridProps = {
   /** false: a board to look at, for example a preview. VoiceOver skips it and no cell takes a tap. */
@@ -28,7 +27,7 @@ type GridProps = {
 }
 
 /**
- * 81 cells in nine boxes. BOXES lists the cells of each box row by row. A pulse runs in the cells, not here.
+ * The 9 x 9 board with 3 x 3 boxes, drawn by BoardGrid. A pulse runs in the cells, not here.
  * An interactive grid enters: its lines are there at once, and the digits sweep in from the top left (useGridIntro).
  * The props default to {}: GameScreen.renders.test calls Grid() as a plain function.
  */
@@ -41,61 +40,31 @@ export function Grid({ interactive = true, digitSize = 'full', highlight }: Grid
   const { select } = useGameActions()
   const pulse = usePulse(board, move)
   const intro = useGridIntro()
-  // Only the marked cell gets the mark props, so memo renders that cell and the cell of the mark before.
-  const mark = interactive ? markOf(move) : null
-  // The tile of the selected cell moves from cell to cell, so it needs the side of the grid.
-  const [side, setSide] = useState(0)
-  const measure = ({ nativeEvent }: LayoutChangeEvent) => setSide(nativeEvent.layout.width)
-  const { outer, box: boxLine, cell: line } = UnistylesRuntime.getTheme().shape.gridLine
-  const cellSize = side > 0 ? (side - 2 * outer - 2 * boxLine - (LINE_CELLS - 3) * line) / LINE_CELLS : 0
+  const look = useMemo<BoardLook>(
+    () => ({ shadeOpacity: SUDOKU_SHADE_OPACITY, digitSize, display: !interactive }),
+    [digitSize, interactive],
+  )
+  // The tile of the selected cell moves from cell to cell, one cell size at a time.
+  const [cellSize, setCellSize] = useState(0)
   const selected = views.findIndex((view) => view.selected)
-  const tile = useSelectionTile(selected === -1 ? null : selected, side)
-  const drawCell = (cell: number) => {
-    const view = views[cell]
-    if (!view) return null
-    const marked = mark !== null && mark.cell === cell
-    return (
-      <Cell
-        key={cell}
-        cell={cell}
-        {...view}
-        label={cellLabel(intl, cell, view)}
-        {...(interactive ? { pulse, intro } : {})}
-        tile={tile}
-        onSelect={select}
-        interactive={interactive}
-        digitSize={digitSize}
-        size={cellSize}
-        markKind={marked ? mark.kind : undefined}
-        markId={marked ? mark.id : undefined}
-      />
-    )
-  }
+  const tile = useSelectionTile(selected === -1 ? null : selected, BOARD.cols, cellSize)
   return (
-    <View
+    <BoardGrid
+      model={BOARD}
+      edges={EDGES}
+      views={views}
+      look={look}
+      label={(cell, view) => cellLabel(intl, cell, view)}
+      onSelect={select}
+      interactive={interactive}
+      pulse={pulse}
+      intro={intro}
+      tile={tile}
+      // Only the marked cell gets the mark props, so memo renders that cell and the cell of the mark before.
+      mark={interactive ? markOf(move) : null}
+      onCellSize={setCellSize}
+      testIDPrefix="cell"
       testID="grid"
-      style={styles.frame}
-      onLayout={measure}
-      accessibilityElementsHidden={!interactive}
-      importantForAccessibility={interactive ? 'auto' : 'no-hide-descendants'}
-    >
-      {THREE.map((band) => (
-        <View key={band} style={styles.band}>
-          {THREE.map((column) => {
-            const box = band * 3 + column
-            const boxCells = BOXES[box] ?? []
-            return (
-              <View key={box} testID={`box-${box}`} style={styles.box}>
-                {THREE.map((row) => (
-                  <View key={row} style={styles.row}>
-                    {boxCells.slice(row * 3, row * 3 + 3).map(drawCell)}
-                  </View>
-                ))}
-              </View>
-            )
-          })}
-        </View>
-      ))}
-    </View>
+    />
   )
 }

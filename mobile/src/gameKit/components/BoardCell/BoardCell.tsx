@@ -1,9 +1,8 @@
-import { memo, useCallback, useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import { Pressable, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { CellFlash, MistakeShake } from '@/gameKit/components/CellEffects'
 import { ConflictHatch } from '@/gameKit/components/ConflictHatch'
-import { FillFade } from '@/gameKit/components/FillFade'
 import { TileLayer } from '@/gameKit/components/TileLayer'
 import type { Intro } from '@/gameKit/hooks/useGridIntro'
 import type { SelectionTile } from '@/gameKit/hooks/useSelectionTile'
@@ -12,7 +11,7 @@ import type { MarkKind } from '@/gameKit/utils/mark.utils'
 import type { Pulse } from '@/hooks/usePulse'
 import { cellDigitMetrics, cellNoteMetrics, fittedDigitSize, fittedNoteSize } from '@/theme/typography'
 import { NOTE_PLACES } from './BoardCell.constants'
-import { CellNotes, PopText, RiseView, ROLE_IN, ROLE_OUT, WaveLayer } from './BoardCell.parts'
+import { CellNotes, DisplayFill, PopText, RiseView, ROLE_IN, ROLE_OUT, WaveLayer } from './BoardCell.parts'
 import { styles } from './BoardCell.styles'
 
 const HINT_FILL_STYLE = { focus: 'hintFocusFill', pattern: 'hintPatternFill', target: 'hintTargetFill' } as const
@@ -75,11 +74,6 @@ export const BoardCell = memo(function BoardCell({
   const small = digitSize === 'small'
   // The tint shows through the shade.
   const shadeOpacityStyle = useMemo(() => ({ opacity: shadeOpacity }), [shadeOpacity])
-  const shadeStyleFor = useCallback(
-    (key: string) =>
-      key === 'peer' ? [styles.peer, shadeOpacityStyle] : key === 'same' ? [styles.same, shadeOpacityStyle] : undefined,
-    [shadeOpacityStyle],
-  )
   const digitKey = small ? (`${digitStyle}Small` as const) : digitStyle
   const digitFit = small ? undefined : cellDigitMetrics(fittedDigitSize(size, styles[digitKey].fontSize))
   const digitView = digit !== 0 && (
@@ -96,8 +90,14 @@ export const BoardCell = memo(function BoardCell({
   )
   const content = (
     <>
+      {/* The conflict fill lies under the selection tile: the tile still marks a selected wrong cell, as the game did before the shared cell. */}
       {!interactive ? (
-        <FillFade fillKey={shade} styleFor={shadeStyleFor} testID={`${id}-shade`} />
+        <DisplayFill fillKey={fill === 'conflict' ? 'conflict' : 'none'} opacity={1} testID={`${id}-conflict`} />
+      ) : (
+        fill === 'conflict' && <View testID={`${id}-conflict`} style={[styles.overlay, styles.conflict]} />
+      )}
+      {!interactive ? (
+        <DisplayFill fillKey={shade} opacity={shadeOpacity} testID={`${id}-shade`} />
       ) : (
         shade !== 'none' && <View testID={`${id}-shade`} style={[styles.overlay, styles[shade], shadeOpacityStyle]} />
       )}
@@ -115,7 +115,6 @@ export const BoardCell = memo(function BoardCell({
           style={[styles.overlay, styles[HINT_FILL_STYLE[hintFill]]]}
         />
       )}
-      {fill === 'conflict' && <View testID={`${id}-conflict`} style={[styles.overlay, styles.conflict]} />}
       {fill === 'conflict' && <ConflictHatch testID={hatchID} />}
       {pulse && <WaveLayer pulse={pulse} cell={cell} testID={`${id}-wave`} />}
       {(markKind === 'hint' || markKind === 'undo') && (

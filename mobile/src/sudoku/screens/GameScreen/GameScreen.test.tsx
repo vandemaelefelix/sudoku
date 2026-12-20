@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics'
 import { AccessibilityInfo, StyleSheet } from 'react-native'
 import { LOST_HOLD_MS } from '@/gameKit/components/GameOverSheet/GameOverSheet.constants'
 import { sampleStart } from '@/sudoku/utils/sample.utils'
+import { layOutGrid } from '@/sudoku/grid.testkit'
 import { GameScreen } from './GameScreen'
 
 type Callbacks = { onBack?: () => void; onNewPuzzle?: () => void; onRetry?: () => void }
@@ -11,9 +12,14 @@ const layoutBoard = () =>
   // The board draws the grid after it knows its size.
   fireEvent(screen.getByTestId('board'), 'layout', { nativeEvent: { layout: { width: 358, height: 358 } } })
 
+const layoutBoardAndGrid = () => {
+  layoutBoard()
+  layOutGrid()
+}
+
 const renderScreen = ({ onBack = jest.fn(), onNewPuzzle, onRetry = jest.fn() }: Callbacks = {}) => {
   render(<GameScreen start={sampleStart()} onBack={onBack} onNewPuzzle={onNewPuzzle} onRetry={onRetry} />)
-  layoutBoard()
+  layoutBoardAndGrid()
 }
 
 // Cell 2 is empty in the canvas puzzle. Its solution is 4.
@@ -186,6 +192,6 @@ describe('the hint (ADR-032)', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Fill it' }))
     expect(screen.queryByTestId('hint-card')).toBeNull()
     expect(screen.getByLabelText('Enter 9')).toBeTruthy()
-    expect(screen.getAllByTestId('cell-flash-hint')).toHaveLength(1)
+    expect(screen.getAllByTestId(/^cell-\d+-flash-hint$/)).toHaveLength(1)
   })
 })

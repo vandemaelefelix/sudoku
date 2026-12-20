@@ -77,8 +77,11 @@ function renderApp(storage: GameStorage = createMemoryStorage(), owner: string |
 }
 
 // The board draws the grid after it knows its size.
-const layOutBoard = async () =>
+const layOutBoard = async () => {
   fireEvent(await screen.findByTestId('board'), 'layout', { nativeEvent: { layout: { width: 358, height: 358 } } })
+  // The grid measures itself and draws no cell before it has a width.
+  fireEvent(await screen.findByTestId('grid'), 'layout', { nativeEvent: { layout: { width: 358, height: 358 } } })
+}
 
 async function inProgress(storage: GameStorage) {
   const progress = await storage.puzzles.current('sudoku')

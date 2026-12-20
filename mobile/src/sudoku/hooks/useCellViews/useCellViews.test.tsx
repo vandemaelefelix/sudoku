@@ -23,11 +23,11 @@ afterEach(async () => {
 it('follows a switch at once, without a new game', async () => {
   const { result } = renderHook(useGameAndAssists, { wrapper })
   act(() => result.current.actions.select(40))
-  expect(result.current.views[36]?.fill).toBe('peer')
+  expect(result.current.views[36]?.shade).toBe('peer')
 
   await act(async () => result.current.setAssist('rowColumn', false))
-  expect(result.current.views[36]?.fill).toBe('plain')
+  expect(result.current.views[36]?.shade).toBe('none')
 
   await act(async () => result.current.setAssist('selectedCell', false))
-  expect(result.current.views[40]).toMatchObject({ fill: 'peer', selected: false })
+  expect(result.current.views[40]).toMatchObject({ shade: 'peer', selected: false })
 })

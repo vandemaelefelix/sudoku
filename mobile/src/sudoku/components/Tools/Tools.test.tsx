@@ -4,12 +4,13 @@ import type { ReactElement } from 'react'
 import { GameProvider } from '@/sudoku/components/GameProvider'
 import { Grid } from '@/sudoku/components/Grid'
 import { Keypad } from '@/sudoku/components/Keypad'
+import { layOutGrid } from '@/sudoku/grid.testkit'
 import { sampleStart } from '@/sudoku/utils/sample.utils'
 import { Tools } from './Tools'
 
 const renderInGame = (ui: ReactElement) => render(<GameProvider start={sampleStart()}>{ui}</GameProvider>)
 
-const renderTools = () =>
+const renderTools = () => {
   renderInGame(
     <>
       <Grid />
@@ -17,6 +18,8 @@ const renderTools = () =>
       <Keypad />
     </>,
   )
+  layOutGrid()
+}
 
 afterEach(() => jest.restoreAllMocks())
 

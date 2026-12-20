@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { useAssists } from '@/sudoku/hooks/useAssists'
 import { useGameState } from '@/sudoku/hooks/useGameState'
-import { cellViews, type CellView, type HintHighlight } from '@/sudoku/utils/cell.utils'
+import type { CellView } from '@/gameKit/utils/cellView.utils'
+import { cellViews, type HintHighlight } from '@/sudoku/utils/cell.utils'
 
 /**
  * The view of each cell, row by row. It changes only with the board, the assists or the highlight, never with the time.

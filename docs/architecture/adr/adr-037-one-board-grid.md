@@ -42,9 +42,10 @@ and the animations must look the same after the change.
 
 1. **Layout.** The new layout is equivalent to the old one within 1 pt. The animations stay identical. The animation
    functions and their tests do not change. A call site may move. The maths may not change.
-2. **Layers.** Each cell has one layer stack. The order is: base (region tint or plain fill), shade (`peer` or `same`),
-   selection tile, hint role (`focus`, `pattern` or `target`), conflict fill and hatch, pulse wave, mark flash, then the
-   digit or the notes. The engine only says which layers are on. The colours come from theme tokens.
+2. **Layers.** Each cell has one layer stack. The order is: base (region tint or plain fill), conflict fill, shade (`peer` or `same`),
+   selection tile, hint role (`focus`, `pattern` or `target`), conflict hatch, pulse wave, mark flash, then the digit or
+   the notes. The conflict fill lies under the tile, so the tile still marks a selected wrong cell. Sudoku did this
+   before. In Tectonic, the conflict fill lay above the tile, so a selected wrong cell now shows its tile. The engine only says which layers are on. The colours come from theme tokens.
 3. **Opacity.** Opacity is a look setting of the grid. It is not a cell field. `shadeOpacity` is 0.6 for Tectonic and
    1 for Sudoku. An opaque shade over the plain fill gives the same pixels as the current background swap of Sudoku.
 4. **Hint extras.** The cell owns the Sudoku hint extras as optional fields that name a look: struck notes, a ghost

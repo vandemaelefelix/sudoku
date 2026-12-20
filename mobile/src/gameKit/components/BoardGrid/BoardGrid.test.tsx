@@ -125,3 +125,13 @@ describe('a theme switch (ADR-037)', () => {
     expect(mockSeen.cells).toBe(0)
   })
 })
+
+it('reports the cell size to the selection tile when it changes', () => {
+  const onCellSize = jest.fn()
+  render(<BoardGrid {...props} onCellSize={onCellSize} />)
+  expect(onCellSize).toHaveBeenLastCalledWith(0)
+  fireEvent(screen.getByTestId('board-grid'), 'layout', { nativeEvent: { layout: { width: 190, height: 190 } } })
+  // The frame is 2 x outer wide, so each of the 6 columns is (190 - 2 outer) / 6.
+  const first = StyleSheet.flatten(screen.getByTestId('cell-0').props.style)
+  expect(onCellSize).toHaveBeenLastCalledWith(first.width)
+})

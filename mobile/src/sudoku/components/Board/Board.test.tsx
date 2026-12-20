@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 import { Pressable, StyleSheet } from 'react-native'
 import { GameProvider } from '@/sudoku/components/GameProvider'
 import { useGameActions } from '@/sudoku/hooks/useGameActions'
+import { layOutGrid } from '@/sudoku/grid.testkit'
 import { sampleStart } from '@/sudoku/utils/sample.utils'
 import { Board } from './Board'
 
@@ -28,6 +29,7 @@ it('lays the pause layer over the grid during a pause', () => {
     </GameProvider>,
   )
   fireEvent(screen.getByTestId('board'), 'layout', { nativeEvent: { layout: { width: 358, height: 358 } } })
+  layOutGrid()
   fireEvent.press(screen.getByTestId('pause'))
   const layer = screen.getByRole('button', { name: 'Paused, tap to resume' })
   expect(screen.getByTestId('board-square')).toContainElement(layer)

@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react'
 import { Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 import Animated, { FadeIn, FadeOut, useAnimatedStyle } from 'react-native-reanimated'
+import { useUnistyles } from 'react-native-unistyles'
 import { NO_PULSE } from '@/constants/pulse.constants'
+import { FillFade } from '@/gameKit/components/FillFade'
 import { HINT_FADE_MS } from '@/gameKit/constants/hint.constants'
 import { INTRO_RISE } from '@/gameKit/constants/intro.constants'
 import type { Intro } from '@/gameKit/hooks/useGridIntro'
+import type { Shade } from '@/gameKit/utils/cellView.utils'
 import { introCellAlpha } from '@/gameKit/utils/intro.utils'
 import type { Pulse } from '@/hooks/usePulse'
 import { easeOut } from '@/utils/motion.utils'
@@ -141,4 +144,31 @@ export function CellNotes({ notes, struck, selected, noteStyle, noteID, intro, d
       ))}
     </RiseView>
   )
+}
+
+/**
+ * A fill layer of a display cell: the shade or the conflict fill. It cross-fades on a change. The colours come from the theme
+ * hook, not from the cell styles: after Settings opens a second time, Unistyles no longer updates the fill styles of a preview
+ * on a theme switch (ADR-031). Only a display grid renders this, so the cells of a game still read no theme hook (ADR-015).
+ */
+export function DisplayFill({
+  fillKey,
+  opacity,
+  testID,
+}: {
+  fillKey: Shade | 'conflict'
+  opacity: number
+  testID: string
+}) {
+  const { theme } = useUnistyles()
+  const colours = theme.components.cell
+  const styleFor = (key: string) =>
+    key === 'peer'
+      ? { backgroundColor: colours.peer, opacity }
+      : key === 'same'
+        ? { backgroundColor: colours.same, opacity }
+        : key === 'conflict'
+          ? { backgroundColor: colours.conflictFill }
+          : undefined
+  return <FillFade fillKey={fillKey} styleFor={styleFor} testID={testID} />
 }

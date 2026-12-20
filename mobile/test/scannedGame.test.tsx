@@ -86,6 +86,7 @@ async function playScan() {
   await waitFor(() => expect(screen).toHavePathname('/game'))
   // The board draws the grid after it knows its size.
   fireEvent(await screen.findByTestId('board'), 'layout', { nativeEvent: { layout: { width: 358, height: 358 } } })
+  fireEvent(await screen.findByTestId('grid'), 'layout', { nativeEvent: { layout: { width: 358, height: 358 } } })
   return storage
 }
 
