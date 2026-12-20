@@ -155,7 +155,11 @@ function TectonicCamera({
     // Android stills came out overexposed: the thin grid lines vanished and the lattice read as 1x1. A lower exposure and the
     // 'quality' priority fixed it on a OnePlus 6T. Which of the two does it is not measured.
     qualityPrioritization:
-      Platform.OS === 'android' ? 'quality' : device?.supportsSpeedQualityPrioritization === true ? 'speed' : 'balanced',
+      Platform.OS === 'android'
+        ? 'quality'
+        : device?.supportsSpeedQualityPrioritization === true
+          ? 'speed'
+          : 'balanced',
   })
   const library = useImageImport()
   const viewSize = useSharedValue<ViewSize>({ width: 0, height: 0 })
