@@ -1,12 +1,14 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { useUnistyles } from 'react-native-unistyles'
 import { colourTectonicRegions, TECTONIC_TINT_COUNT, type TectonicLayout } from '@sudoku/core'
 import { useIntl } from '@/i18n/hooks/useIntl'
+import { BoardGrid } from '@/gameKit/components/BoardGrid'
 import { BoardLines } from '@/gameKit/components/BoardLines'
+import { boardEdges, tectonicBoard } from '@/gameKit/utils/boardModel.utils'
+import { TECTONIC_LOOK } from '@/tectonic/constants/board.constants'
 import { CorrectionDigits } from '@/tectonic/components/CorrectionDigits'
-import { CellRows } from '@/tectonic/components/Grid'
 import { EDGE_HIT, NO_TINT } from '@/tectonic/constants/correction.constants'
 import { cellLabel } from '@/tectonic/utils/cellLabel.utils'
 import type { CellView } from '@/tectonic/utils/cell.utils'
@@ -107,6 +109,12 @@ export function CorrectionGrid({
       })),
     [draft, wrong, selected],
   )
+  const model = useMemo(() => tectonicBoard(layout), [layout])
+  const edges = useMemo(() => boardEdges(model), [model])
+  // The correction grid draws the digits in a layer of its own, so they can sweep in apart from the tints.
+  const shown = useMemo(() => views.map((view) => ({ ...view, digit: 0 })), [views])
+  // The label names the digit, which the cells themselves do not draw.
+  const label = useCallback((cell: number) => cellLabel(intl, layout, cell, views[cell]!), [intl, layout, views])
   // The edge targets are about 100 views. They mount one tick after the cells, so the cells commit first.
   const [edgesReady, setEdgesReady] = useState(false)
   useEffect(() => {
@@ -125,13 +133,16 @@ export function CorrectionGrid({
   return (
     <View testID="tectonic-correct-grid" style={[styles.board, { width, height }]}>
       <Tints layout={layout} tints={tints} cellSize={cellSize} reveal={reveal} />
-      <CellRows
-        layout={layout}
-        views={views}
-        cellSize={cellSize}
-        label={(cell, view) => cellLabel(intl, layout, cell, view)}
+      <BoardGrid
+        model={model}
+        edges={edges}
+        views={shown}
+        width={width}
+        look={TECTONIC_LOOK}
+        label={label}
         onSelect={onSelect}
-        hideDigits
+        testIDPrefix="tectonic-cell"
+        testID="tectonic-grid"
         bare
       />
       <BoardLines board={draft} width={width} height={height} reveal={reveal} />

@@ -65,7 +65,9 @@ and the animations must look the same after the change.
    `useUnistyles`, because Skia needs plain values. The line widths come from `UnistylesRuntime.getTheme()` without a
    subscription. Display grids keep `displayFill` and `useUnistyles()` for their fill layers (ADR-031). A render-count
    test proves that a theme switch renders the canvas and no cell.
-9. **Order.** The scan correction grids move last (issue #451). They need one reveal input: a time `SharedValue` and plain timing
+9. **Order.** The scan correction grids move last (issue #451). The Tectonic correction grid uses `BoardGrid`. The Sudoku
+   `CorrectionCell` stays for now: it is placed by hand under the transition canvas, and moving it risks the transition
+   timing. Its line positions already equal `lineAt` (a test checks it). They need one reveal input: a time `SharedValue` and plain timing
    data. Reanimated tracks only a `SharedValue` in the worklet closure or in a plain object. It does not track a function in an object.
 10. **Canvas mount.** The app mounts the lines canvas with the grid. It does not unmount the canvas at a state change.
     A new Skia canvas on Android stays blank until a later display frame.
