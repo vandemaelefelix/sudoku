@@ -6,7 +6,6 @@ import { type CaptureResult, formatScanLog, toCaptureResult } from '@/scan/utils
 import { deletePickedImage, saveUprightPhoto, stillPhoto } from '@/scan/photoFile'
 import { photoToSkImage } from '@/scan/utils/photoImage.utils'
 import { sameAspect, uprightAspect } from '@/scan/utils/preview.utils'
-import { shareStore } from '@/scanShare/shareStore'
 import type { Quad } from '@/utils/geometry.utils'
 import { devWarn, errorMessage } from '@/utils/log.utils'
 import type { Change } from './captureAttempt'
@@ -56,13 +55,14 @@ function startRun({ current, change, keepImage }: RunContext) {
 
 /**
  * The capture pipeline: photo, then the scan and the image conversion in parallel. quad: the locked grid, normalised to the frame.
- * frameAspect: the aspect of the frames at lock-on. takePhoto: the shutter. A failure settles as a failed result, and never throws.
+ * frameAspect: the aspect of the frames at lock-on. keepPhoto: save the upright photo to a file. takePhoto: the shutter. A failure settles as a failed result, and never throws.
  */
 export async function runCapture(
   context: RunContext,
   takePhoto: () => Promise<Photo>,
   quad: Quad | null,
   frameAspect: number,
+  keepPhoto: boolean,
 ): Promise<void> {
   const { began, guarded, settle, fail, convert } = startRun(context)
   let photo: Photo
@@ -84,14 +84,14 @@ export async function runCapture(
     devWarn('scan', 'the photo and the frame differ in aspect, so the locked quad does not fit the photo')
     guarded({ type: 'dropQuad' })
   }
-  // Development builds keep the photo for the dev menu. Every build keeps it while sharing is on: the scan upload crops it (ADR-030).
-  const saved =
-    __DEV__ || shareStore.get()
-      ? saveUprightPhoto(photo).catch((error) => {
-          devWarn('scan', `the photo is not saved: ${errorMessage(error)}`)
-          return null
-        })
-      : Promise.resolve(null)
+  // The caller sets keepPhoto: development builds keep the photo for the dev menu, and every build keeps it while the scan upload
+  // can run, because the upload crops it (ADR-030).
+  const saved = keepPhoto
+    ? saveUprightPhoto(photo).catch((error) => {
+        devWarn('scan', `the photo is not saved: ${errorMessage(error)}`)
+        return null
+      })
+    : Promise.resolve(null)
   try {
     await Promise.all([
       scanner.recognise(photo, locked).then(
