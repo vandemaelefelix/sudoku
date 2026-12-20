@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from photos import grid_photo, save_photo, valid_root
 
-from sudoku_ml.data_check import check_data, format_report, main
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.manifest import write_cells_manifest
+from sudoku_ml.dataset.data_check import check_data, format_report, main
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.manifest import write_cells_manifest
 
 
 def test_a_valid_root_has_no_problems_and_a_report(tmp_path: Path):

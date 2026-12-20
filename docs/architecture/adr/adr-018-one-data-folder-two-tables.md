@@ -125,8 +125,8 @@ The code on `develop` proves this decision. The status moves from Proposed to Ac
 
 - `ml/dataset/` holds `cells.csv`, `sudoku-photos.csv`, `kind-checks.jsonl` and the image store (#76).
   [ADR-029](adr-029-repository-layout.md) moved the folder from `data/` to `ml/dataset/`.
-- `ml/src/sudoku_ml/journal.py` holds the session journal. `ml/src/sudoku_ml/data_paths.py` reads `SUDOKU_IMAGES`.
-- `ml/src/sudoku_ml/tables.py` is the one owner of the two tables (#190).
+- `ml/src/sudoku_ml/labelling/journal.py` holds the session journal. `ml/src/sudoku_ml/dataset/data_paths.py` reads `SUDOKU_IMAGES`.
+- `ml/src/sudoku_ml/dataset/tables.py` is the one owner of the two tables (#190).
 
 ## Amendment 2026-10-23: decision 10 is done
 

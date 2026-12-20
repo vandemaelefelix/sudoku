@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from sudoku_ml.tables import (
+from sudoku_ml.dataset.tables import (
     CELL_FIELDS,
     CellRow,
     PhotoRow,

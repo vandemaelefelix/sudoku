@@ -4,19 +4,19 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+from cells import load_cells
 from PIL import Image
 
-import sudoku_ml.train as train_module
+import sudoku_ml.training.train as train_module
 from configs import ML, smoke_config
 from sudoku_ml.contract import DIGIT_CLASSES, UNKNOWN_KIND, kind_index
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.dataset import load_cells
-from sudoku_ml.fixtures import FIXTURE_SEED
-from sudoku_ml.journal import Line, append_records
-from sudoku_ml.manifest import write_cells_manifest
-from sudoku_ml.model import CellClassifier
-from sudoku_ml.tables import pixel_id, read_cells
-from sudoku_ml.train import (
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.manifest import write_cells_manifest
+from sudoku_ml.dataset.tables import pixel_id, read_cells
+from sudoku_ml.labelling.journal import Line, append_records
+from sudoku_ml.training.fixtures import FIXTURE_SEED
+from sudoku_ml.training.model import CellClassifier
+from sudoku_ml.training.train import (
     expected_calibration_error,
     fit_temperature,
     label_state_lines,
@@ -160,17 +160,15 @@ def test_real_run_reads_the_cells_table_in_the_new_format(tmp_path: Path):
     assert metrics["eval_set"] == "real" and metrics["n_test"] > 0
 
 
-def test_label_state_lines_report_labels_review_and_check():
+def test_label_state_lines_report_labels_and_check():
     state = {
         "printed": 1160,
         "handwritten": 375,
         "unsure": 12,
-        "review_open": 4,
         "check": {"n": 200, "agreement": 0.975, "confusion": {}, "date": "2026-10-20"},
     }
     assert label_state_lines(state, 0.9812, 160) == (
         "- Kind labels: 1160 printed, 375 handwritten, 12 unsure\n"
-        "- Open Review items: 4\n"
         "- Last check: 97.5% agreement on 200 cells, 2026-10-20\n"
         "- Kind accuracy (real test cells): 0.9812 on 160 cells\n"
     )
@@ -184,7 +182,7 @@ def test_label_state_lines_when_the_state_is_unknown():
 
 
 def test_the_flag_for_unedited_scan_cells_is_gone(tmp_path: Path, monkeypatch):
-    monkeypatch.setattr("sudoku_ml.train.train", lambda config: tmp_path)
+    monkeypatch.setattr("sudoku_ml.training.train.train", lambda config: tmp_path)
     path = smoke_config(tmp_path, real_cells=True)
     assert train_module.main([str(path)]) == tmp_path
     with pytest.raises(SystemExit):

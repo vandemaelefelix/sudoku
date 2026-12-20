@@ -6,7 +6,7 @@ The real dataset of the cell classifier (ADR-018). The labelling tool writes it.
 
 | Path | In git | What |
 | --- | --- | --- |
-| `cells.csv` | Yes | One row per cell image: `cell_id,digit,kind,photo_id,row,col`. Sorted by digit, then by `cell_id`. |
+| `cells.csv` | Yes | One row per cell image: `cell_id,digit,kind,photo_id,row,col,label_source`. Sorted by digit, then by `cell_id`. |
 | `sudoku-photos.csv` | Yes | One row per sudoku photo: `photo_id,file,source,licence,attribution,status,corners`. In import order. |
 | `kind-checks.jsonl` | Yes | The answers of the blind Check. Append-only. The first answer creates it. |
 | `STATUS.md` | Yes | A short summary that Finish writes. Do not edit it. |
@@ -25,6 +25,8 @@ Do not delete `images/`. Until it has a backup, it holds the only copy of the im
   `discarded` cell, and for a digit cell without a kind.
 - `photo_id`, `row`, `col`: the sudoku photo and the row and column (0-8) that the cell was cut
   from. All three are empty when the source is not known.
+- `label_source`: `app-edited`, `app-unedited`, `verified` or empty. Training uses only `verified` and
+  empty cells: a person checked them. The other two come from the app and wait for a check (ADR-030).
 - `source`: `phone`, `web`, `wicht`, `openverse`, `commons`, `lexski` or `app-scan`. `licence` and
   `attribution`: see [DATA_SOURCES.md](../DATA_SOURCES.md).
 - `status`: `pending`, `accepted`, `rejected`, `too-few-cells`, `legacy` (cut before photo

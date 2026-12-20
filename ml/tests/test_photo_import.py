@@ -5,9 +5,8 @@ import numpy as np
 import pytest
 from photos import grid_photo, save_photo
 
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.photo_import import import_folder, main, read_detections
-from sudoku_ml.tables import (
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.tables import (
     PhotoRow,
     format_corners,
     parse_corners,
@@ -15,6 +14,7 @@ from sudoku_ml.tables import (
     read_photos,
     write_photos,
 )
+from sudoku_ml.ingest.photo_import import import_folder, main, read_detections
 
 
 def paths_in(root: Path) -> DataPaths:

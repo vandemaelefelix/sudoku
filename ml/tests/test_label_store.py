@@ -5,8 +5,8 @@ import pytest
 from cells import Clock, add_cell, build, kinds_of, move_digit, pattern, save_kinds
 from PIL import Image
 
-from sudoku_ml.label_store import LabelStore
-from sudoku_ml.manifest import write_cells_manifest
+from sudoku_ml.dataset.manifest import write_cells_manifest
+from sudoku_ml.labelling.label_store import LabelStore
 
 
 def test_a_move_to_empty_clears_the_kind_and_undo_restores_it(tmp_path: Path, make_store):

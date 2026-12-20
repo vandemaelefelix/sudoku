@@ -8,10 +8,12 @@ import numpy as np
 from PIL import Image
 
 from sudoku_ml.contract import DIGIT_CLASSES
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.label_store import LabelStore
-from sudoku_ml.manifest import write_cells_manifest
-from sudoku_ml.tables import pixel_id
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.dataset import read_real_cells, training_cells
+from sudoku_ml.dataset.manifest import write_cells_manifest
+from sudoku_ml.dataset.synthetic import Sample
+from sudoku_ml.dataset.tables import pixel_id
+from sudoku_ml.labelling.label_store import LabelStore
 
 Guess = tuple[str, float, str, float]  # digit, p of the digit, kind, p of the kind
 
@@ -108,3 +110,8 @@ def prelabel(paths: DataPaths, guesses: dict[str, Guess]) -> None:
         for cell, (d, p, k, kp) in guesses.items()
     }
     paths.prelabels.write_text(json.dumps({"run": "test", "cells": cells}))
+
+
+def load_cells(data: DataPaths) -> list[Sample]:
+    """The samples that training uses, in file order."""
+    return [c.sample for c in training_cells(read_real_cells(data))]

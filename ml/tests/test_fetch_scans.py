@@ -4,10 +4,10 @@ import pytest
 from botocore.exceptions import ClientError, CredentialRetrievalError
 from scans import SCAN_A, FakeBucket, FakeTable, jpeg, record
 
-from sudoku_ml import fetch_scans
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.fetch_scans import SignInNeeded, fetch
-from sudoku_ml.tables import read_photos
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.tables import read_photos
+from sudoku_ml.ingest import fetch_scans
+from sudoku_ml.ingest.fetch_scans import SignInNeeded, fetch
 
 TABLES = [
     "sudoku-dev-SyncTableTable-wawwckso",

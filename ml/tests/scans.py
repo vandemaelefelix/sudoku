@@ -8,10 +8,10 @@ from cells import Clock
 from photos import grid_photo
 from PIL import Image
 
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.label_store import LabelStore
-from sudoku_ml.pull_scans import pull_scans
-from sudoku_ml.tables import read_photos, stem_of
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.tables import read_photos, stem_of
+from sudoku_ml.ingest.pull_scans import pull_scans
+from sudoku_ml.labelling.label_store import LabelStore
 
 SCAN_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 SCAN_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"

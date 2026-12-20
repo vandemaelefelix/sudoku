@@ -5,15 +5,15 @@ import numpy as np
 from PIL import Image
 
 from sudoku_ml.contract import UNKNOWN_KIND, kind_index
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.suspects import (
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.tables import CellRow, PhotoRow, write_cells, write_photos
+from sudoku_ml.training.suspects import (
     FIELDS,
     find_suspects,
     rank_kind_suspects,
     rank_suspects,
     write_suspects,
 )
-from sudoku_ml.tables import CellRow, PhotoRow, write_cells, write_photos
 
 P, H = kind_index("printed"), kind_index("handwritten")
 

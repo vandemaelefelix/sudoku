@@ -4,6 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from cells import load_cells
 from scans import (
     SCAN_A,
     SCAN_B,
@@ -13,11 +14,11 @@ from scans import (
     record,
 )
 
-from sudoku_ml.data_check import check_data
-from sudoku_ml.data_paths import REPO_ROOT, DataPaths
-from sudoku_ml.dataset import load_cells, read_real_cells, split_cells
-from sudoku_ml.pull_scans import main, pull_scans
-from sudoku_ml.tables import read_cells, read_photos, write_cells, write_photos
+from sudoku_ml.dataset.data_check import check_data
+from sudoku_ml.dataset.data_paths import REPO_ROOT, DataPaths
+from sudoku_ml.dataset.dataset import read_real_cells, split_cells
+from sudoku_ml.dataset.tables import read_cells, read_photos, write_cells, write_photos
+from sudoku_ml.ingest.pull_scans import main, pull_scans
 
 FIXTURES = REPO_ROOT / "shared" / "fixtures" / "scan-records"
 
@@ -182,8 +183,10 @@ def test_main_reads_the_table_and_bucket_names(paths: DataPaths, monkeypatch, ca
             "missing_photo": [],
         }
 
-    monkeypatch.setattr("sudoku_ml.pull_scans.pull_scans", fake_pull)
-    monkeypatch.setattr("sudoku_ml.pull_scans.aws_clients", lambda t, b: (f"T:{t}", f"B:{b}"))
+    monkeypatch.setattr("sudoku_ml.ingest.pull_scans.pull_scans", fake_pull)
+    monkeypatch.setattr(
+        "sudoku_ml.ingest.pull_scans.aws_clients", lambda t, b: (f"T:{t}", f"B:{b}")
+    )
     assert main(["--table", "tbl", "--bucket", "bkt"], paths) == 0
     assert seen == {"table": "T:tbl", "bucket": "B:bkt"}
     assert "Follow the start page" in capsys.readouterr().out

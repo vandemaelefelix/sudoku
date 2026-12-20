@@ -3,7 +3,7 @@ from collections import Counter
 import pytest
 from cells import probs
 
-from sudoku_ml.check_steps import (
+from sudoku_ml.labelling.check_steps import (
     CHECK_SIZE,
     DIGITS,
     KIND_STEP,
@@ -13,9 +13,9 @@ from sudoku_ml.check_steps import (
     confirmed,
     score_tab,
 )
-from sudoku_ml.journal import Field, Line, Screen
-from sudoku_ml.kind_review import ReviewItem
-from sudoku_ml.review import merge_items
+from sudoku_ml.labelling.journal import Field, Line, Screen
+from sudoku_ml.labelling.kind_review import ReviewItem
+from sudoku_ml.labelling.review import merge_items
 
 
 def cell(name: str, digit: str | None, kind: str | None, p: float = 0.99, **changes) -> dict:

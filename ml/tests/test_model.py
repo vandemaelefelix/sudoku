@@ -1,6 +1,6 @@
 import torch
 
-from sudoku_ml.model import CellClassifier, ExportModel
+from sudoku_ml.training.model import CellClassifier, ExportModel
 
 
 def test_two_heads_with_contract_sizes():
@@ -32,7 +32,7 @@ def test_temperature_scales_only_the_digit_head():
 def test_load_run_returns_the_eval_model_and_the_temperature(tmp_path):
     import json
 
-    from sudoku_ml.model import load_run
+    from sudoku_ml.training.model import load_run
 
     torch.save(CellClassifier().state_dict(), tmp_path / "model.pt")
     (tmp_path / "metrics.json").write_text(json.dumps({"temperature": 1.5}))

@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from photos import save_photo
 
-from sudoku_ml.flatten import (
+from sudoku_ml.ingest.flatten import (
     FLAT_SIZE,
     check_corners,
     load_upright,

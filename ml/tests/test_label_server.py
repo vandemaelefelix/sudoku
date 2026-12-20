@@ -10,13 +10,13 @@ from cells import Clock, build, prelabel, save_kinds
 from photos import FULL, grid_photo, save_photo
 from scans import old_page_confirm, pulled
 
-from sudoku_ml.fetch_scans import SignInNeeded
-from sudoku_ml.journal import read_journal
-from sudoku_ml.label_jobs import prelabel_new_cells
-from sudoku_ml.label_server import Fields, corners_of, main, make_server, threshold_of
-from sudoku_ml.label_store import LabelStore
-from sudoku_ml.photo_import import import_folder
-from sudoku_ml.prelabel import NO_MODEL
+from sudoku_ml.ingest.fetch_scans import SignInNeeded
+from sudoku_ml.ingest.photo_import import import_folder
+from sudoku_ml.labelling.journal import read_journal
+from sudoku_ml.labelling.label_jobs import prelabel_new_cells
+from sudoku_ml.labelling.label_server import Fields, corners_of, main, make_server, threshold_of
+from sudoku_ml.labelling.label_store import LabelStore
+from sudoku_ml.training.prelabel import NO_MODEL
 
 
 class Served:
@@ -491,8 +491,10 @@ def test_stopping_the_server_with_ctrl_c_rewrites_the_manifest(tmp_path, monkeyp
         def server_close(self):
             pass
 
-    monkeypatch.setattr("sudoku_ml.label_server.make_server", lambda store, **_: Interrupted())
-    monkeypatch.setattr("sudoku_ml.label_server.webbrowser.open", lambda url: None)
+    monkeypatch.setattr(
+        "sudoku_ml.labelling.label_server.make_server", lambda store, **_: Interrupted()
+    )
+    monkeypatch.setattr("sudoku_ml.labelling.label_server.webbrowser.open", lambda url: None)
     assert main(["label_server"], paths) == 0
     assert paths.cells_csv.read_text().splitlines()[1].endswith(",handwritten,,,,verified")
 
@@ -514,8 +516,8 @@ def test_the_server_starts_on_the_port_given(tmp_path, monkeypatch):
         ports.append(options["port"])
         return Interrupted()
 
-    monkeypatch.setattr("sudoku_ml.label_server.make_server", fake)
-    monkeypatch.setattr("sudoku_ml.label_server.webbrowser.open", lambda url: None)
+    monkeypatch.setattr("sudoku_ml.labelling.label_server.make_server", fake)
+    monkeypatch.setattr("sudoku_ml.labelling.label_server.webbrowser.open", lambda url: None)
     assert main(["label_server", "--port", "8799"], paths) == 0
     assert ports == [8799]
 
