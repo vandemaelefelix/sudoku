@@ -1,10 +1,11 @@
-import { useState } from 'react'
-import type { Game } from '@sudoku/core'
+import { useMemo, useState } from 'react'
+import { valueAt, type Game } from '@sudoku/core'
+import { BoardCardGrid } from '@/gameKit/components/BoardCardGrid'
 import { FinishCardPanel } from '@/gameKit/components/FinishCard'
 import type { LeaveCallback } from '@/gameKit/hooks/useLeave'
 import { useSolveDelay } from '@/gameKit/hooks/useSolveDelay'
+import { boardEdges, sudokuBoard } from '@/gameKit/utils/boardModel.utils'
 import { useIntl } from '@/i18n/hooks/useIntl'
-import { CardGrid } from '@/sudoku/components/CardGrid'
 import { useGameState } from '@/sudoku/hooks/useGameState'
 import { useGameTime } from '@/sudoku/hooks/useGameTime'
 import { finishView, type FinishInfo } from '@/sudoku/utils/finish.utils'
@@ -17,6 +18,10 @@ type FinishCardProps = {
   /** The date on the card. Tests give a fixed date. */
   now?: () => Date
 }
+
+const MODEL = sudokuBoard()
+const EDGES = boardEdges(MODEL)
+const DIGIT_SIZE = 15
 
 const currentDate = () => new Date()
 
@@ -32,6 +37,17 @@ function Finish({ board, info, onNewPuzzle, onHome, now = currentDate }: FinishC
   const playedMs = useGameTime()
   const [finishedAt] = useState(now)
   const intl = useIntl()
+  const digits = useMemo(
+    () => board.givens.map((given, cell) => ({ digit: valueAt(board, cell), given: given !== 0 })),
+    [board],
+  )
   const view = finishView(intl, board, playedMs, info, finishedAt)
-  return <FinishCardPanel view={view} grid={<CardGrid board={board} />} onNewPuzzle={onNewPuzzle} onHome={onHome} />
+  return (
+    <FinishCardPanel
+      view={view}
+      grid={<BoardCardGrid model={MODEL} edges={EDGES} digits={digits} digitSize={DIGIT_SIZE} testIDPrefix="card" />}
+      onNewPuzzle={onNewPuzzle}
+      onHome={onHome}
+    />
+  )
 }

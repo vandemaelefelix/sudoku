@@ -1,7 +1,10 @@
 import { memo, useMemo } from 'react'
 import { View } from 'react-native'
 import { colourTectonicRegions, TECTONIC_TINT_COUNT } from '@sudoku/core'
-import { CellRows } from '@/tectonic/components/Grid'
+import { UnistylesRuntime } from 'react-native-unistyles'
+import { BoardGrid } from '@/gameKit/components/BoardGrid'
+import { boardEdges, tectonicBoard } from '@/gameKit/utils/boardModel.utils'
+import { TECTONIC_DISPLAY_LOOK } from '@/tectonic/constants/board.constants'
 import { PREVIEW_SIDE } from '@/tectonic/components/AssistPreview/AssistPreview.constants'
 import { cellSizeIn } from '@/utils/tectonicBoardSize.utils'
 import { cellViews } from '@/tectonic/utils/cell.utils'
@@ -17,6 +20,9 @@ export const TechniqueExample = memo(function TechniqueExample({ example }: { ex
   const intl = useIntl()
   const { game } = example
   const { layout } = game
+  const model = useMemo(() => tectonicBoard(layout), [layout])
+  const edges = useMemo(() => boardEdges(model), [model])
+  const cellSize = cellSizeIn(PREVIEW_SIDE, PREVIEW_SIDE, layout)
   const tints = useMemo(() => colourTectonicRegions(layout, TECTONIC_TINT_COUNT), [layout])
   const views = useMemo(
     () => cellViews(game, tints, false, undefined, exampleHighlight(example)),
@@ -32,12 +38,16 @@ export const TechniqueExample = memo(function TechniqueExample({ example }: { ex
         style={styles.frame}
         pointerEvents="none"
       >
-        <CellRows
-          layout={layout}
+        <BoardGrid
+          model={model}
+          edges={edges}
           views={views}
-          cellSize={cellSizeIn(PREVIEW_SIDE, PREVIEW_SIDE, layout)}
+          width={layout.cols * cellSize + 2 * UnistylesRuntime.getTheme().shape.gridLine.outer}
+          look={TECTONIC_DISPLAY_LOOK}
           label={noLabel}
           onSelect={noop}
+          testIDPrefix="tectonic-cell"
+          testID="tectonic-grid"
         />
       </View>
     </View>

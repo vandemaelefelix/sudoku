@@ -19,6 +19,7 @@ function pathOf(segments: readonly Segment[]) {
  * drawn from the top left corner. Undefined when all of them show. cell: the side of a cell, when the lines must lie on the cell
  * boundaries (the game grid). Without it they follow the transition canvas. drawFrame: the canvas draws the frame, when no view does.
  * widths: the width of the frame, of a wall and of a thin line in points. The default is the theme.
+ * colours: the colour of the thin lines and of the walls and the frame. The default is the grid tokens of the theme.
  */
 export const BoardLines = memo(function BoardLines({
   board,
@@ -28,6 +29,7 @@ export const BoardLines = memo(function BoardLines({
   cell,
   drawFrame = true,
   widths,
+  colours,
 }: {
   board: BoardEdges
   width: number
@@ -36,10 +38,13 @@ export const BoardLines = memo(function BoardLines({
   cell?: number
   drawFrame?: boolean
   widths?: { frame: number; wall: number; line: number }
+  colours?: { line: string; wall: string }
 }) {
   const { theme } = useUnistyles()
   const frame = widths?.frame ?? theme.shape.gridLine.outer
   const wallWidth = widths?.wall ?? theme.shape.gridLine.box
+  const lineColour = colours?.line ?? theme.components.grid.cellLine
+  const wallColour = colours?.wall ?? theme.components.grid.frame
   const lineWidth = widths?.line ?? theme.shape.gridLine.cell
   const { thin, walls } = useMemo(() => {
     const segments = boardSegments(board, width, height, frame, cell)
@@ -58,20 +63,14 @@ export const BoardLines = memo(function BoardLines({
       pointerEvents="none"
     >
       <Group clip={clip} opacity={opacity}>
-        <Path
-          path={thin}
-          style="stroke"
-          strokeWidth={lineWidth}
-          strokeCap="square"
-          color={theme.components.grid.cellLine}
-        />
+        <Path path={thin} style="stroke" strokeWidth={lineWidth} strokeCap="square" color={lineColour} />
         <Path
           path={walls}
           style="stroke"
           strokeWidth={wallWidth}
           strokeCap="square"
           strokeJoin="miter"
-          color={theme.components.grid.frame}
+          color={wallColour}
         />
         {drawFrame && (
           <RoundedRect
@@ -82,7 +81,7 @@ export const BoardLines = memo(function BoardLines({
             r={theme.shape.radius.sm}
             style="stroke"
             strokeWidth={frame}
-            color={theme.components.grid.frame}
+            color={wallColour}
           />
         )}
       </Group>

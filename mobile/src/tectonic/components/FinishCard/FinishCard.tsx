@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Text, View } from 'react-native'
-import type { TectonicSession } from '@sudoku/core'
+import { colourTectonicRegions, TECTONIC_TINT_COUNT, type TectonicSession } from '@sudoku/core'
+import { BoardCardGrid } from '@/gameKit/components/BoardCardGrid'
 import { FinishCardPanel, finishCardStyles } from '@/gameKit/components/FinishCard'
 import type { LeaveCallback } from '@/gameKit/hooks/useLeave'
 import { useSolveDelay } from '@/gameKit/hooks/useSolveDelay'
+import { boardEdges, tectonicBoard } from '@/gameKit/utils/boardModel.utils'
 import { useIntl } from '@/i18n/hooks/useIntl'
-import { CardGrid } from '@/tectonic/components/CardGrid'
 import { useGameState, useGameTime } from '@/tectonic/hooks/useTectonicGame'
 import { finishView, type FinishInfo } from '@/tectonic/utils/finish.utils'
 
@@ -31,6 +32,14 @@ function Finish({ board, info, onNewPuzzle, onHome, now = currentDate }: FinishC
   const playedMs = useGameTime()
   const [finishedAt] = useState(now)
   const intl = useIntl()
+  const { layout, givens, entries } = board
+  const model = useMemo(() => tectonicBoard(layout), [layout])
+  const edges = useMemo(() => boardEdges(model), [model])
+  const tints = useMemo(() => colourTectonicRegions(layout, TECTONIC_TINT_COUNT), [layout])
+  const digits = useMemo(
+    () => givens.map((given, cell) => ({ digit: given !== 0 ? given : entries[cell]!, given: given !== 0 })),
+    [givens, entries],
+  )
   const view = finishView(intl, board, playedMs, info, finishedAt)
   const extra = (
     <View style={finishCardStyles.footer}>
@@ -47,7 +56,16 @@ function Finish({ board, info, onNewPuzzle, onHome, now = currentDate }: FinishC
   return (
     <FinishCardPanel
       view={view}
-      grid={<CardGrid board={board} />}
+      grid={
+        <BoardCardGrid
+          model={model}
+          edges={edges}
+          digits={digits}
+          tints={tints}
+          digitSize={12}
+          testIDPrefix="tectonic-card"
+        />
+      }
       extra={extra}
       onNewPuzzle={onNewPuzzle}
       onHome={onHome}

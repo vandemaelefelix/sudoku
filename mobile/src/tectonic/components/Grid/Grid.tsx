@@ -35,8 +35,8 @@ type CellRowsProps = {
 }
 
 /**
- * Rows of Tectonic cells from a layout and a cell size. It stays a thin wrapper over BoardGrid, because the settings
- * preview, the technique example and the scan correction grid still pass a layout and a cell size instead of a board model.
+ * Rows of Tectonic cells from a layout and a cell size. Only the scan correction grid still calls it: it passes a layout and
+ * a cell size instead of a board model, and it moves onto BoardGrid in a later step.
  * onSelect must keep its identity: memo skips unchanged cells.
  */
 export function CellRows({
