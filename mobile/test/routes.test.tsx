@@ -4,7 +4,7 @@
 import 'react-native-reanimated'
 import { router, Stack } from 'expo-router'
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library'
-import { Alert, type AlertButton } from 'react-native'
+import { Alert, Text, type AlertButton } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 import {
   createGame,
@@ -38,6 +38,7 @@ import TechniqueRoute from '@/app/techniques/[technique]'
 import TechniquesRoute from '@/app/techniques/index'
 import TectonicTechniqueRoute from '@/app/tectonic/techniques/[id]'
 import TectonicTechniquesRoute from '@/app/tectonic/techniques/index'
+import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
 import { OwnerContext } from '@/storage/hooks/useOwner'
 
@@ -54,9 +55,11 @@ function renderApp(storage: GameStorage = createMemoryStorage(), owner: string |
   renderRouter({
     _layout: () => (
       <GameStorageContext value={storage}>
-        <OwnerContext value={owner}>
-          <Stack screenOptions={{ headerShown: false }} />
-        </OwnerContext>
+        <FeatureFlagsContext value={new Set(['tectonic'] as const)}>
+          <OwnerContext value={owner}>
+            <Stack screenOptions={{ headerShown: false }} />
+          </OwnerContext>
+        </FeatureFlagsContext>
       </GameStorageContext>
     ),
     index: HomeRoute,
@@ -737,5 +740,20 @@ describe('the Tectonic play gate after the correction screen', () => {
     fireEvent.press(screen.getByTestId('tectonic-correct-continue'))
     await waitFor(() => expect(screen).toHavePathname('/tectonic'))
     expect((await storage.puzzles.current('tectonic'))?.source).toBe('scanned')
+  })
+})
+
+describe('without the Tectonic flag', () => {
+  it('sends the Tectonic routes home', async () => {
+    renderRouter(
+      {
+        _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+        index: () => <Text>home</Text>,
+        tectonic: TectonicRoute,
+      },
+      { initialUrl: '/tectonic' },
+    )
+    await waitFor(() => expect(screen).toHavePathname('/'))
+    expect(screen.getByText('home')).toBeTruthy()
   })
 })

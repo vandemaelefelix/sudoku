@@ -1,11 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
+import type { ReactNode } from 'react'
 import { IntlProvider } from 'react-intl'
+import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { CATALOGUES } from '@/i18n/messages'
 import { SplashContext } from '@/splash/hooks/useSplash'
 import { HomeMenu } from './HomeMenu'
 
 import type { GameType } from '@sudoku/core'
 import type { HomeStats } from '@/home/utils/homeStats.utils'
+
+const tectonicOn = ({ children }: { children: ReactNode }) => (
+  <FeatureFlagsContext value={new Set(['tectonic'] as const)}>{children}</FeatureFlagsContext>
+)
 
 function renderMenu(
   continueLevel: 'medium' | null = null,
@@ -24,7 +30,7 @@ function renderMenu(
     onSettings: jest.fn(),
     onStats: jest.fn(),
   }
-  render(<HomeMenu {...props} />)
+  render(<HomeMenu {...props} />, { wrapper: tectonicOn })
   return props
 }
 
@@ -191,4 +197,23 @@ describe('the game slider', () => {
     fireEvent.press(screen.getByTestId('continue'))
     expect(onContinue).toHaveBeenCalledTimes(1)
   })
+})
+
+it('hides the game slider while the Tectonic flag is off', () => {
+  render(
+    <HomeMenu
+      continueLevel={null}
+      stats={null}
+      game="sudoku"
+      onGameChange={jest.fn()}
+      onNewGame={jest.fn()}
+      onTectonicLevel={jest.fn()}
+      onContinue={jest.fn()}
+      onScan={jest.fn()}
+      onSettings={jest.fn()}
+      onStats={jest.fn()}
+    />,
+  )
+  expect(screen.queryByTestId('home-game')).toBeNull()
+  expect(screen.getByTestId('new-game-easy')).toBeTruthy()
 })

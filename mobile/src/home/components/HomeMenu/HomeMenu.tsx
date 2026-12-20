@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native'
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion, useAnimatedStyle } from 'react-native-reanimated'
 import { GAME_TYPES, LEVELS, TECTONIC_SIZES, type GameType, type Level } from '@sudoku/core'
+import { FeatureGate } from '@/components/FeatureGate'
 import { SegmentedControl } from '@/components/SegmentedControl'
 import { ThemeStatusBar } from '@/components/ThemeStatusBar'
 import { useEased } from '@/hooks/useEased'
@@ -69,7 +70,9 @@ export function HomeMenu({
       <Text accessibilityRole="header" style={styles.title}>
         {intl.formatMessage({ id: 'home.title' })}
       </Text>
-      <SegmentedControl testID="home-game" kind="tabs" options={games} value={game} onChange={onGameChange} />
+      <FeatureGate flag="tectonic">
+        <SegmentedControl testID="home-game" kind="tabs" options={games} value={game} onChange={onGameChange} />
+      </FeatureGate>
       <Animated.View testID="home-menu" style={[styles.menu, menuStyle]}>
         {continueLevel != null && (
           <Animated.View entering={CONTINUE_IN} exiting={CONTINUE_OUT}>

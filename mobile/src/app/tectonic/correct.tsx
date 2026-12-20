@@ -1,5 +1,6 @@
 import { Redirect, useRouter } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
+import { FeatureGate } from '@/components/FeatureGate'
 import { CorrectionScreen } from '@/tectonic/screens/CorrectionScreen'
 import { useTectonicStart } from '@/tectonic/hooks/useTectonicStart'
 import { checkTectonicPlay } from '@/tectonic/utils/play.utils'
@@ -9,7 +10,7 @@ import { clearOfferedScan, offeredScan } from '@/tectonic/utils/scanHandoff'
 const nextFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 /** The Tectonic scan after the read: the player fixes digits and walls, then the play gate decides. Without a scan to fix, it goes home. */
-export default function TectonicCorrectRoute() {
+function TectonicCorrect() {
   const router = useRouter()
   const start = useTectonicStart()
   // The state holds the scan, so clearing the offer does not send a later render home.
@@ -37,5 +38,13 @@ export default function TectonicCorrectRoute() {
       }}
       onDone={done}
     />
+  )
+}
+
+export default function TectonicCorrectRoute() {
+  return (
+    <FeatureGate flag="tectonic" fallback={<Redirect href="/" />}>
+      <TectonicCorrect />
+    </FeatureGate>
   )
 }

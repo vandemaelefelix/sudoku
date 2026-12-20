@@ -2,6 +2,7 @@ import { Stack } from 'expo-router'
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import { Alert, Text, type AlertButton } from 'react-native'
 import { createGame, createTectonicGame, generate, generateTectonic } from '@sudoku/core'
+import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { createMemoryStorage, type GameStorage } from '@/storage'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
 import { OwnerContext } from '@/storage/hooks/useOwner'
@@ -12,9 +13,11 @@ function renderHome(storage: GameStorage = createMemoryStorage(), owner: string 
     {
       _layout: () => (
         <GameStorageContext value={storage}>
-          <OwnerContext value={owner}>
-            <Stack screenOptions={{ headerShown: false }} />
-          </OwnerContext>
+          <FeatureFlagsContext value={new Set(['tectonic'] as const)}>
+            <OwnerContext value={owner}>
+              <Stack screenOptions={{ headerShown: false }} />
+            </OwnerContext>
+          </FeatureFlagsContext>
         </GameStorageContext>
       ),
       index: HomeScreen,

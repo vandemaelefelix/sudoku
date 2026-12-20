@@ -1,4 +1,5 @@
 import type { GameType } from '@sudoku/core'
+import { useFeatureFlag } from '@/hooks/useFeatureFlag'
 import { kvSettings } from '@/preferences/SettingsRepository'
 import { useSettingValue } from '@/preferences/hooks/useSettingValue'
 import { createSettingStore } from '@/preferences/settingStore'
@@ -10,7 +11,12 @@ function setGame(game: GameType): void {
   homeGameStore.trySet(game)
 }
 
-/** The game that home shows, and the way to change it. setGame keeps its identity. */
+/**
+ * The game that home shows, and the way to change it. setGame keeps its identity. A saved Tectonic choice shows as
+ * Sudoku while the flag is off. The saved value stays, so the choice returns with the flag.
+ */
 export function useHomeGame(): { game: GameType; setGame(game: GameType): void } {
-  return { game: useSettingValue(homeGameStore), setGame }
+  const saved = useSettingValue(homeGameStore)
+  const tectonic = useFeatureFlag('tectonic')
+  return { game: saved === 'tectonic' && !tectonic ? 'sudoku' : saved, setGame }
 }
