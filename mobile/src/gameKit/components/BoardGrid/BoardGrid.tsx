@@ -1,0 +1,114 @@
+import { useMemo, useState } from 'react'
+import { View, type LayoutChangeEvent } from 'react-native'
+import { UnistylesRuntime } from 'react-native-unistyles'
+import { BoardCell } from '@/gameKit/components/BoardCell'
+import { BoardLines } from '@/gameKit/components/BoardLines'
+import type { Intro } from '@/gameKit/hooks/useGridIntro'
+import type { SelectionTile } from '@/gameKit/hooks/useSelectionTile'
+import type { BoardEdges } from '@/gameKit/utils/boardLines.utils'
+import { boardEdges, type BoardModel } from '@/gameKit/utils/boardModel.utils'
+import type { BoardLook, CellView } from '@/gameKit/utils/cellView.utils'
+import type { Mark } from '@/gameKit/utils/mark.utils'
+import type { Pulse } from '@/hooks/usePulse'
+import { styles } from './BoardGrid.styles'
+
+type BoardGridProps = {
+  model: BoardModel
+  /** The edges of the model. They must keep their identity. Without them, the grid derives them from the model. */
+  edges?: BoardEdges
+  views: readonly CellView[]
+  /** The width of the grid with its frame, in points. Without it, the grid measures its parent. */
+  width?: number
+  look: BoardLook
+  label(cell: number, view: CellView): string
+  /** Must keep its identity: memo skips unchanged cells. */
+  onSelect(cell: number): void
+  /** Defaults to true, except on a display board. */
+  interactive?: boolean
+  pulse?: Pulse | undefined
+  intro?: Intro | undefined
+  tile?: SelectionTile | undefined
+  /** The mark of the last move. Only its cell gets the mark props, so memo skips the others. */
+  mark?: Mark | null
+  /** The frame draws nothing and the grid draws no walls or lines: the caller draws them. */
+  bare?: boolean
+  testIDPrefix: string
+  testID?: string
+}
+
+/**
+ * The framed rows of equal square cells, with the lines in one canvas over them (ADR-037). The grid knows no game: the
+ * engine of a game gives it the views. It reads no theme hook: the cells use stylesheet colours and only the canvas
+ * subscribes to the theme. Without a fixed width it measures itself, so the cell size is (width - frame) / columns.
+ */
+export function BoardGrid({
+  model,
+  edges,
+  views,
+  width,
+  look,
+  label,
+  onSelect,
+  interactive = !look.display,
+  pulse,
+  intro,
+  tile,
+  mark = null,
+  bare = false,
+  testIDPrefix,
+  testID = 'board-grid',
+}: BoardGridProps) {
+  const [measured, setMeasured] = useState(0)
+  const onLayout = ({ nativeEvent }: LayoutChangeEvent) => setMeasured(nativeEvent.layout.width)
+  const { outer } = UnistylesRuntime.getTheme().shape.gridLine
+  const { rows, cols } = model
+  const lines = useMemo(() => edges ?? boardEdges(model), [edges, model])
+  const side = width ?? measured
+  const cellSize = side > 0 ? (side - 2 * outer) / cols : 0
+  return (
+    <View
+      testID={testID}
+      style={[
+        bare ? styles.bareFrame : styles.frame,
+        width === undefined && styles.stretch,
+        width !== undefined && { width },
+      ]}
+      {...(width === undefined ? { onLayout } : {})}
+      accessibilityElementsHidden={!interactive}
+      importantForAccessibility={interactive ? 'auto' : 'no-hide-descendants'}
+    >
+      {(width !== undefined || measured > 0) &&
+        Array.from({ length: rows }, (_row, row) => (
+          <View key={row} style={styles.row}>
+            {views.slice(row * cols, (row + 1) * cols).map((view, column) => {
+              const cell = row * cols + column
+              const marked = mark !== null && mark.cell === cell
+              return (
+                <BoardCell
+                  key={cell}
+                  cell={cell}
+                  cols={cols}
+                  size={cellSize}
+                  {...view}
+                  label={label(cell, view)}
+                  shadeOpacity={look.shadeOpacity}
+                  digitSize={look.digitSize ?? 'full'}
+                  interactive={interactive}
+                  testIDPrefix={testIDPrefix}
+                  {...(interactive && pulse ? { pulse } : {})}
+                  {...(interactive && intro ? { intro } : {})}
+                  {...(tile ? { tile } : {})}
+                  markKind={marked ? mark.kind : undefined}
+                  markId={marked ? mark.id : undefined}
+                  onSelect={onSelect}
+                />
+              )
+            })}
+          </View>
+        ))}
+      {!bare && (
+        <BoardLines board={lines} width={side} height={rows * cellSize + 2 * outer} cell={cellSize} drawFrame={false} />
+      )}
+    </View>
+  )
+}

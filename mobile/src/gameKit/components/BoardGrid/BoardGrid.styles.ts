@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native-unistyles'
 
-// ADR-015, point 6: the frame draws the outer edge, and the cells draw the walls and lines between them.
+// ADR-015, point 6: the frame draws the outer edge. A canvas over the cells draws the walls and lines (ADR-037).
 export const styles = StyleSheet.create((theme) => ({
   frame: {
     alignSelf: 'center',
@@ -11,5 +11,7 @@ export const styles = StyleSheet.create((theme) => ({
   },
   // A frame that draws nothing, for the correction board: it only keeps the room of the frame. A canvas draws the frame and the lines.
   bareFrame: { alignSelf: 'center', padding: theme.shape.gridLine.outer },
+  // Without a fixed width the frame takes the width of its parent and measures it.
+  stretch: { alignSelf: 'stretch' },
   row: { flexDirection: 'row' },
 }))

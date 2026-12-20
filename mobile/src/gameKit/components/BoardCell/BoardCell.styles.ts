@@ -4,13 +4,14 @@ import { cellDigitMetrics, cellNoteMetrics, roleFont } from '@/theme/typography'
 // One key per digit state, not Unistyles variants: the Jest mock of Unistyles drops variants.
 export const styles = StyleSheet.create((theme) => {
   return {
-    // The tint fills the cell. A canvas over the cells draws the walls and lines (TF-10).
-    cell: (size: number, tint: number) => ({
+    // The base fill: the region tint, or the plain fill when the view has no tint. A tint of -1 draws nothing.
+    // A canvas over the cells draws the walls and lines (TF-10).
+    cell: (size: number, tint: number | undefined) => ({
       width: size,
       height: size,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
-      backgroundColor: theme.components.cell.regionTints[tint],
+      backgroundColor: tint === undefined ? theme.components.cell.fill : theme.components.cell.regionTints[tint],
     }),
     overlay: { position: 'absolute' as const, inset: 0, pointerEvents: 'none' as const },
     peer: { backgroundColor: theme.components.cell.peer },
@@ -41,6 +42,29 @@ export const styles = StyleSheet.create((theme) => {
       ...cellDigitMetrics(theme.type.entry.scale),
       color: theme.components.cell.conflict,
     },
+    // A small cell uses the note size for its digits, as in the canvas preview.
+    givenSmall: {
+      ...roleFont(theme.type.given),
+      ...cellDigitMetrics(theme.type.note.scale),
+      color: theme.components.cell.given,
+    },
+    entrySmall: {
+      ...roleFont(theme.type.entry),
+      ...cellDigitMetrics(theme.type.note.scale),
+      color: theme.components.cell.entry,
+    },
+    wrongSmall: {
+      ...roleFont(theme.type.entry),
+      ...cellDigitMetrics(theme.type.note.scale),
+      color: theme.components.cell.conflict,
+    },
+    accent: { color: theme.components.cell.hintSupport },
+    ghost: {
+      ...roleFont(theme.type.entry),
+      ...cellDigitMetrics(theme.type.entry.scale),
+      color: theme.components.cell.hintGhost,
+      opacity: theme.components.cell.hintGhostOpacity,
+    },
     notes: {
       position: 'absolute' as const,
       top: theme.size.noteInset,
@@ -62,5 +86,13 @@ export const styles = StyleSheet.create((theme) => {
       color: theme.components.cell.note,
     },
     noteSelected: { color: theme.components.cell.selectedNote },
+    noteStrike: {
+      position: 'absolute' as const,
+      left: '12%' as const,
+      right: '12%' as const,
+      height: theme.components.cell.hintStrikeWidth,
+      backgroundColor: theme.components.cell.hintStrike,
+      transform: [{ rotate: '-35deg' }],
+    },
   }
 })
