@@ -6,7 +6,7 @@ import type { Cv, Quad } from '@/scanner/tectonic/cv/cv'
 import { chooseGrid, NO_CHOICE } from '@/scanner/chooseGrid'
 import { estimateLattice, type LatticeEstimate } from './estimateLattice'
 import { findGrids } from '@/scanner/findGrid'
-import { findTectonicGrids } from './findTectonicGrids'
+import { findTectonicGrids, TECTONIC_FINDER } from './findTectonicGrids'
 import { NO_LATTICE, showLattice, type ShownLattice, SWITCH_FRAMES, trackLattice } from './latticeTrack'
 import { type GridDetection, turnHalf } from '@/scanner/quad'
 import { devLog, devWarn, errorMessage } from '@/utils/log.utils'
@@ -105,7 +105,7 @@ export function useGridDetector(cv?: Cv): GridDetector | undefined {
         const found =
           cv == null
             ? findGrids(pixels, resized.width, resized.height)
-            : findTectonicGrids(cv, pixels, resized.width, resized.height)
+            : findTectonicGrids(cv, pixels, resized.width, resized.height, TECTONIC_FINDER)
         // The resizer 5.2.3 turns a 'left' or 'right' frame the wrong way, so its image is upside down.
         // Every portrait frame on the iPhone is 'left'. Turning the 4 corners back costs less than fixing pixels.
         const sideways = frame.orientation === 'left' || frame.orientation === 'right'

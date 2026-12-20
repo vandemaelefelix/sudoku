@@ -84,7 +84,7 @@ export function findTectonicGrids(
   pixels: Uint8Array,
   width: number,
   height: number,
-  s: FinderSettings = TECTONIC_FINDER,
+  s: FinderSettings,
 ): GridDetection[] {
   'worklet'
   const gray = cv.gray({ data: pixels, width, height, channels: 3 })

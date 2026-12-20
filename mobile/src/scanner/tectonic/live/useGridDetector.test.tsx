@@ -3,7 +3,7 @@ import type { Frame } from 'react-native-vision-camera'
 import { useResizer } from 'react-native-vision-camera-resizer'
 import type { Cv } from '@/scanner/tectonic/cv/cv'
 import { estimateLattice } from './estimateLattice'
-import { findTectonicGrids } from './findTectonicGrids'
+import { findTectonicGrids, TECTONIC_FINDER } from './findTectonicGrids'
 import { findGrids } from '@/scanner/findGrid'
 import { SWITCH_FRAMES } from './latticeTrack'
 import { type GridDetection, turnHalf } from '@/scanner/quad'
@@ -12,6 +12,7 @@ import type { Quad } from '@/utils/geometry.utils'
 
 jest.mock('@/scanner/findGrid', () => ({ findGrids: jest.fn(() => []) }))
 jest.mock('./findTectonicGrids', () => ({
+  TECTONIC_FINDER: { name: 'tectonic' },
   // The Tectonic finder gives the same grids as the mocked Sudoku finder; the tests of its own check the finding.
   findTectonicGrids: jest.fn((_cv: unknown, pixels: Uint8Array, width: number, height: number) =>
     jest.requireMock<{ findGrids: typeof findGrids }>('@/scanner/findGrid').findGrids(pixels, width, height),
@@ -146,7 +147,7 @@ describe('useGridDetector', () => {
     find.mockReturnValue([])
     const cv = {} as Cv
     renderHook(() => useGridDetector(cv)).result.current!(frame)
-    expect(findTectonicGrids).toHaveBeenCalledWith(cv, expect.any(Uint8Array), 360, 640)
+    expect(findTectonicGrids).toHaveBeenCalledWith(cv, expect.any(Uint8Array), 360, 640, TECTONIC_FINDER)
     jest.mocked(findTectonicGrids).mockClear()
     renderHook(() => useGridDetector()).result.current!(frame)
     expect(findTectonicGrids).not.toHaveBeenCalled()

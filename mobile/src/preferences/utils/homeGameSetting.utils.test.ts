@@ -1,5 +1,5 @@
 import { HOME_GAME_KEY } from '@/preferences/constants/homeGame.constants'
-import { createMemorySettings } from '@/preferences/memorySettings'
+import { createMemorySettings } from '@/preferences/memorySettings.testkit'
 import { createSettingStore } from '@/preferences/settingStore'
 import { HOME_GAME_SETTING, parseHomeGame } from './homeGameSetting.utils'
 
