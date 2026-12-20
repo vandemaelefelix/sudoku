@@ -1,3 +1,4 @@
+import { useFeatureFlag } from '@/hooks/useFeatureFlag'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Text, View } from 'react-native'
 import { useUnistyles } from 'react-native-unistyles'
@@ -69,7 +70,8 @@ export function StatsScreen({ onBack, footer, refreshKey = 0 }: StatsScreenProps
   // The screen opens on the game of the home slider. The switch here does not change the slider.
   const { game: homeGame } = useHomeGame()
   const [picked, setPicked] = useState<GameType | null>(null)
-  const game = picked ?? homeGame
+  const tectonicOn = useFeatureFlag('tectonic')
+  const game = tectonicOn ? (picked ?? homeGame) : 'sudoku'
   const [sizeId, setSizeId] = useState(sizeIdOf(TECTONIC_SIZES[0]))
   const gameKey = useMemo<GameKey>(() => {
     const size = TECTONIC_SIZES.find((candidate) => sizeIdOf(candidate) === sizeId) ?? TECTONIC_SIZES[0]
@@ -105,16 +107,21 @@ export function StatsScreen({ onBack, footer, refreshKey = 0 }: StatsScreenProps
       {state.status === 'ready' && (
         <>
           <View style={styles.controls}>
-            <SegmentedControl
-              testID="stats-game"
-              kind="tabs"
-              options={GAME_TYPES.map((value) => ({ value, label: intl.formatMessage({ id: `game.name.${value}` }) }))}
-              value={game}
-              onChange={(next) => {
-                haptics.play('tick')
-                setPicked(next)
-              }}
-            />
+            {tectonicOn && (
+              <SegmentedControl
+                testID="stats-game"
+                kind="tabs"
+                options={GAME_TYPES.map((value) => ({
+                  value,
+                  label: intl.formatMessage({ id: `game.name.${value}` }),
+                }))}
+                value={game}
+                onChange={(next) => {
+                  haptics.play('tick')
+                  setPicked(next)
+                }}
+              />
+            )}
             {game === 'tectonic' && (
               <SegmentedControl
                 testID="tectonic-stats-size"

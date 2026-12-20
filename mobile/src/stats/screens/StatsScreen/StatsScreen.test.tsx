@@ -21,6 +21,7 @@ import type { Theme } from '@/theme/theme.types'
 import { THEMES } from '@/theme/themes/registry'
 import { IntlProvider } from 'react-intl'
 import { CATALOGUES } from '@/i18n/messages'
+import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { StatsScreen } from './StatsScreen'
 
 jest.mock('@/utils/appVariant.utils', () => ({ isDevelopmentVariant: jest.fn(() => false) }))
@@ -226,11 +227,13 @@ async function tectonicStorage() {
 
 function renderOwned(storage: GameStorage) {
   render(
-    <GameStorageContext value={storage}>
-      <OwnerContext value={ALICE}>
-        <StatsScreen onBack={jest.fn()} />
-      </OwnerContext>
-    </GameStorageContext>,
+    <FeatureFlagsContext value={new Set(['tectonic'] as const)}>
+      <GameStorageContext value={storage}>
+        <OwnerContext value={ALICE}>
+          <StatsScreen onBack={jest.fn()} />
+        </OwnerContext>
+      </GameStorageContext>
+    </FeatureFlagsContext>,
   )
 }
 
@@ -284,4 +287,10 @@ describe('the Tectonic side', () => {
     await act(async () => fireEvent.press(game))
     await waitFor(() => expect(screen.getByLabelText('No games finished, 1 day streak')).toBeTruthy())
   })
+})
+
+it('shows no game switch while the Tectonic flag is off', async () => {
+  renderScreen(await storageWithGames())
+  await waitFor(() => expect(screen.getByLabelText('50% won, 1 day streak')).toBeTruthy())
+  expect(screen.queryByTestId('stats-game-tectonic')).toBeNull()
 })

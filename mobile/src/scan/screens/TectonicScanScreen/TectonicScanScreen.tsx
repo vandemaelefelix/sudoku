@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -72,7 +73,7 @@ function logRead(result: TectonicBoardScan, ms?: number) {
   const stages = result.timings.map(([stage, took]) => `${stage} ${took} ms`).join(', ')
   devLog(
     'scan',
-    `the Tectonic read ended${ms === undefined ? '' : ` after ${ms} ms`}, ok ${result.ok}, confidence ${result.confidence}, stages: ${stages}, attempts: ${JSON.stringify(result.attempts)}`,
+    `the Tectonic read ended${ms === undefined ? '' : ` after ${ms} ms`}, ok ${result.ok}, confidence ${result.confidence}, stages: ${stages}, attempts: ${JSON.stringify(result.attempts)}, reason: ${result.ok ? 'none' : result.reason}, warnings: ${JSON.stringify(result.warnings)}`,
   )
 }
 
@@ -151,7 +152,10 @@ function TectonicCamera({
   const [slow, setSlow] = useState(false)
   const photoOutput = usePhotoOutput({
     targetResolution: CommonResolutions.UHD_16_9,
-    qualityPrioritization: device?.supportsSpeedQualityPrioritization === true ? 'speed' : 'balanced',
+    // Android stills came out overexposed: the thin grid lines vanished and the lattice read as 1x1. A lower exposure and the
+    // 'quality' priority fixed it on a OnePlus 6T. Which of the two does it is not measured.
+    qualityPrioritization:
+      Platform.OS === 'android' ? 'quality' : device?.supportsSpeedQualityPrioritization === true ? 'speed' : 'balanced',
   })
   const library = useImageImport()
   const viewSize = useSharedValue<ViewSize>({ width: 0, height: 0 })
@@ -320,6 +324,7 @@ function TectonicCamera({
           isActive={isActive && !session.photoShown && !library.picking}
           outputs={[frameOutput, photoOutput]}
           orientationSource="interface"
+          exposure={Platform.OS === 'android' && device != null ? Math.max(device.minExposureBias, -1.5) : 0}
         />
       )}
       <Text testID="tectonic-scan-hint" style={styles.hint}>

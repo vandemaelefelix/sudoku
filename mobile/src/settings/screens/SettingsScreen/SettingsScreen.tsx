@@ -5,6 +5,7 @@ import { Screen } from '@/components/Screen'
 import { ScreenHeader } from '@/components/ScreenHeader'
 import { SectionHeading } from '@/components/SectionHeading'
 import { useAssists } from '@/sudoku/hooks/useAssists'
+import { FeatureGate } from '@/components/FeatureGate'
 import { AssistPreview as TectonicAssistPreview } from '@/tectonic/components/AssistPreview'
 import { useTectonicAssists } from '@/tectonic/hooks/useTectonicAssists'
 import { AssistPreview } from '@/settings/components/AssistPreview'
@@ -60,27 +61,29 @@ export function SettingsScreen({ onBack, onSignIn, onTechniques }: SettingsScree
           />
         ))}
       </FramedCard>
-      <SectionHeading
-        title={intl.formatMessage({ id: 'settings.tectonicAssists.title' })}
-        hint={intl.formatMessage({ id: 'settings.tectonicAssists.hint' })}
-      />
-      <FramedCard testID="tectonic-assist-card">
-        <TectonicAssistPreview />
-        {TECTONIC_ASSIST_ROWS.map(({ name, label, description }) => (
-          <AssistRow
-            key={name}
-            testID={`tectonic-assist-row-${name}`}
-            toggleTestID={`tectonic-assist-${name}`}
-            label={intl.formatMessage({ id: label })}
-            description={intl.formatMessage({ id: description })}
-            value={tectonic.assists[name]}
-            onChange={(on) => {
-              haptics.play('tick')
-              tectonic.setAssist(name, on)
-            }}
-          />
-        ))}
-      </FramedCard>
+      <FeatureGate flag="tectonic">
+        <SectionHeading
+          title={intl.formatMessage({ id: 'settings.tectonicAssists.title' })}
+          hint={intl.formatMessage({ id: 'settings.tectonicAssists.hint' })}
+        />
+        <FramedCard testID="tectonic-assist-card">
+          <TectonicAssistPreview />
+          {TECTONIC_ASSIST_ROWS.map(({ name, label, description }) => (
+            <AssistRow
+              key={name}
+              testID={`tectonic-assist-row-${name}`}
+              toggleTestID={`tectonic-assist-${name}`}
+              label={intl.formatMessage({ id: label })}
+              description={intl.formatMessage({ id: description })}
+              value={tectonic.assists[name]}
+              onChange={(on) => {
+                haptics.play('tick')
+                tectonic.setAssist(name, on)
+              }}
+            />
+          ))}
+        </FramedCard>
+      </FeatureGate>
       <SectionHeading title={intl.formatMessage({ id: 'settings.theme.title' })}>
         <ThemePicker
           value={preference}
