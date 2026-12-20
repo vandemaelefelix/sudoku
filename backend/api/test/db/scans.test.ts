@@ -172,7 +172,7 @@ describe('POST /v1/scans', () => {
 
   it('answers 500 and logs errorName for a JWKS outage, and writes nothing', async () => {
     reset()
-    const record: Record<string, unknown> = { ...fixture('good-1'), scanId: '33333333-3333-4333-8333-333333333333' }
+    const record: Record<string, unknown> = { ...fixture('good-1'), scanId: '66666666-6666-4666-8666-666666666666' }
     const response = await handleScan(
       deps(),
       event(record, { 'x-app-key': KEY, ...JPEG, authorization: 'Bearer outage' }),
@@ -185,7 +185,7 @@ describe('POST /v1/scans', () => {
 
   it('answers 410 for a tombstoned account and writes nothing', async () => {
     reset()
-    const record: Record<string, unknown> = { ...fixture('good-1'), scanId: '44444444-4444-4444-8444-444444444444' }
+    const record: Record<string, unknown> = { ...fixture('good-1'), scanId: '77777777-7777-4777-8777-777777777777' }
     await table.db.send(
       new PutCommand({
         TableName: table.tableName,
