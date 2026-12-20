@@ -59,6 +59,10 @@ describe('finishView', () => {
     expect(finishView(en, board(), 741_000, info, FINISHED_AT)).toMatchObject({ newBest: true, best: '12:21' })
   })
 
+  it('reads one hint in the singular', () => {
+    expect(finishView(en, board({ hintsUsed: 1 }), 1_000, GENERATED, FINISHED_AT).label).toContain('1 hint.')
+  })
+
   it('never shows a game with a hint as a new best', () => {
     expect(finishView(en, board({ hintsUsed: 1 }), 1_000, GENERATED, FINISHED_AT)).toMatchObject({
       newBest: false,
