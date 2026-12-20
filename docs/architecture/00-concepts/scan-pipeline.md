@@ -281,8 +281,8 @@ The session returns `timing` once. It holds the clock, the results time and the 
 read it. Without a clock (the review), every layer shows and nothing waits. Only the session writes this rule.
 
 The screen composes the pieces. `CorrectionBar`, `CorrectionPanel` and `FailurePanel` draw the bar, the panel and the failure.
-`useCorrectionBoard`, `useDigitSizes`, `useCorrectionMotion` and `useDevOverlay` hold the Skia pictures, the digit sizes, the
-animated styles of the transition and the switches of the dev menu. `failureCopy` picks the words of the failure panel.
+`CorrectionCells` draws the 81 cells with the shared `BoardGrid` (ADR-037). `useCorrectionBoard`, `useCorrectionMotion` and
+`useDevOverlay` hold the Skia pictures, the animated styles of the transition and the switches of the dev menu. `failureCopy` picks the words of the failure panel.
 
 ```mermaid
 stateDiagram-v2

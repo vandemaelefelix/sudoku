@@ -1,19 +1,38 @@
 import { memo, useMemo } from 'react'
-import { Pressable, View } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { Pressable, Text, View } from 'react-native'
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated'
 import { CellFlash, MistakeShake } from '@/gameKit/components/CellEffects'
 import { ConflictHatch } from '@/gameKit/components/ConflictHatch'
 import { TileLayer } from '@/gameKit/components/TileLayer'
 import type { Intro } from '@/gameKit/hooks/useGridIntro'
 import type { SelectionTile } from '@/gameKit/hooks/useSelectionTile'
-import { cellTestIDs, type CellView } from '@/gameKit/utils/cellView.utils'
+import { cellTestIDs, type CellReveal, type CellView, type PartIDs } from '@/gameKit/utils/cellView.utils'
 import type { MarkKind } from '@/gameKit/utils/mark.utils'
 import type { Pulse } from '@/hooks/usePulse'
+import { SHARED_TYPE } from '@/theme/shared.tokens'
 import { cellDigitMetrics, cellNoteMetrics, fittedDigitSize, fittedNoteSize } from '@/theme/typography'
-import { NOTE_PLACES } from './BoardCell.constants'
-import { CellNotes, DisplayFill, PopText, RiseView, ROLE_IN, ROLE_OUT, WaveLayer } from './BoardCell.parts'
+import {
+  BADGE_INSET,
+  DIGIT_SCALE_SHARE,
+  NOTE_PLACES,
+  SOLUTION_FADE_MS,
+  SOLUTION_HIDE_MS,
+  SOLUTION_STAGGER_MS,
+} from './BoardCell.constants'
+import {
+  CellNotes,
+  DisplayFill,
+  PopText,
+  RingLayer,
+  RiseView,
+  ROLE_IN,
+  ROLE_OUT,
+  ScanDigit,
+  WaveLayer,
+} from './BoardCell.parts'
 import { styles } from './BoardCell.styles'
 
+const DEFAULT_RING = { inset: 3 }
 const HINT_FILL_STYLE = { focus: 'hintFocusFill', pattern: 'hintPatternFill', target: 'hintTargetFill' } as const
 
 type BoardCellProps = CellView & {
@@ -26,6 +45,18 @@ type BoardCellProps = CellView & {
   /** Opacity of the shade layers, from the look of the board. */
   shadeOpacity: number
   digitSize?: 'full' | 'small'
+  digitFit?: 'fit' | 'scale'
+  digitFade?: boolean
+  /** The board draws the tile of the open cell: the cell draws none. */
+  outerTile?: boolean
+  /** The cell shows, but takes no tap and no VoiceOver stop. */
+  disabled?: boolean
+  /** The check ring: see BoardLook. */
+  ring?: { inset: number; radius?: number } | undefined
+  /** The scan transition. Without it, everything shows. */
+  reveal?: CellReveal | undefined
+  /** Other prefixes for parts of the cell, to keep the IDs of a screen. */
+  ids?: PartIDs | undefined
   /** false: the cell only shows the board. No tap, no focus, no VoiceOver stop, and the shade cross-fades. */
   interactive?: boolean
   testIDPrefix: string
@@ -56,9 +87,24 @@ export const BoardCell = memo(function BoardCell({
   struckNotes = '',
   ghostDigit = 0,
   accentDigit = false,
+  check = 'none',
+  badDigit = false,
+  warnFill = false,
+  solutionDigit = 0,
+  cornerNote = '',
+  badgeTag = '',
+  badgeValue = '',
+  badgeLow = false,
   label,
   shadeOpacity,
   digitSize = 'full',
+  digitFit = 'fit',
+  digitFade = false,
+  outerTile = false,
+  disabled = false,
+  ring = DEFAULT_RING,
+  reveal,
+  ids,
   interactive = true,
   testIDPrefix,
   pulse,
@@ -68,21 +114,41 @@ export const BoardCell = memo(function BoardCell({
   markId,
   onSelect,
 }: BoardCellProps) {
-  const id = `${testIDPrefix}-${cell}`
-  const { note: noteID, hatch: hatchID } = cellTestIDs(testIDPrefix)
+  const id = ids?.press ? `${ids.press}-${cell}` : `${testIDPrefix}-${cell}`
+  const part = (key: keyof PartIDs, fallback: string) => (ids?.[key] ? `${ids[key]}-${cell}` : fallback)
+  const { note: noteID, hatch: hatchID, ring: ringID } = cellTestIDs(testIDPrefix)
   const diagonal = Math.floor(cell / cols) + (cell % cols)
   const small = digitSize === 'small'
   // The tint shows through the shade.
   const shadeOpacityStyle = useMemo(() => ({ opacity: shadeOpacity }), [shadeOpacity])
   const digitKey = small ? (`${digitStyle}Small` as const) : digitStyle
-  const digitFit = small ? undefined : cellDigitMetrics(fittedDigitSize(size, styles[digitKey].fontSize))
-  const digitView = digit !== 0 && (
+  const scaledSize = (role: 'given' | 'entry') =>
+    size * DIGIT_SCALE_SHARE * (styles[role].fontSize / SHARED_TYPE.given.scale)
+  const digitMetrics =
+    digitFit === 'scale'
+      ? styles.scaledDigit(size, scaledSize(digitStyle === 'given' ? 'given' : 'entry'))
+      : small
+        ? undefined
+        : cellDigitMetrics(fittedDigitSize(size, styles[digitKey].fontSize))
+  const scanDigit = digitFade && (
+    <ScanDigit
+      digit={digit}
+      cell={cell}
+      row={Math.floor(cell / cols)}
+      col={cell % cols}
+      style={[styles[digitKey], digitMetrics, badDigit && styles.badDigit]}
+      reveal={reveal}
+      pulse={pulse}
+      testID={ids?.digit ? `${ids.digit}-${cell}` : undefined}
+    />
+  )
+  const digitView = !digitFade && digit !== 0 && (
     <RiseView intro={intro} diagonal={diagonal}>
       <PopText
         pulse={pulse}
         cell={cell}
         accent={accentDigit}
-        style={[styles[digitKey], digitFit, accentDigit && styles.accent]}
+        style={[styles[digitKey], digitMetrics, accentDigit && styles.accent, badDigit && styles.badDigit]}
       >
         {digit}
       </PopText>
@@ -93,15 +159,19 @@ export const BoardCell = memo(function BoardCell({
       {/* The conflict fill lies under the selection tile: the tile still marks a selected wrong cell, as the game did before the shared cell. */}
       {!interactive ? (
         <DisplayFill fillKey={fill === 'conflict' ? 'conflict' : 'none'} opacity={1} testID={`${id}-conflict`} />
+      ) : warnFill ? (
+        <View testID={part('fill', `${id}-warn`)} style={[styles.overlay, styles.warn]} />
       ) : (
-        fill === 'conflict' && <View testID={`${id}-conflict`} style={[styles.overlay, styles.conflict]} />
+        fill === 'conflict' && (
+          <View testID={part('fill', `${id}-conflict`)} style={[styles.overlay, styles.conflict]} />
+        )
       )}
       {!interactive ? (
         <DisplayFill fillKey={shade} opacity={shadeOpacity} testID={`${id}-shade`} />
       ) : (
         shade !== 'none' && <View testID={`${id}-shade`} style={[styles.overlay, styles[shade], shadeOpacityStyle]} />
       )}
-      {tile ? (
+      {outerTile ? null : tile ? (
         <TileLayer cell={cell} cols={cols} tile={tile} testID={`${id}-tile`} />
       ) : (
         selected && <View testID={`${id}-tile`} style={[styles.overlay, styles.selected]} />
@@ -116,11 +186,15 @@ export const BoardCell = memo(function BoardCell({
         />
       )}
       {fill === 'conflict' && <ConflictHatch testID={hatchID} />}
-      {pulse && <WaveLayer pulse={pulse} cell={cell} testID={`${id}-wave`} />}
+      {pulse && <WaveLayer pulse={pulse} cell={cell} testID={part('wave', `${id}-wave`)} />}
       {(markKind === 'hint' || markKind === 'undo') && (
         <CellFlash key={markId} kind={markKind} testIDPrefix={`${id}-flash`} />
       )}
-      {markKind === 'mistake' && digitView ? <MistakeShake key={markId}>{digitView}</MistakeShake> : digitView}
+      {markKind === 'mistake' && digitView ? (
+        <MistakeShake key={markId}>{digitView}</MistakeShake>
+      ) : (
+        scanDigit || digitView
+      )}
       {digit === 0 && notes !== '' && !small && (
         <CellNotes
           notes={notes}
@@ -133,6 +207,32 @@ export const BoardCell = memo(function BoardCell({
           places={NOTE_PLACES}
         />
       )}
+      {digit === 0 && solutionDigit !== 0 && (
+        <Animated.Text
+          testID={part('solution', `${id}-solution`)}
+          entering={FadeIn.duration(SOLUTION_FADE_MS).delay(diagonal * SOLUTION_STAGGER_MS)}
+          exiting={FadeOut.duration(SOLUTION_HIDE_MS)}
+          style={[styles.solution, styles.scaledDigit(size, scaledSize('given'))]}
+        >
+          {solutionDigit}
+        </Animated.Text>
+      )}
+      {cornerNote !== '' && (
+        <Text testID={part('hint', `${id}-hint`)} style={styles.corner}>
+          {cornerNote}
+        </Text>
+      )}
+      {badgeTag !== '' && (
+        <>
+          <Text style={[styles.badge, { left: BADGE_INSET, top: BADGE_INSET }]}>{badgeTag}</Text>
+          <Text
+            testID={part('confidence', `${id}-badge`)}
+            style={[styles.badge, badgeLow && styles.badgeLow, { right: BADGE_INSET, bottom: BADGE_INSET }]}
+          >
+            {badgeValue}
+          </Text>
+        </>
+      )}
       {digit === 0 && ghostDigit !== 0 && !small && (
         <Animated.Text
           key={ghostDigit}
@@ -143,6 +243,15 @@ export const BoardCell = memo(function BoardCell({
         >
           {ghostDigit}
         </Animated.Text>
+      )}
+      {check !== 'none' && (
+        <RingLayer
+          testID={part('ring', `${ringID}-${cell}`)}
+          open={check === 'open'}
+          inset={ring.inset}
+          radius={ring.radius}
+          reveal={reveal}
+        />
       )}
     </>
   )
@@ -156,9 +265,11 @@ export const BoardCell = memo(function BoardCell({
   return (
     <Pressable
       testID={id}
+      accessible={!disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       onPress={() => onSelect(cell)}
       style={styles.cell(size, tint)}
     >

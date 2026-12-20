@@ -1,17 +1,26 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
-import Animated, { FadeIn, FadeOut, useAnimatedStyle } from 'react-native-reanimated'
+import Animated, {
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated'
 import { useUnistyles } from 'react-native-unistyles'
 import { NO_PULSE } from '@/constants/pulse.constants'
 import { FillFade } from '@/gameKit/components/FillFade'
 import { HINT_FADE_MS } from '@/gameKit/constants/hint.constants'
 import { INTRO_RISE } from '@/gameKit/constants/intro.constants'
 import type { Intro } from '@/gameKit/hooks/useGridIntro'
-import type { Shade } from '@/gameKit/utils/cellView.utils'
+import type { CellReveal, Shade } from '@/gameKit/utils/cellView.utils'
 import { introCellAlpha } from '@/gameKit/utils/intro.utils'
 import type { Pulse } from '@/hooks/usePulse'
 import { easeOut } from '@/utils/motion.utils'
 import { popScale, waveOpacity } from '@/utils/pulse.utils'
+import { PICK_FADE_MS } from './BoardCell.constants'
 import { styles } from './BoardCell.styles'
 
 // A hint role fades in and out. A layout animation follows the system setting, so with Reduce Motion a role shows at once.
@@ -171,4 +180,79 @@ export function DisplayFill({
           ? { backgroundColor: colours.conflictFill }
           : undefined
   return <FillFade fillKey={fillKey} styleFor={styleFor} testID={testID} />
+}
+
+type RingProps = {
+  testID: string
+  open: boolean
+  inset: number
+  radius: number | undefined
+  reveal: CellReveal | undefined
+}
+
+// Without a reveal the ring makes no animated style.
+export function RingLayer({ reveal, ...ring }: RingProps) {
+  if (!reveal) return <RingView {...ring} />
+  return <RevealedRing reveal={reveal} {...ring} />
+}
+
+function RingView({ testID, open, inset, radius }: Omit<RingProps, 'reveal'>) {
+  return <View testID={testID} pointerEvents="none" style={[styles.ring(inset, radius), open && styles.ringOpen]} />
+}
+
+function RevealedRing({ reveal, testID, open, inset, radius }: RingProps & { reveal: CellReveal }) {
+  const fade = useAnimatedStyle(() => ({ opacity: reveal.ringAt() }))
+  return (
+    <Animated.View
+      testID={testID}
+      pointerEvents="none"
+      style={[styles.ring(inset, radius), open && styles.ringOpen, fade]}
+    />
+  )
+}
+
+type ScanDigitProps = {
+  digit: number
+  cell: number
+  row: number
+  col: number
+  style: StyleProp<TextStyle>
+  reveal: CellReveal | undefined
+  pulse: Pulse | undefined
+  testID: string | undefined
+}
+
+/**
+ * The digit of a cell on the correction screen. It follows the clock of the scan transition. A digit that the player picks fades in
+ * and rises like the sweep. The first render and the transition do not play it. The text stays when the digit is gone: it is empty.
+ */
+export function ScanDigit({ digit, cell, row, col, style, reveal, pulse, testID }: ScanDigitProps) {
+  const reduced = useReducedMotion()
+  const pick = useSharedValue(1)
+  const shown = useRef(digit)
+  const transition = reveal !== undefined
+  useEffect(() => {
+    if (digit === shown.current) return
+    shown.current = digit
+    if (transition) return
+    pick.set(0)
+    pick.set(withTiming(1, { duration: PICK_FADE_MS, easing: easeOut, reduceMotion: ReduceMotion.Never }))
+  }, [digit, transition, pick])
+  const { delays, elapsed, look } = pulse ?? {}
+  const animated = useAnimatedStyle(() => {
+    const alpha = reveal ? reveal.digitAt(row, col) : 1
+    const picked = pick.get()
+    const sweep = reveal?.still ? 0 : (1 - alpha) * INTRO_RISE
+    const rise = sweep + (reduced ? 0 : (1 - picked) * INTRO_RISE)
+    const pop = look ? popScale(elapsed?.get() ?? 0, delays?.get()[cell] ?? NO_PULSE, look.get()) : 1
+    return {
+      opacity: alpha * picked,
+      transform: look ? [{ translateY: rise }, { scale: pop }] : [{ translateY: rise }],
+    }
+  })
+  return (
+    <Animated.Text testID={testID} style={[style, animated]}>
+      {digit === 0 ? '' : digit}
+    </Animated.Text>
+  )
 }

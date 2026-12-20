@@ -18,8 +18,10 @@ export type Reveal = {
   digitAt(row: number, col: number): number
   /** How far the walls and lines are drawn, from the top left corner. With still, the walls fade in instead. */
   wallsAt(): number
-  /** The opacity of the region tints, and of the check rings. They follow the walls. */
+  /** The opacity of the region tints. They follow the walls. */
   tintAt(): number
+  /** The opacity of the check rings of the cells. It follows the tints. */
+  ringAt(): number
   /** The opacity of the header and the help text. */
   titleAt(): number
   /** The opacity of the continue button. */

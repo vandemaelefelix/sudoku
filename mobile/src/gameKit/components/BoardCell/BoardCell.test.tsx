@@ -9,6 +9,7 @@ import type { Pulse } from '@/hooks/usePulse'
 import { pulseLook } from '@/utils/pulse.utils'
 import { cobalt, cobaltColour } from '@/theme/themes/cobalt'
 import { forest } from '@/theme/themes/forest'
+import type { CellReveal } from '@/gameKit/utils/cellView.utils'
 import { BoardCell } from './BoardCell'
 
 const base = {
@@ -393,5 +394,176 @@ describe('a Sudoku cell', () => {
       render(<BoardCell {...sudoku} digit={0} notes="3" size={34} />)
       expect(StyleSheet.flatten(screen.getByText('3').props.style)).toMatchObject({ fontSize: 9, lineHeight: 11 })
     })
+  })
+})
+
+const revealAt = (ring: number): CellReveal => ({
+  clock: { value: 0 } as unknown as SharedValue<number>,
+  still: false,
+  digitAt: () => 1,
+  ringAt: () => ring,
+})
+
+describe('the check ring', () => {
+  it('draws no ring by default', () => {
+    render(<BoardCell {...base} />)
+    expect(screen.queryByTestId('tectonic-ring-0')).toBeNull()
+  })
+
+  it('draws a dashed ring in the warning colour of the theme', () => {
+    render(<BoardCell {...base} check="unsure" />)
+    expect(styleOf('tectonic-ring-0')).toMatchObject({
+      borderColor: cobalt.colors.warning,
+      borderStyle: 'dashed',
+      borderWidth: cobalt.shape.stroke.dot,
+      top: 3,
+      left: 3,
+    })
+  })
+
+  it('turns solid when the cell is open', () => {
+    render(<BoardCell {...base} check="open" />)
+    expect(styleOf('tectonic-ring-0')).toMatchObject({
+      borderStyle: 'solid',
+      borderWidth: cobalt.shape.stroke.ring,
+    })
+  })
+
+  it('takes its inset and the ID prefix of the board', () => {
+    render(<BoardCell {...base} check="unsure" ring={{ inset: 2 }} ids={{ ring: 'tectonic-correct-check' }} />)
+    expect(styleOf('tectonic-correct-check-0')).toMatchObject({ top: 2, right: 2 })
+  })
+
+  it('lies over the digit and lets a tap through', () => {
+    const onSelect = jest.fn()
+    render(<BoardCell {...base} check="unsure" onSelect={onSelect} />)
+    const cell = screen.getByTestId('tectonic-cell-0')
+    const kids = cell.children as { props?: { testID?: string } }[]
+    const ring = kids.findIndex((child) => child.props?.testID === 'tectonic-ring-0')
+    const digit = kids.findIndex((child) => child.props?.testID !== 'tectonic-ring-0')
+    expect(ring).toBeGreaterThan(digit)
+    expect(styleOf('tectonic-ring-0').pointerEvents).toBe('none')
+    fireEvent.press(screen.getByTestId('tectonic-ring-0'))
+    expect(onSelect).toHaveBeenCalledWith(0)
+  })
+
+  it('takes its opacity from the clock of the reveal', () => {
+    render(<BoardCell {...base} check="unsure" reveal={revealAt(0.3)} />)
+    expect(styleOf('tectonic-ring-0').opacity).toBeCloseTo(0.3)
+  })
+
+  it('shows at full opacity without a reveal', () => {
+    render(<BoardCell {...base} check="unsure" />)
+    expect(styleOf('tectonic-ring-0').opacity).toBeUndefined()
+  })
+})
+
+describe('the layers of the correction screen', () => {
+  const scan = {
+    ...base,
+    size: 40,
+    cols: 9,
+    cell: 3,
+    tint: -1,
+    digit: 7,
+    testIDPrefix: 'correction-cell',
+    ids: {
+      press: 'correction-press',
+      digit: 'correction-cell',
+      fill: 'correction-fill',
+      solution: 'correction-solution',
+      hint: 'correction-hint',
+      confidence: 'correction-confidence',
+    },
+    digitFit: 'scale' as const,
+    digitFade: true,
+  }
+
+  it('names the press target and the digit apart', () => {
+    render(<BoardCell {...scan} />)
+    expect(screen.getByTestId('correction-press-3')).toBeTruthy()
+    expect(screen.getByTestId('correction-cell-3')).toHaveTextContent('7')
+  })
+
+  it('keeps an empty digit text when the cell has no digit', () => {
+    render(<BoardCell {...scan} digit={0} />)
+    expect(screen.getByTestId('correction-cell-3')).toHaveTextContent('')
+  })
+
+  it('scales the digit with the cell, from the type scale of the role', () => {
+    render(<BoardCell {...scan} digitStyle="given" />)
+    expect(styleOf('correction-cell-3').fontSize).toBeCloseTo((40 * 0.6 * cobalt.type.given.scale) / 23)
+    expect(styleOf('correction-cell-3').lineHeight).toBe(40)
+  })
+
+  it('keeps the face of the digit in the conflict colour', () => {
+    render(<BoardCell {...scan} digitStyle="given" badDigit />)
+    expect(styleOf('correction-cell-3')).toMatchObject({
+      color: colours.conflict,
+      fontWeight: cobalt.type.given.weight,
+    })
+  })
+
+  it('fills a cell to check with the warning surface', () => {
+    render(<BoardCell {...scan} warnFill />)
+    expect(styleOf('correction-fill-3')).toMatchObject({ backgroundColor: cobalt.colors.warningSurface })
+  })
+
+  it('draws no tile of its own when the board draws it', () => {
+    render(<BoardCell {...scan} selected outerTile />)
+    expect(screen.queryByTestId('correction-press-3-tile')).toBeNull()
+    expect(screen.getByTestId('correction-press-3').props.accessibilityState).toMatchObject({ selected: true })
+  })
+
+  it('shows a muted solution digit in an empty cell, in the face of a given', () => {
+    render(<BoardCell {...scan} digit={0} solutionDigit={4} />)
+    expect(screen.getByTestId('correction-solution-3')).toHaveTextContent('4')
+    expect(styleOf('correction-solution-3')).toMatchObject({
+      color: cobalt.colors.textMuted,
+      fontFamily: cobalt.type.given.family,
+    })
+  })
+
+  it('draws the corner note and the badge', () => {
+    render(<BoardCell {...scan} cornerNote="2" badgeTag="P" badgeValue="58" badgeLow />)
+    expect(screen.getByTestId('correction-hint-3')).toHaveTextContent('2')
+    expect(styleOf('correction-hint-3')).toMatchObject({ color: cobalt.colors.textMuted, position: 'absolute' })
+    expect(screen.getByText('P')).toBeTruthy()
+    expect(styleOf('correction-confidence-3')).toMatchObject({ color: cobalt.colors.warningText })
+  })
+
+  it('draws none of them by default', () => {
+    render(<BoardCell {...scan} />)
+    expect(screen.queryByTestId('correction-solution-3')).toBeNull()
+    expect(screen.queryByTestId('correction-hint-3')).toBeNull()
+    expect(screen.queryByTestId('correction-confidence-3')).toBeNull()
+    expect(screen.queryByTestId('correction-fill-3')).toBeNull()
+  })
+
+  it('is not pressable when disabled, and VoiceOver skips it', () => {
+    render(<BoardCell {...scan} disabled />)
+    const press = screen.getByTestId('correction-press-3')
+    expect(press.props.accessibilityState).toMatchObject({ disabled: true })
+    expect(press.props.accessible).toBe(false)
+  })
+
+  it('takes its digit opacity from the clock of the reveal', () => {
+    const reveal: CellReveal = {
+      clock: { value: 0 } as unknown as SharedValue<number>,
+      still: false,
+      digitAt: (row, col) => (row === 0 && col === 3 ? 0.4 : 1),
+      ringAt: () => 1,
+    }
+    render(<BoardCell {...scan} reveal={reveal} />)
+    expect(styleOf('correction-cell-3').opacity).toBeCloseTo(0.4)
+    expect(styleOf('correction-cell-3').transform).toEqual([{ translateY: expect.closeTo(0.6 * 3) }])
+  })
+
+  it('reads no theme hook', () => {
+    const unistyles = jest.requireMock<typeof import('react-native-unistyles')>('react-native-unistyles')
+    const theming = jest.spyOn(unistyles, 'useUnistyles')
+    render(<BoardCell {...scan} check="unsure" warnFill solutionDigit={0} />)
+    expect(theming).not.toHaveBeenCalled()
+    theming.mockRestore()
   })
 })

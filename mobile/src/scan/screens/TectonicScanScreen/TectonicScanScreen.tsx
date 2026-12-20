@@ -219,6 +219,11 @@ function TectonicCamera({
               const t = clock.get()
               return tintAt(t, crossFade, shiftOf(t, resultsAt, crossFade))
             },
+            ringAt: () => {
+              'worklet'
+              const t = clock.get()
+              return tintAt(t, crossFade, shiftOf(t, resultsAt, crossFade))
+            },
             titleAt: () => {
               'worklet'
               return transitionAt(clock.get(), crossFade).title

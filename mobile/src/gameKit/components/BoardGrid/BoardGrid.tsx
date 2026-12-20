@@ -7,7 +7,7 @@ import type { Intro } from '@/gameKit/hooks/useGridIntro'
 import type { SelectionTile } from '@/gameKit/hooks/useSelectionTile'
 import type { BoardEdges } from '@/gameKit/utils/boardLines.utils'
 import { boardEdges, type BoardModel } from '@/gameKit/utils/boardModel.utils'
-import type { BoardLook, CellView } from '@/gameKit/utils/cellView.utils'
+import type { BoardLook, CellReveal, CellView, PartIDs } from '@/gameKit/utils/cellView.utils'
 import type { Mark } from '@/gameKit/utils/mark.utils'
 import type { Pulse } from '@/hooks/usePulse'
 import { styles } from './BoardGrid.styles'
@@ -25,7 +25,13 @@ type BoardGridProps = {
   onSelect(cell: number): void
   /** Defaults to true, except on a display board. */
   interactive?: boolean
+  /** The cells show but take no tap and no VoiceOver stop, for example while the scan transition runs. */
+  disabled?: boolean
   pulse?: Pulse | undefined
+  /** The scan transition reveals the cells. Keep its identity. Without it, everything shows. */
+  reveal?: CellReveal | undefined
+  /** Other prefixes for parts of a cell. Keep the identity. */
+  ids?: PartIDs | undefined
   intro?: Intro | undefined
   tile?: SelectionTile | undefined
   /** Called with the cell size in points when it changes. The connector gives it to the selection tile. */
@@ -52,7 +58,10 @@ export function BoardGrid({
   label,
   onSelect,
   interactive = !look.display,
+  disabled = false,
   pulse,
+  reveal,
+  ids,
   intro,
   tile,
   mark = null,
@@ -106,7 +115,14 @@ export function BoardGrid({
                   label={label(cell, view)}
                   shadeOpacity={look.shadeOpacity}
                   digitSize={look.digitSize ?? 'full'}
+                  digitFit={look.digitFit ?? 'fit'}
+                  digitFade={look.digitFade ?? false}
+                  outerTile={look.outerTile ?? false}
+                  disabled={disabled}
                   interactive={interactive}
+                  ring={look.ring}
+                  reveal={reveal}
+                  ids={ids}
                   testIDPrefix={testIDPrefix}
                   {...(interactive && pulse ? { pulse } : {})}
                   {...(interactive && intro ? { intro } : {})}

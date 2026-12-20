@@ -79,11 +79,10 @@ describe('CorrectionScreen check flow', () => {
     expect(screen.getByTestId('correction-question')).toHaveTextContent('Change this 5')
     expect(screen.queryByTestId('correction-progress')).toBeNull()
     // The tile lies on the square of cell 0, in the tile colour, under the cell.
-    const cell = style('correction-press-0')
     expect(style('correction-tile')).toMatchObject({
-      left: cell.left,
-      top: cell.top,
-      width: cell.width,
+      left: layout.grid.x,
+      top: layout.grid.y,
+      width: layout.grid.width / 9,
       backgroundColor: cobalt.components.cell.selectedTile,
     })
     expect(screen.queryByTestId('correction-fill-0')).toBeNull()

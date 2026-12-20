@@ -2,7 +2,7 @@ import { Canvas, Picture } from '@shopify/react-native-skia'
 import { View } from 'react-native'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { CorrectionBar } from '@/scan/components/CorrectionBar'
-import { CorrectionCell } from '@/scan/components/CorrectionCell'
+import { CorrectionCells } from '@/scan/components/CorrectionCells'
 import { CorrectionPanel } from '@/scan/components/CorrectionPanel'
 import { CorrectionTile } from '@/scan/components/CorrectionTile'
 import { DevMenu } from '@/scan/components/DevMenu'
@@ -11,7 +11,6 @@ import { useCorrectionBoard } from '@/scan/hooks/useCorrectionBoard'
 import { useCorrectionMotion } from '@/scan/hooks/useCorrectionMotion'
 import { type CorrectionExits, useCorrectionSession } from '@/scan/hooks/useCorrectionSession'
 import { useDevOverlay } from '@/scan/hooks/useDevOverlay'
-import { useDigitSizes } from '@/scan/hooks/useDigitSizes'
 import type { CorrectionLayout } from '@/scan/utils/correction.utils'
 import { cellRect } from '@/utils/grid.utils'
 import { styles } from './CorrectionScreen.styles'
@@ -31,7 +30,6 @@ export function CorrectionScreen({ session: capture, layout, ...exits }: Correct
   const { actions, editable, looks, openCell, timing, dev } = correction
   const { grid } = layout
   const cellSize = grid.width / 9
-  const digitSizes = useDigitSizes(cellSize)
   const { board, lines } = useCorrectionBoard(grid.width)
   const overlay = useDevOverlay({ editable, scan: dev.scan, looks, threshold: dev.threshold })
   const failed = correction.panel === 'failure'
@@ -68,31 +66,18 @@ export function CorrectionScreen({ session: capture, layout, ...exits }: Correct
         onOpenDev={overlay.devTools ? () => overlay.setOpen(true) : undefined}
       />
       <CorrectionTile rect={tile} />
-      {looks.map((look, n) => {
-        const { left, top } = cellRect(grid, cellSize, n)
-        return (
-          <CorrectionCell
-            // oxlint-disable-next-line react/no-array-index-key -- the index is the cell position, a fixed identity of 81 cells
-            key={n}
-            n={n}
-            look={look}
-            size={cellSize}
-            digitSizes={digitSizes}
-            left={left}
-            top={top}
-            selected={open === n}
-            conflict={correction.conflictCells.has(n)}
-            hint={String(correction.hints[n] ?? '')}
-            pulse={correction.celebrated ? correction.pulse : undefined}
-            solution={
-              correction.play.solution === null || look.digit !== '' ? '' : String(correction.play.solution[n] ?? '')
-            }
-            confidence={overlay.confidences?.[n] ?? null}
-            onSelect={editable ? actions.select : undefined}
-            timing={timing}
-          />
-        )
-      })}
+      <CorrectionCells
+        grid={grid}
+        looks={looks}
+        open={open}
+        conflicts={correction.conflictCells}
+        hints={correction.hints}
+        solution={correction.play.solution}
+        confidences={overlay.confidences}
+        pulse={correction.celebrated ? correction.pulse : undefined}
+        timing={timing}
+        onSelect={editable ? actions.select : undefined}
+      />
       <Canvas testID="correction-lines" pointerEvents="none" style={boardBox}>
         <Picture picture={lines} />
       </Canvas>

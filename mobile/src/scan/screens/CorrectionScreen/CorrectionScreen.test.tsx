@@ -123,8 +123,8 @@ describe('CorrectionScreen in review', () => {
       .props.children.flat(Infinity)
       .filter(Boolean)
       .map(
-        (child: { props?: { testID?: string; n?: number } }) =>
-          child.props?.testID ?? (child.props?.n === 0 ? 'cell-0' : null),
+        (child: { props?: { testID?: string; looks?: unknown } }) =>
+          child.props?.testID ?? (child.props?.looks ? 'cell-0' : null),
       )
     expect(order.indexOf('correction-board')).toBeLessThan(order.indexOf('cell-0'))
     expect(order.indexOf('cell-0')).toBeLessThan(order.indexOf('correction-lines'))

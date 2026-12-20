@@ -13,6 +13,22 @@ export const styles = StyleSheet.create((theme) => {
       justifyContent: 'center' as const,
       backgroundColor: tint === undefined ? theme.components.cell.fill : theme.components.cell.regionTints[tint],
     }),
+    // The check ring lies over the digit. inset: points between the cell edge and the ring. radius: the corner, when the theme draws no circle.
+    ring: (inset: number, radius: number | undefined) => ({
+      position: 'absolute' as const,
+      top: inset,
+      right: inset,
+      bottom: inset,
+      left: inset,
+      pointerEvents: 'none' as const,
+      borderWidth: theme.shape.stroke.dot,
+      borderStyle: 'dashed' as const,
+      // A pill radius makes a circle of the square ring.
+      borderRadius: theme.components.checkRing.round ? theme.shape.radius.pill : (radius ?? theme.shape.radius.sm),
+      borderColor: theme.components.checkRing.color,
+    }),
+    ringOpen: { borderWidth: theme.shape.stroke.ring, borderStyle: 'solid' as const },
+    warn: { backgroundColor: theme.colors.warningSurface },
     overlay: { position: 'absolute' as const, inset: 0, pointerEvents: 'none' as const },
     peer: { backgroundColor: theme.components.cell.peer },
     same: { backgroundColor: theme.components.cell.same },
@@ -58,6 +74,41 @@ export const styles = StyleSheet.create((theme) => {
       ...cellDigitMetrics(theme.type.note.scale),
       color: theme.components.cell.conflict,
     },
+    // A scaled digit has the size of the cell and no cap: the correction screen sets it from the type scale of the theme.
+    scaledDigit: (size: number, fontSize: number) => ({
+      width: size,
+      height: size,
+      fontSize,
+      lineHeight: size,
+      textAlign: 'center' as const,
+      fontVariant: ['tabular-nums' as const],
+      includeFontPadding: true,
+      paddingHorizontal: 0,
+      textAlignVertical: 'auto' as const,
+    }),
+    badDigit: { color: theme.components.cell.conflict },
+    // The solution takes the face of the givens, so the full grid reads as one set of digits.
+    solution: {
+      ...roleFont(theme.type.given),
+      position: 'absolute' as const,
+      color: theme.colors.textMuted,
+      opacity: 0.6,
+    },
+    // The note role and the note corner: a hint reads as a small note of the solution, never as a digit of the player.
+    corner: {
+      ...roleFont(theme.type.note),
+      position: 'absolute' as const,
+      top: theme.size.noteInset,
+      right: theme.size.noteInset,
+      color: theme.colors.textMuted,
+    },
+    badge: {
+      ...roleFont(theme.type.eyebrow),
+      position: 'absolute' as const,
+      fontSize: 8,
+      color: theme.colors.textMuted,
+    },
+    badgeLow: { color: theme.colors.warningText },
     accent: { color: theme.components.cell.hintSupport },
     ghost: {
       ...roleFont(theme.type.entry),

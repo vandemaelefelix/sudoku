@@ -50,6 +50,9 @@ and the animations must look the same after the change.
    1 for Sudoku. An opaque shade over the plain fill gives the same pixels as the current background swap of Sudoku.
 4. **Hint extras.** The cell owns the Sudoku hint extras as optional fields that name a look: struck notes, a ghost
    digit in an empty cell and an accent digit. They are off by default. The cell never knows what a hint is.
+   The cell also owns the extras of the scan correction screens, as optional fields that are off by default: the check ring
+   (a dashed ring above the digit, solid when the cell is open), a warning fill, a muted solution digit, a corner note and a
+   badge for the dev overlay. Only the correction screens turn them on. A change to the grid then changes the ring too.
 5. **Geometry.** A row holds equal square cells. The grid has an optional fixed width. Without it, the grid measures
    itself with `onLayout`. The cell size is `(width - frame) / columns`. The rounding stays as the Sudoku play grid
    rounds today. The grid does not use absolute `left` and `top`. The lines sit on the cell edges. The selection tile
@@ -65,10 +68,12 @@ and the animations must look the same after the change.
    `useUnistyles`, because Skia needs plain values. The line widths come from `UnistylesRuntime.getTheme()` without a
    subscription. Display grids keep `displayFill` and `useUnistyles()` for their fill layers (ADR-031). A render-count
    test proves that a theme switch renders the canvas and no cell.
-9. **Order.** The scan correction grids move last (issue #451). The Tectonic correction grid uses `BoardGrid`. The Sudoku
-   `CorrectionCell` stays for now: it is placed by hand under the transition canvas, and moving it risks the transition
-   timing. Its line positions already equal `lineAt` (a test checks it). They need one reveal input: a time `SharedValue` and plain timing
-   data. Reanimated tracks only a `SharedValue` in the worklet closure or in a plain object. It does not track a function in an object.
+9. **Order.** The scan correction grids move last (issue #451). Both correction grids use `BoardGrid`. Both run bare: the
+   screen keeps its own fill and lines under the transition canvas, so the hand-off does not move. The Sudoku grid is as wide as
+   the grid square plus its frame, so a cell is exactly a ninth of the square. The cells may sit up to 0.78 pt off the lines of the
+   transition, as the Tectonic cells do. `CorrectionTile` stays outside the cells: the screen slides it under the cells and
+   under the warning fill of a cell to check. The grid takes one reveal input (`CellReveal`): a time `SharedValue`, the results time
+   and plain timing members. The Tectonic `Reveal` and the Sudoku `useSweepReveal` both give it. Reanimated tracks only a `SharedValue` in the worklet closure or in a plain object. It does not track a function in an object.
 10. **Canvas mount.** The app mounts the lines canvas with the grid. It does not unmount the canvas at a state change.
     A new Skia canvas on Android stays blank until a later display frame.
 

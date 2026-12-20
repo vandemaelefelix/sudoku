@@ -128,6 +128,7 @@ const halfway: Reveal = {
   digitAt: () => 0.5,
   wallsAt: () => 0.5,
   tintAt: () => 0.25,
+  ringAt: () => 0.25,
   titleAt: () => 1,
   buttonAt: () => 0.75,
 }

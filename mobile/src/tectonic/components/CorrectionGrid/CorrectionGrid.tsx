@@ -16,6 +16,9 @@ import type { Draft, DraftIssues } from '@/tectonic/utils/correction.utils'
 import type { Reveal } from '@/tectonic/utils/reveal.utils'
 import { styles } from './CorrectionGrid.styles'
 
+// The check rings keep the IDs of the correction screen.
+const RING_IDS = { ring: 'tectonic-correct-check' }
+
 type CorrectionGridProps = {
   draft: Draft
   layout: TectonicLayout
@@ -31,7 +34,7 @@ type CorrectionGridProps = {
   onReady?: (() => void) | undefined
 }
 
-/** One animated opacity for a whole layer: the tints, or the check rings and the edge targets. */
+/** One animated opacity for a whole layer: the edge targets. */
 function TintFade({
   reveal,
   children,
@@ -95,6 +98,7 @@ export function CorrectionGrid({
   const outer = theme.shape.gridLine.outer
   const tints = useMemo(() => colourTectonicRegions(layout, TECTONIC_TINT_COUNT), [layout])
   const wrong = useMemo(() => new Set(issues.badDigits), [issues.badDigits])
+  const unsure = useMemo(() => new Set(draft.unsureCells), [draft.unsureCells])
   const views = useMemo(
     () =>
       draft.digits.map((digit, cell): CellView => ({
@@ -106,8 +110,9 @@ export function CorrectionGrid({
         shade: 'none',
         hintFill: 'none',
         tint: NO_TINT,
+        check: unsure.has(cell) ? 'unsure' : 'none',
       })),
-    [draft, wrong, selected],
+    [draft, wrong, unsure, selected],
   )
   const model = useMemo(() => tectonicBoard(layout), [layout])
   const edges = useMemo(() => boardEdges(model), [model])
@@ -142,31 +147,18 @@ export function CorrectionGrid({
         label={label}
         onSelect={onSelect}
         testIDPrefix="tectonic-cell"
+        ids={RING_IDS}
+        reveal={reveal}
         testID="tectonic-grid"
         bare
       />
       <BoardLines board={draft} width={width} height={height} reveal={reveal} />
       <CorrectionDigits views={views} cols={draft.cols} cellSize={cellSize} outer={outer} reveal={reveal} />
       <TintFade reveal={reveal} fill>
-        {draft.unsureCells.map((cell) => (
-          <View
-            key={cell}
-            testID={`tectonic-correct-check-${cell}`}
-            style={[
-              styles.ring,
-              {
-                left: outer + (cell % draft.cols) * cellSize + 2,
-                top: outer + Math.floor(cell / draft.cols) * cellSize + 2,
-                width: cellSize - 4,
-                height: cellSize - 4,
-              },
-            ]}
-          />
-        ))}
         {edgesReady &&
           draft.edges.map(({ r, c, down }, k) => {
             const thick = draft.thick[k]!
-            const unsure = draft.unsureEdges.includes(k)
+            const unsureEdge = draft.unsureEdges.includes(k)
             const loose = issues.looseWalls.includes(k)
             const id = `tectonic.correct.edge.${thick ? 'wall' : 'line'}${down ? 'Below' : 'Right'}` as const
             const place = { row: r + 1, column: c + 1 }
@@ -176,11 +168,11 @@ export function CorrectionGrid({
                 testID={`tectonic-correct-edge-${k}`}
                 accessibilityRole="button"
                 accessibilityLabel={intl.formatMessage({ id }, place)}
-                accessibilityHint={unsure ? intl.formatMessage({ id: 'tectonic.correct.edge.unsure' }) : undefined}
+                accessibilityHint={unsureEdge ? intl.formatMessage({ id: 'tectonic.correct.edge.unsure' }) : undefined}
                 onPress={() => onToggleWall(k)}
                 style={[
                   styles.edge,
-                  unsure && styles.unsure,
+                  unsureEdge && styles.unsure,
                   loose && styles.loose,
                   down
                     ? {
