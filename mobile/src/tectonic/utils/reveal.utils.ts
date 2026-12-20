@@ -1,4 +1,5 @@
 import type { SharedValue } from 'react-native-reanimated'
+import type { MotionCurves } from '@/gameKit/utils/sweepTiming.types'
 
 /**
  * How the scan transition reveals the correction board. Each member is a worklet that reads the transition clock, so the UI thread
@@ -14,6 +15,8 @@ export type Reveal = {
   clock: SharedValue<number>
   resultsAt: SharedValue<number>
   still: boolean
+  /** The maths of the bar and the panel. The shared motion hook of the correction screen reads it with clock and resultsAt. */
+  curves: MotionCurves
   /** The opacity of the digit of a cell. The digits sweep in on a diagonal. */
   digitAt(row: number, col: number): number
   /** How far the walls and lines are drawn, from the top left corner. With still, the walls fade in instead. */

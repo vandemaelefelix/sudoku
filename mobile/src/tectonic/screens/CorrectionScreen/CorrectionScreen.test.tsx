@@ -125,6 +125,7 @@ const halfway: Reveal = {
   clock: { value: 0.9 } as unknown as SharedValue<number>,
   resultsAt: { value: 0.7 } as unknown as SharedValue<number>,
   still: false,
+  curves: { titleAt: () => 1, panelAt: () => 0.75, shiftOf: () => 0, resultsGateReached: () => true },
   digitAt: () => 0.5,
   wallsAt: () => 0.5,
   tintAt: () => 0.25,

@@ -1,0 +1,127 @@
+import { act, renderHook } from '@testing-library/react-native'
+import type { ScanData } from '@/tectonic/utils/correction.utils'
+import { useTectonicCorrection } from './useTectonicCorrection'
+
+const edge = (r: number, c: number, down: boolean, thick: boolean, confidence = 1) => ({
+  r,
+  c,
+  down,
+  thick,
+  confidence,
+})
+
+// 2 x 3 cells. Left region: the cells 0, 1, 3, 4. Right region: the cells 2 and 5. The wall between them is edge 2 (unsure) and 6.
+// The cell 5 is marked for a check. The givens have one solution.
+const scan: ScanData = {
+  rows: 2,
+  cols: 3,
+  edges: [
+    edge(0, 0, false, false),
+    edge(0, 0, true, false),
+    edge(0, 1, false, true, 0.1),
+    edge(0, 1, true, false),
+    edge(0, 2, true, false),
+    edge(1, 0, false, false),
+    edge(1, 1, false, true),
+  ],
+  uncertain: [2],
+  givens: [1, 3, 1, 2, 0, 0],
+  check: [5],
+}
+
+const open = (gate = true, onDone?: jest.Mock) => renderHook(() => useTectonicCorrection(scan, { gate, onDone }))
+
+it('counts the unsure cells and edges together, in reading order', () => {
+  const { result } = open()
+  expect(result.current.toCheck).toBe(2)
+  expect(result.current.flow).toEqual([
+    { kind: 'edge', index: 2 },
+    { kind: 'cell', index: 5 },
+  ])
+})
+
+it('keeps a wall that the player confirms, and goes on to the next item', () => {
+  const { result } = open()
+  act(() => result.current.actions.startCheck())
+  expect(result.current.checks.focus).toEqual({ kind: 'edge', index: 2 })
+  act(() => result.current.actions.yes())
+  expect(result.current.draft.thick[2]).toBe(true)
+  expect(result.current.toCheck).toBe(1)
+  expect(result.current.checks.focus).toEqual({ kind: 'cell', index: 5 })
+})
+
+it('flips a wall that the player rejects', () => {
+  const { result } = open()
+  act(() => result.current.actions.startCheck())
+  act(() => result.current.actions.no())
+  expect(result.current.draft.thick[2]).toBe(false)
+  // The regions join, so the other wall between them splits nothing.
+  expect(result.current.issues.looseWalls).toEqual([6])
+  expect(result.current.checks.focus).toEqual({ kind: 'cell', index: 5 })
+})
+
+it('opens the pad on No for a cell, and a digit ends the check', () => {
+  const { result } = open()
+  act(() => result.current.actions.startCheck())
+  act(() => result.current.actions.yes())
+  act(() => result.current.actions.no())
+  expect(result.current.checks.picking).toBe(true)
+  act(() => result.current.actions.setDigit(2))
+  expect(result.current.draft.digits[5]).toBe(2)
+  expect(result.current.toCheck).toBe(0)
+  expect(result.current.checks.focus).toBeNull()
+})
+
+it('opens a sure cell on the pad and returns to the summary after the digit', () => {
+  const { result } = open()
+  act(() => result.current.actions.selectCell(0))
+  expect(result.current.checks).toMatchObject({ focus: { kind: 'cell', index: 0 }, picking: true })
+  act(() => result.current.actions.setDigit(3))
+  expect(result.current.checks.focus).toBeNull()
+  expect(result.current.draft.digits[0]).toBe(3)
+})
+
+describe('the play gate', () => {
+  it('runs on the summary and opens Play with the level and the solution', () => {
+    const { result } = open(true, jest.fn())
+    expect(result.current.play.block).toBeNull()
+    expect(result.current.play.canPlay).toBe(true)
+    expect(result.current.play.level).not.toBeNull()
+    act(() => result.current.actions.toggleSolution())
+    expect(result.current.play.solution).toHaveLength(6)
+  })
+
+  it('stays off while the gate is off or an item is open', () => {
+    expect(open(false, jest.fn()).result.current.play.canPlay).toBe(false)
+    const { result } = open(true, jest.fn())
+    act(() => result.current.actions.startCheck())
+    expect(result.current.play.canPlay).toBe(false)
+  })
+
+  it('drops the solution at the next edit', () => {
+    const { result } = open(true, jest.fn())
+    act(() => result.current.actions.toggleSolution())
+    act(() => result.current.actions.toggleWall(2))
+    expect(result.current.play.solution).toBeNull()
+  })
+
+  it('blocks Play for a layout issue', () => {
+    const { result } = open(true, jest.fn())
+    act(() => result.current.actions.toggleWall(2))
+    expect(result.current.issues.looseWalls).toEqual([6])
+    expect(result.current.clean).toBe(false)
+    expect(result.current.play.canPlay).toBe(false)
+  })
+
+  it('hands the puzzle to onDone and keeps the reason until the next edit', async () => {
+    const onDone = jest.fn().mockResolvedValue('several')
+    const { result } = open(true, onDone)
+    await act(async () => result.current.actions.play())
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(result.current.play.startBlock).toBe('several')
+    expect(result.current.play.checking).toBe(false)
+    act(() => result.current.actions.selectCell(0))
+    act(() => result.current.actions.setDigit(3))
+    expect(result.current.play.startBlock).toBeNull()
+  })
+})

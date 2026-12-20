@@ -26,7 +26,7 @@ import { useLiveLattice } from '@/scan/hooks/useLiveLattice'
 import { READ_TIMED_OUT_REASON, useTectonicCapture } from '@/scan/hooks/useTectonicCapture'
 import { tectonicBoardRect } from '@/scan/utils/tectonicTarget.utils'
 import { TECTONIC_DIGIT_DELAY } from '@/scan/constants/transition.constants'
-import { digitAlpha, panelAt, shiftOf, tintAt, transitionAt, wallsAt } from '@/scan/utils/transition.utils'
+import { digitAlpha, panelAt, SCAN_CURVES, shiftOf, tintAt, transitionAt, wallsAt } from '@/scan/utils/transition.utils'
 import {
   createTectonicScanner,
   TECTONIC_NO_GRID,
@@ -204,6 +204,7 @@ function TectonicCamera({
             clock,
             resultsAt,
             still: crossFade,
+            curves: SCAN_CURVES,
             digitAt: (row, col) => {
               'worklet'
               const t = clock.get()

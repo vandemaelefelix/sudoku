@@ -1,0 +1,192 @@
+import { useCallback, useMemo, useState } from 'react'
+import type { Level, TectonicLayout, TectonicPuzzle } from '@sudoku/core'
+import {
+  checkDraft,
+  type Draft,
+  type DraftIssues,
+  draftFromScan,
+  layoutOfDraft,
+  puzzleFromDraft,
+  setDigit,
+  setGiven,
+  toggleWall,
+  type ScanData,
+} from '@/tectonic/utils/correction.utils'
+import {
+  answerNoOnCell,
+  checkItems,
+  type CheckItem,
+  type CheckState,
+  closeFocus,
+  focusCell,
+  markChecked,
+  moveOn,
+  needsCheck,
+  NO_CHECKS,
+  remainingItems,
+  startCheck,
+} from '@/tectonic/utils/correctionFlow.utils'
+import { checkTectonicPlay, type TectonicPlayBlock } from '@/tectonic/utils/play.utils'
+
+type Done = (result: { puzzle: TectonicPuzzle; entries: number[] }) => Promise<TectonicPlayBlock | null> | void
+
+type Options = {
+  /**
+   * The solver runs for the play gate, the level and Solve. False while the scan transition runs: the solver blocks the thread
+   * and the player edits nothing yet. The gate also stays off while an item is in the panel, as the Sudoku gate does.
+   */
+  gate: boolean
+  /** The player plays. Without it, Play stays off. It resolves to the reason when the puzzle cannot start. */
+  onDone?: Done | undefined
+}
+
+/**
+ * What the play button, the solve button and the status line of the summary read. block: why Play is off, or null. canPlay: the
+ * gate is open and the parent gave onDone. level: the grade, null while the gate blocks. solution: the solution digits while Solve
+ * shows them, until the next edit. startBlock: the reason that onDone gave, until the next edit.
+ */
+export type TectonicPlay = {
+  block: TectonicPlayBlock | null
+  level: Level | null
+  canPlay: boolean
+  canSolve: boolean
+  solution: readonly number[] | null
+  checking: boolean
+  startBlock: TectonicPlayBlock | null
+}
+
+export type TectonicCorrection = {
+  draft: Draft
+  layout: TectonicLayout
+  issues: DraftIssues
+  /** No issue: the draft is a valid layout with digits that fit their regions. */
+  clean: boolean
+  checks: CheckState
+  /** The items that the scan was unsure of, in reading order: the progress dots of the check. */
+  flow: readonly CheckItem[]
+  /** The items that still need a check. */
+  remaining: readonly CheckItem[]
+  toCheck: number
+  play: TectonicPlay
+  actions: {
+    selectCell(cell: number): void
+    toggleWall(edge: number): void
+    startCheck(): void
+    close(): void
+    yes(): void
+    no(): void
+    setDigit(digit: number): void
+    setGiven(given: boolean): void
+    toggleSolution(): void
+    play(): void
+  }
+}
+
+type State = {
+  draft: Draft
+  checks: CheckState
+  /** The draft for which Solve shows the solution. Another draft means an edit, and the solution goes. */
+  solutionOf: Draft | null
+  startBlock: TectonicPlayBlock | null
+  checking: boolean
+}
+
+/**
+ * The state of the Tectonic correction screen: the draft, the check flow of the cells and the edges that the scan is unsure of,
+ * the play gate and the solution. It is the Tectonic counterpart of `useCorrectionSession`.
+ */
+export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options): TectonicCorrection {
+  const [state, setState] = useState<State>(() => ({
+    draft: draftFromScan(scan),
+    checks: NO_CHECKS,
+    solutionOf: null,
+    startBlock: null,
+    checking: false,
+  }))
+  const { draft, checks, solutionOf, startBlock, checking } = state
+  const layout = useMemo(() => layoutOfDraft(draft), [draft])
+  const issues = useMemo(() => checkDraft(draft), [draft])
+  const clean = issues.bigRegions.length + issues.looseWalls.length + issues.badDigits.length === 0
+  const flow = useMemo(() => checkItems(draftFromScan(scan)), [scan])
+  const remaining = useMemo(() => remainingItems(draft, checks), [draft, checks])
+
+  // The solver runs when the panel shows the summary, never per key and never while the transition clock runs.
+  const summary = checks.focus === null
+  const check = useMemo(() => {
+    if (!gate || !summary || !clean) return null
+    const result = puzzleFromDraft(draft)
+    return result.ok ? checkTectonicPlay(result.puzzle, result.entries) : null
+  }, [gate, summary, clean, draft])
+  const start = check?.ok ? check.start : null
+  const play: TectonicPlay = {
+    block: check !== null && !check.ok ? check.block : null,
+    level: start?.level ?? null,
+    canPlay: start !== null && onDone !== undefined && !checking,
+    canSolve: start !== null,
+    solution: start !== null && solutionOf === draft ? start.solution : null,
+    checking,
+    startBlock,
+  }
+
+  // An edit of the draft ends the solution and the reason of the last Play.
+  const edit = useCallback(
+    (change: (old: State) => State) => setState((old) => ({ ...change(old), startBlock: null })),
+    [],
+  )
+  const answered = useCallback((old: State, draftAfter: Draft, checksAfter: CheckState): State => {
+    const item = checksAfter.focus
+    if (item === null) return { ...old, draft: draftAfter, checks: checksAfter }
+    return {
+      ...old,
+      draft: draftAfter,
+      checks: moveOn(draftAfter, checksAfter, item, needsCheck(old.draft, old.checks, item)),
+    }
+  }, [])
+
+  const actions = useMemo<TectonicCorrection['actions']>(
+    () => ({
+      selectCell: (cell) => setState((old) => ({ ...old, checks: focusCell(old.draft, old.checks, cell) })),
+      toggleWall: (edge) => edit((old) => ({ ...old, draft: toggleWall(old.draft, edge) })),
+      startCheck: () => setState((old) => ({ ...old, checks: startCheck(old.draft, old.checks) })),
+      close: () => setState((old) => ({ ...old, checks: closeFocus(old.checks) })),
+      yes: () =>
+        setState((old) => {
+          const item = old.checks.focus
+          if (item === null) return old
+          return answered(old, old.draft, markChecked(old.checks, item))
+        }),
+      // No on a cell opens the pad. No on an edge flips it: the scan was wrong about the wall.
+      no: () =>
+        edit((old) => {
+          const item = old.checks.focus
+          if (item === null) return old
+          if (item.kind === 'cell') return { ...old, checks: answerNoOnCell(old.checks) }
+          return answered(old, toggleWall(old.draft, item.index), old.checks)
+        }),
+      setDigit: (digit) =>
+        edit((old) => {
+          const item = old.checks.focus
+          if (item?.kind !== 'cell') return old
+          return answered(old, setDigit(old.draft, item.index, digit), old.checks)
+        }),
+      setGiven: (given) =>
+        edit((old) => {
+          const item = old.checks.focus
+          return item?.kind === 'cell' ? { ...old, draft: setGiven(old.draft, item.index, given) } : old
+        }),
+      toggleSolution: () =>
+        setState((old) => ({ ...old, solutionOf: old.solutionOf === old.draft ? null : old.draft })),
+      play: () => {
+        const result = puzzleFromDraft(draft)
+        if (!clean || !result.ok || checking || onDone === undefined) return
+        setState((old) => ({ ...old, checking: true }))
+        void Promise.resolve(onDone(result))
+          .then((block) => setState((old) => ({ ...old, startBlock: block ?? null })))
+          .finally(() => setState((old) => ({ ...old, checking: false })))
+      },
+    }),
+    [edit, answered, draft, clean, checking, onDone],
+  )
+
+  return { draft, layout, issues, clean, checks, flow, remaining, toCheck: remaining.length, play, actions }
+}
