@@ -1,4 +1,4 @@
-import type { TectonicLayout } from '@sudoku/core'
+import type { SharedValue } from 'react-native-reanimated'
 
 /** A line segment: x0, y0, x1, y1 in points. */
 export type Segment = readonly [number, number, number, number]
@@ -24,26 +24,6 @@ export function lineAt(i: number, count: number, extent: number, frame: number, 
   return cell === undefined ? frame / 2 + (i * (extent - frame)) / count : frame + i * cell
 }
 
-/** The edges of a game layout: a wall where two regions meet, a thin line inside a region. */
-export function layoutEdges(layout: TectonicLayout): BoardEdges {
-  const edges: { r: number; c: number; down: boolean }[] = []
-  const thick: boolean[] = []
-  for (let r = 0; r < layout.rows; r++) {
-    for (let c = 0; c < layout.cols; c++) {
-      const cell = r * layout.cols + c
-      if (c < layout.cols - 1) {
-        edges.push({ r, c, down: false })
-        thick.push(layout.regionOf[cell] !== layout.regionOf[cell + 1])
-      }
-      if (r < layout.rows - 1) {
-        edges.push({ r, c, down: true })
-        thick.push(layout.regionOf[cell] !== layout.regionOf[cell + layout.cols])
-      }
-    }
-  }
-  return { rows: layout.rows, cols: layout.cols, edges, thick }
-}
-
 /**
  * The thin lines and the walls between the cells, on a board of width x height points with a frame of the given width. A wall
  * runs from crossing to crossing, so a path with square caps joins the walls and lines at every crossing. cell: see lineAt.
@@ -64,4 +44,16 @@ export function boardSegments(
     ;(board.thick[k] ? walls : thin).push(segment)
   })
   return { thin, walls }
+}
+
+/**
+ * What the lines canvas reads of a reveal: the walls draw from the top left corner as `wallsAt()` grows. With still, they fade in
+ * instead. clock and resultsAt are the shared values that `wallsAt` reads: Reanimated follows them in a plain object, not in a
+ * function. The Tectonic `Reveal` satisfies this type.
+ */
+export type BoardReveal = {
+  clock: SharedValue<number>
+  resultsAt: SharedValue<number>
+  still: boolean
+  wallsAt(): number
 }

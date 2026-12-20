@@ -7,11 +7,11 @@ import { useSelectionTile, type SelectionTile } from '@/gameKit/hooks/useSelecti
 import type { Mark } from '@/gameKit/utils/mark.utils'
 import { useCellPulse, type Pulse } from '@/hooks/usePulse'
 import { useIntl } from '@/i18n/hooks/useIntl'
-import { BoardLines } from '@/tectonic/components/BoardLines'
+import { BoardLines } from '@/gameKit/components/BoardLines'
 import { Cell } from '@/tectonic/components/Cell'
 import { useTectonicAssists } from '@/tectonic/hooks/useTectonicAssists'
 import { useGameActions, useGameState } from '@/tectonic/hooks/useTectonicGame'
-import { layoutEdges } from '@/tectonic/utils/boardLines.utils'
+import { boardEdges, tectonicBoard } from '@/gameKit/utils/boardModel.utils'
 import { cellViews, type CellView } from '@/tectonic/utils/cell.utils'
 import { cellLabel } from '@/tectonic/utils/cellLabel.utils'
 import { hintHighlight } from '@/tectonic/utils/hint.utils'
@@ -53,7 +53,7 @@ export function CellRows({
 }: CellRowsProps) {
   const { theme } = useUnistyles()
   const outer = theme.shape.gridLine.outer
-  const board = useMemo(() => layoutEdges(layout), [layout])
+  const board = useMemo(() => boardEdges(tectonicBoard(layout)), [layout])
   return (
     <View
       testID="tectonic-grid"

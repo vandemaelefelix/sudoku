@@ -2,8 +2,8 @@ import { memo, useMemo } from 'react'
 import { Canvas, Group, Path, RoundedRect, Skia } from '@shopify/react-native-skia'
 import { useDerivedValue } from 'react-native-reanimated'
 import { useUnistyles } from 'react-native-unistyles'
-import { type BoardEdges, boardSegments, type Segment } from '@/tectonic/utils/boardLines.utils'
-import type { Reveal } from '@/tectonic/utils/reveal.utils'
+import { type BoardEdges, boardSegments, type Segment } from '@/gameKit/utils/boardLines.utils'
+import type { BoardReveal } from '@/gameKit/utils/boardLines.utils'
 
 function pathOf(segments: readonly Segment[]) {
   const path = Skia.Path.Make()
@@ -32,7 +32,7 @@ export const BoardLines = memo(function BoardLines({
   board: BoardEdges
   width: number
   height: number
-  reveal?: Reveal | undefined
+  reveal?: BoardReveal | undefined
   cell?: number
   drawFrame?: boolean
   widths?: { frame: number; wall: number; line: number }

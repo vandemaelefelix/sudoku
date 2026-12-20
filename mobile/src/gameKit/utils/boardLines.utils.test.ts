@@ -1,8 +1,7 @@
-import { boardSegments, layoutEdges, lineAt } from './boardLines.utils'
-import type { Draft } from './correction.utils'
+import { type BoardEdges, boardSegments, lineAt } from './boardLines.utils'
 
 // Two rows, three columns: the edge 0 is right of the cell 0, the edge 1 is below the cell 0, the edge 2 is right of the cell 4.
-const draft: Draft = {
+const draft: BoardEdges = {
   rows: 2,
   cols: 3,
   edges: [
@@ -11,10 +10,6 @@ const draft: Draft = {
     { r: 1, c: 1, down: false },
   ],
   thick: [true, false, false],
-  digits: [0, 0, 0, 0, 0, 0],
-  given: [false, false, false, false, false, false],
-  unsureEdges: [],
-  unsureCells: [],
 }
 
 describe('lineAt', () => {
@@ -28,35 +23,6 @@ describe('lineAt', () => {
 it('puts the lines on the cell boundaries when it has a cell size', () => {
   expect(lineAt(0, 4, 108, 4, 25)).toBe(4)
   expect(lineAt(3, 4, 108, 4, 25)).toBe(79)
-})
-
-describe('layoutEdges', () => {
-  // Two rows, three columns. The regions are the left two columns of both rows (0), and the right column (1).
-  const layout = {
-    rows: 2,
-    cols: 3,
-    regionOf: [0, 0, 1, 0, 0, 1],
-    regions: [
-      [0, 1, 3, 4],
-      [2, 5],
-    ],
-  }
-
-  it('lists the edge right of a cell and the edge below it, and none at the frame', () => {
-    const { edges } = layoutEdges(layout as never)
-    expect(edges).toHaveLength(7)
-    expect(edges.every(({ r, c, down }) => (down ? r < 1 : c < 2))).toBe(true)
-  })
-
-  it('makes a wall where two regions meet and a line inside a region', () => {
-    const { edges, thick } = layoutEdges(layout as never)
-    edges.forEach(({ r, c, down }, k) => {
-      const cell = r * 3 + c
-      const other = down ? cell + 3 : cell + 1
-      expect(thick[k]).toBe(layout.regionOf[cell] !== layout.regionOf[other])
-    })
-    expect(thick.some(Boolean)).toBe(true)
-  })
 })
 
 describe('boardSegments', () => {

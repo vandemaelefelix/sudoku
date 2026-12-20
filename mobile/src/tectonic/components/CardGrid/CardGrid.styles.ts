@@ -1,14 +1,13 @@
 import { StyleSheet } from 'react-native-unistyles'
 import { cellDigitMetrics, roleFont } from '@/theme/typography'
-import { CARD_FRAME } from './CardGrid.constants'
 
 export const styles = StyleSheet.create((theme) => ({
   // The frame is the fill and the padding of the grid: a canvas over the cells draws the walls and lines.
-  grid: (width: number, height: number) => ({
+  grid: (width: number, height: number, frame: number) => ({
     alignSelf: 'center' as const,
     width,
     height,
-    padding: CARD_FRAME,
+    padding: frame,
     backgroundColor: theme.components.grid.frame,
     borderRadius: theme.shape.radius.sm,
     overflow: 'hidden' as const,

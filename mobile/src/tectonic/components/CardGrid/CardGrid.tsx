@@ -2,8 +2,8 @@ import { memo, useMemo } from 'react'
 import { Text, View } from 'react-native'
 import { useUnistyles } from 'react-native-unistyles'
 import { colourTectonicRegions, TECTONIC_TINT_COUNT, type TectonicGame } from '@sudoku/core'
-import { BoardLines } from '@/tectonic/components/BoardLines'
-import { layoutEdges } from '@/tectonic/utils/boardLines.utils'
+import { BoardLines } from '@/gameKit/components/BoardLines'
+import { boardEdges, tectonicBoard } from '@/gameKit/utils/boardModel.utils'
 import { CARD_FRAME, CARD_LINE, CARD_WALL } from './CardGrid.constants'
 import { styles } from './CardGrid.styles'
 
@@ -14,7 +14,7 @@ export const CardGrid = memo(function CardGrid({ board }: { board: TectonicGame 
   const { layout, givens, entries } = board
   const { theme } = useUnistyles()
   const tints = useMemo(() => colourTectonicRegions(layout, TECTONIC_TINT_COUNT), [layout])
-  const edges = useMemo(() => layoutEdges(layout), [layout])
+  const edges = useMemo(() => boardEdges(tectonicBoard(layout)), [layout])
   // Square cells that fit the card grid, so the lines of the canvas lie exactly on the cell boundaries.
   const room = theme.size.card.grid - 2 * CARD_FRAME
   const cell = Math.min(room / layout.cols, room / layout.rows)
@@ -23,7 +23,7 @@ export const CardGrid = memo(function CardGrid({ board }: { board: TectonicGame 
   return (
     <View
       testID="tectonic-card-grid"
-      style={styles.grid(width, height)}
+      style={styles.grid(width, height, CARD_FRAME)}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
