@@ -18,7 +18,7 @@ export type GameSessionView = { state: GameState; playedMs: number; actions: Gam
 export function useTectonicSession(start: TectonicSession): GameSessionView {
   const [session] = useState(() => createGameSession(start))
   const save = useContext(GameSaveContext)
-  const { game, board, paused, notesMode, hint, move, mark, pulseTrigger } = useSyncExternalStore(
+  const { game, board, paused, notesMode, hint, move, mark, pulseTrigger, selectedByTap } = useSyncExternalStore(
     session.subscribe,
     session.getSnapshot,
   )
@@ -31,8 +31,8 @@ export function useTectonicSession(start: TectonicSession): GameSessionView {
     return () => subscription.remove()
   }, [session])
   const state = useMemo<GameState>(
-    () => ({ board, paused, notesMode, hint, mark, pulseTrigger }),
-    [board, paused, notesMode, hint, mark, pulseTrigger],
+    () => ({ board, paused, notesMode, hint, mark, pulseTrigger, selectedByTap }),
+    [board, paused, notesMode, hint, mark, pulseTrigger, selectedByTap],
   )
   return { state, playedMs: game.playedMs, actions: session.actions }
 }

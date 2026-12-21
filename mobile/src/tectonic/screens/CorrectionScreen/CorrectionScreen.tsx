@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
+import { useUnistyles } from 'react-native-unistyles'
 import type { TectonicPuzzle } from '@sudoku/core'
 import { ThemeStatusBar } from '@/components/ThemeStatusBar'
 import { CorrectionBar } from '@/gameKit/components/CorrectionBar'
+import { ZoomableBoard } from '@/gameKit/components/ZoomableBoard'
 import { useBoardSpaceLayout } from '@/gameKit/hooks/useBoardSpaceLayout'
 import { useCorrectionMotion } from '@/gameKit/hooks/useCorrectionMotion'
 import type { SweepTiming } from '@/gameKit/utils/sweepTiming.types'
@@ -76,8 +78,15 @@ export function CorrectionShell({ onBack, reveal }: { onBack(): void; reveal: Re
  * The player fixes a Tectonic scan before play: the digits, given or mine, and the walls (TF-49, TF-50), with the bar and the
  * panel of the Sudoku scan. The screen reads the scan only. Nothing leaves the device (SUD-02).
  */
+/** Returns the two cells on either side of a scanned edge. */
+function edgeCells(edge: { r: number; c: number; down: boolean }, cols: number): [number, number] {
+  const first = edge.r * cols + edge.c
+  return [first, edge.down ? first + cols : first + 1]
+}
+
 export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardReady }: CorrectionScreenProps) {
   const intl = useIntl()
+  const { theme } = useUnistyles()
   const layout = useBoardSpaceLayout()
   const timing = useTiming(reveal)
   const transitioning = reveal !== undefined
@@ -97,6 +106,37 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
   const cellSize = cellSizeIn(grid.width, grid.height, draft)
   const selected = checks.focus?.kind === 'cell' ? checks.focus.index : null
   const focusEdge = checks.focus?.kind === 'edge' ? checks.focus.index : null
+  const selectedRegionCells = useMemo(() => {
+    if (selected === null) return null
+    const region = correction.layout.regionOf[selected]
+    return region === undefined ? null : (correction.layout.regions[region] ?? null)
+  }, [correction.layout, selected])
+  const fixEdges = correction.fix?.edges ?? null
+  const focusCells = useMemo(() => {
+    if (fixEdges !== null && fixEdges.length > 0) {
+      const cells = new Set<number>()
+      for (const index of fixEdges) {
+        const edge = draft.edges[index]
+        if (edge !== undefined) {
+          const [a, b] = edgeCells(edge, draft.cols)
+          cells.add(a)
+          cells.add(b)
+        }
+      }
+      return cells.size > 0 ? [...cells] : null
+    }
+    if (focusEdge !== null && !correction.focusFromTap) {
+      const edge = draft.edges[focusEdge]
+      return edge !== undefined ? edgeCells(edge, draft.cols) : null
+    }
+    return null
+  }, [correction.focusFromTap, draft.cols, draft.edges, fixEdges, focusEdge])
+  const focusKey =
+    fixEdges !== null && fixEdges.length > 0
+      ? `fix-${correction.fix?.index ?? 0}-${fixEdges.join(',')}`
+      : focusEdge !== null && !correction.focusFromTap
+        ? `edge-${focusEdge}`
+        : null
 
   return (
     <>
@@ -123,21 +163,34 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
           style={[styles.board, { left: grid.x, top: grid.y, width: grid.width, height: grid.height }]}
         >
           {cellSize > 0 && (
-            <CorrectionGrid
-              draft={correction.shown}
-              layout={correction.layout}
-              issues={correction.issues}
-              selected={selected}
-              focusEdge={focusEdge}
-              suggested={correction.fix?.edges}
-              solution={play.solution}
-              edgeConfidences={devTools && showConfidence ? edgeConfidences : null}
-              cellSize={cellSize}
-              onSelect={actions.selectCell}
-              onSelectEdge={actions.selectEdge}
-              reveal={reveal}
-              onReady={onBoardReady}
-            />
+            <ZoomableBoard
+              fitCell={cellSize}
+              rows={draft.rows}
+              cols={draft.cols}
+              outer={theme.shape.gridLine.outer}
+              selectedCell={selected}
+              selectionFromTap={correction.focusFromTap}
+              selectedRegionCells={selectedRegionCells}
+              focusCells={focusCells}
+              focusKey={focusKey}
+              testID="tectonic-correct-zoom"
+            >
+              <CorrectionGrid
+                draft={correction.shown}
+                layout={correction.layout}
+                issues={correction.issues}
+                selected={selected}
+                focusEdge={focusEdge}
+                suggested={correction.fix?.edges}
+                solution={play.solution}
+                edgeConfidences={devTools && showConfidence ? edgeConfidences : null}
+                cellSize={cellSize}
+                onSelect={actions.selectCell}
+                onSelectEdge={actions.selectEdge}
+                reveal={reveal}
+                onReady={onBoardReady}
+              />
+            </ZoomableBoard>
           )}
         </View>
         <TectonicCorrectionPanel

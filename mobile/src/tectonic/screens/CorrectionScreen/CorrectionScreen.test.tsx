@@ -474,3 +474,25 @@ describe('the dev menu', () => {
     expect(screen.queryByTestId('dev-open')).toBeNull()
   })
 })
+
+describe('board zoom rule', () => {
+  it('renders a small 2 x 3 scan without ZoomableBoard', async () => {
+    await open()
+    expect(screen.queryByTestId('tectonic-correct-zoom')).toBeNull()
+  })
+
+  it('wraps a 20 x 20 scan in ZoomableBoard', async () => {
+    const rows = 20
+    const cols = 20
+    const edges = []
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (c < cols - 1) edges.push(edge(r, c, false, false))
+        if (r < rows - 1) edges.push(edge(r, c, true, false))
+      }
+    }
+    const large: ScanData = { rows, cols, edges, uncertain: [] }
+    render(<CorrectionScreen scan={large} onBack={jest.fn()} onDone={jest.fn()} />)
+    expect(await screen.findByTestId('tectonic-correct-zoom')).toBeTruthy()
+  })
+})
