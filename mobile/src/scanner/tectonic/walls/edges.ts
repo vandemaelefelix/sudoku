@@ -189,7 +189,7 @@ function wallGray(cv: Cv, flat: Img, s: Settings, lattice: WallLattice): { gray:
   const size = Math.sqrt(lattice.medianArea)
   const ink = inkMask(cv, flat, { inkBlock: edgeInkBlock(size, s.inkBlock), inkC: s.inkC })
   const isolated = isolateLinesTilted(cv, ink, {
-    minLength: s.edgeLineCells * size,
+    length: s.edgeLineCells * size,
     join: s.joinGap,
     angles: edgeTiltAngles(lattice.V, lattice.rows, lattice.cols),
   })

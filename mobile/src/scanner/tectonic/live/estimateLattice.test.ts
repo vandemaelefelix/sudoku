@@ -53,8 +53,10 @@ it.each([
   [5, 4],
   [9, 7],
   [4, 9],
+  [16, 16],
+  [20, 20],
 ])('finds %i x %i and its crossings within 1 px', (rows, cols) => {
-  const [x0, y0, x1, y1] = [60, 150, 300, 480]
+  const [x0, y0, x1, y1] = rows > 12 ? [30, 170, 330, 470] : [60, 150, 300, 480]
   // the quad is the outer edge of the thick border, as the live outline sees it
   const e = estimateLattice(cv, gridFrame(rows, cols, x0, y0, x1, y1), box(x0 - 3, y0 - 3, x1 + 3, y1 + 3))
   expect(e).not.toBeNull()

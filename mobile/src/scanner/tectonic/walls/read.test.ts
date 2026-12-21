@@ -3,6 +3,8 @@ import type { Cv, Img } from '@/scanner/tectonic/cv/cv'
 import { getPerspectiveTransform, transformPoints } from '@/scanner/tectonic/cv/homography'
 import { loadOpencvJs } from '@/scanner/tectonic/cv/opencvJs.testkit'
 import { scanLattice } from '@/scanner/tectonic/grid/pipeline'
+import { listEdges, measureEdges } from './edges'
+import { DEFAULT_SETTINGS } from '@/scanner/tectonic/grid/settings'
 import { type RegionCell } from './regions'
 import { readBoard, readWalls } from './read'
 import { DIGIT_CLASSES, KIND_CLASSES } from '@/scanner/classifier'
@@ -149,6 +151,43 @@ describe('readWalls on a synthetic board', () => {
     if (result.ok) return
     expect(result.reason).toContain('12 cells')
     expect(result.walls?.edges.filter((e) => e.thick)).toHaveLength(4)
+  })
+
+  it('keeps an isolated 1-cell wall in wallGray on a 20x20 grid', () => {
+    // No thin ink lines: with LINE_KERNEL_SHARE = 0.08 (1.6 cells at 20x20), a 1-cell wall was erased to 0.
+    const rows = 20
+    const cols = 20
+    const cell = 50
+    const pad = 20
+    const dim = rows * cell + 2 * pad
+    const data = new Uint8Array(dim * dim * 3).fill(235)
+    const wall = (x0: number, y0: number, x1: number, y1: number) => {
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) data.fill(30, (y * dim + x) * 3, (y * dim + x) * 3 + 3)
+    }
+    const x1 = pad + cols * cell
+    const y1 = pad + rows * cell
+    wall(pad - 3, pad - 3, x1 + 3, pad + 3)
+    wall(pad - 3, y1 - 3, x1 + 3, y1 + 3)
+    wall(pad - 3, pad - 3, pad + 3, y1 + 3)
+    wall(x1 - 3, pad - 3, x1 + 3, y1 + 3)
+    const isolatedX = pad + 5 * cell
+    wall(isolatedX - 3, pad + 5 * cell - 3, isolatedX + 3, pad + 6 * cell + 3)
+    const V = new Float64Array((rows + 1) * (cols + 1) * 2)
+    for (let r = 0; r <= rows; r++)
+      for (let c = 0; c <= cols; c++) {
+        const i = (r * (cols + 1) + c) * 2
+        V[i] = pad + c * cell
+        V[i + 1] = pad + r * cell
+      }
+    const { low } = measureEdges(
+      cv,
+      { data, width: dim, height: dim, channels: 3 },
+      { rows, cols, V, medianArea: cell * cell },
+      DEFAULT_SETTINGS,
+    )
+    const index = listEdges(rows, cols).findIndex((e) => e.r === 5 && e.c === 4 && !e.down)
+    expect(low[index]).toBeGreaterThan(5)
   })
 
   it('fails instead of throwing when no edge can be measured', () => {

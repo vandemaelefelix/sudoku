@@ -23,7 +23,7 @@ export const WARP_MARGIN = 0.05
 /** Profiles per axis (bands across the other axis), for the per-line tilt fit. */
 export const STRIPS = 4
 export const MIN_CELLS = 2
-export const MAX_CELLS = 12
+export const MAX_CELLS = 20
 /** A cell narrower than this in the warp cannot be counted reliably. */
 const MIN_SPACING = 7
 const INK_BLOCK = 15
