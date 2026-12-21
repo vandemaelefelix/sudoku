@@ -521,3 +521,103 @@ describe('a Tectonic lattice', () => {
     expect([...radii]).toEqual([Math.round(GROW * 1000)])
   })
 })
+
+const spares = (w: World) => w.field.dots.filter((d) => d.spare)
+
+const offScreen = (p: { x: number; y: number }) => p.x < 0 || p.x > VIEW.width || p.y < 0 || p.y > VIEW.height
+
+describe('a lattice with more crossings than the layout has dots', () => {
+  const large = plainLattice(20, 20)
+  const grid = gridAt(20, 250, 360)
+  const layoutCount = createField(VIEW).dots.length
+
+  function largeWorld(): World {
+    return { scene: createScene(VIEW, large), field: createField(VIEW), lockOn: createLockOn() }
+  }
+
+  /** A large grid, gathered and landed. */
+  const landed = () => run(largeWorld(), grid, 0, 2.5)
+
+  it('adds spare dots for the shortfall only, from outside the view', () => {
+    expect(layoutCount).toBeLessThan(441)
+    const w = run(largeWorld(), null, 0, 1)
+    frame(w, grid, 1)
+    expect(new Set(gathered(w).map((d) => d.target)).size).toBe(441)
+    expect(w.field.dots).toHaveLength(441)
+    expect(spares(w)).toHaveLength(441 - layoutCount)
+    for (const d of spares(w)) expect(offScreen({ x: d.fromX, y: d.fromY })).toBe(true)
+  })
+
+  it('puts every dot on its crossing after the flight', () => {
+    const w = landed()
+    const points = intersections(unitToQuad(grid)!, large)
+    for (const d of gathered(w)) {
+      expect(Math.hypot(d.x - itemAt(points, d.target).x, d.y - itemAt(points, d.target).y)).toBeLessThan(6)
+    }
+  })
+
+  it('adds the same spares on each run', () => {
+    expect(spares(landed())).toEqual(spares(landed()))
+  })
+
+  it('reuses the spares when the lattice changes size', () => {
+    const w = landed()
+    const before = spares(w)
+    w.scene.lattice = plainLattice(19, 19)
+    frame(w, grid, 2.5 + 1 / 60)
+    expect(gathered(w)).toHaveLength(400)
+    const after = spares(w)
+    expect(after).toHaveLength(before.length)
+    expect(after.every((d, i) => d === before[i])).toBe(true)
+    expect(after.filter((d) => d.target >= 0)).toHaveLength(400 - layoutCount)
+  })
+
+  it('sends the spares out of the view on a small lattice, and then removes them', () => {
+    const w = landed()
+    w.scene.lattice = plainLattice(5, 5)
+    frame(w, grid, 2.5 + 1 / 60)
+    const leaving = spares(w)
+    expect(leaving.every((d) => d.target < 0)).toBe(true)
+    run(w, grid, 2.5 + 2 / 60, 2.5 + RELEASE_TIME + 0.1)
+    expect(w.field.dots).toHaveLength(layoutCount)
+    expect(leaving.every(offScreen)).toBe(true)
+  })
+
+  it('removes the spares after the grid is lost', () => {
+    const w = largeWorld()
+    // A locked scene ignores new detections, so the grid cannot be lost.
+    w.lockOn.startedAt = Number.POSITIVE_INFINITY
+    run(w, grid, 0, 2.5)
+    expect(spares(w).length).toBeGreaterThan(0)
+    frame(w, null, 2.5 + 1 / 60)
+    run(w, null, 2.5 + 2 / 60, 2.5 + RELEASE_TIME + 0.1)
+    expect(w.field.dots).toHaveLength(layoutCount)
+  })
+
+  it('fades the spares in and out in place under Reduce Motion', () => {
+    const w = run(largeWorld(), null, 0, 1, true)
+    frame(w, grid, 1, true)
+    const points = intersections(unitToQuad(grid)!, large)
+    for (const d of spares(w)) {
+      expect(d.x).toBeCloseTo(itemAt(points, d.target).x, 6)
+      expect(d.alpha).toBe(0)
+    }
+    run(w, grid, 1 + 1 / 60, 2, true)
+    const leaving = spares(w)
+    const before = leaving.map((d) => ({ x: d.x, y: d.y }))
+    frame(w, null, 2 + 1 / 60, true)
+    frame(w, null, 2 + 6 / 60, true)
+    expect(leaving.map((d) => ({ x: d.x, y: d.y }))).toEqual(before)
+    expect(leaving.every((d) => d.alpha < FREE_ALPHA)).toBe(true)
+    run(w, null, 2 + 7 / 60, 2.5, true)
+    expect(spares(w)).toHaveLength(0)
+  })
+
+  it('leaves the spares out of the spread', () => {
+    const w = landed()
+    w.scene.lattice = plainLattice(5, 5)
+    frame(w, grid, 2.5 + 1 / 60)
+    const chosen = selectSpreadDots(w.field, { x: 200, y: 430 }, 10_000)
+    expect(chosen.every((i) => !itemAt(w.field.dots, i).spare)).toBe(true)
+  })
+})

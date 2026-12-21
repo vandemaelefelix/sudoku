@@ -36,6 +36,9 @@ export const SPREAD_RADIUS = 1.3 * DOT_SPACING
 
 export const SPREAD_PUSH = 0.05 * DOT_SPACING
 
+/** Points past the view edge where a spare dot starts and ends. It clears the wander and half a star. */
+export const SPARE_OUTSIDE = 24
+
 /** Grid diagonals from the grid centre within which free dots spread. */
 export const NEAR = 1.5
 
