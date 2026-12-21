@@ -81,6 +81,32 @@ it('opens the pad on No for a cell, and a digit ends the check', () => {
   expect(result.current.checks.focus).toBeNull()
 })
 
+it('changes only the kind of a digit with setGiven, and keeps the cell open', () => {
+  const { result } = open()
+  act(() => result.current.actions.selectCell(0))
+  expect(result.current.draft.given[0]).toBe(true)
+  act(() => result.current.actions.setGiven(false))
+  expect(result.current.draft.given[0]).toBe(false)
+  expect(result.current.draft.digits[0]).toBe(1)
+  expect(result.current.checks).toMatchObject({ focus: { kind: 'cell', index: 0 }, picking: true })
+})
+
+it('does not suggest a flip for a wall that the player confirmed', () => {
+  const hook = open(true, jest.fn())
+  act(() => hook.result.current.actions.startCheck())
+  act(() => hook.result.current.actions.yes())
+  act(() => hook.result.current.actions.close())
+  expect(hook.result.current.checks.checkedEdges.has(2)).toBe(true)
+  // A wall by hand inside the left region breaks the layout, so the summary offers a fix.
+  act(() => hook.result.current.actions.selectEdge(1))
+  act(() => hook.result.current.actions.setWall(true))
+  act(() => hook.result.current.actions.close())
+  act(() => hook.result.current.actions.startFix())
+  expect(hook.result.current.fix).not.toBeNull()
+  expect(hook.result.current.fix!.edges).not.toContain(2)
+  expect(hook.result.current.fix!.edges).not.toContain(1)
+})
+
 it('opens a sure cell on the pad and returns to the summary after the digit', () => {
   const { result } = open()
   act(() => result.current.actions.selectCell(0))

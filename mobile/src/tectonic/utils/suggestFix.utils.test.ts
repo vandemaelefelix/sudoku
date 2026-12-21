@@ -50,6 +50,12 @@ describe('suggestFixes', () => {
     expect(suggestFixes(draft)[0]).toEqual([4])
   })
 
+  it('never flips an edge that the player confirmed with Yes', () => {
+    const draft = board([ROW10], { lines: [4], conf: { 4: 0.2 } })
+    expect(suggestFixes(draft)[0]).toEqual([4])
+    for (const fix of suggestFixes(draft, new Set([4]))) expect(fix).not.toContain(4)
+  })
+
   it('ranks the weak edges first among the single flips', () => {
     const draft = board([ROW10], { lines: [4], conf: { 4: 0.6, 7: 0.1 } })
     // A wall at edge 7 splits 8 and 2 cells: valid too, and weaker.

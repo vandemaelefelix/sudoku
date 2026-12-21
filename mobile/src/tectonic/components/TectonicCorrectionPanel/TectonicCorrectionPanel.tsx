@@ -88,6 +88,7 @@ export function TectonicCorrectionPanel({
             onYes={actions.yes}
             onNo={actions.no}
             onDigit={actions.setDigit}
+            onGiven={actions.setGiven}
             onWall={actions.setWall}
           />
         )

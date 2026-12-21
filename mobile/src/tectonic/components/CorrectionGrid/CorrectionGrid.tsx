@@ -9,8 +9,9 @@ import { BoardLines } from '@/gameKit/components/BoardLines'
 import { boardEdges, tectonicBoard } from '@/gameKit/utils/boardModel.utils'
 import { TECTONIC_LOOK } from '@/tectonic/constants/board.constants'
 import { CorrectionDigits } from '@/tectonic/components/CorrectionDigits'
-import { EDGE_HIT, LOW_EDGE_CONFIDENCE, NO_TINT } from '@/tectonic/constants/correction.constants'
+import { LOW_EDGE_CONFIDENCE, NO_TINT } from '@/tectonic/constants/correction.constants'
 import { cellLabel } from '@/tectonic/utils/cellLabel.utils'
+import { edgeTarget } from '@/tectonic/utils/edgeTarget.utils'
 import type { CellView } from '@/tectonic/utils/cell.utils'
 import type { Draft, DraftIssues } from '@/tectonic/utils/correction.utils'
 import type { Reveal } from '@/tectonic/utils/reveal.utils'
@@ -152,7 +153,6 @@ export function CorrectionGrid({
     told.current = true
     onReady?.()
   }, [edgesReady, onReady])
-  const hit = Math.min(EDGE_HIT, cellSize)
   const width = 2 * outer + layout.cols * cellSize
   const height = 2 * outer + layout.rows * cellSize
   return (
@@ -195,19 +195,7 @@ export function CorrectionGrid({
                   unsureEdge && styles.unsure,
                   (focusEdge === k || suggested?.includes(k)) && styles.focus,
                   loose && styles.loose,
-                  down
-                    ? {
-                        left: outer + c * cellSize + hit / 2,
-                        top: outer + (r + 1) * cellSize - hit / 2,
-                        width: cellSize - hit,
-                        height: hit,
-                      }
-                    : {
-                        left: outer + (c + 1) * cellSize - hit / 2,
-                        top: outer + r * cellSize + hit / 2,
-                        width: hit,
-                        height: cellSize - hit,
-                      },
+                  edgeTarget(r, c, down, cellSize, outer),
                 ]}
               >
                 {edgeConfidences !== null && (

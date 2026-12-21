@@ -201,6 +201,22 @@ describe('the check', () => {
     expect(entries[4]).toBe(4)
   })
 
+  it('changes only the kind of a digit on Mine, and keeps the pad open', async () => {
+    const { onDone } = await open()
+    press('tectonic-cell-4')
+    press('tectonic-correct-key-4')
+    press('tectonic-cell-4')
+    press('tectonic-correct-kind-given')
+    expect(screen.getByTestId('tectonic-correct-pad')).toBeTruthy()
+    press('tectonic-correct-kind-mine')
+    expect(screen.getByTestId('tectonic-correct-pad')).toBeTruthy()
+    press('correction-close')
+    await act(async () => fireEvent.press(screen.getByTestId('play')))
+    const { puzzle, entries } = onDone.mock.calls[0]![0]
+    expect(puzzle.givens[4]).toBe(0)
+    expect(entries[4]).toBe(4)
+  })
+
   it('closes the check with the close button', async () => {
     await open()
     press('start-check')

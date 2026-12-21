@@ -158,8 +158,8 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
 
   // The search runs on the summary only, and only for a draft with an issue. It takes a few milliseconds.
   const suggestions = useMemo(
-    () => (gate && summary && !clean ? suggestFixes(draft) : []),
-    [gate, summary, clean, draft],
+    () => (gate && summary && !clean ? suggestFixes(draft, checks.checkedEdges) : []),
+    [gate, summary, clean, draft, checks.checkedEdges],
   )
   const fix = useMemo(
     () =>

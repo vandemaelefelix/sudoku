@@ -34,11 +34,23 @@ type TectonicCheckProps = {
   onYes(): void
   onNo(): void
   onDigit(digit: number, given: boolean): void
+  /** Only the kind of the digit changes. The pad stays open. */
+  onGiven(given: boolean): void
   onWall(thick: boolean): void
 }
 
 /** The digits of the open cell, with the choice between a printed digit and a digit of the player. A new cell starts it again. */
-function Pad({ cell, draft, onDigit }: { cell: number; draft: Draft; onDigit(digit: number, given: boolean): void }) {
+function Pad({
+  cell,
+  draft,
+  onDigit,
+  onGivenOnly,
+}: {
+  cell: number
+  draft: Draft
+  onDigit(digit: number, given: boolean): void
+  onGivenOnly(given: boolean): void
+}) {
   const digit = draft.digits[cell]!
   // A cell with no digit gets a given: a missed printed digit is the common case, as in the Sudoku check.
   const [given, setGiven] = useState(digit === 0 ? true : draft.given[cell]!)
@@ -49,7 +61,7 @@ function Pad({ cell, draft, onDigit }: { cell: number; draft: Draft; onDigit(dig
       onDigit={(next) => onDigit(next, given)}
       onGiven={(next) => {
         setGiven(next)
-        if (digit !== 0) onDigit(digit, next)
+        if (digit !== 0) onGivenOnly(next)
       }}
     />
   )
@@ -70,6 +82,7 @@ export function TectonicCheck({
   onYes,
   onNo,
   onDigit,
+  onGiven,
   onWall,
 }: TectonicCheckProps) {
   const intl = useIntl()
@@ -170,7 +183,7 @@ export function TectonicCheck({
       {/* The answers keep this view from item to item, so the stagger plays only when the panel changes state. */}
       <Animated.View {...(animate ? { entering: swapInButtons } : {})}>
         {picking && item.kind === 'cell' ? (
-          <Pad key={key} cell={item.index} draft={draft} onDigit={onDigit} />
+          <Pad key={key} cell={item.index} draft={draft} onDigit={onDigit} onGivenOnly={onGiven} />
         ) : picking ? (
           <View style={styles.answers}>
             {([false, true] as const).map((thick) => (
