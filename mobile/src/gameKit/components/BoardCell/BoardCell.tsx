@@ -124,6 +124,8 @@ export const BoardCell = memo(function BoardCell({
   const digitKey = small ? (`${digitStyle}Small` as const) : digitStyle
   const scaledSize = (role: 'given' | 'entry') =>
     size * DIGIT_SCALE_SHARE * (styles[role].fontSize / SHARED_TYPE.given.scale)
+  // The solution digit has the size that a given digit has under the same fit rule, so a shown solution never looks bigger than the digits.
+  const solutionSize = digitFit === 'scale' ? scaledSize('given') : fittedDigitSize(size, styles.given.fontSize)
   const digitMetrics =
     digitFit === 'scale'
       ? styles.scaledDigit(size, scaledSize(digitStyle === 'given' ? 'given' : 'entry'))
@@ -212,7 +214,7 @@ export const BoardCell = memo(function BoardCell({
           testID={part('solution', `${id}-solution`)}
           entering={FadeIn.duration(SOLUTION_FADE_MS).delay(diagonal * SOLUTION_STAGGER_MS)}
           exiting={FadeOut.duration(SOLUTION_HIDE_MS)}
-          style={[styles.solution, styles.scaledDigit(size, scaledSize('given'))]}
+          style={[styles.solution, styles.scaledDigit(size, solutionSize)]}
         >
           {solutionDigit}
         </Animated.Text>

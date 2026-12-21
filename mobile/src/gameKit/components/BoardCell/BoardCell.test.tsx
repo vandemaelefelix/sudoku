@@ -524,6 +524,15 @@ describe('the layers of the correction screen', () => {
     })
   })
 
+  it('draws the solution digit at the size of a digit in the same grid, also in a large cell', () => {
+    const large = { ...base, size: 80, digitStyle: 'given' as const }
+    const { unmount } = render(<BoardCell {...large} />)
+    const digitSize = StyleSheet.flatten(screen.getByText('4').props.style).fontSize
+    unmount()
+    render(<BoardCell {...large} digit={0} solutionDigit={4} />)
+    expect(styleOf('tectonic-cell-0-solution').fontSize).toBe(digitSize)
+  })
+
   it('draws the corner note and the badge', () => {
     render(<BoardCell {...scan} cornerNote="2" badgeTag="P" badgeValue="58" badgeLow />)
     expect(screen.getByTestId('correction-hint-3')).toHaveTextContent('2')
