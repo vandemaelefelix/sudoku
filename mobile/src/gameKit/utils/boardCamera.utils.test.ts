@@ -1,0 +1,215 @@
+import {
+  clampCamera,
+  comfortScale,
+  FIT_CAMERA,
+  focusRegionCamera,
+  isPointInCorner,
+  isZoomEnabled,
+  maxScale,
+  minimapCorner,
+  minimapSize,
+  panToMinimapPoint,
+  panToShowCells,
+  showCellsCamera,
+  viewportRectInBoard,
+  zoomAroundPoint,
+  type BoardGeometry,
+  type Camera,
+} from './boardCamera.utils'
+
+const BOARD_20: BoardGeometry = {
+  viewportWidth: 358,
+  viewportHeight: 358,
+  boardWidth: 344,
+  boardHeight: 344,
+  rows: 20,
+  cols: 20,
+  cellSize: 17,
+  outer: 2,
+}
+
+describe('isZoomEnabled', () => {
+  it('enables zoom only when fit cell is strictly between 0 and 32 pt', () => {
+    expect(isZoomEnabled(0)).toBe(false)
+    expect(isZoomEnabled(-5)).toBe(false)
+    expect(isZoomEnabled(17)).toBe(true)
+    expect(isZoomEnabled(31.9)).toBe(true)
+    expect(isZoomEnabled(32)).toBe(false)
+    expect(isZoomEnabled(38)).toBe(false)
+  })
+})
+
+describe('maxScale and comfortScale', () => {
+  it('computes maxScale as 56 / fitCell capped at 4', () => {
+    expect(maxScale(0)).toBe(1)
+    expect(maxScale(18)).toBeCloseTo(56 / 18)
+    expect(maxScale(14)).toBeCloseTo(4)
+    expect(maxScale(10)).toBe(4)
+    expect(maxScale(30)).toBeCloseTo(56 / 30)
+    expect(maxScale(60)).toBe(1)
+  })
+
+  it('computes comfortScale as 44 / fitCell clamped to [1, maxScale]', () => {
+    expect(comfortScale(0)).toBe(1)
+    expect(comfortScale(18)).toBeCloseTo(44 / 18)
+    expect(comfortScale(10)).toBe(4)
+    expect(comfortScale(30)).toBeCloseTo(44 / 30)
+    expect(comfortScale(50)).toBe(1)
+  })
+})
+
+describe('clampCamera', () => {
+  it('centres the board on axes where the scaled board is smaller than the viewport', () => {
+    const geom: BoardGeometry = { ...BOARD_20, viewportWidth: 400, viewportHeight: 500 }
+    expect(clampCamera({ scale: 1, tx: 50, ty: -40 }, geom)).toEqual({ scale: 1, tx: 0, ty: 0 })
+  })
+
+  it('clamps scale between 1 and maxScale', () => {
+    expect(clampCamera({ scale: 0.5, tx: 10, ty: 10 }, BOARD_20)).toEqual(FIT_CAMERA)
+    const max = maxScale(BOARD_20.cellSize)
+    expect(clampCamera({ scale: 10, tx: 0, ty: 0 }, BOARD_20).scale).toBeCloseTo(max)
+  })
+
+  it('keeps the board covering the viewport on axes where it is larger', () => {
+    const scale = 2
+    const scaled = BOARD_20.boardWidth * scale
+    const maxTx = (scaled - BOARD_20.viewportWidth) / 2
+    expect(clampCamera({ scale, tx: maxTx + 100, ty: -(maxTx + 50) }, BOARD_20)).toEqual({
+      scale,
+      tx: maxTx,
+      ty: -maxTx,
+    })
+  })
+})
+
+describe('zoomAroundPoint', () => {
+  it('keeps the focal board point stationary when zooming in', () => {
+    const start: Camera = FIT_CAMERA
+    const focalX = 100
+    const focalY = 80
+    const next = zoomAroundPoint(start, 2, focalX, focalY, BOARD_20)
+    const px = focalX - BOARD_20.viewportWidth / 2
+    const py = focalY - BOARD_20.viewportHeight / 2
+    const bxBefore = (px - start.tx) / start.scale
+    const byBefore = (py - start.ty) / start.scale
+    const bxAfter = (px - next.tx) / next.scale
+    const byAfter = (py - next.ty) / next.scale
+    expect(bxAfter).toBeCloseTo(bxBefore)
+    expect(byAfter).toBeCloseTo(byBefore)
+  })
+
+  it('clamps when zooming near a corner so no empty edge shows', () => {
+    const next = zoomAroundPoint(FIT_CAMERA, 2, 0, 0, BOARD_20)
+    const maxTx = (BOARD_20.boardWidth * 2 - BOARD_20.viewportWidth) / 2
+    expect(next.tx).toBeLessThanOrEqual(maxTx)
+    expect(next.ty).toBeLessThanOrEqual(maxTx)
+  })
+
+  it('returns FIT_CAMERA when target scale is 1', () => {
+    expect(zoomAroundPoint({ scale: 2, tx: 50, ty: -30 }, 1, 100, 100, BOARD_20)).toEqual(FIT_CAMERA)
+  })
+})
+
+describe('panToShowCells', () => {
+  it('does not move when the cell is already inside the inset viewport', () => {
+    const cam: Camera = { scale: 2, tx: 0, ty: 0 }
+    // Cell (9, 9) is right at the centre of the 20x20 board.
+    expect(panToShowCells(cam, [9 * 20 + 9], BOARD_20)).toEqual(cam)
+  })
+
+  it('pans minimally without changing scale when the cell is outside the inset viewport', () => {
+    const cam: Camera = { scale: 2, tx: 0, ty: 0 }
+    const next = panToShowCells(cam, [0], BOARD_20)
+    expect(next.scale).toBe(cam.scale)
+    expect(next.tx).toBeGreaterThan(0)
+    expect(next.ty).toBeGreaterThan(0)
+    const view = viewportRectInBoard(next, BOARD_20)
+    expect(view.left).toBeLessThanOrEqual(BOARD_20.outer)
+    expect(view.top).toBeLessThanOrEqual(BOARD_20.outer)
+  })
+
+  it('returns the same camera when cells list is empty', () => {
+    const cam: Camera = { scale: 2, tx: 10, ty: -10 }
+    expect(panToShowCells(cam, [], BOARD_20)).toEqual(cam)
+  })
+})
+
+describe('showCellsCamera', () => {
+  it('keeps scale when cells fit inside the current viewport', () => {
+    const cam: Camera = { scale: 2, tx: -100, ty: -100 }
+    const next = showCellsCamera(cam, [0, 1, 20], BOARD_20)
+    expect(next.scale).toBe(2)
+    const view = viewportRectInBoard(next, BOARD_20)
+    expect(view.left).toBeLessThanOrEqual(BOARD_20.outer)
+    expect(view.top).toBeLessThanOrEqual(BOARD_20.outer)
+  })
+
+  it('zooms out just enough when highlighted cells are wider than the current viewport', () => {
+    const cam: Camera = { scale: 3, tx: 0, ty: 0 }
+    const next = showCellsCamera(cam, [0, 19], BOARD_20)
+    expect(next.scale).toBeLessThan(cam.scale)
+    const view = viewportRectInBoard(next, BOARD_20)
+    expect(view.left).toBeLessThanOrEqual(BOARD_20.outer + 1)
+    expect(view.right).toBeGreaterThanOrEqual(BOARD_20.outer + 20 * BOARD_20.cellSize - 1)
+  })
+})
+
+describe('focusRegionCamera', () => {
+  it('fits the bounding box of a region plus one cell margin, clamped to maxScale', () => {
+    // Small 2x2 region in top-left corner: cells 0, 1, 20, 21.
+    const next = focusRegionCamera([0, 1, 20, 21], BOARD_20)
+    expect(next.scale).toBeCloseTo(maxScale(BOARD_20.cellSize))
+    expect(next.tx).toBeGreaterThan(0)
+    expect(next.ty).toBeGreaterThan(0)
+  })
+
+  it('zooms less for a wide region so the whole region plus margin fits', () => {
+    const next = focusRegionCamera([0, 10], BOARD_20)
+    const expectedBoxW = (11 + 1) * BOARD_20.cellSize
+    expect(next.scale).toBeCloseTo(BOARD_20.viewportWidth / expectedBoxW, 1)
+  })
+
+  it('returns FIT_CAMERA when cells list is empty', () => {
+    expect(focusRegionCamera([], BOARD_20)).toEqual(FIT_CAMERA)
+  })
+})
+
+describe('minimap helpers', () => {
+  it('computes minimapSize preserving aspect ratio within 64 pt', () => {
+    expect(minimapSize(344, 344)).toEqual({ width: 64, height: 64 })
+    expect(minimapSize(400, 200)).toEqual({ width: 64, height: 32 })
+    expect(minimapSize(200, 400)).toEqual({ width: 32, height: 64 })
+    expect(minimapSize(0, 100)).toEqual({ width: 0, height: 0 })
+  })
+
+  it('computes viewportRectInBoard clamped to the board bounds', () => {
+    const rect = viewportRectInBoard(FIT_CAMERA, BOARD_20)
+    expect(rect.left).toBe(0)
+    expect(rect.top).toBe(0)
+    expect(rect.right).toBe(BOARD_20.boardWidth)
+    expect(rect.bottom).toBe(BOARD_20.boardHeight)
+  })
+
+  it('pans camera to centre the tapped minimap board coordinate', () => {
+    const cam: Camera = { scale: 2, tx: 0, ty: 0 }
+    const next = panToMinimapPoint(cam, 0, 0, BOARD_20)
+    expect(next.scale).toBe(2)
+    expect(next.tx).toBeGreaterThan(0)
+    expect(next.ty).toBeGreaterThan(0)
+  })
+
+  it('moves the minimap to the opposite corner when the selected cell is under it', () => {
+    const cam: Camera = { scale: 2, tx: 0, ty: 0 }
+    // Bottom-right corner of viewport at scale 2 is around cell (14, 14).
+    expect(minimapCorner(14 * 20 + 14, cam, BOARD_20)).toBe('bottomLeft')
+    // A cell in top-left does not sit under the bottom-right corner.
+    expect(minimapCorner(5 * 20 + 5, cam, BOARD_20)).toBe('bottomRight')
+    expect(minimapCorner(null, cam, BOARD_20)).toBe('bottomRight')
+  })
+
+  it('detects whether a screen point falls inside a corner box', () => {
+    expect(isPointInCorner(340, 340, 358, 358, 'bottomRight', 80, 80)).toBe(true)
+    expect(isPointInCorner(10, 340, 358, 358, 'bottomRight', 80, 80)).toBe(false)
+    expect(isPointInCorner(10, 340, 358, 358, 'bottomLeft', 80, 80)).toBe(true)
+  })
+})
