@@ -56,11 +56,19 @@ export function startCheck(draft: Draft, state: CheckState): CheckState {
   return first === undefined ? state : { ...state, focus: first, picking: false }
 }
 
-/** A tap on the focused cell closes it. A sure cell opens on the pad: it has nothing to confirm. */
+/** A tap on the focused cell closes it. A sure cell opens on the pad: it has nothing to confirm. The edge in the panel goes. */
 export function focusCell(draft: Draft, state: CheckState, cell: number): CheckState {
   const item: CheckItem = { kind: 'cell', index: cell }
   if (same(state.focus, item)) return closeFocus(state)
   const unsure = draft.unsureCells.includes(cell) && !state.checkedCells.has(cell)
+  return { ...state, focus: item, picking: !unsure }
+}
+
+/** A tap on the focused edge closes it. A sure edge opens on its Wall and Line buttons: it has nothing to confirm. */
+export function focusEdge(draft: Draft, state: CheckState, edge: number): CheckState {
+  const item: CheckItem = { kind: 'edge', index: edge }
+  if (same(state.focus, item)) return closeFocus(state)
+  const unsure = draft.unsureEdges.includes(edge) && !state.checkedEdges.has(edge)
   return { ...state, focus: item, picking: !unsure }
 }
 

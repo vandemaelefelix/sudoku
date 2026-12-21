@@ -8,6 +8,7 @@ import {
   regionOfCells,
   setDigit,
   setGiven,
+  setWall,
   toggleWall,
   type ScanData,
 } from './correction.utils'
@@ -104,6 +105,16 @@ describe('toggleWall', () => {
   })
 })
 
+describe('setWall', () => {
+  it('sets the state whatever it was, and clears the mark', () => {
+    const draft = draftFromScan(scan())
+    expect(setWall(draft, 2, true).thick[2]).toBe(true)
+    const line = setWall(draft, 2, false)
+    expect(line.thick[2]).toBe(false)
+    expect(line.unsureEdges).toEqual([])
+  })
+})
+
 describe('setDigit and setGiven', () => {
   it('sets a digit, keeps the given flag and clears the mark of the cell', () => {
     const draft = setDigit(draftFromScan(scan()), 5, 2)
@@ -134,6 +145,12 @@ describe('checkDraft', () => {
   it('flags a digit above the size of its region', () => {
     const draft = setDigit(draftFromScan(scan()), 2, 3)
     expect(checkDraft(draft).badDigits).toEqual([2])
+  })
+
+  it('takes the digit 5 in a region of 2 cells, and flags it', () => {
+    const draft = setDigit(draftFromScan(scan()), 5, 5)
+    expect(draft.digits[5]).toBe(5)
+    expect(checkDraft(draft).badDigits).toEqual([5])
   })
 })
 

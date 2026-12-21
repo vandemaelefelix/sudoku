@@ -44,6 +44,18 @@ async function open(onDone: jest.Mock = jest.fn(), onBack = jest.fn(), data: Sca
 
 const press = (id: string) => fireEvent.press(screen.getByTestId(id))
 const text = (id: string) => screen.getByTestId(id).props.children
+// A tap on an edge selects it. The Wall and Line buttons set it. A second tap on the edge closes the panel.
+const setEdge = (k: number, thick: boolean) => {
+  press(`tectonic-correct-edge-${k}`)
+  press(thick ? 'tectonic-correct-wall' : 'tectonic-correct-line')
+  press(`tectonic-correct-edge-${k}`)
+}
+// The scan is unsure of edge 2: it opens on the question, and No flips it and moves on. Close takes the panel back to the summary.
+const flipUnsureEdge2 = () => {
+  press('tectonic-correct-edge-2')
+  press('correction-no')
+  press('correction-close')
+}
 
 it('shows the scanned digits and marks the unsure cell and edge', async () => {
   await open()
@@ -65,26 +77,34 @@ describe('the summary', () => {
 
   it('blocks Play for a wall that splits nothing, and says why', async () => {
     await open()
-    press('tectonic-correct-edge-2')
+    setEdge(6, false)
     expect(screen.getByText(/same region on both sides/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Play this puzzle' }).props.accessibilityState?.disabled).toBe(true)
-    press('tectonic-correct-edge-6')
+    setEdge(6, true)
     await waitFor(() => expect(screen.queryByText(/same region on both sides/)).toBeNull())
   })
 
   it('says why the play gate blocks Play', async () => {
     await open()
     // One region: the two 1s of the givens share it.
-    press('tectonic-correct-edge-2')
-    press('tectonic-correct-edge-6')
+    setEdge(6, false)
+    flipUnsureEdge2()
     expect(await screen.findByText(/Two equal digits/)).toBeTruthy()
   })
 
   it('flags a digit that no longer fits after walls cut its region down', async () => {
     await open()
     // The cell 1 holds the digit 3. Walls on edges 0 and 3 make it a region of one cell.
-    press('tectonic-correct-edge-0')
-    press('tectonic-correct-edge-3')
+    setEdge(0, true)
+    setEdge(3, true)
+    expect(screen.getByText(/higher than the size/)).toBeTruthy()
+  })
+
+  it('takes a digit above the size of its region, and flags it', async () => {
+    await open()
+    // The cell 2 is in the region of 2 cells. The pad offers every digit up to 9 at all times.
+    press('tectonic-cell-2')
+    press('tectonic-correct-key-9')
     expect(screen.getByText(/higher than the size/)).toBeTruthy()
   })
 
@@ -105,7 +125,7 @@ describe('the summary', () => {
     expect(screen.getByRole('button', { name: 'Play this puzzle' }).props.accessibilityState?.disabled).toBe(true)
     await act(async () => answers[0]!('none'))
     expect(screen.getByText(/no solution/)).toBeTruthy()
-    press('tectonic-correct-edge-0')
+    setEdge(0, true)
     await waitFor(() => expect(screen.queryByText(/no solution/)).toBeNull())
   })
 
@@ -141,13 +161,15 @@ describe('the check', () => {
     expect(text('correction-question')).toBe('Is this empty?')
   })
 
-  it('opens the pad on No for a cell, offers the digits of the region, and ends with the summary', async () => {
+  it('opens the pad on No for a cell, offers the digits up to 9, and ends with the summary', async () => {
     const { onDone } = await open()
     press('start-check')
     press('correction-yes')
     press('correction-no')
     expect(text('correction-question')).toBe('What is it?')
-    expect(screen.queryByTestId('tectonic-correct-key-3')).toBeNull()
+    // The pad offers the digits up to 9, whatever the size of the region.
+    expect(screen.getByTestId('tectonic-correct-key-9')).toBeTruthy()
+    expect(screen.queryByTestId('tectonic-correct-key-10')).toBeNull()
     press('tectonic-correct-key-2')
     expect(screen.getByText('Ready to play')).toBeTruthy()
     await act(async () => fireEvent.press(screen.getByTestId('play')))
@@ -225,6 +247,60 @@ describe('the crop of the paper', () => {
     press('start-check')
     expect(screen.queryByTestId('paper-crop')).toBeNull()
     expect(text('correction-question')).toBe('Is this a wall?')
+  })
+})
+
+describe('selecting an edge', () => {
+  it('selects the edge on a tap and changes nothing', async () => {
+    await open()
+    press('tectonic-correct-edge-0')
+    expect(StyleSheet.flatten(screen.getByTestId('tectonic-correct-edge-0').props.style)).toMatchObject({
+      backgroundColor: cobalt.colors.accent,
+    })
+    expect(text('correction-question')).toBe('Wall or line?')
+    expect(screen.getByRole('button', { name: 'Line right of row 1, column 1' })).toBeTruthy()
+  })
+
+  it('shows the state of the edge on the buttons, and sets it with a button', async () => {
+    await open()
+    press('tectonic-correct-edge-6')
+    expect(screen.getByTestId('tectonic-correct-wall').props.accessibilityState).toMatchObject({ selected: true })
+    expect(screen.getByTestId('tectonic-correct-line').props.accessibilityState).toMatchObject({ selected: false })
+    press('tectonic-correct-line')
+    expect(screen.getByTestId('tectonic-correct-line').props.accessibilityState).toMatchObject({ selected: true })
+    // The edge stays selected, and a button that is already on does nothing more.
+    press('tectonic-correct-line')
+    expect(screen.getByRole('button', { name: 'Line right of row 2, column 2' })).toBeTruthy()
+    press('tectonic-correct-wall')
+    expect(screen.getByRole('button', { name: 'Wall right of row 2, column 2' })).toBeTruthy()
+  })
+
+  it('closes on a second tap on the edge, on the close button, and on a tap on a cell', async () => {
+    await open()
+    press('tectonic-correct-edge-0')
+    press('tectonic-correct-edge-0')
+    expect(screen.queryByTestId('correction-check')).toBeNull()
+    press('tectonic-correct-edge-0')
+    press('correction-close')
+    expect(screen.queryByTestId('correction-check')).toBeNull()
+    press('tectonic-correct-edge-0')
+    press('tectonic-cell-4')
+    expect(screen.queryByTestId('tectonic-correct-wall')).toBeNull()
+    expect(screen.getByTestId('tectonic-correct-pad')).toBeTruthy()
+    press('tectonic-correct-edge-0')
+    expect(screen.queryByTestId('tectonic-correct-pad')).toBeNull()
+    expect(screen.getByTestId('tectonic-correct-wall')).toBeTruthy()
+    expect(StyleSheet.flatten(screen.getByTestId('tectonic-cell-4').props.style)).not.toMatchObject({
+      backgroundColor: cobalt.colors.accent,
+    })
+  })
+
+  it('asks Yes or No for an edge that the scan is unsure of', async () => {
+    await open()
+    press('tectonic-correct-edge-2')
+    expect(text('correction-question')).toBe('Is this a wall?')
+    expect(screen.queryByTestId('tectonic-correct-wall')).toBeNull()
+    expect(screen.getByTestId('correction-yes')).toBeTruthy()
   })
 })
 

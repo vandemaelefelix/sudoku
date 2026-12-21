@@ -9,6 +9,7 @@ import {
   puzzleFromDraft,
   setDigit,
   setGiven,
+  setWall,
   toggleWall,
   type ScanData,
 } from '@/tectonic/utils/correction.utils'
@@ -19,6 +20,7 @@ import {
   type CheckState,
   closeFocus,
   focusCell,
+  focusEdge,
   markChecked,
   moveOn,
   needsCheck,
@@ -72,7 +74,10 @@ export type TectonicCorrection = {
   play: TectonicPlay
   actions: {
     selectCell(cell: number): void
-    toggleWall(edge: number): void
+    /** A tap on an edge selects it, and a second tap closes it. The Wall and Line buttons set it. */
+    selectEdge(edge: number): void
+    /** Sets the edge in the panel to a wall (true) or a thin line (false). */
+    setWall(thick: boolean): void
     startCheck(): void
     close(): void
     yes(): void
@@ -157,7 +162,12 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
   const actions = useMemo<TectonicCorrection['actions']>(
     () => ({
       selectCell: (cell) => setState((old) => ({ ...old, checks: focusCell(old.draft, old.checks, cell) })),
-      toggleWall: (edge) => edit((old) => ({ ...old, draft: toggleWall(old.draft, edge) })),
+      selectEdge: (edge) => setState((old) => ({ ...old, checks: focusEdge(old.draft, old.checks, edge) })),
+      setWall: (thick) =>
+        edit((old) => {
+          const item = old.checks.focus
+          return item?.kind === 'edge' ? { ...old, draft: setWall(old.draft, item.index, thick) } : old
+        }),
       startCheck: () => setState((old) => ({ ...old, checks: startCheck(old.draft, old.checks) })),
       close: () => setState((old) => ({ ...old, checks: closeFocus(old.checks) })),
       yes: () =>

@@ -133,7 +133,7 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
               edgeConfidences={devTools && showConfidence ? edgeConfidences : null}
               cellSize={cellSize}
               onSelect={actions.selectCell}
-              onToggleWall={actions.toggleWall}
+              onSelectEdge={actions.selectEdge}
               reveal={reveal}
               onReady={onBoardReady}
             />

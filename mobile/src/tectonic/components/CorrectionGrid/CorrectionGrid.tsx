@@ -33,7 +33,7 @@ type CorrectionGridProps = {
   /** The side of a cell in points. */
   cellSize: number
   onSelect(cell: number): void
-  onToggleWall(edge: number): void
+  onSelectEdge(edge: number): void
   /** The scan transition reveals the board. Undefined in the review, when everything shows. */
   reveal?: Reveal | undefined
   /** Runs once, after the cells and the edge targets have mounted. The scan transition waits for it, so no part of the board appears late. */
@@ -85,7 +85,7 @@ function Tints({
 }
 
 /**
- * The cells of the scan, with a touch target on each edge between two cells. A tap on an edge toggles its wall. The scan
+ * The cells of the scan, with a touch target on each edge between two cells. A tap on an edge selects it. The scan
  * marks the cells and edges that it is not sure of with a dashed ring (TF-49, TF-50).
  */
 export function CorrectionGrid({
@@ -98,7 +98,7 @@ export function CorrectionGrid({
   edgeConfidences = null,
   cellSize,
   onSelect,
-  onToggleWall,
+  onSelectEdge,
   reveal,
   onReady,
 }: CorrectionGridProps) {
@@ -186,7 +186,7 @@ export function CorrectionGrid({
                 accessibilityRole="button"
                 accessibilityLabel={intl.formatMessage({ id }, place)}
                 accessibilityHint={unsureEdge ? intl.formatMessage({ id: 'tectonic.correct.edge.unsure' }) : undefined}
-                onPress={() => onToggleWall(k)}
+                onPress={() => onSelectEdge(k)}
                 style={[
                   styles.edge,
                   unsureEdge && styles.unsure,

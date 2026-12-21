@@ -101,16 +101,39 @@ describe('the play gate', () => {
   it('drops the solution at the next edit', () => {
     const { result } = open(true, jest.fn())
     act(() => result.current.actions.toggleSolution())
-    act(() => result.current.actions.toggleWall(2))
+    act(() => result.current.actions.selectEdge(2))
+    act(() => result.current.actions.setWall(false))
     expect(result.current.play.solution).toBeNull()
   })
 
   it('blocks Play for a layout issue', () => {
     const { result } = open(true, jest.fn())
-    act(() => result.current.actions.toggleWall(2))
+    act(() => result.current.actions.selectEdge(2))
+    act(() => result.current.actions.setWall(false))
     expect(result.current.issues.looseWalls).toEqual([6])
     expect(result.current.clean).toBe(false)
     expect(result.current.play.canPlay).toBe(false)
+  })
+
+  it('selects an edge, sets it by button and changes nothing on the tap', () => {
+    const { result } = open(true, jest.fn())
+    act(() => result.current.actions.selectEdge(0))
+    expect(result.current.checks.focus).toEqual({ kind: 'edge', index: 0 })
+    expect(result.current.checks.picking).toBe(true)
+    expect(result.current.draft.thick[0]).toBe(false)
+    act(() => result.current.actions.setWall(true))
+    expect(result.current.draft.thick[0]).toBe(true)
+    expect(result.current.checks.focus).toEqual({ kind: 'edge', index: 0 })
+    act(() => result.current.actions.selectEdge(0))
+    expect(result.current.checks.focus).toBeNull()
+  })
+
+  it('lets a digit above the size of its region in, and reports it', () => {
+    const { result } = open(true, jest.fn())
+    act(() => result.current.actions.selectCell(2))
+    act(() => result.current.actions.setDigit(5))
+    expect(result.current.draft.digits[2]).toBe(5)
+    expect(result.current.issues.badDigits).toEqual([2])
   })
 
   it('hands the puzzle to onDone and keeps the reason until the next edit', async () => {

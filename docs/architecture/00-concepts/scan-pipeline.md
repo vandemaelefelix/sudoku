@@ -344,9 +344,11 @@ The panel counts them together as "N items to check", in reading order. An edge 
 
 | Item | Question | Yes | No |
 | --- | --- | --- | --- |
-| Unsure cell | "Is this a N?" or "Is this empty?" | Keeps the digit | Opens the pad: the digits up to the size of the region, Empty, Given or Mine |
+| Unsure cell | "Is this a N?" or "Is this empty?" | Keeps the digit | Opens the pad: the digits 1 to 9, Empty, Given or Mine |
 | Unsure edge | "Is this a wall?" or "Is this a line?" | Keeps the edge | Flips the edge |
 
+The pad always offers the digits 1 to 9, not only the digits up to the size of the region. A digit above the size of its region shows as an issue of the draft.
+A tap on an edge selects it: the grid highlights it and the panel shows the buttons Wall and Line, with the current state as the main button. A button sets the edge. A tap on the selected edge, on a cell or on the close button deselects it. Selecting an edge closes the selection of a cell, and the other way round. An edge that the scan is unsure of opens on the question, as the table shows.
 The grid highlights the edge in the panel. The check shows a crop of the paper at the item, as the Sudoku check does. A sure cell opens on the pad. The solver runs when the panel shows the summary, never during
 the transition. The summary status line shows the first issue of the draft (a region with more than 9 cells, a wall with the same region on both
 sides, a digit above the size of its region) or the reason of the play gate. Each one blocks Play. Solve shows the solution digits in the empty

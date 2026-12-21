@@ -24,9 +24,7 @@ type TectonicCheckProps = {
   checks: CheckState
   /** The items that the scan was unsure of, in reading order. */
   flow: readonly CheckItem[]
-  /** The cells of each region, for the highest digit of the pad. */
-  regionSize(cell: number): number
-  /** True: the pick state (the pad). False: the check state (No and Yes). */
+  /** True: the pick state (the pad of a cell, the Wall and Line buttons of an edge). False: the check state (No and Yes). */
   picking: boolean
   /** The straightened paper, for the crop. Without it, the panel shows no crop. */
   image: SkImage | undefined
@@ -36,26 +34,16 @@ type TectonicCheckProps = {
   onYes(): void
   onNo(): void
   onDigit(digit: number, given: boolean): void
+  onWall(thick: boolean): void
 }
 
 /** The digits of the open cell, with the choice between a printed digit and a digit of the player. A new cell starts it again. */
-function Pad({
-  cell,
-  draft,
-  max,
-  onDigit,
-}: {
-  cell: number
-  draft: Draft
-  max: number
-  onDigit(digit: number, given: boolean): void
-}) {
+function Pad({ cell, draft, onDigit }: { cell: number; draft: Draft; onDigit(digit: number, given: boolean): void }) {
   const digit = draft.digits[cell]!
   // A cell with no digit gets a given: a missed printed digit is the common case, as in the Sudoku check.
   const [given, setGiven] = useState(digit === 0 ? true : draft.given[cell]!)
   return (
     <CorrectionPad
-      max={max}
       digit={digit}
       given={given}
       onDigit={(next) => onDigit(next, given)}
@@ -75,7 +63,6 @@ export function TectonicCheck({
   draft,
   checks,
   flow,
-  regionSize,
   picking,
   image,
   animate,
@@ -83,6 +70,7 @@ export function TectonicCheck({
   onYes,
   onNo,
   onDigit,
+  onWall,
 }: TectonicCheckProps) {
   const intl = useIntl()
   const item = checks.focus
@@ -124,7 +112,9 @@ export function TectonicCheck({
     )
     crop = edgeWindow(r, c, down)
     cropLabel = place
-    question = intl.formatMessage({ id: thick ? 'tectonic.check.isWall' : 'tectonic.check.isLine' })
+    question = intl.formatMessage({
+      id: picking ? 'tectonic.check.edge' : thick ? 'tectonic.check.isWall' : 'tectonic.check.isLine',
+    })
     yes = intl.formatMessage({ id: 'tectonic.check.yes' })
   }
   const key = `${item.kind}-${item.index}`
@@ -180,7 +170,21 @@ export function TectonicCheck({
       {/* The answers keep this view from item to item, so the stagger plays only when the panel changes state. */}
       <Animated.View {...(animate ? { entering: swapInButtons } : {})}>
         {picking && item.kind === 'cell' ? (
-          <Pad key={key} cell={item.index} draft={draft} max={regionSize(item.index)} onDigit={onDigit} />
+          <Pad key={key} cell={item.index} draft={draft} onDigit={onDigit} />
+        ) : picking ? (
+          <View style={styles.answers}>
+            {([false, true] as const).map((thick) => (
+              <PanelButton
+                key={thick ? 'wall' : 'line'}
+                testID={thick ? 'tectonic-correct-wall' : 'tectonic-correct-line'}
+                label={intl.formatMessage({ id: thick ? 'tectonic.correct.wall' : 'tectonic.correct.line' })}
+                kind={draft.thick[item.index] === thick ? 'primary' : 'second'}
+                pressed={draft.thick[item.index] === thick}
+                grow
+                onPress={() => onWall(thick)}
+              />
+            ))}
+          </View>
         ) : (
           <View style={styles.answers}>
             <PanelButton

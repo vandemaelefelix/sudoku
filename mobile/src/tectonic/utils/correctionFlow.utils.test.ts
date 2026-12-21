@@ -4,6 +4,7 @@ import {
   checkItems,
   closeFocus,
   focusCell,
+  focusEdge,
   markChecked,
   moveOn,
   needsCheck,
@@ -91,6 +92,19 @@ describe('the focus', () => {
     expect(answerNoOnCell(open).picking).toBe(true)
     expect(focusCell(draft, open, 1)).toEqual(NO_CHECKS)
     expect(closeFocus(NO_CHECKS)).toBe(NO_CHECKS)
+  })
+
+  it('opens a sure edge on its buttons and an unsure edge on the question', () => {
+    expect(focusEdge(draft, NO_CHECKS, 0)).toMatchObject({ focus: { kind: 'edge', index: 0 }, picking: true })
+    expect(focusEdge(draft, NO_CHECKS, 2)).toMatchObject({ focus: { kind: 'edge', index: 2 }, picking: false })
+    expect(focusEdge(draft, markChecked(NO_CHECKS, { kind: 'edge', index: 2 }), 2).picking).toBe(true)
+  })
+
+  it('closes the edge on a second tap, and an edge and a cell replace each other', () => {
+    const open = focusEdge(draft, NO_CHECKS, 0)
+    expect(focusEdge(draft, open, 0)).toEqual(NO_CHECKS)
+    expect(focusCell(draft, open, 0).focus).toEqual({ kind: 'cell', index: 0 })
+    expect(focusEdge(draft, focusCell(draft, NO_CHECKS, 0), 0).focus).toEqual({ kind: 'edge', index: 0 })
   })
 
   it('keeps No on an edge as it is: the screen flips the wall', () => {

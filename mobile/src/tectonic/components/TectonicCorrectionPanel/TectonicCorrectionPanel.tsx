@@ -49,7 +49,6 @@ export function TectonicCorrectionPanel({
         : play.startBlock !== null
           ? BLOCK_TEXT[play.startBlock]
           : null
-  const regions = correction.layout
   // The image waits for the first check, so the scan transition does not pay for it.
   const image = usePaperImage(paper, checks.focus !== null)
   return (
@@ -65,7 +64,6 @@ export function TectonicCorrectionPanel({
           draft={draft}
           checks={checks}
           flow={correction.flow}
-          regionSize={(cell) => regions.regions[regions.regionOf[cell]!]!.length}
           picking={checks.picking}
           image={image}
           animate={motion}
@@ -73,6 +71,7 @@ export function TectonicCorrectionPanel({
           onYes={actions.yes}
           onNo={actions.no}
           onDigit={actions.setDigit}
+          onWall={actions.setWall}
         />
       }
       summary={{

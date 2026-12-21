@@ -1,56 +1,60 @@
 import { Pressable, Text, View } from 'react-native'
+import { TECTONIC_MAX_REGION_SIZE } from '@sudoku/core'
 import { SegmentedControl } from '@/components/SegmentedControl'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { PAD_KEYS_PER_ROW } from '@/tectonic/constants/correction.constants'
 import { styles } from './CorrectionPad.styles'
 
 type CorrectionPadProps = {
-  /** The highest digit the open cell takes: the size of its region, at most 9. */
-  max: number
   digit: number
   given: boolean
   onDigit(digit: number): void
   onGiven(given: boolean): void
 }
 
-/** The digits of the open cell, Empty, and the choice between a printed digit (given) and a digit of the player (mine). */
-export function CorrectionPad({ max, digit, given, onDigit, onGiven }: CorrectionPadProps) {
+const DIGITS = Array.from({ length: TECTONIC_MAX_REGION_SIZE }, (_x, n) => n + 1)
+// Empty is the last key. Every row holds the same number of keys, so the keys have one width.
+const KEYS: readonly number[] = [...DIGITS, 0]
+const ROWS = Array.from({ length: Math.ceil(KEYS.length / PAD_KEYS_PER_ROW) }, (_x, row) =>
+  KEYS.slice(row * PAD_KEYS_PER_ROW, (row + 1) * PAD_KEYS_PER_ROW),
+)
+
+/**
+ * The digits 1 to the largest region size, Empty, and the choice between a printed digit (given) and a digit of the player (mine).
+ * The pad does not follow the region of the open cell: the player can type a digit before the walls are right, and the draft
+ * reports a digit that does not fit. The keys share the row width.
+ */
+export function CorrectionPad({ digit, given, onDigit, onGiven }: CorrectionPadProps) {
   const intl = useIntl()
-  const digits = Array.from({ length: Math.min(max, 9) }, (_x, n) => n + 1)
-  const rows = Array.from({ length: Math.ceil(digits.length / PAD_KEYS_PER_ROW) }, (_x, row) =>
-    digits.slice(row * PAD_KEYS_PER_ROW, (row + 1) * PAD_KEYS_PER_ROW),
-  )
   return (
     <View testID="tectonic-correct-pad" style={styles.pad}>
-      {rows.map((keys, row) => (
-        <View key={keys[0]} style={styles.row}>
+      {ROWS.map((keys) => (
+        <View key={keys[0]} testID="tectonic-correct-pad-row" style={styles.row}>
           {keys.map((key) => (
             <Pressable
               key={key}
-              testID={`tectonic-correct-key-${key}`}
+              testID={key === 0 ? 'tectonic-correct-clear' : `tectonic-correct-key-${key}`}
               accessibilityRole="button"
-              accessibilityLabel={intl.formatMessage({ id: 'game.key.enter' }, { digit: key })}
+              accessibilityLabel={
+                key === 0
+                  ? intl.formatMessage({ id: 'tectonic.correct.emptyLabel' })
+                  : intl.formatMessage({ id: 'game.key.enter' }, { digit: key })
+              }
               accessibilityState={{ selected: digit === key }}
               onPress={() => onDigit(key)}
-              style={[styles.key, digit === key && styles.current]}
+              style={[styles.key, digit === key && key !== 0 && styles.current]}
             >
-              <Text allowFontScaling={false} style={[styles.digit, digit === key && styles.currentDigit]}>
-                {key}
-              </Text>
+              {key === 0 ? (
+                <Text numberOfLines={1} style={styles.empty}>
+                  {intl.formatMessage({ id: 'tectonic.correct.empty' })}
+                </Text>
+              ) : (
+                <Text allowFontScaling={false} style={[styles.digit, digit === key && styles.currentDigit]}>
+                  {key}
+                </Text>
+              )}
             </Pressable>
           ))}
-          {row === rows.length - 1 && (
-            <Pressable
-              testID="tectonic-correct-clear"
-              accessibilityRole="button"
-              accessibilityLabel={intl.formatMessage({ id: 'tectonic.correct.emptyLabel' })}
-              accessibilityState={{ selected: digit === 0 }}
-              onPress={() => onDigit(0)}
-              style={styles.key}
-            >
-              <Text style={styles.empty}>{intl.formatMessage({ id: 'tectonic.correct.empty' })}</Text>
-            </Pressable>
-          )}
         </View>
       ))}
       <SegmentedControl

@@ -3,9 +3,11 @@ import { roleSized } from '@/theme/typography'
 
 export const styles = StyleSheet.create((theme) => ({
   pad: { gap: theme.space.sm },
-  row: { flexDirection: 'row', justifyContent: 'center', gap: theme.space.sm },
+  row: { flexDirection: 'row', gap: theme.space.sm },
+  // No fixed width: the keys of a row share its width, so no row overflows or sits off centre.
   key: {
-    width: theme.size.key.width,
+    flex: 1,
+    minWidth: 0,
     height: theme.size.key.height,
     borderRadius: theme.shape.radius.md,
     alignItems: 'center',

@@ -96,13 +96,18 @@ export function regionOfCells(draft: Draft): number[] {
   })
 }
 
-/** The player taps an edge: a wall becomes a thin line and the other way round. The mark of the edge goes. */
-export function toggleWall(draft: Draft, edge: number): Draft {
+/** The player sets an edge to a wall (true) or a thin line (false). The mark of the edge goes. */
+export function setWall(draft: Draft, edge: number, thick: boolean): Draft {
   return {
     ...draft,
-    thick: draft.thick.map((thick, k) => (k === edge ? !thick : thick)),
+    thick: draft.thick.map((old, k) => (k === edge ? thick : old)),
     unsureEdges: draft.unsureEdges.filter((k) => k !== edge),
   }
+}
+
+/** A wall becomes a thin line and the other way round. The mark of the edge goes. */
+export function toggleWall(draft: Draft, edge: number): Draft {
+  return setWall(draft, edge, !draft.thick[edge])
 }
 
 /** Sets the digit of a cell (0 clears it). An empty cell is not a given. The mark of the cell goes. */
