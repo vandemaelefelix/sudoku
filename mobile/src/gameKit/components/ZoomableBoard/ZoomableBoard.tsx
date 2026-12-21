@@ -69,6 +69,9 @@ type GestureParams = {
   startScale: SharedValue<number>
   startTx: SharedValue<number>
   startTy: SharedValue<number>
+  panStartTx: SharedValue<number>
+  panStartTy: SharedValue<number>
+  minimapOn: SharedValue<boolean>
   pinchFocalX: SharedValue<number>
   pinchFocalY: SharedValue<number>
   onZoomedChange(zoomed: boolean): void
@@ -86,6 +89,9 @@ function buildBoardGestures({
   startScale,
   startTx,
   startTy,
+  panStartTx,
+  panStartTy,
+  minimapOn,
   pinchFocalX,
   pinchFocalY,
   onZoomedChange,
@@ -106,6 +112,15 @@ function buildBoardGestures({
     }
     scheduleOnRN(onZoomedChange, target.scale > ZOOM_ACTIVE_THRESHOLD)
     scheduleOnRN(onMinimapUpdate, target.scale, target.tx, target.ty)
+  }
+
+  // The minimap shows while the fingers move, not only when they lift. One call per change of visibility keeps the JS thread free.
+  const revealMinimap = () => {
+    'worklet'
+    const show = scale.get() > MINIMAP_SHOW_SCALE
+    if (show === minimapOn.get()) return
+    minimapOn.set(show)
+    scheduleOnRN(onMinimapUpdate, scale.get(), tx.get(), ty.get())
   }
 
   // Double-tap runs beside child Pressables so single taps select cells with no delay.
@@ -151,6 +166,7 @@ function buildBoardGestures({
       scale.set(next.scale)
       tx.set(next.tx)
       ty.set(next.ty)
+      revealMinimap()
     })
     .onEnd(() => {
       scheduleOnRN(onUserCameraChange)
@@ -162,39 +178,18 @@ function buildBoardGestures({
       applyCamera(next, false)
     })
 
-  const twoFingerPan = Gesture.Pan()
-    .minPointers(2)
-    .onBegin(() => {
-      startTx.set(tx.get())
-      startTy.set(ty.get())
-    })
-    .onUpdate((event) => {
-      if (geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
-      const next = clampCamera(
-        { scale: scale.get(), tx: startTx.get() + event.translationX, ty: startTy.get() + event.translationY },
-        geometry,
-      )
-      tx.set(next.tx)
-      ty.set(next.ty)
-    })
-    .onEnd(() => {
-      scheduleOnRN(onUserCameraChange)
-      const next = clampCamera({ scale: scale.get(), tx: tx.get(), ty: ty.get() }, geometry)
-      applyCamera(next, false)
-    })
-
   const oneFingerPan = Gesture.Pan()
     .maxPointers(1)
     .minDistance(ZOOM_PAN_MIN_DISTANCE_PT)
     .enabled(zoomed)
     .onBegin(() => {
-      startTx.set(tx.get())
-      startTy.set(ty.get())
+      panStartTx.set(tx.get())
+      panStartTy.set(ty.get())
     })
     .onUpdate((event) => {
       if (geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
       const next = clampCamera(
-        { scale: scale.get(), tx: startTx.get() + event.translationX, ty: startTy.get() + event.translationY },
+        { scale: scale.get(), tx: panStartTx.get() + event.translationX, ty: panStartTy.get() + event.translationY },
         geometry,
       )
       tx.set(next.tx)
@@ -206,7 +201,8 @@ function buildBoardGestures({
       applyCamera(next, false)
     })
 
-  return Gesture.Simultaneous(doubleTap, pinch, twoFingerPan, oneFingerPan)
+  // The pinch also follows the fingers, so a two-finger drag needs no pan of its own.
+  return Gesture.Simultaneous(doubleTap, pinch, oneFingerPan)
 }
 
 /**
@@ -234,7 +230,7 @@ export function ZoomableBoard({
   const [zoomed, setZoomed] = useState(false)
   const [minimapVisible, setMinimapVisible] = useState(false)
   const [minimapActivity, setMinimapActivity] = useState(0)
-  const [minimapCornerValue, setMinimapCornerValue] = useState<MinimapCorner>('bottomRight')
+  const [syncedCamera, setSyncedCamera] = useState<Camera>(FIT_CAMERA)
   const [previousCamera, setPreviousCamera] = useState<Camera | null>(null)
   const regionFocused = previousCamera !== null
 
@@ -245,6 +241,9 @@ export function ZoomableBoard({
   const startScale = useSharedValue(1)
   const startTx = useSharedValue(0)
   const startTy = useSharedValue(0)
+  const panStartTx = useSharedValue(0)
+  const panStartTy = useSharedValue(0)
+  const minimapOn = useSharedValue(false)
   const pinchFocalX = useSharedValue(0)
   const pinchFocalY = useSharedValue(0)
 
@@ -292,21 +291,26 @@ export function ZoomableBoard({
     [viewport.width, viewport.height, boardWidth, boardHeight, rows, cols, fitCell, outer],
   )
 
+  useEffect(() => {
+    minimapOn.set(minimapVisible)
+  }, [minimapOn, minimapVisible])
+
   const syncZoomed = useCallback((nextZoomed: boolean) => {
     setZoomed((current) => (current === nextZoomed ? current : nextZoomed))
   }, [])
 
-  const syncMinimap = useCallback(
-    (scaleValue: number, txValue: number, tyValue: number) => {
-      const show = scaleValue > MINIMAP_SHOW_SCALE
-      setMinimapVisible((current) => (current === show ? current : show))
-      if (show) {
-        setMinimapActivity((count) => count + 1)
-        const nextCorner = minimapCorner(selectedCell, { scale: scaleValue, tx: txValue, ty: tyValue }, geometry)
-        setMinimapCornerValue((current) => (current === nextCorner ? current : nextCorner))
-      }
-    },
-    [geometry, selectedCell],
+  const syncMinimap = useCallback((scaleValue: number, txValue: number, tyValue: number) => {
+    const show = scaleValue > MINIMAP_SHOW_SCALE
+    setMinimapVisible((current) => (current === show ? current : show))
+    if (show) {
+      setMinimapActivity((count) => count + 1)
+      setSyncedCamera({ scale: scaleValue, tx: txValue, ty: tyValue })
+    }
+  }, [])
+  // It follows the selection too, so the minimap leaves a cell that moves under it.
+  const minimapCornerValue = useMemo<MinimapCorner>(
+    () => minimapCorner(selectedCell, syncedCamera, geometry),
+    [geometry, selectedCell, syncedCamera],
   )
 
   const dismissHint = useCallback(() => {
@@ -332,6 +336,7 @@ export function ZoomableBoard({
         tx.set(target.tx)
         ty.set(target.ty)
       }
+      // The effects below call this. A direct state update there is a render cascade, so the update goes through the worklet runtime.
       scheduleOnRN(syncZoomed, target.scale > ZOOM_ACTIVE_THRESHOLD)
       scheduleOnRN(syncMinimap, target.scale, target.tx, target.ty)
     },
@@ -425,6 +430,9 @@ export function ZoomableBoard({
         startScale,
         startTx,
         startTy,
+        panStartTx,
+        panStartTy,
+        minimapOn,
         pinchFocalX,
         pinchFocalY,
         onZoomedChange: syncZoomed,
@@ -433,7 +441,10 @@ export function ZoomableBoard({
       }),
     [
       geometry,
+      minimapOn,
       onUserCameraChange,
+      panStartTx,
+      panStartTy,
       pinchFocalX,
       pinchFocalY,
       reduceMotion,

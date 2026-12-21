@@ -5,6 +5,7 @@ import type { TectonicPuzzle } from '@sudoku/core'
 import { ThemeStatusBar } from '@/components/ThemeStatusBar'
 import { CorrectionBar } from '@/gameKit/components/CorrectionBar'
 import { ZoomableBoard } from '@/gameKit/components/ZoomableBoard'
+import { isZoomEnabled, zoomControlsHeight } from '@/gameKit/utils/boardCamera.utils'
 import { useBoardSpaceLayout } from '@/gameKit/hooks/useBoardSpaceLayout'
 import { useCorrectionMotion } from '@/gameKit/hooks/useCorrectionMotion'
 import type { SweepTiming } from '@/gameKit/utils/sweepTiming.types'
@@ -103,7 +104,13 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
   const [devOpen, setDevOpen] = useState(false)
   const [showConfidence, setShowConfidence] = useState(false)
   const edgeConfidences = useMemo(() => scan.edges.map((edge) => edge.confidence), [scan])
-  const cellSize = cellSizeIn(grid.width, grid.height, draft)
+  const fitCell = cellSizeIn(grid.width, grid.height, draft)
+  // The zoom buttons sit under the board, so a zoomed board gives them their height before it picks the cell size.
+  const cellSize = isZoomEnabled(fitCell)
+    ? cellSizeIn(grid.width, grid.height - zoomControlsHeight(theme.size.touch, theme.space.xs), draft)
+    : fitCell
+  // The zoom wrapper mounts only while zoom is on, so a board that stops being zoomable loses its camera.
+  const zoomOn = isZoomEnabled(fitCell)
   const selected = checks.focus?.kind === 'cell' ? checks.focus.index : null
   const focusEdge = checks.focus?.kind === 'edge' ? checks.focus.index : null
   const selectedRegionCells = useMemo(() => {
@@ -137,6 +144,23 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
       : focusEdge !== null && !correction.focusFromTap
         ? `edge-${focusEdge}`
         : null
+  const correctionGrid = (
+    <CorrectionGrid
+      draft={correction.shown}
+      layout={correction.layout}
+      issues={correction.issues}
+      selected={selected}
+      focusEdge={focusEdge}
+      suggested={correction.fix?.edges}
+      solution={play.solution}
+      edgeConfidences={devTools && showConfidence ? edgeConfidences : null}
+      cellSize={cellSize}
+      onSelect={actions.selectCell}
+      onSelectEdge={actions.selectEdge}
+      reveal={reveal}
+      onReady={onBoardReady}
+    />
+  )
 
   return (
     <>
@@ -162,36 +186,25 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
           testID="tectonic-correct-board"
           style={[styles.board, { left: grid.x, top: grid.y, width: grid.width, height: grid.height }]}
         >
-          {cellSize > 0 && (
-            <ZoomableBoard
-              fitCell={cellSize}
-              rows={draft.rows}
-              cols={draft.cols}
-              outer={theme.shape.gridLine.outer}
-              selectedCell={selected}
-              selectionFromTap={correction.focusFromTap}
-              selectedRegionCells={selectedRegionCells}
-              focusCells={focusCells}
-              focusKey={focusKey}
-              testID="tectonic-correct-zoom"
-            >
-              <CorrectionGrid
-                draft={correction.shown}
-                layout={correction.layout}
-                issues={correction.issues}
-                selected={selected}
-                focusEdge={focusEdge}
-                suggested={correction.fix?.edges}
-                solution={play.solution}
-                edgeConfidences={devTools && showConfidence ? edgeConfidences : null}
-                cellSize={cellSize}
-                onSelect={actions.selectCell}
-                onSelectEdge={actions.selectEdge}
-                reveal={reveal}
-                onReady={onBoardReady}
-              />
-            </ZoomableBoard>
-          )}
+          {cellSize > 0 &&
+            (zoomOn ? (
+              <ZoomableBoard
+                fitCell={cellSize}
+                rows={draft.rows}
+                cols={draft.cols}
+                outer={theme.shape.gridLine.outer}
+                selectedCell={selected}
+                selectionFromTap={correction.focusFromTap}
+                selectedRegionCells={selectedRegionCells}
+                focusCells={focusCells}
+                focusKey={focusKey}
+                testID="tectonic-correct-zoom"
+              >
+                {correctionGrid}
+              </ZoomableBoard>
+            ) : (
+              correctionGrid
+            ))}
         </View>
         <TectonicCorrectionPanel
           correction={correction}

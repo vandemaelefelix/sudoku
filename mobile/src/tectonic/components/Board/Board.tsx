@@ -3,7 +3,7 @@ import { View, type LayoutChangeEvent } from 'react-native'
 import { UnistylesRuntime } from 'react-native-unistyles'
 import type { TectonicLayout } from '@sudoku/core'
 import { ZoomableBoard } from '@/gameKit/components/ZoomableBoard'
-import { isZoomEnabled } from '@/gameKit/utils/boardCamera.utils'
+import { isZoomEnabled, zoomControlsHeight } from '@/gameKit/utils/boardCamera.utils'
 import { Grid } from '@/tectonic/components/Grid'
 import { PauseLayer } from '@/tectonic/components/PauseLayer'
 import { useGameState } from '@/tectonic/hooks/useTectonicGame'
@@ -66,8 +66,13 @@ export function Board({ layout }: { layout: TectonicLayout }) {
     if (box !== undefined) setSpace({ width: box.width, height: box.height })
   }, [])
   const measure = ({ nativeEvent }: LayoutChangeEvent) => setSpace(nativeEvent.layout)
-  const { outer } = UnistylesRuntime.getTheme().shape.gridLine
-  const cellSize = cellSizeIn(space.width, space.height, layout, 2 * outer)
+  const theme = UnistylesRuntime.getTheme()
+  const { outer } = theme.shape.gridLine
+  const fit = cellSizeIn(space.width, space.height, layout, 2 * outer)
+  // The zoom buttons sit under the board, so a zoomed board gives them their height before it picks the cell size.
+  const cellSize = isZoomEnabled(fit)
+    ? cellSizeIn(space.width, space.height - zoomControlsHeight(theme.size.touch, theme.space.xs), layout, 2 * outer)
+    : fit
   const content = cellSize > 0 && (
     <View testID="tectonic-board-grid">
       <Grid layout={layout} cellSize={cellSize} />

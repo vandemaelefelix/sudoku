@@ -50,6 +50,11 @@ export function isZoomEnabled(fitCell: number): boolean {
   return fitCell > 0 && fitCell < ZOOM_ENABLE_CELL_PT
 }
 
+/** The height that the zoom buttons take under the board: a touch target and the gap above it. */
+export function zoomControlsHeight(touch: number, gap: number): number {
+  return touch + gap
+}
+
 /** Scale where one cell reaches 56 pt, capped at 4x. Returns 1 when fitCell is not positive. */
 export function maxScale(fitCell: number): number {
   'worklet'

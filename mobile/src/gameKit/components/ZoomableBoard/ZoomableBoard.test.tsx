@@ -83,11 +83,10 @@ describe('ZoomableBoard', () => {
     const gestures = getGestures()
     const doubleTap = gestures.find((g) => g.kind === 'tap')!
     const pinch = gestures.find((g) => g.kind === 'pinch')!
-    const twoFingerPan = gestures.find((g) => g.kind === 'pan' && g.minPointers === 2)!
     const oneFingerPan = gestures.find((g) => g.kind === 'pan' && g.maxPointers === 1)!
     expect(doubleTap.numberOfTaps).toBe(2)
     expect(pinch).toBeTruthy()
-    expect(twoFingerPan).toBeTruthy()
+    expect(gestures.filter((g) => g.kind === 'pan')).toHaveLength(1)
     expect(oneFingerPan.enabled).toBe(false)
   })
 
