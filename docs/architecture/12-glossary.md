@@ -341,3 +341,5 @@ status: DRAFT
 | Cell view | The plain data that tells one `BoardCell` what to show: its digit, notes, shade, role, conflict and hint extras. A connector makes it from the game state (ADR-037) |
 | Layer stack | The fixed order of the layers in one cell: base, shade, selection tile, hint role, conflict, pulse, mark flash, then the digit or the notes (ADR-037) |
 | Connector | The thin component of one game that turns the game state into the board model and the cell views for the shared board grid (ADR-037) |
+| Camera | The zoom and pan state `{ scale, tx, ty }` of `ZoomableBoard` for large boards. Scale `1` fits the board. Panning clamps the board to the viewport |
+| Fit cell | The side of one cell in points when the whole board fits inside its measured viewport. Zoom turns on only when the fit cell is under 32 pt |
