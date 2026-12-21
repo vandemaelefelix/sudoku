@@ -11,21 +11,26 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets'
 import {
   CAMERA_ANIM_MS,
+  MINIMAP_SHOW_SCALE,
   ZOOM_ACTIVE_THRESHOLD,
   ZOOM_PAN_MIN_DISTANCE_PT,
   ZOOM_SNAP_FIT_THRESHOLD,
 } from '@/gameKit/constants/boardCamera.constants'
+import { BoardMinimap } from '@/gameKit/components/BoardMinimap'
 import {
   clampCamera,
   comfortScale,
   FIT_CAMERA,
   focusRegionCamera,
   isZoomEnabled,
+  minimapCorner,
+  panToMinimapPoint,
   panToShowCells,
   showCellsCamera,
   zoomAroundPoint,
   type BoardGeometry,
   type Camera,
+  type MinimapCorner,
 } from '@/gameKit/utils/boardCamera.utils'
 import { zoomHintStore } from '@/gameKit/zoomHintStore'
 import { useIntl } from '@/i18n/hooks/useIntl'
@@ -67,6 +72,7 @@ type GestureParams = {
   pinchFocalX: SharedValue<number>
   pinchFocalY: SharedValue<number>
   onZoomedChange(zoomed: boolean): void
+  onMinimapUpdate(scaleValue: number, txValue: number, tyValue: number): void
   onUserCameraChange(): void
 }
 
@@ -83,6 +89,7 @@ function buildBoardGestures({
   pinchFocalX,
   pinchFocalY,
   onZoomedChange,
+  onMinimapUpdate,
   onUserCameraChange,
 }: GestureParams) {
   const applyCamera = (target: Camera, animate: boolean) => {
@@ -98,6 +105,7 @@ function buildBoardGestures({
       ty.set(target.ty)
     }
     scheduleOnRN(onZoomedChange, target.scale > ZOOM_ACTIVE_THRESHOLD)
+    scheduleOnRN(onMinimapUpdate, target.scale, target.tx, target.ty)
   }
 
   // Double-tap runs beside child Pressables so single taps select cells with no delay.
@@ -224,6 +232,9 @@ export function ZoomableBoard({
   const viewportRef = useRef<View>(null)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
   const [zoomed, setZoomed] = useState(false)
+  const [minimapVisible, setMinimapVisible] = useState(false)
+  const [minimapActivity, setMinimapActivity] = useState(0)
+  const [minimapCornerValue, setMinimapCornerValue] = useState<MinimapCorner>('bottomRight')
   const [previousCamera, setPreviousCamera] = useState<Camera | null>(null)
   const regionFocused = previousCamera !== null
 
@@ -285,6 +296,19 @@ export function ZoomableBoard({
     setZoomed((current) => (current === nextZoomed ? current : nextZoomed))
   }, [])
 
+  const syncMinimap = useCallback(
+    (scaleValue: number, txValue: number, tyValue: number) => {
+      const show = scaleValue > MINIMAP_SHOW_SCALE
+      setMinimapVisible((current) => (current === show ? current : show))
+      if (show) {
+        setMinimapActivity((count) => count + 1)
+        const nextCorner = minimapCorner(selectedCell, { scale: scaleValue, tx: txValue, ty: tyValue }, geometry)
+        setMinimapCornerValue((current) => (current === nextCorner ? current : nextCorner))
+      }
+    },
+    [geometry, selectedCell],
+  )
+
   const dismissHint = useCallback(() => {
     if (!zoomHintStore.get()) {
       void zoomHintStore.set(true, { retrySave: true })
@@ -309,8 +333,20 @@ export function ZoomableBoard({
         ty.set(target.ty)
       }
       scheduleOnRN(syncZoomed, target.scale > ZOOM_ACTIVE_THRESHOLD)
+      scheduleOnRN(syncMinimap, target.scale, target.tx, target.ty)
     },
-    [reduceMotion, scale, syncZoomed, tx, ty],
+    [reduceMotion, scale, syncMinimap, syncZoomed, tx, ty],
+  )
+
+  const onMinimapPanTo = useCallback(
+    (boardX: number, boardY: number) => {
+      const current: Camera = { scale: scale.get(), tx: tx.get(), ty: ty.get() }
+      const next = panToMinimapPoint(current, boardX, boardY, geometry)
+      setPreviousCamera(null)
+      dismissHint()
+      moveCamera(next, false)
+    },
+    [dismissHint, geometry, moveCamera, scale, tx, ty],
   )
 
   const onFit = useCallback(() => {
@@ -392,6 +428,7 @@ export function ZoomableBoard({
         pinchFocalX,
         pinchFocalY,
         onZoomedChange: syncZoomed,
+        onMinimapUpdate: syncMinimap,
         onUserCameraChange,
       }),
     [
@@ -404,6 +441,7 @@ export function ZoomableBoard({
       startScale,
       startTx,
       startTy,
+      syncMinimap,
       syncZoomed,
       tx,
       ty,
@@ -424,24 +462,38 @@ export function ZoomableBoard({
 
   return (
     <View testID={testID} style={styles.root}>
-      <GestureDetector gesture={gesture}>
-        <View ref={viewportRef} testID={`${testID}-viewport`} style={styles.viewport} onLayout={onViewportLayout}>
-          <Animated.View testID={`${testID}-transform`} style={[styles.content, boardStyle]}>
-            {children}
-          </Animated.View>
-          {!hintSeen && (
-            <Pressable
-              testID={`${testID}-hint`}
-              accessibilityRole="button"
-              accessibilityLabel={intl.formatMessage({ id: 'board.zoom.hintDismiss' })}
-              onPress={dismissHint}
-              style={styles.hint}
-            >
-              <Text style={styles.hintText}>{intl.formatMessage({ id: 'board.zoom.hint' })}</Text>
-            </Pressable>
-          )}
-        </View>
-      </GestureDetector>
+      <View style={styles.viewportWrap}>
+        <GestureDetector gesture={gesture}>
+          <View ref={viewportRef} testID={`${testID}-viewport`} style={styles.viewport} onLayout={onViewportLayout}>
+            <Animated.View testID={`${testID}-transform`} style={[styles.content, boardStyle]}>
+              {children}
+            </Animated.View>
+            {!hintSeen && (
+              <Pressable
+                testID={`${testID}-hint`}
+                accessibilityRole="button"
+                accessibilityLabel={intl.formatMessage({ id: 'board.zoom.hintDismiss' })}
+                onPress={dismissHint}
+                style={styles.hint}
+              >
+                <Text style={styles.hintText}>{intl.formatMessage({ id: 'board.zoom.hint' })}</Text>
+              </Pressable>
+            )}
+          </View>
+        </GestureDetector>
+        <BoardMinimap
+          geometry={geometry}
+          scale={scale}
+          tx={tx}
+          ty={ty}
+          reduceMotion={reduceMotion}
+          visible={minimapVisible}
+          corner={minimapCornerValue}
+          activity={minimapActivity}
+          onPanTo={onMinimapPanTo}
+          testID={`${testID}-minimap`}
+        />
+      </View>
       <View style={styles.controls}>
         <Pressable
           testID={`${testID}-fit`}

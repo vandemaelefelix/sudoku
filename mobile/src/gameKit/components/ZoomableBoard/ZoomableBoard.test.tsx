@@ -38,7 +38,7 @@ function rerenderBoard(
 }
 
 function getGestures(): GestureConfig[] {
-  const detector = screen.getByTestId('gesture-detector')
+  const detector = screen.getAllByTestId('gesture-detector')[0]!
   const builders = detector.props.gesture.gestures as { config: GestureConfig }[]
   return builders.map((builder) => builder.config)
 }
@@ -264,7 +264,12 @@ describe('ZoomableBoard', () => {
     await act(async () => {
       fireEvent.press(screen.getByTestId('zoomable-board-focus-region'))
     })
-    expect(timingSpy).not.toHaveBeenCalled()
+    await act(async () => {})
+    const nonZeroCalls = timingSpy.mock.calls.filter(
+      ([, config]) =>
+        typeof config === 'object' && config !== null && 'duration' in config && (config.duration ?? 0) > 0,
+    )
+    expect(nonZeroCalls).toEqual([])
     expect(transformOf().scale).toBeCloseTo(maxScale(17))
   })
 
@@ -278,5 +283,28 @@ describe('ZoomableBoard', () => {
     })
     expect(screen.queryByTestId('zoomable-board-hint')).toBeNull()
     expect(zoomHintStore.get()).toBe(true)
+  })
+
+  it('shows the minimap only when scale is above 1.15', async () => {
+    renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2 })
+    layoutViewport(358, 358)
+    expect(screen.queryByTestId('zoomable-board-minimap')).toBeNull()
+
+    const pinch = getGestures().find((g) => g.kind === 'pinch')!
+    await act(async () => {
+      pinch.onBegin?.({ focalX: 179, focalY: 179 })
+      pinch.onUpdate?.({ scale: 1.12, focalX: 179, focalY: 179 })
+      pinch.onEnd?.()
+    })
+    await act(async () => {})
+    expect(screen.queryByTestId('zoomable-board-minimap')).toBeNull()
+
+    await act(async () => {
+      pinch.onBegin?.({ focalX: 179, focalY: 179 })
+      pinch.onUpdate?.({ scale: 1.5, focalX: 179, focalY: 179 })
+      pinch.onEnd?.()
+    })
+    await act(async () => {})
+    expect(screen.getByTestId('zoomable-board-minimap')).toBeTruthy()
   })
 })

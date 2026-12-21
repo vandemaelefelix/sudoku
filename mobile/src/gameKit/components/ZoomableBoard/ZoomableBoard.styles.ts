@@ -7,6 +7,10 @@ export const styles = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  viewportWrap: {
+    flex: 1,
+    width: '100%',
+  },
   viewport: {
     flex: 1,
     width: '100%',

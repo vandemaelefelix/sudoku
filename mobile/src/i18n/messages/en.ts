@@ -578,6 +578,7 @@ export const en = {
   'board.zoom.previousView': 'Previous view',
   'board.zoom.hint': 'Pinch to zoom',
   'board.zoom.hintDismiss': 'Dismiss zoom hint',
+  'board.zoom.minimap': 'Board overview',
 }
 
 export type MessageId = keyof typeof en
