@@ -141,6 +141,7 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
         </View>
         <TectonicCorrectionPanel
           correction={correction}
+          paper={scan.paper}
           layout={layout}
           style={panelStyle}
           motion={motion}

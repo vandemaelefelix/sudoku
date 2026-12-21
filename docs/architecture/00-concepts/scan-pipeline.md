@@ -347,15 +347,23 @@ The panel counts them together as "N items to check", in reading order. An edge 
 | Unsure cell | "Is this a N?" or "Is this empty?" | Keeps the digit | Opens the pad: the digits up to the size of the region, Empty, Given or Mine |
 | Unsure edge | "Is this a wall?" or "Is this a line?" | Keeps the edge | Flips the edge |
 
-The grid highlights the edge in the panel. A sure cell opens on the pad. The solver runs when the panel shows the summary, never during
+The grid highlights the edge in the panel. The check shows a crop of the paper at the item, as the Sudoku check does. A sure cell opens on the pad. The solver runs when the panel shows the summary, never during
 the transition. The summary status line shows the first issue of the draft (a region with more than 9 cells, a wall with the same region on both
 sides, a digit above the size of its region) or the reason of the play gate. Each one blocks Play. Solve shows the solution digits in the empty
 cells, with the same fade as Sudoku.
 
+The crop comes from the paper image. After the digits, the scanner warps the flat image so that the outer crossings of the lattice become
+the corners of a rows × cols grid of equal cells (96 px for each cell, fewer for a large grid). It gives the bytes as RGBA, in the
+result field `paper`. The scan screen hands them to the correction screen. The first check makes the Skia image from them. A cell
+item shows its own cell. An edge item shows a window of 2 × 2 cells, centred on the edge. The 2 dots sit on the crossings that the
+edge joins, so the paper line stays free. The image stays in memory and never leaves the device (SUD-02, ADR-036). A board that the player
+fixes by hand has no paper and no crop.
+
 | Difference from Sudoku | Reason |
 | --- | --- |
-| The check shows no crop of the paper cell | The scan keeps no photo (SUD-02) |
-| The dev menu has no threshold slider, no cell tags, no kind labels and no Save | The scan keeps no confidence per cell and no flat image. The menu shows the read, the timings, the warnings, the weakest edges and a switch for the confidence of each edge |
+| The crop shows the straightened lattice, not the 576 px flat grid. A hand-fixed board has no crop | The grid has other sizes. A board with no scan has no paper |
+| An edge item has a crop of 2 × 2 cells with 2 dots | An edge sits between 2 cells |
+| The dev menu has no threshold slider, no cell tags, no kind labels and no Save | The scan keeps no confidence per cell and no flat image to inspect. The menu shows the read, the timings, the warnings, the weakest edges and a switch for the confidence of each edge |
 | A full grid shows the reason of the play gate. It has no Verify | Tectonic has no verify |
 | A failed scan keeps its own screen (Retry, Fix by hand) | The failure screen is outside this change |
 

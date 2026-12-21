@@ -1,6 +1,7 @@
 import { LEVEL_LABELS } from '@/constants/level.constants'
 import { CorrectionPanel } from '@/gameKit/components/CorrectionPanel'
 import type { useCorrectionMotion } from '@/gameKit/hooks/useCorrectionMotion'
+import { type PaperPixels, usePaperImage } from '@/gameKit/hooks/usePaperImage'
 import type { CorrectionLayout } from '@/gameKit/utils/correctionLayout.types'
 import type { CorrectionPanelState } from '@/gameKit/utils/correctionPanel.types'
 import { useIntl } from '@/i18n/hooks/useIntl'
@@ -10,6 +11,8 @@ import { BLOCK_TEXT, ISSUE_TEXT } from './TectonicCorrectionPanel.constants'
 
 type TectonicCorrectionPanelProps = {
   correction: TectonicCorrection
+  /** The straightened paper for the crop of the check. Without it, the check shows no crop. */
+  paper: PaperPixels | undefined
   layout: CorrectionLayout
   style: ReturnType<typeof useCorrectionMotion>['panelStyle']
   /** The state changes of the panel play their swap and resize. */
@@ -21,6 +24,7 @@ type TectonicCorrectionPanelProps = {
 /** The bottom panel of the Tectonic scan: it gives the shared panel the summary or the check of one cell or edge. */
 export function TectonicCorrectionPanel({
   correction,
+  paper,
   layout,
   style,
   motion,
@@ -46,6 +50,8 @@ export function TectonicCorrectionPanel({
           ? BLOCK_TEXT[play.startBlock]
           : null
   const regions = correction.layout
+  // The image waits for the first check, so the scan transition does not pay for it.
+  const image = usePaperImage(paper, checks.focus !== null)
   return (
     <CorrectionPanel
       state={state}
@@ -61,6 +67,7 @@ export function TectonicCorrectionPanel({
           flow={correction.flow}
           regionSize={(cell) => regions.regions[regions.regionOf[cell]!]!.length}
           picking={checks.picking}
+          image={image}
           animate={motion}
           onClose={actions.close}
           onYes={actions.yes}

@@ -10,11 +10,9 @@ export const styles = StyleSheet.create((theme) => ({
     position: 'absolute',
     width: DOT,
     height: DOT,
+    marginLeft: -DOT / 2,
+    marginTop: -DOT / 2,
     borderRadius: DOT / 2,
     backgroundColor: theme.colors.lineStrong,
   },
-  topLeft: { left: -DOT / 2, top: -DOT / 2 },
-  topRight: { right: -DOT / 2, top: -DOT / 2 },
-  bottomLeft: { left: -DOT / 2, bottom: -DOT / 2 },
-  bottomRight: { right: -DOT / 2, bottom: -DOT / 2 },
 }))

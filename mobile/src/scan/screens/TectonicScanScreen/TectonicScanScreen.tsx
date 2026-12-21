@@ -216,6 +216,11 @@ function TectonicCamera({
     [capture, clock, resultsAt, crossFade],
   )
 
+  // The paper image rides along with the board. It stays in memory and goes away with this screen (SUD-02).
+  const scanData = useMemo<ScanData | null>(
+    () => (result?.ok === true ? { ...result.board, paper: result.paper } : null),
+    [result],
+  )
   const devInfo = useMemo<DevInfo>(
     () =>
       result?.ok === true
@@ -303,9 +308,9 @@ function TectonicCamera({
       )}
       {!live && (
         <View testID="tectonic-scan-correction" style={StyleSheet.absoluteFill} pointerEvents="box-none">
-          {result?.ok === true ? (
+          {scanData !== null ? (
             <CorrectionScreen
-              scan={result.board}
+              scan={scanData}
               reveal={reveal}
               dev={devInfo}
               onBoardReady={onBoardReady}

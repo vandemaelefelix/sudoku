@@ -21,6 +21,11 @@ export type ScanData = {
   entries?: readonly number[] | undefined
   /** The cells that the scanner marks for a check. */
   check?: readonly number[] | undefined
+  /**
+   * The paper, straightened to cols x rows equal cells, as RGBA bytes: the check crops cut from it. It stays in memory and never
+   * leaves the device (SUD-02). A hand-fixed board has none.
+   */
+  paper?: { data: Uint8Array; width: number; height: number } | undefined
 }
 
 /**

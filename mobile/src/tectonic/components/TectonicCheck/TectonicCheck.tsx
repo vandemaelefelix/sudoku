@@ -1,13 +1,16 @@
+import type { SkImage } from '@shopify/react-native-skia'
 import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated'
 import { Icon } from '@/components/Icon'
 import { PanelButton } from '@/components/PanelButton'
 import { CheckProgress } from '@/gameKit/components/CheckProgress'
+import { PaperCrop } from '@/gameKit/components/PaperCrop'
 import { swapInButtons } from '@/gameKit/utils/swap.utils'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { CorrectionPad } from '@/tectonic/components/CorrectionPad'
 import type { Draft } from '@/tectonic/utils/correction.utils'
+import { cellWindow, edgeWindow } from '@/tectonic/utils/crop.utils'
 import { type CheckItem, type CheckState, needsCheck } from '@/tectonic/utils/correctionFlow.utils'
 import { pressedStyles } from '@/theme/pressed.styles'
 import { easeOut } from '@/utils/motion.utils'
@@ -25,6 +28,8 @@ type TectonicCheckProps = {
   regionSize(cell: number): number
   /** True: the pick state (the pad). False: the check state (No and Yes). */
   picking: boolean
+  /** The straightened paper, for the crop. Without it, the panel shows no crop. */
+  image: SkImage | undefined
   /** Move with motion: the text fades, and the answers follow the panel swap. False with Reduce Motion. */
   animate: boolean
   onClose(): void
@@ -63,8 +68,8 @@ function Pad({
 }
 
 /**
- * The check state and the pick state of the Tectonic correction panel: one cell or one edge and the question about it. The scan
- * keeps no image of the paper, so the panel shows the question and the place only (SUD-02).
+ * The check state and the pick state of the Tectonic correction panel: one cell or one edge and the question about it. The crop shows the
+ * paper at the item, as the Sudoku check does. A board that the player fixed by hand has no paper and no crop.
  */
 export function TectonicCheck({
   draft,
@@ -72,6 +77,7 @@ export function TectonicCheck({
   flow,
   regionSize,
   picking,
+  image,
   animate,
   onClose,
   onYes,
@@ -86,10 +92,17 @@ export function TectonicCheck({
   let question: string
   let place: string
   let yes: string
+  let crop: ReturnType<typeof cellWindow>
+  let cropLabel: string
   if (item.kind === 'cell') {
     const digit = draft.digits[item.index]!
     place = intl.formatMessage(
       { id: 'scan.cell.place' },
+      { row: Math.floor(item.index / draft.cols) + 1, column: (item.index % draft.cols) + 1 },
+    )
+    crop = cellWindow(Math.floor(item.index / draft.cols), item.index % draft.cols)
+    cropLabel = intl.formatMessage(
+      { id: 'scan.crop.label' },
       { row: Math.floor(item.index / draft.cols) + 1, column: (item.index % draft.cols) + 1 },
     )
     yes = intl.formatMessage(digit === 0 ? { id: 'scan.check.yesEmpty' } : { id: 'scan.check.yesDigit' }, { digit })
@@ -109,6 +122,8 @@ export function TectonicCheck({
       { id: `tectonic.correct.edge.${thick ? 'wall' : 'line'}${down ? 'Below' : 'Right'}` as const },
       { row: r + 1, column: c + 1 },
     )
+    crop = edgeWindow(r, c, down)
+    cropLabel = place
     question = intl.formatMessage({ id: thick ? 'tectonic.check.isWall' : 'tectonic.check.isLine' })
     yes = intl.formatMessage({ id: 'tectonic.check.yes' })
   }
@@ -126,6 +141,19 @@ export function TectonicCheck({
         />
       )}
       <View style={styles.head}>
+        {image && (
+          <PaperCrop
+            testID="paper-crop"
+            image={image}
+            cols={draft.cols}
+            rows={draft.rows}
+            at={crop.at}
+            span={crop.span}
+            marks={crop.marks}
+            label={cropLabel}
+            animate={animate}
+          />
+        )}
         {/* The key is the item, so the text of the next item fades in. The panel itself stays. */}
         <Animated.View
           key={key}

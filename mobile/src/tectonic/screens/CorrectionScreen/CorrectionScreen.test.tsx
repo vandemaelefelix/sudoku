@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
 import type { SharedValue } from 'react-native-reanimated'
 import { cobalt } from '@/theme/themes/cobalt'
@@ -36,8 +36,8 @@ function scan(): ScanData {
 }
 
 // The edge targets mount one tick after the cells (CorrectionGrid), so the helper waits for them.
-async function open(onDone: jest.Mock = jest.fn(), onBack = jest.fn()) {
-  render(<CorrectionScreen scan={scan()} onBack={onBack} onDone={onDone} />)
+async function open(onDone: jest.Mock = jest.fn(), onBack = jest.fn(), data: ScanData = scan()) {
+  render(<CorrectionScreen scan={data} onBack={onBack} onDone={onDone} />)
   await screen.findByTestId('tectonic-correct-edge-0')
   return { onDone, onBack }
 }
@@ -185,6 +185,46 @@ describe('the check', () => {
     press('correction-close')
     expect(screen.queryByTestId('correction-check')).toBeNull()
     expect(screen.getByText('2 items to check')).toBeTruthy()
+  })
+})
+
+const shown = () =>
+  screen.getByTestId('skia-image').props as {
+    x: SharedValue<number>
+    y: SharedValue<number>
+    width: number
+    height: number
+  }
+
+describe('the crop of the paper', () => {
+  // 2 x 3 cells of 4 px each, the form that the scanner makes (RGBA).
+  const paper = { data: new Uint8Array(12 * 8 * 4), width: 12, height: 8 }
+  it('shows the paper around the edge that is asked about, then the cell', async () => {
+    await open(jest.fn(), jest.fn(), { ...scan(), paper })
+    press('start-check')
+    // The edge right of the cell (row 1, column 2): a window of 2 cells centred on it, so the crop starts half a cell above the grid.
+    expect(within(screen.getByTestId('paper-crop')).getByLabelText('Wall right of row 1, column 2')).toBeTruthy()
+    expect(shown()).toMatchObject({ width: 96, height: 64 })
+    expect(shown().x.get()).toBe(-32)
+    expect(shown().y.get()).toBe(16)
+    press('correction-yes')
+    // The cell 5 (row 2, column 3): one cell fills the frame.
+    expect(within(screen.getByTestId('paper-crop')).getByLabelText('The scanned cell at row 2, column 3')).toBeTruthy()
+    expect(shown()).toMatchObject({ width: 192, height: 128 })
+    expect(shown().x.get()).toBe(-128)
+    expect(shown().y.get()).toBe(-64)
+  })
+
+  it('makes no image before the first check', async () => {
+    await open(jest.fn(), jest.fn(), { ...scan(), paper })
+    expect(screen.queryByTestId('skia-image')).toBeNull()
+  })
+
+  it('shows no crop for a board without paper, as after a fix by hand', async () => {
+    await open()
+    press('start-check')
+    expect(screen.queryByTestId('paper-crop')).toBeNull()
+    expect(text('correction-question')).toBe('Is this a wall?')
   })
 })
 
