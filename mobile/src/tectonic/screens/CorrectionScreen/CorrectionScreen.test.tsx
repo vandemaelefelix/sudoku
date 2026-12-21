@@ -476,9 +476,9 @@ describe('the dev menu', () => {
 })
 
 describe('board zoom rule', () => {
-  it('renders a small 2 x 3 scan without ZoomableBoard', async () => {
+  it('gives a small 2 x 3 scan no zoom hint', async () => {
     await open()
-    expect(screen.queryByTestId('tectonic-correct-zoom')).toBeNull()
+    expect(screen.queryByTestId('tectonic-correct-zoom-hint')).toBeNull()
   })
 
   it('wraps a 20 x 20 scan in ZoomableBoard', async () => {

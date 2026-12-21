@@ -1,5 +1,6 @@
 import {
   AUTO_PAN_MARGIN_CELLS,
+  BOARD_PAN_SLACK_PT,
   FOCUS_REGION_MARGIN_CELLS,
   MINIMAP_SIZE_PT,
   ZOOM_COMFORT_CELL_PT,
@@ -26,6 +27,8 @@ export type BoardGeometry = {
   cellSize: number
   /** Outer grid frame width in points on each side of the board. */
   outer: number
+  /** Points at the bottom of the viewport that another view covers. */
+  bottomInset?: number
 }
 
 export type BoardRect = {
@@ -70,22 +73,56 @@ export function comfortScale(fitCell: number): number {
   return clampNumber(ZOOM_COMFORT_CELL_PT / fitCell, 1, maxScale(fitCell))
 }
 
+/** The height of the viewport that nothing covers. */
+export function visibleHeight(geometry: BoardGeometry): number {
+  'worklet'
+  return Math.max(0, geometry.viewportHeight - (geometry.bottomInset ?? 0))
+}
+
 /**
- * Clamps scale to [1, maxScale] and pan offsets so the board covers the viewport on any axis where it is larger,
- * and centres the board on any axis where it is smaller.
+ * The pan limits on one axis. size: the scaled board. view: the uncovered part, which starts at the start of the layout.
+ * A board that fits stays centred, or moves just far enough to be uncovered. A larger board pans a little past its frame.
  */
+function axisRange(size: number, view: number, layout: number) {
+  'worklet'
+  if (size <= view) {
+    const rest = Math.min(0, view - layout / 2 - size / 2)
+    return { min: rest, max: rest }
+  }
+  const slack = Math.min(BOARD_PAN_SLACK_PT, size - view)
+  return { min: view - layout / 2 - size / 2 - slack, max: size / 2 - layout / 2 + slack }
+}
+
+export function cameraRange(scale: number, geometry: BoardGeometry) {
+  'worklet'
+  const x = axisRange(geometry.boardWidth * scale, geometry.viewportWidth, geometry.viewportWidth)
+  const y = axisRange(geometry.boardHeight * scale, visibleHeight(geometry), geometry.viewportHeight)
+  return { minTx: x.min, maxTx: x.max, minTy: y.min, maxTy: y.max }
+}
+
+/** Clamps scale to [1, maxScale] and the pan offsets to cameraRange. */
 export function clampCamera(camera: Camera, geometry: BoardGeometry): Camera {
   'worklet'
-  const limit = maxScale(geometry.cellSize)
-  const scale = clampNumber(camera.scale, 1, limit)
-  const scaledWidth = geometry.boardWidth * scale
-  const scaledHeight = geometry.boardHeight * scale
-  const maxTx = scaledWidth > geometry.viewportWidth ? (scaledWidth - geometry.viewportWidth) / 2 : 0
-  const maxTy = scaledHeight > geometry.viewportHeight ? (scaledHeight - geometry.viewportHeight) / 2 : 0
+  const scale = clampNumber(camera.scale, 1, maxScale(geometry.cellSize))
+  const range = cameraRange(scale, geometry)
   return {
     scale,
-    tx: maxTx === 0 ? 0 : clampNumber(camera.tx, -maxTx, maxTx),
-    ty: maxTy === 0 ? 0 : clampNumber(camera.ty, -maxTy, maxTy),
+    tx: clampNumber(camera.tx, range.minTx, range.maxTx),
+    ty: clampNumber(camera.ty, range.minTy, range.maxTy),
+  }
+}
+
+/** The points of the board that are out of view past each side. 0 or less: that side of the board is in view. */
+export function hiddenEdges(camera: Camera, geometry: BoardGeometry): BoardRect {
+  'worklet'
+  const halfW = (geometry.boardWidth * camera.scale) / 2
+  const halfH = (geometry.boardHeight * camera.scale) / 2
+  const centerY = geometry.viewportHeight / 2 + camera.ty
+  return {
+    left: halfW - geometry.viewportWidth / 2 - camera.tx,
+    top: halfH - centerY,
+    right: halfW - geometry.viewportWidth / 2 + camera.tx,
+    bottom: centerY + halfH - visibleHeight(geometry),
   }
 }
 
@@ -100,7 +137,7 @@ export function zoomAroundPoint(
   'worklet'
   const limit = maxScale(geometry.cellSize)
   const scale = clampNumber(targetScale, 1, limit)
-  if (scale <= 1) return FIT_CAMERA
+  if (scale <= 1) return clampCamera(FIT_CAMERA, geometry)
   const px = focalX - geometry.viewportWidth / 2
   const py = focalY - geometry.viewportHeight / 2
   const ratio = scale / camera.scale
@@ -129,7 +166,7 @@ export function viewportRectInBoard(camera: Camera, geometry: BoardGeometry): Bo
   const left = geometry.boardWidth / 2 + (-halfW - camera.tx) / camera.scale
   const right = geometry.boardWidth / 2 + (halfW - camera.tx) / camera.scale
   const top = geometry.boardHeight / 2 + (-halfH - camera.ty) / camera.scale
-  const bottom = geometry.boardHeight / 2 + (halfH - camera.ty) / camera.scale
+  const bottom = geometry.boardHeight / 2 + (visibleHeight(geometry) - halfH - camera.ty) / camera.scale
   return {
     left: clampNumber(left, 0, geometry.boardWidth),
     top: clampNumber(top, 0, geometry.boardHeight),
@@ -208,6 +245,15 @@ export function panToShowCells(
   )
 }
 
+/** True when the bottom of the cell lies under the covered part of the viewport. */
+export function isCellCovered(camera: Camera, cell: number, geometry: BoardGeometry): boolean {
+  'worklet'
+  const box = cellsBoundingBox([cell], geometry)
+  if (box === null || (geometry.bottomInset ?? 0) <= 0) return false
+  const bottom = geometry.viewportHeight / 2 + (box.bottom - geometry.boardHeight / 2) * camera.scale + camera.ty
+  return bottom > visibleHeight(geometry)
+}
+
 /** Moves the camera to show highlighted cells. Keeps scale when they fit; otherwise zooms out to fit them. */
 export function showCellsCamera(
   camera: Camera,
@@ -230,7 +276,7 @@ export function showCellsCamera(
   const fitW = Math.min(geometry.boardWidth, boxW + 2 * margin)
   const fitH = Math.min(geometry.boardHeight, boxH + 2 * margin)
   const scale = clampNumber(
-    Math.min(geometry.viewportWidth / fitW, geometry.viewportHeight / fitH),
+    Math.min(geometry.viewportWidth / fitW, visibleHeight(geometry) / fitH),
     1,
     maxScale(geometry.cellSize),
   )
@@ -240,7 +286,7 @@ export function showCellsCamera(
     {
       scale,
       tx: -(cx - geometry.boardWidth / 2) * scale,
-      ty: -(cy - geometry.boardHeight / 2) * scale,
+      ty: -(cy - geometry.boardHeight / 2) * scale - (geometry.bottomInset ?? 0) / 2,
     },
     geometry,
   )
@@ -263,7 +309,7 @@ export function focusRegionCamera(
   const boxW = paddedRight - paddedLeft
   const boxH = paddedBottom - paddedTop
   const scale = clampNumber(
-    Math.min(geometry.viewportWidth / boxW, geometry.viewportHeight / boxH),
+    Math.min(geometry.viewportWidth / boxW, visibleHeight(geometry) / boxH),
     comfortScale(geometry.cellSize),
     maxScale(geometry.cellSize),
   )
@@ -273,7 +319,7 @@ export function focusRegionCamera(
     {
       scale,
       tx: -(cx - geometry.boardWidth / 2) * scale,
-      ty: -(cy - geometry.boardHeight / 2) * scale,
+      ty: -(cy - geometry.boardHeight / 2) * scale - (geometry.bottomInset ?? 0) / 2,
     },
     geometry,
   )
@@ -295,7 +341,7 @@ export function panToMinimapPoint(camera: Camera, boardX: number, boardY: number
     {
       scale: camera.scale,
       tx: -(boardX - geometry.boardWidth / 2) * camera.scale,
-      ty: -(boardY - geometry.boardHeight / 2) * camera.scale,
+      ty: -(boardY - geometry.boardHeight / 2) * camera.scale - (geometry.bottomInset ?? 0) / 2,
     },
     geometry,
   )
@@ -333,7 +379,7 @@ export function minimapCorner(selectedCell: number | null, camera: Camera, geome
     sx,
     sy,
     geometry.viewportWidth,
-    geometry.viewportHeight,
+    visibleHeight(geometry),
     'bottomRight',
     map.width + pad,
     map.height + pad,

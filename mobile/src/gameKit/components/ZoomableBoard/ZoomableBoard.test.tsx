@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { AccessibilityInfo, Pressable, Text } from 'react-native'
 import * as Reanimated from 'react-native-reanimated'
+import { BOARD_PAN_SLACK_PT, CONTROLS_FADE_DELAY_MS } from '@/gameKit/constants/boardCamera.constants'
 import { comfortScale } from '@/gameKit/utils/boardCamera.utils'
 import { zoomHintStore } from '@/gameKit/zoomHintStore'
 import { I18nProvider } from '@/i18n/components/I18nProvider'
@@ -14,6 +15,7 @@ type GestureConfig = {
   minDistance?: number
   enabled?: boolean
   onBegin?: (event: Record<string, number>) => void
+  onStart?: (event: Record<string, number>) => void
   onUpdate?: (event: Record<string, number>) => void
   onEnd?: (event?: Record<string, number>, success?: boolean) => void
 }
@@ -41,6 +43,19 @@ function getGestures(): GestureConfig[] {
   const detector = screen.getAllByTestId('gesture-detector')[0]!
   const builders = detector.props.gesture.gestures as { config: GestureConfig }[]
   return builders.map((builder) => builder.config)
+}
+
+/** A two-finger pinch from scale 1 to factor, around one still point. */
+async function pinchTo(factor: number) {
+  const pinch = getGestures().find((g) => g.kind === 'pinch')!
+  const at = { focalX: 179, focalY: 179, numberOfPointers: 2 }
+  await act(async () => {
+    pinch.onBegin?.(at)
+    pinch.onStart?.({ ...at, scale: 1 })
+    pinch.onUpdate?.({ ...at, scale: factor })
+    pinch.onEnd?.()
+  })
+  await act(async () => {})
 }
 
 function layoutViewport(width = 358, height = 358) {
@@ -102,12 +117,7 @@ describe('ZoomableBoard', () => {
     layoutViewport(358, 358)
     expect(screen.getByTestId('zoomable-board-transform').props.pointerEvents).toBe('none')
 
-    const pinch = getGestures().find((g) => g.kind === 'pinch')!
-    await act(async () => {
-      pinch.onBegin?.({ focalX: 179, focalY: 179 })
-      pinch.onUpdate?.({ scale: comfortScale(17), focalX: 179, focalY: 179 })
-      pinch.onEnd?.()
-    })
+    await pinchTo(comfortScale(17))
     await act(async () => {})
     expect(screen.getByTestId('zoomable-board-transform').props.pointerEvents).toBe('auto')
     fireEvent.press(screen.getByTestId('cell'))
@@ -132,9 +142,10 @@ describe('ZoomableBoard', () => {
     expect(onResume).toHaveBeenCalledTimes(1)
   })
 
-  it('zooms to the area under a tap while the cells are too small, and selects no cell', async () => {
+  it('zooms to the area under a tap while the cells are too small, and selects the cell', async () => {
     const areaOf = jest.fn(() => [210, 211, 230, 231])
-    renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2, areaOf })
+    const onTapCell = jest.fn()
+    renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2, areaOf, onTapCell })
     layoutViewport(358, 358)
     await act(async () => {
       getGestures()
@@ -142,6 +153,7 @@ describe('ZoomableBoard', () => {
         .onEnd?.({ x: 179, y: 179 }, true)
     })
     expect(areaOf).toHaveBeenCalledWith(210)
+    expect(onTapCell).toHaveBeenCalledWith(210)
     expect(transformOf().scale).toBeGreaterThanOrEqual(comfortScale(17))
     await act(async () => {})
     expect(getGestures().find((g) => g.kind === 'pan')!.enabled).toBe(true)
@@ -159,12 +171,7 @@ describe('ZoomableBoard', () => {
     expect(areaOf).not.toHaveBeenCalled()
     expect(transformOf().scale).toBe(1)
 
-    const pinch = getGestures().find((g) => g.kind === 'pinch')!
-    await act(async () => {
-      pinch.onBegin?.({ focalX: 179, focalY: 179 })
-      pinch.onUpdate?.({ scale: comfortScale(17), focalX: 179, focalY: 179 })
-      pinch.onEnd?.()
-    })
+    await pinchTo(comfortScale(17))
     await act(async () => {})
     const before = transformOf()
     await act(async () => {
@@ -179,40 +186,28 @@ describe('ZoomableBoard', () => {
   it('snaps pinch below 1.1 back to fit and keeps valid pinch zoom', async () => {
     renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2 })
     layoutViewport(358, 358)
-    const pinch = getGestures().find((g) => g.kind === 'pinch')!
-    await act(async () => {
-      pinch.onBegin?.({ focalX: 179, focalY: 179 })
-      pinch.onUpdate?.({ scale: 1.05, focalX: 179, focalY: 179 })
-      pinch.onEnd?.()
-    })
+    await pinchTo(1.05)
     expect(transformOf().scale).toBe(1)
 
-    await act(async () => {
-      pinch.onBegin?.({ focalX: 179, focalY: 179 })
-      pinch.onUpdate?.({ scale: 2, focalX: 179, focalY: 179 })
-      pinch.onEnd?.()
-    })
+    await pinchTo(2)
     expect(transformOf().scale).toBeCloseTo(2)
   })
 
   it('pans with two fingers and one finger when zoomed, clamping to bounds', async () => {
     const { rerender } = renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2 })
     layoutViewport(358, 358)
-    const pinch = getGestures().find((g) => g.kind === 'pinch')!
-    await act(async () => {
-      pinch.onBegin?.({ focalX: 179, focalY: 179 })
-      pinch.onUpdate?.({ scale: 2, focalX: 179, focalY: 179 })
-      pinch.onEnd?.()
-    })
+    await pinchTo(2)
     await act(async () => {})
     const oneFingerPan = getGestures().find((g) => g.kind === 'pan' && g.maxPointers === 1)!
     await act(async () => {
       oneFingerPan.onBegin?.({})
+      oneFingerPan.onStart?.({})
       oneFingerPan.onUpdate?.({ translationX: 500, translationY: -500 })
       oneFingerPan.onEnd?.()
     })
     rerenderBoard(rerender, { fitCell: 17, rows: 20, cols: 20, outer: 2 })
-    const maxTx = (344 * 2 - 358) / 2
+    // The overflow, and the slack past the frame.
+    const maxTx = (344 * 2 - 358) / 2 + BOARD_PAN_SLACK_PT
     expect(transformOf().translateX).toBeCloseTo(maxTx)
     expect(transformOf().translateY).toBeCloseTo(-maxTx)
   })
@@ -220,12 +215,7 @@ describe('ZoomableBoard', () => {
   it('auto-pans without changing scale when a non-tap selection is outside the view', async () => {
     const { rerender } = renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2, selectedCell: 9 * 20 + 9 })
     layoutViewport(358, 358)
-    const pinch = getGestures().find((g) => g.kind === 'pinch')!
-    await act(async () => {
-      pinch.onBegin?.({ focalX: 179, focalY: 179 })
-      pinch.onUpdate?.({ scale: 2, focalX: 179, focalY: 179 })
-      pinch.onEnd?.()
-    })
+    await pinchTo(2)
     rerenderBoard(rerender, { fitCell: 17, rows: 20, cols: 20, outer: 2, selectedCell: 0, selectionFromTap: false })
     rerenderBoard(rerender, { fitCell: 17, rows: 20, cols: 20, outer: 2, selectedCell: 0, selectionFromTap: false })
     expect(transformOf().scale).toBeCloseTo(2)
@@ -243,12 +233,7 @@ describe('ZoomableBoard', () => {
       selectionFromTap: true,
     })
     layoutViewport(358, 358)
-    const pinch = getGestures().find((g) => g.kind === 'pinch')!
-    await act(async () => {
-      pinch.onBegin?.({ focalX: 179, focalY: 179 })
-      pinch.onUpdate?.({ scale: 2, focalX: 179, focalY: 179 })
-      pinch.onEnd?.()
-    })
+    await pinchTo(2)
     rerenderBoard(rerender, { fitCell: 17, rows: 20, cols: 20, outer: 2, selectedCell: 0, selectionFromTap: true })
     expect(transformOf().translateX).toBeCloseTo(0)
     expect(transformOf().translateY).toBeCloseTo(0)
@@ -257,12 +242,7 @@ describe('ZoomableBoard', () => {
   it('moves the camera to show highlighted cells outside the view', async () => {
     const { rerender } = renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2, focusCells: null })
     layoutViewport(358, 358)
-    const pinch = getGestures().find((g) => g.kind === 'pinch')!
-    await act(async () => {
-      pinch.onBegin?.({ focalX: 179, focalY: 179 })
-      pinch.onUpdate?.({ scale: 3, focalX: 179, focalY: 179 })
-      pinch.onEnd?.()
-    })
+    await pinchTo(3)
     rerenderBoard(rerender, { fitCell: 17, rows: 20, cols: 20, outer: 2, focusCells: [0, 19], focusKey: 'hint-1' })
     rerenderBoard(rerender, { fitCell: 17, rows: 20, cols: 20, outer: 2, focusCells: [0, 19], focusKey: 'hint-1' })
     expect(transformOf().scale).toBeLessThan(3)
@@ -273,12 +253,7 @@ describe('ZoomableBoard', () => {
     layoutViewport(358, 358)
     expect(screen.queryByTestId('zoomable-board-fit')).toBeNull()
 
-    const pinch = getGestures().find((g) => g.kind === 'pinch')!
-    await act(async () => {
-      pinch.onBegin?.({ focalX: 179, focalY: 179 })
-      pinch.onUpdate?.({ scale: 2, focalX: 179, focalY: 179 })
-      pinch.onEnd?.()
-    })
+    await pinchTo(2)
     await act(async () => {})
     expect(screen.getByTestId('zoomable-board-fit').props.accessibilityLabel).toBe('Show the whole board')
 
@@ -328,21 +303,81 @@ describe('ZoomableBoard', () => {
     layoutViewport(358, 358)
     expect(screen.queryByTestId('zoomable-board-minimap')).toBeNull()
 
-    const pinch = getGestures().find((g) => g.kind === 'pinch')!
-    await act(async () => {
-      pinch.onBegin?.({ focalX: 179, focalY: 179 })
-      pinch.onUpdate?.({ scale: 1.12, focalX: 179, focalY: 179 })
-      pinch.onEnd?.()
-    })
+    await pinchTo(1.12)
     await act(async () => {})
     expect(screen.queryByTestId('zoomable-board-minimap')).toBeNull()
 
+    await pinchTo(1.5)
+    await act(async () => {})
+    expect(screen.getByTestId('zoomable-board-minimap')).toBeTruthy()
+  })
+
+  it('moves the board with the fingers, and holds it still when one of them lifts', async () => {
+    renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2 })
+    layoutViewport(358, 358)
+    await pinchTo(2)
+    const pinch = getGestures().find((g) => g.kind === 'pinch')!
+    const two = { scale: 1, focalX: 179, focalY: 179, numberOfPointers: 2 }
     await act(async () => {
-      pinch.onBegin?.({ focalX: 179, focalY: 179 })
-      pinch.onUpdate?.({ scale: 1.5, focalX: 179, focalY: 179 })
+      pinch.onStart?.(two)
+      pinch.onUpdate?.({ ...two, focalX: 199 })
+      // One finger lifts: the focal point jumps to the other one.
+      pinch.onUpdate?.({ ...two, focalX: 300, numberOfPointers: 1 })
+      pinch.onUpdate?.({ ...two, focalX: 310, numberOfPointers: 1 })
       pinch.onEnd?.()
     })
     await act(async () => {})
-    expect(screen.getByTestId('zoomable-board-minimap')).toBeTruthy()
+    expect(transformOf().translateX).toBeCloseTo(20)
+    expect(transformOf().scale).toBeCloseTo(2)
+  })
+
+  it('pans a board that a view covers, also a tapped cell and a board that is not zoomable', async () => {
+    const props = { fitCell: 35, rows: 10, cols: 10, outer: 2, bottomInset: 0 }
+    const { rerender } = renderBoard(props)
+    layoutViewport(358, 358)
+    await act(async () => {})
+    expect(getGestures().find((g) => g.kind === 'pan')!.enabled).toBe(false)
+    expect(getGestures().find((g) => g.kind === 'pinch')!.enabled).toBe(false)
+    expect(screen.queryByTestId('zoomable-board-hint')).toBeNull()
+
+    const covered = { ...props, bottomInset: 150, selectedCell: 99, selectionFromTap: true }
+    rerenderBoard(rerender, covered)
+    await act(async () => {})
+    rerenderBoard(rerender, covered)
+    expect(getGestures().find((g) => g.kind === 'pan')!.enabled).toBe(true)
+    // The frame of the last row ends above the covering view, with the slack.
+    expect(transformOf().translateY).toBeCloseTo(208 - 179 - 177 - BOARD_PAN_SLACK_PT, 0)
+  })
+
+  it('fades the controls out after the camera rests, and a faded Fit icon takes no touch', async () => {
+    const reaction = jest.mocked(Reanimated.useAnimatedReaction)
+    // The spy comes before render: the worklet captures withDelay when it is created.
+    const delaySpy = jest.spyOn(Reanimated, 'withDelay')
+    renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2 })
+    layoutViewport(358, 358)
+    await pinchTo(2)
+    const move = reaction.mock.calls.at(-1)![1] as (now: string, previous: string | null) => void
+    await act(async () => {
+      move('2 0 0', null)
+    })
+    await act(async () => {})
+    expect(delaySpy).toHaveBeenCalledWith(CONTROLS_FADE_DELAY_MS, expect.anything(), expect.anything())
+    expect(screen.getByTestId('zoomable-board-fit-place').props.pointerEvents).toBe('none')
+  })
+
+  it('keeps the Fit icon while a screen reader is on', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true)
+    renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2 })
+    layoutViewport(358, 358)
+    await pinchTo(2)
+    const move = jest.mocked(Reanimated.useAnimatedReaction).mock.calls.at(-1)![1] as (
+      now: string,
+      previous: string | null,
+    ) => void
+    await act(async () => {
+      move('2 0 0', null)
+    })
+    await act(async () => {})
+    expect(screen.getByTestId('zoomable-board-fit-place').props.pointerEvents).toBe('auto')
   })
 })

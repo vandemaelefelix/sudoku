@@ -18,3 +18,9 @@ export const DEV_SIZES = [
   { rows: 16, cols: 16 },
   { rows: 20, cols: 20 },
 ] as const
+
+/** The names of the two inputs for a typed size, and the limits of each side. Only a development build shows them. */
+export const DEV_ROWS_LABEL = 'Rows'
+export const DEV_COLS_LABEL = 'Cols'
+export const DEV_SIDE_MIN = 2
+export const DEV_SIDE_MAX = 20

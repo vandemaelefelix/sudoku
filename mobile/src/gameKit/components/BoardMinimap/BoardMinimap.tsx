@@ -1,18 +1,12 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withTiming,
-  type SharedValue,
-} from 'react-native-reanimated'
+import Animated, { cancelAnimation, useAnimatedStyle, type SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { MINIMAP_FADE_DELAY_MS, MINIMAP_FADE_MS } from '@/gameKit/constants/boardCamera.constants'
 import {
   clampNumber,
   minimapSize,
+  panToMinimapPoint,
   viewportRectInBoard,
   type BoardGeometry,
   type MinimapCorner,
@@ -25,73 +19,78 @@ export type BoardMinimapProps = {
   scale: SharedValue<number>
   tx: SharedValue<number>
   ty: SharedValue<number>
-  reduceMotion: SharedValue<boolean>
+  opacity: SharedValue<number>
+  /** False once the minimap has faded out: it takes no touch then. */
+  shown: boolean
   visible: boolean
   corner: MinimapCorner
-  /** Incremented on camera activity to show the minimap and restart its idle fade timer. */
-  activity: number
-  onPanTo(boardX: number, boardY: number): void
+  onDragStart(): void
+  onDragEnd(): void
   testID?: string
 }
 
-function buildMinimapGesture(
-  mapWidth: number,
-  mapHeight: number,
-  boardWidth: number,
-  boardHeight: number,
-  onPanTo: (boardX: number, boardY: number) => void,
-) {
-  const sendPoint = (x: number, y: number) => {
+function buildMinimapGesture({
+  geometry,
+  scale,
+  tx,
+  ty,
+  onDragStart,
+  onDragEnd,
+}: Pick<BoardMinimapProps, 'geometry' | 'scale' | 'tx' | 'ty' | 'onDragStart' | 'onDragEnd'>) {
+  const map = minimapSize(geometry.boardWidth, geometry.boardHeight)
+  // The drag moves the camera on the UI thread, with no round trip to JS per frame.
+  const moveTo = (x: number, y: number) => {
     'worklet'
-    if (mapWidth <= 0 || mapHeight <= 0) return
-    const bx = clampNumber(x / mapWidth, 0, 1) * boardWidth
-    const by = clampNumber(y / mapHeight, 0, 1) * boardHeight
-    scheduleOnRN(onPanTo, bx, by)
+    if (map.width <= 0 || map.height <= 0) return
+    const next = panToMinimapPoint(
+      { scale: scale.get(), tx: tx.get(), ty: ty.get() },
+      clampNumber(x / map.width, 0, 1) * geometry.boardWidth,
+      clampNumber(y / map.height, 0, 1) * geometry.boardHeight,
+      geometry,
+    )
+    tx.set(next.tx)
+    ty.set(next.ty)
   }
 
   return Gesture.Pan()
     .minDistance(0)
     .onBegin((event) => {
-      sendPoint(event.x, event.y)
+      cancelAnimation(scale)
+      cancelAnimation(tx)
+      cancelAnimation(ty)
+      scheduleOnRN(onDragStart)
+      moveTo(event.x, event.y)
     })
     .onUpdate((event) => {
-      sendPoint(event.x, event.y)
+      moveTo(event.x, event.y)
+    })
+    .onFinalize(() => {
+      scheduleOnRN(onDragEnd)
     })
 }
 
 /**
  * Small corner overview showing the board outline and the current viewport rectangle while zoomed.
- * Fades after 1.5 s idle. Tap or drag moves the viewport to that point on the board.
+ * Tap or drag moves the viewport to that point on the board.
  */
 export function BoardMinimap({
   geometry,
   scale,
   tx,
   ty,
-  reduceMotion,
+  opacity,
+  shown,
   visible,
   corner,
-  activity,
-  onPanTo,
+  onDragStart,
+  onDragEnd,
   testID = 'board-minimap',
 }: BoardMinimapProps) {
   const intl = useIntl()
   const map = minimapSize(geometry.boardWidth, geometry.boardHeight)
-  const opacity = useSharedValue(visible ? 1 : 0)
-
-  useEffect(() => {
-    if (!visible || activity <= 0) {
-      opacity.set(0)
-      return
-    }
-    opacity.set(1)
-    const duration = reduceMotion.get() ? 0 : MINIMAP_FADE_MS
-    opacity.set(withDelay(MINIMAP_FADE_DELAY_MS, withTiming(0, { duration })))
-  }, [activity, opacity, reduceMotion, visible])
-
   const gesture = useMemo(
-    () => buildMinimapGesture(map.width, map.height, geometry.boardWidth, geometry.boardHeight, onPanTo),
-    [geometry.boardHeight, geometry.boardWidth, map.height, map.width, onPanTo],
+    () => buildMinimapGesture({ geometry, scale, tx, ty, onDragStart, onDragEnd }),
+    [geometry, onDragEnd, onDragStart, scale, tx, ty],
   )
 
   const containerStyle = useAnimatedStyle(() => ({
@@ -119,14 +118,16 @@ export function BoardMinimap({
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={intl.formatMessage({ id: 'board.zoom.minimap' })}
+        pointerEvents={shown ? 'auto' : 'none'}
         style={[
           styles.container,
           corner === 'bottomLeft' ? styles.bottomLeft : styles.bottomRight,
-          { width: map.width, height: map.height },
+          { width: map.width, height: map.height, marginBottom: geometry.bottomInset ?? 0 },
           containerStyle,
         ]}
       >
         <View pointerEvents="none" style={{ width: map.width, height: map.height }}>
+          <View style={styles.backdrop} />
           <Animated.View testID={`${testID}-viewport`} style={[styles.viewport, rectStyle]} />
         </View>
       </Animated.View>

@@ -5,7 +5,6 @@ import type { TectonicPuzzle } from '@sudoku/core'
 import { ThemeStatusBar } from '@/components/ThemeStatusBar'
 import { CorrectionBar } from '@/gameKit/components/CorrectionBar'
 import { ZoomableBoard } from '@/gameKit/components/ZoomableBoard'
-import { isZoomEnabled } from '@/gameKit/utils/boardCamera.utils'
 import { useBoardSpaceLayout } from '@/gameKit/hooks/useBoardSpaceLayout'
 import { useCorrectionMotion } from '@/gameKit/hooks/useCorrectionMotion'
 import type { SweepTiming } from '@/gameKit/utils/sweepTiming.types'
@@ -105,8 +104,9 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
   const [showConfidence, setShowConfidence] = useState(false)
   const edgeConfidences = useMemo(() => scan.edges.map((edge) => edge.confidence), [scan])
   const cellSize = cellSizeIn(grid.width, grid.height, draft)
-  // The zoom wrapper mounts only while zoom is on, so a board that stops being zoomable loses its camera.
-  const zoomOn = isZoomEnabled(cellSize)
+  // The panel grows over the board when it shows a check. The board then pans clear of it.
+  const [panelTop, setPanelTop] = useState<number | null>(null)
+  const bottomInset = panelTop === null ? 0 : Math.max(0, grid.y + grid.height - panelTop)
   const selected = checks.focus?.kind === 'cell' ? checks.focus.index : null
   const focusEdge = checks.focus?.kind === 'edge' ? checks.focus.index : null
   const areaOf = useCallback(
@@ -130,16 +130,17 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
       }
       return cells.size > 0 ? [...cells] : null
     }
-    if (focusEdge !== null && !correction.focusFromTap) {
+    // A tapped edge is in view already, unless the panel covers part of the board.
+    if (focusEdge !== null && (!correction.focusFromTap || bottomInset > 0)) {
       const edge = draft.edges[focusEdge]
       return edge !== undefined ? edgeCells(edge, draft.cols) : null
     }
     return null
-  }, [correction.focusFromTap, draft.cols, draft.edges, fixEdges, focusEdge])
+  }, [bottomInset, correction.focusFromTap, draft.cols, draft.edges, fixEdges, focusEdge])
   const focusKey =
     fixEdges !== null && fixEdges.length > 0
       ? `fix-${correction.fix?.index ?? 0}-${fixEdges.join(',')}`
-      : focusEdge !== null && !correction.focusFromTap
+      : focusEdge !== null
         ? `edge-${focusEdge}`
         : null
   const correctionGrid = (
@@ -184,25 +185,25 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
           testID="tectonic-correct-board"
           style={[styles.board, { left: grid.x, top: grid.y, width: grid.width, height: grid.height }]}
         >
-          {cellSize > 0 &&
-            (zoomOn ? (
-              <ZoomableBoard
-                fitCell={cellSize}
-                rows={draft.rows}
-                cols={draft.cols}
-                outer={theme.shape.gridLine.outer}
-                selectedCell={selected}
-                selectionFromTap={correction.focusFromTap}
-                areaOf={areaOf}
-                focusCells={focusCells}
-                focusKey={focusKey}
-                testID="tectonic-correct-zoom"
-              >
-                {correctionGrid}
-              </ZoomableBoard>
-            ) : (
-              correctionGrid
-            ))}
+          {cellSize > 0 && (
+            // Mounted for every size: a wrapper that comes and goes with the panel would remount the board.
+            <ZoomableBoard
+              fitCell={cellSize}
+              rows={draft.rows}
+              cols={draft.cols}
+              outer={theme.shape.gridLine.outer}
+              selectedCell={selected}
+              selectionFromTap={correction.focusFromTap}
+              onTapCell={actions.selectCell}
+              bottomInset={bottomInset}
+              areaOf={areaOf}
+              focusCells={focusCells}
+              focusKey={focusKey}
+              testID="tectonic-correct-zoom"
+            >
+              {correctionGrid}
+            </ZoomableBoard>
+          )}
         </View>
         <TectonicCorrectionPanel
           correction={correction}
@@ -211,6 +212,7 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
           style={panelStyle}
           motion={motion}
           transitioning={transitioning}
+          onTop={setPanelTop}
         />
         {devTools && (
           <TectonicDevMenu

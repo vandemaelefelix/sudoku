@@ -1,4 +1,4 @@
-import { type BoardEdges, boardSegments, lineAt } from './boardLines.utils'
+import { type BoardEdges, boardSegments, lineAt, lineRects } from './boardLines.utils'
 
 // Two rows, three columns: the edge 0 is right of the cell 0, the edge 1 is below the cell 0, the edge 2 is right of the cell 4.
 const draft: BoardEdges = {
@@ -40,5 +40,51 @@ describe('boardSegments', () => {
 
   it('runs a horizontal line along the bottom of its cell', () => {
     expect(thin[0]).toEqual([1, 26, 1 + 100 / 3, 26])
+  })
+})
+
+describe('lineRects', () => {
+  it('merges the segments that touch on one line into one run with square caps', () => {
+    const rects = lineRects(
+      [
+        [20, 10, 30, 10],
+        [10, 10, 20, 10],
+        [40, 10, 50, 10],
+      ],
+      2,
+      1,
+    )
+    expect(rects).toEqual([
+      { left: 9, top: 9, width: 22, height: 2 },
+      { left: 39, top: 9, width: 12, height: 2 },
+    ])
+  })
+
+  it('stops a run down at a run across, so no pixel draws twice', () => {
+    const rects = lineRects(
+      [
+        [10, 0, 10, 20],
+        [0, 10, 20, 10],
+      ],
+      2,
+      1,
+    )
+    expect(rects).toEqual([
+      { left: -1, top: 9, width: 22, height: 2 },
+      { left: 9, top: -1, width: 2, height: 10 },
+      { left: 9, top: 11, width: 2, height: 10 },
+    ])
+  })
+
+  it('gives equal lines at uneven positions the same whole number of pixels', () => {
+    const rects = lineRects(
+      [0, 1, 2, 3].map((i) => [i * 10.3, 0, i * 10.3, 5] as const),
+      1,
+      2.625,
+    )
+    for (const { left, width } of rects) {
+      expect(left * 2.625).toBeCloseTo(Math.round(left * 2.625))
+      expect(width * 2.625).toBeCloseTo(3)
+    }
   })
 })

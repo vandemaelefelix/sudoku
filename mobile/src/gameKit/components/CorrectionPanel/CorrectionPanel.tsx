@@ -31,6 +31,8 @@ type CorrectionPanelProps = {
   check: ReactNode
   /** The content of the state failure. */
   failure: ReactNode
+  /** The top of the panel in the screen, in points. It runs again when the panel grows or shrinks. */
+  onTop?: ((y: number) => void) | undefined
 }
 
 /** The bottom panel: the failure, the summary or the check of one item. The game gives the content of each state. */
@@ -43,12 +45,14 @@ export function CorrectionPanel({
   summary,
   check,
   failure,
+  onTop,
 }: CorrectionPanelProps) {
   const { bottom } = useSafeAreaInsets()
   const { panel, panelInset } = layout
   return (
     <Animated.View
       testID="correction-panel"
+      onLayout={onTop && (({ nativeEvent }) => onTop(nativeEvent.layout.y))}
       // The keypad makes the panel taller. The panel grows to it instead of jumping.
       {...(motion ? { layout: PANEL_RESIZE } : {})}
       style={[styles.panel, { left: panel.x, width: panel.width, minHeight: panel.height }, style]}

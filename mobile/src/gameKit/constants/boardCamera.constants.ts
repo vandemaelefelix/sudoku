@@ -25,14 +25,20 @@ export const MINIMAP_SHOW_SCALE = 1.15
 /** Longest side of the minimap in points. */
 export const MINIMAP_SIZE_PT = 64
 
-/** Delay in milliseconds before an idle minimap fades out. */
-export const MINIMAP_FADE_DELAY_MS = 1500
+/** Time in milliseconds without camera movement before the Fit icon and the minimap fade out. */
+export const CONTROLS_FADE_DELAY_MS = 1500
 
-/** Duration in milliseconds of the minimap fade transition. */
-export const MINIMAP_FADE_MS = 200
+/** Duration in milliseconds of that fade. */
+export const CONTROLS_FADE_MS = 200
+
+/** How far in points a board that overflows the viewport pans past its frame. */
+export const BOARD_PAN_SLACK_PT = 20
+
+/** Width in points of the fade on a side of the viewport that has hidden board. */
+export const EDGE_FADE_PT = 24
 
 /** Duration in milliseconds of animated camera moves when Reduce Motion is off. */
-export const CAMERA_ANIM_MS = 220
+export const CAMERA_ANIM_MS = 350
 
 /** Margin in cell widths around the selected cell for auto-pan. */
 export const AUTO_PAN_MARGIN_CELLS = 1

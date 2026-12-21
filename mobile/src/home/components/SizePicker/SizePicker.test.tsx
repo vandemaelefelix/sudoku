@@ -100,3 +100,36 @@ it('adds the big grids in a development build', () => {
   fireEvent.press(screen.getByTestId('tectonic-size-dev-20x20'))
   expect(onPick).toHaveBeenCalledWith({ rows: 20, cols: 20 })
 })
+
+function typeSize(rows: string, cols: string) {
+  fireEvent.changeText(screen.getByTestId('tectonic-size-dev-rows'), rows)
+  fireEvent.changeText(screen.getByTestId('tectonic-size-dev-cols'), cols)
+  fireEvent.press(screen.getByTestId('tectonic-size-dev-custom'))
+}
+
+it('starts a game of the typed size', () => {
+  const { onPick } = renderPicker('easy')
+  typeSize('2', '20')
+  expect(onPick).toHaveBeenCalledWith({ rows: 2, cols: 20 })
+})
+
+it('refuses a typed side below 2 or above 20', () => {
+  const { onPick } = renderPicker('easy')
+  typeSize('1', '5')
+  typeSize('5', '21')
+  typeSize('', '5')
+  expect(onPick).not.toHaveBeenCalled()
+  expect(screen.getByTestId('tectonic-size-dev-custom')).toBeDisabled()
+})
+
+it('hides the dev sizes and inputs outside the development variant', () => {
+  const dev: unknown = Reflect.get(globalThis, '__DEV__')
+  Reflect.set(globalThis, '__DEV__', false)
+  try {
+    renderPicker('easy')
+    expect(screen.queryByTestId('tectonic-size-dev-20x20')).toBeNull()
+    expect(screen.queryByTestId('tectonic-size-dev-rows')).toBeNull()
+  } finally {
+    Reflect.set(globalThis, '__DEV__', dev)
+  }
+})

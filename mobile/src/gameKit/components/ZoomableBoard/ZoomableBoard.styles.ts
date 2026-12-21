@@ -29,18 +29,29 @@ export const styles = StyleSheet.create((theme) => ({
     bottom: 0,
     left: 0,
   },
-  fit: {
+  fitPlace: {
     position: 'absolute',
     top: theme.space.xs,
     right: theme.space.xs,
+  },
+  fit: {
     width: theme.size.touch,
     height: theme.size.touch,
     borderRadius: theme.shape.radius.pill,
     borderWidth: theme.shape.stroke.thin,
     borderColor: theme.colors.lineStrong,
-    backgroundColor: theme.colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  fitBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: theme.colors.surface,
+    opacity: 0.7,
   },
   fitPressed: {
     opacity: theme.opacity.pressed,

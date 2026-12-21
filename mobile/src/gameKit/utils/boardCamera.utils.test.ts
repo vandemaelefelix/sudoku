@@ -1,3 +1,4 @@
+import { BOARD_PAN_SLACK_PT } from '@/gameKit/constants/boardCamera.constants'
 import {
   cellAtPoint,
   cellsTooSmall,
@@ -5,6 +6,8 @@ import {
   comfortScale,
   FIT_CAMERA,
   focusRegionCamera,
+  hiddenEdges,
+  isCellCovered,
   isPointInCorner,
   isZoomEnabled,
   maxScale,
@@ -72,15 +75,37 @@ describe('clampCamera', () => {
     expect(clampCamera({ scale: 10, tx: 0, ty: 0 }, BOARD_20).scale).toBeCloseTo(max)
   })
 
-  it('keeps the board covering the viewport on axes where it is larger', () => {
+  it('pans a larger board only a little past its frame', () => {
     const scale = 2
     const scaled = BOARD_20.boardWidth * scale
-    const maxTx = (scaled - BOARD_20.viewportWidth) / 2
+    const maxTx = (scaled - BOARD_20.viewportWidth) / 2 + BOARD_PAN_SLACK_PT
     expect(clampCamera({ scale, tx: maxTx + 100, ty: -(maxTx + 50) }, BOARD_20)).toEqual({
       scale,
       tx: maxTx,
       ty: -maxTx,
     })
+  })
+})
+
+describe('a covered bottom', () => {
+  const covered: BoardGeometry = { ...BOARD_20, bottomInset: 150 }
+
+  it('lets the last row come out from under the cover', () => {
+    const lowest = clampCamera({ scale: 2, tx: 0, ty: -1000 }, covered)
+    expect(isCellCovered(FIT_CAMERA, 399, covered)).toBe(true)
+    expect(isCellCovered(lowest, 399, covered)).toBe(false)
+    expect(hiddenEdges(lowest, covered).bottom).toBe(-BOARD_PAN_SLACK_PT)
+  })
+
+  it('moves a board that fits above the cover up, without pan', () => {
+    const small: BoardGeometry = { ...covered, boardWidth: 200, boardHeight: 200 }
+    expect(clampCamera(FIT_CAMERA, small)).toEqual({ scale: 1, tx: 0, ty: -71 })
+    expect(clampCamera(FIT_CAMERA, { ...small, bottomInset: 0 })).toEqual(FIT_CAMERA)
+  })
+
+  it('focuses an area in the part that is not covered', () => {
+    const next = focusRegionCamera([399], covered)
+    expect(isCellCovered(next, 399, covered)).toBe(false)
   })
 })
 
@@ -102,7 +127,7 @@ describe('zoomAroundPoint', () => {
 
   it('clamps when zooming near a corner so no empty edge shows', () => {
     const next = zoomAroundPoint(FIT_CAMERA, 2, 0, 0, BOARD_20)
-    const maxTx = (BOARD_20.boardWidth * 2 - BOARD_20.viewportWidth) / 2
+    const maxTx = (BOARD_20.boardWidth * 2 - BOARD_20.viewportWidth) / 2 + BOARD_PAN_SLACK_PT
     expect(next.tx).toBeLessThanOrEqual(maxTx)
     expect(next.ty).toBeLessThanOrEqual(maxTx)
   })

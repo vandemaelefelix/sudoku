@@ -46,6 +46,63 @@ export function boardSegments(
   return { thin, walls }
 }
 
+/** A rectangle of a line, in points. */
+export type LineRect = { left: number; top: number; width: number; height: number }
+
+type Box = { x0: number; y0: number; x1: number; y1: number }
+
+/**
+ * The segments of one colour as rectangles for views. Segments that touch on one line form one run. A run ends in square caps.
+ * No two rectangles overlap, so a translucent colour draws once, like a path: the runs down stop at the runs across.
+ * lineWidth: in points. ratio: the pixels per point. All sides lie on whole pixels, so equal lines have equal widths.
+ */
+export function lineRects(segments: readonly Segment[], lineWidth: number, ratio: number): LineRect[] {
+  const size = Math.max(1, Math.round(lineWidth * ratio))
+  const start = (centre: number) => Math.round(centre * ratio - size / 2)
+  const lines = new Map<string, { across: boolean; at: number; spans: [number, number][] }>()
+  for (const [x0, y0, x1, y1] of segments) {
+    const across = y0 === y1
+    const at = across ? y0 : x0
+    const key = `${across}:${at}`
+    const line = lines.get(key) ?? { across, at, spans: [] }
+    line.spans.push(across ? [x0, x1] : [y0, y1])
+    lines.set(key, line)
+  }
+  const rows: Box[] = []
+  const columns: Box[] = []
+  for (const { across, at, spans } of lines.values()) {
+    const runs: [number, number][] = []
+    for (const [from, to] of spans.sort((a, b) => a[0] - b[0])) {
+      const last = runs[runs.length - 1]
+      if (last !== undefined && from <= last[1]) last[1] = Math.max(last[1], to)
+      else runs.push([from, to])
+    }
+    const side = start(at)
+    for (const [from, to] of runs) {
+      if (across) rows.push({ x0: start(from), y0: side, x1: start(to) + size, y1: side + size })
+      else columns.push({ x0: side, y0: start(from), x1: side + size, y1: start(to) + size })
+    }
+  }
+  const boxes = [...rows]
+  for (const column of columns) {
+    let y0 = column.y0
+    const crossing = rows.filter(
+      (row) => row.x0 < column.x1 && row.x1 > column.x0 && row.y0 < column.y1 && row.y1 > column.y0,
+    )
+    for (const row of crossing.sort((a, b) => a.y0 - b.y0)) {
+      if (row.y0 > y0) boxes.push({ ...column, y0, y1: row.y0 })
+      y0 = row.y1
+    }
+    if (column.y1 > y0) boxes.push({ ...column, y0 })
+  }
+  return boxes.map(({ x0, y0, x1, y1 }) => ({
+    left: x0 / ratio,
+    top: y0 / ratio,
+    width: (x1 - x0) / ratio,
+    height: (y1 - y0) / ratio,
+  }))
+}
+
 /**
  * What the lines canvas reads of a reveal: the walls draw from the top left corner as `wallsAt()` grows. With still, they fade in
  * instead. clock and resultsAt are the shared values that `wallsAt` reads: Reanimated follows them in a plain object, not in a

@@ -6,7 +6,7 @@ import { ZoomableBoard } from '@/gameKit/components/ZoomableBoard'
 import { isZoomEnabled } from '@/gameKit/utils/boardCamera.utils'
 import { Grid } from '@/tectonic/components/Grid'
 import { PauseLayer } from '@/tectonic/components/PauseLayer'
-import { useGameState } from '@/tectonic/hooks/useTectonicGame'
+import { useGameActions, useGameState } from '@/tectonic/hooks/useTectonicGame'
 import { hintHighlight } from '@/tectonic/utils/hint.utils'
 import { cellSizeIn } from '@/utils/tectonicBoardSize.utils'
 import { styles } from './Board.styles'
@@ -23,6 +23,7 @@ function ZoomedGameBoard({
   children: ReactNode
 }) {
   const { board, hint, selectedByTap } = useGameState()
+  const { select } = useGameActions()
   const selected = board.selected
   const areaOf = useCallback(
     (cell: number) => {
@@ -47,6 +48,7 @@ function ZoomedGameBoard({
       outer={outer}
       selectedCell={selected}
       selectionFromTap={selectedByTap}
+      onTapCell={select}
       areaOf={areaOf}
       focusCells={focusCells}
       focusKey={focusKey}

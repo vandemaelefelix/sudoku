@@ -5,7 +5,7 @@ status: DRAFT
 # ADR-037: One board grid for Sudoku and Tectonic
 
 Amends [ADR-015](adr-015-theming.md) and [ADR-031](adr-031-display-grid-fill-colours.md): the game grid has one theme
-subscriber, the lines canvas.
+subscriber, the lines layer.
 
 | Field   | Value      |
 | ------- | ---------- |
@@ -36,7 +36,7 @@ and the animations must look the same after the change.
 | An `extras` slot instead of the hint extras in the cell | The cell stays smaller | Shared and game code mix in one component. A change to the look of a layer still needs two edits |
 | Keep the scan correction grids out for good | No work on the scan screens | A third grid stays. The scan screens drift again |
 | The whole grid subscribes to the theme | One rule for all colours | Every cell renders again on a theme switch. This breaks ADR-015 |
-| **One `BoardGrid` in `gameKit`. Each game keeps a thin connector** | One look. One layer order. The engine stays out of the cell | One more Skia canvas for each grid |
+| **One `BoardGrid` in `gameKit`. Each game keeps a thin connector** | One look. One layer order. The engine stays out of the cell | One more subscriber for each grid |
 
 ## Decision
 
@@ -64,26 +64,29 @@ and the animations must look the same after the change.
    and the cell view type. They import no game folder. Each game keeps a connector (about 40 lines). The two game
    `Cell` components and the Tectonic `CellRows` go away. `BoardCell` takes a `testIDPrefix`. Sudoku keeps `cell-12`.
    Tectonic keeps `tectonic-cell-12`.
-8. **Theme.** The cells use stylesheet colours and read no theme hook. Only the `BoardLines` canvas subscribes with
-   `useUnistyles`, because Skia needs plain values. The line widths come from `UnistylesRuntime.getTheme()` without a
+8. **Theme.** The cells use stylesheet colours and read no theme hook. Only `BoardLines` subscribes with
+   `useUnistyles`, because its views and its canvas need plain values. The line widths come from `UnistylesRuntime.getTheme()` without a
    subscription. Display grids keep `displayFill` and `useUnistyles()` for their fill layers (ADR-031). A render-count
-   test proves that a theme switch renders the canvas and no cell.
+   test proves that a theme switch renders the lines layer and no cell.
 9. **Order.** The scan correction grids move last (issue #451). Both correction grids use `BoardGrid`. Both run bare: the
    screen keeps its own fill and lines under the transition canvas, so the hand-off does not move. The Sudoku grid is as wide as
    the grid square plus its frame, so a cell is exactly a ninth of the square. The cells may sit up to 0.78 pt off the lines of the
    transition, as the Tectonic cells do. `CorrectionTile` stays outside the cells: the screen slides it under the cells and
    under the warning fill of a cell to check. The grid takes one reveal input (`CellReveal`): a time `SharedValue`, the results time
    and plain timing members. The Tectonic `Reveal` and the Sudoku `useSweepReveal` both give it. Reanimated tracks only a `SharedValue` in the worklet closure or in a plain object. It does not track a function in an object.
-10. **Canvas mount.** The app mounts the lines canvas with the grid. It does not unmount the canvas at a state change.
-    A new Skia canvas on Android stays blank until a later display frame.
+10. **Line drawing.** `BoardLines` draws the lines as views, merged into runs on whole pixels. Android stretches the bitmap
+    of a Skia canvas under a zoom, so zoomed lines in a canvas are blurry. Only a reveal draws in a Skia canvas, because it
+    clips the lines. The canvas mounts with the grid, because a new Skia canvas on Android stays blank for a frame.
+    At the end of the reveal, the views replace the canvas.
 
 **Amendment.** ADR-015 and ADR-031 stay true for the cells. The consequence "A theme switch does not re-render the
-grid" holds for the cells only. The lines canvas is the one allowed theme subscriber in the game grid.
+grid" holds for the cells only. The lines layer is the one allowed theme subscriber in the game grid.
 
 ## Consequences
 
 - The layout of the Sudoku grid shifts by less than 1 pt.
-- Each grid has one more Skia canvas. The first frame on Android can be blank (decision 10).
+- A large board has some hundreds of line views.
+- The first frame of a reveal canvas on Android can be blank (decision 10).
 - The test ID prefix keeps the existing tests and IDs.
 - The shared code has no 9 in the board model. There is no 16 × 16 keypad, solver or generator yet.
 - A look change needs one edit. A new game needs a connector and no cell.
@@ -91,5 +94,6 @@ grid" holds for the cells only. The lines canvas is the one allowed theme subscr
 ## Reassessment Triggers
 
 - The blank first frame shows on a device. Then change how the canvas mounts.
+- A large board is slow to mount or to zoom. Then reconsider decision 10.
 - A bigger Sudoku needs a notes layout that is not 3 × 3. Then reconsider decision 6.
 - Unistyles fixes the stale fills (ADR-031). Then the display grids can drop `useUnistyles()`. Reconsider decision 8.

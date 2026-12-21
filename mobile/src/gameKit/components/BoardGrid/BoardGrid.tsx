@@ -45,9 +45,9 @@ type BoardGridProps = {
 }
 
 /**
- * The framed rows of equal square cells, with the lines in one canvas over them (ADR-037). The grid knows no game: the
- * engine of a game gives it the views. It reads no theme hook: the cells use stylesheet colours and only the canvas
- * subscribes to the theme. Without a fixed width it measures itself, so the cell size is (width - frame) / columns.
+ * The framed rows of equal square cells, with the lines in one layer over them (ADR-037). The grid knows no game: the
+ * engine of a game gives it the views. It reads no theme hook: the cells use stylesheet colours and only the lines
+ * layer subscribes to the theme. Without a fixed width it measures itself, so the cell size is (width - frame) / columns.
  */
 export function BoardGrid({
   model,
@@ -135,7 +135,7 @@ export function BoardGrid({
             })}
           </View>
         ))}
-      {!bare && (
+      {!bare && cellSize > 0 && (
         <BoardLines board={lines} width={side} height={rows * cellSize + 2 * outer} cell={cellSize} drawFrame={false} />
       )}
     </View>

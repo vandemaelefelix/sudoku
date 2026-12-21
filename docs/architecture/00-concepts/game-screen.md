@@ -173,21 +173,27 @@ The Tectonic game board and the Tectonic correction grid use `ZoomableBoard` fro
 | Enable threshold | Fit cell under 32 pt (measured after layout and rotation) |
 | Fit scale | `1` (the whole board fits inside the viewport) |
 | Comfort scale | Cell size of 44 pt, clamped to the maximum scale. A tap on an area never zooms out below it |
-| Tap threshold | A cell on the screen under 32 pt is too small to tap. The board takes no touch itself, and a tap focuses the area |
+| Tap threshold | A cell on the screen under 32 pt is too small to tap. The board takes no touch itself, and a tap focuses the area and selects the cell |
 | Maximum scale | Cell size of 56 pt, hard cap `4` |
 | Pinch snap | A pinch that ends below scale `1.1` snaps back to fit |
-| Minimap | Shown above scale `1.15`, about 64 pt, fades after 1.5 s idle |
+| Minimap | Shown above scale `1.15`, about 64 pt |
+| Control fade | The Fit icon and the minimap fade out after 1.5 s without camera movement |
+| Pan slack | A board that overflows pans up to 20 pt past its frame |
+| Camera move from code | 350 ms, slow at the start and at the end |
 
 The camera stores `{ scale, tx, ty }` and applies a Reanimated transform around the board centre. Cell `Pressable` views stay inside the transform, so native hit testing and the selection tile stay aligned.
 
-- **Tap:** while a cell on the screen is under 32 pt, a tap names no cell with confidence. The tap zooms to the area (the region of the Tectonic cell under the finger) and selects nothing. The board takes no touch in this state, so a cell never selects by mistake. Once a cell is 32 pt or more, a tap selects the cell as usual.
-- **Pinch and pan:** a pinch zooms around the fingers and follows them, so a two-finger drag pans. One finger pans only when zoomed.
-- **Clamping:** the board always covers the viewport on an axis where it is larger. It centres on an axis where it is smaller.
-- **Auto-pan:** a selection change from a hint or check pans the minimum to bring the cell inside the viewport inset by one cell. Scale does not change. A direct tap on a visible cell does not pan.
+- **Tap:** while a cell on the screen is under 32 pt, a finger cannot hit one cell with confidence. The tap zooms to the area (the region of the Tectonic cell under the finger) and selects the cell. The camera then shows the player which cell that is. The board takes no touch in this state. Once a cell is 32 pt or more, a tap selects the cell as usual.
+- **Pinch and pan:** a pinch zooms around the fingers and follows them, so a two-finger drag pans. One finger pans only when zoomed, or when another view covers a part of the board. A pan keeps some speed after the finger lifts.
+- **Gestures and moves:** a finger on the board stops a camera move. The board holds still while only one finger of a pinch stays down.
+- **Clamping:** the board covers the viewport on an axis where it is larger, except for the pan slack. It centres on an axis where it is smaller.
+- **Edge fade:** each side of the viewport with hidden board fades softly to the page colour. The fade takes no touch.
+- **Covered bottom:** the panel of the correction screen grows over the board. The camera then uses the part above the panel.
+- **Auto-pan:** a selection change from a hint or check pans the minimum to bring the cell inside the viewport inset by one cell. Scale does not change. A direct tap on a visible cell does not pan. A tapped cell under the panel does.
 - **Highlight focus:** a hint or suggested fix with cells outside the view moves the camera to show them.
-- **Fit icon:** a small icon button in the top-right corner of the board. It shows only while zoomed and resets the camera to scale `1`.
-- **Accessibility:** Reduce Motion makes camera moves instant. A one-time "Tap an area to zoom in" hint persists in settings storage once dismissed or used.
-- **Minimap:** shows the board outline and the viewport rectangle. It moves to the bottom-left corner if the selected cell sits under the bottom-right corner. A tap or drag moves the viewport.
+- **Fit icon:** a small icon button in the top-right corner of the board. It shows only while zoomed and resets the camera to scale `1`. It is see-through. A faded control takes no touch. With a screen reader on, the Fit icon stays.
+- **Accessibility:** Reduce Motion makes camera moves instant and gives a pan no momentum. A one-time "Tap an area to zoom in" hint persists in settings storage once dismissed or used.
+- **Minimap:** shows the board outline and the viewport rectangle. It moves to the bottom-left corner if the selected cell sits under the bottom-right corner. A tap or drag moves the viewport. It is see-through and fades with the Fit icon.
 
 ### Game session
 
