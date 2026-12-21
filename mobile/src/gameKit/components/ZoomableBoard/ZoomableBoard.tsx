@@ -9,6 +9,8 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
+import { Icon } from '@/components/Icon'
+import { BoardMinimap } from '@/gameKit/components/BoardMinimap'
 import {
   CAMERA_ANIM_MS,
   MINIMAP_SHOW_SCALE,
@@ -16,10 +18,10 @@ import {
   ZOOM_PAN_MIN_DISTANCE_PT,
   ZOOM_SNAP_FIT_THRESHOLD,
 } from '@/gameKit/constants/boardCamera.constants'
-import { BoardMinimap } from '@/gameKit/components/BoardMinimap'
 import {
+  cellAtPoint,
+  cellsTooSmall,
   clampCamera,
-  comfortScale,
   FIT_CAMERA,
   focusRegionCamera,
   isZoomEnabled,
@@ -49,12 +51,14 @@ export type ZoomableBoardProps = {
   selectedCell?: number | null | undefined
   /** True when the latest selection came from a direct tap on the board. Direct taps do not auto-pan. */
   selectionFromTap?: boolean | undefined
-  /** Cells of the selected cell's region, used by the Focus region button. */
-  selectedRegionCells?: readonly number[] | null | undefined
+  /** The cells of the area around a cell. While the cells are too small to tap, a tap zooms to this area. */
+  areaOf?: ((cell: number) => readonly number[] | null) | undefined
   /** Cells highlighted by a hint or check. When outside the view, the camera moves to show them. */
   focusCells?: readonly number[] | null | undefined
   /** Optional key that forces re-focus when the same cells are highlighted again. */
   focusKey?: string | number | null | undefined
+  /** Covers the whole viewport and takes touches at any zoom, for example the pause layer. It does not move with the camera. */
+  overlay?: ReactNode
   children: ReactNode
   testID?: string
 }
@@ -62,6 +66,7 @@ export type ZoomableBoardProps = {
 type GestureParams = {
   geometry: BoardGeometry
   zoomed: boolean
+  tapFocus: boolean
   reduceMotion: SharedValue<boolean>
   scale: SharedValue<number>
   tx: SharedValue<number>
@@ -74,14 +79,16 @@ type GestureParams = {
   minimapOn: SharedValue<boolean>
   pinchFocalX: SharedValue<number>
   pinchFocalY: SharedValue<number>
-  onZoomedChange(zoomed: boolean): void
+  onScaleChange(scaleValue: number): void
   onMinimapUpdate(scaleValue: number, txValue: number, tyValue: number): void
   onUserCameraChange(): void
+  onTapAt(x: number, y: number): void
 }
 
 function buildBoardGestures({
   geometry,
   zoomed,
+  tapFocus,
   reduceMotion,
   scale,
   tx,
@@ -94,9 +101,10 @@ function buildBoardGestures({
   minimapOn,
   pinchFocalX,
   pinchFocalY,
-  onZoomedChange,
+  onScaleChange,
   onMinimapUpdate,
   onUserCameraChange,
+  onTapAt,
 }: GestureParams) {
   const applyCamera = (target: Camera, animate: boolean) => {
     'worklet'
@@ -110,7 +118,7 @@ function buildBoardGestures({
       tx.set(target.tx)
       ty.set(target.ty)
     }
-    scheduleOnRN(onZoomedChange, target.scale > ZOOM_ACTIVE_THRESHOLD)
+    scheduleOnRN(onScaleChange, target.scale)
     scheduleOnRN(onMinimapUpdate, target.scale, target.tx, target.ty)
   }
 
@@ -123,18 +131,12 @@ function buildBoardGestures({
     scheduleOnRN(onMinimapUpdate, scale.get(), tx.get(), ty.get())
   }
 
-  // Double-tap runs beside child Pressables so single taps select cells with no delay.
-  const doubleTap = Gesture.Tap()
-    .numberOfTaps(2)
-    .onEnd((event) => {
-      if (geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
-      scheduleOnRN(onUserCameraChange)
-      if (scale.get() > ZOOM_ACTIVE_THRESHOLD) {
-        applyCamera(FIT_CAMERA, true)
-        return
-      }
-      const target = zoomAroundPoint(FIT_CAMERA, comfortScale(geometry.cellSize), event.x, event.y, geometry)
-      applyCamera(target, true)
+  // While the cells are too small, the board takes no touch itself (see pointerEvents), so a tap reaches only this gesture.
+  const tap = Gesture.Tap()
+    .maxDistance(ZOOM_PAN_MIN_DISTANCE_PT)
+    .onEnd((event, success) => {
+      if (!success || !tapFocus) return
+      scheduleOnRN(onTapAt, event.x, event.y)
     })
 
   const pinch = Gesture.Pinch()
@@ -178,7 +180,7 @@ function buildBoardGestures({
       applyCamera(next, false)
     })
 
-  const oneFingerPan = Gesture.Pan()
+  const pan = Gesture.Pan()
     .maxPointers(1)
     .minDistance(ZOOM_PAN_MIN_DISTANCE_PT)
     .enabled(zoomed)
@@ -202,12 +204,14 @@ function buildBoardGestures({
     })
 
   // The pinch also follows the fingers, so a two-finger drag needs no pan of its own.
-  return Gesture.Simultaneous(doubleTap, pinch, oneFingerPan)
+  return Gesture.Simultaneous(tap, pinch, pan)
 }
 
 /**
- * Adds pinch, pan and double-tap zoom around a board when the fit cell is under 32 pt.
+ * Adds pinch, pan and tap-to-focus zoom around a board when the fit cell is under 32 pt.
  * Otherwise it renders its children unchanged with no gesture handlers or controls.
+ * While a cell on the screen is under 32 pt, a tap zooms to the area around it and selects no cell. Above that size,
+ * a tap reaches the cell.
  */
 export function ZoomableBoard({
   fitCell,
@@ -216,9 +220,10 @@ export function ZoomableBoard({
   outer,
   selectedCell = null,
   selectionFromTap = false,
-  selectedRegionCells = null,
+  areaOf,
   focusCells = null,
   focusKey = null,
+  overlay,
   children,
   testID = 'zoomable-board',
 }: ZoomableBoardProps) {
@@ -227,12 +232,12 @@ export function ZoomableBoard({
   const hintSeen = useSettingValue(zoomHintStore)
   const viewportRef = useRef<View>(null)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
-  const [zoomed, setZoomed] = useState(false)
+  const [scaleNow, setScaleNow] = useState(1)
   const [minimapVisible, setMinimapVisible] = useState(false)
   const [minimapActivity, setMinimapActivity] = useState(0)
   const [syncedCamera, setSyncedCamera] = useState<Camera>(FIT_CAMERA)
-  const [previousCamera, setPreviousCamera] = useState<Camera | null>(null)
-  const regionFocused = previousCamera !== null
+  const zoomed = scaleNow > ZOOM_ACTIVE_THRESHOLD
+  const tapFocus = cellsTooSmall(fitCell, scaleNow)
 
   const reduceMotion = useSharedValue(useReducedMotion())
   const scale = useSharedValue(1)
@@ -295,8 +300,8 @@ export function ZoomableBoard({
     minimapOn.set(minimapVisible)
   }, [minimapOn, minimapVisible])
 
-  const syncZoomed = useCallback((nextZoomed: boolean) => {
-    setZoomed((current) => (current === nextZoomed ? current : nextZoomed))
+  const syncScale = useCallback((scaleValue: number) => {
+    setScaleNow((current) => (current === scaleValue ? current : scaleValue))
   }, [])
 
   const syncMinimap = useCallback((scaleValue: number, txValue: number, tyValue: number) => {
@@ -319,11 +324,6 @@ export function ZoomableBoard({
     }
   }, [])
 
-  const onUserCameraChange = useCallback(() => {
-    setPreviousCamera(null)
-    dismissHint()
-  }, [dismissHint])
-
   const moveCamera = useCallback(
     (target: Camera, animate: boolean) => {
       if (animate && !reduceMotion.get()) {
@@ -337,17 +337,16 @@ export function ZoomableBoard({
         ty.set(target.ty)
       }
       // The effects below call this. A direct state update there is a render cascade, so the update goes through the worklet runtime.
-      scheduleOnRN(syncZoomed, target.scale > ZOOM_ACTIVE_THRESHOLD)
+      scheduleOnRN(syncScale, target.scale)
       scheduleOnRN(syncMinimap, target.scale, target.tx, target.ty)
     },
-    [reduceMotion, scale, syncMinimap, syncZoomed, tx, ty],
+    [reduceMotion, scale, syncMinimap, syncScale, tx, ty],
   )
 
   const onMinimapPanTo = useCallback(
     (boardX: number, boardY: number) => {
       const current: Camera = { scale: scale.get(), tx: tx.get(), ty: ty.get() }
       const next = panToMinimapPoint(current, boardX, boardY, geometry)
-      setPreviousCamera(null)
       dismissHint()
       moveCamera(next, false)
     },
@@ -355,25 +354,21 @@ export function ZoomableBoard({
   )
 
   const onFit = useCallback(() => {
-    setPreviousCamera(null)
     dismissHint()
     moveCamera(FIT_CAMERA, true)
   }, [dismissHint, moveCamera])
 
-  const hasRegion = selectedRegionCells !== null && selectedRegionCells.length > 0
-
-  const onFocusRegion = useCallback(() => {
-    if (geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
-    dismissHint()
-    if (previousCamera !== null) {
-      setPreviousCamera(null)
-      moveCamera(clampCamera(previousCamera, geometry), true)
-      return
-    }
-    if (!hasRegion || selectedRegionCells === null) return
-    setPreviousCamera({ scale: scale.get(), tx: tx.get(), ty: ty.get() })
-    moveCamera(focusRegionCamera(selectedRegionCells, geometry), true)
-  }, [dismissHint, geometry, hasRegion, moveCamera, previousCamera, scale, selectedRegionCells, tx, ty])
+  const onTapAt = useCallback(
+    (x: number, y: number) => {
+      const current: Camera = { scale: scale.get(), tx: tx.get(), ty: ty.get() }
+      const cell = cellAtPoint(current, geometry, x, y)
+      const area = cell === null ? null : (areaOf?.(cell) ?? null)
+      if (area === null || area.length === 0) return
+      dismissHint()
+      moveCamera(focusRegionCamera(area, geometry), true)
+    },
+    [areaOf, dismissHint, geometry, moveCamera, scale, tx, ty],
+  )
 
   useEffect(() => {
     if (!enabled || geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
@@ -423,6 +418,7 @@ export function ZoomableBoard({
       buildBoardGestures({
         geometry,
         zoomed,
+        tapFocus,
         reduceMotion,
         scale,
         tx,
@@ -435,14 +431,16 @@ export function ZoomableBoard({
         minimapOn,
         pinchFocalX,
         pinchFocalY,
-        onZoomedChange: syncZoomed,
+        onScaleChange: syncScale,
         onMinimapUpdate: syncMinimap,
-        onUserCameraChange,
+        onUserCameraChange: dismissHint,
+        onTapAt,
       }),
     [
+      dismissHint,
       geometry,
       minimapOn,
-      onUserCameraChange,
+      onTapAt,
       panStartTx,
       panStartTy,
       pinchFocalX,
@@ -453,7 +451,8 @@ export function ZoomableBoard({
       startTx,
       startTy,
       syncMinimap,
-      syncZoomed,
+      syncScale,
+      tapFocus,
       tx,
       ty,
       zoomed,
@@ -464,19 +463,24 @@ export function ZoomableBoard({
     transform: [{ translateX: tx.get() }, { translateY: ty.get() }, { scale: scale.get() }],
   }))
 
-  if (!enabled) return <>{children}</>
-
-  const fitLabel = intl.formatMessage({ id: 'board.zoom.fit' })
-  const focusLabel = intl.formatMessage({
-    id: regionFocused ? 'board.zoom.previousView' : 'board.zoom.focusRegion',
-  })
+  if (!enabled)
+    return (
+      <>
+        {children}
+        {overlay}
+      </>
+    )
 
   return (
     <View testID={testID} style={styles.root}>
       <View style={styles.viewportWrap}>
         <GestureDetector gesture={gesture}>
           <View ref={viewportRef} testID={`${testID}-viewport`} style={styles.viewport} onLayout={onViewportLayout}>
-            <Animated.View testID={`${testID}-transform`} style={[styles.content, boardStyle]}>
+            <Animated.View
+              testID={`${testID}-transform`}
+              pointerEvents={tapFocus ? 'none' : 'auto'}
+              style={[styles.content, boardStyle]}
+            >
               {children}
             </Animated.View>
             {!hintSeen && (
@@ -492,6 +496,22 @@ export function ZoomableBoard({
             )}
           </View>
         </GestureDetector>
+        {overlay !== undefined && (
+          <View pointerEvents="box-none" style={styles.overlay}>
+            {overlay}
+          </View>
+        )}
+        {zoomed && (
+          <Pressable
+            testID={`${testID}-fit`}
+            accessibilityRole="button"
+            accessibilityLabel={intl.formatMessage({ id: 'board.zoom.fit' })}
+            onPress={onFit}
+            style={({ pressed }) => [styles.fit, pressed && styles.fitPressed]}
+          >
+            <Icon name="fit" tone="text" />
+          </Pressable>
+        )}
         <BoardMinimap
           geometry={geometry}
           scale={scale}
@@ -504,35 +524,6 @@ export function ZoomableBoard({
           onPanTo={onMinimapPanTo}
           testID={`${testID}-minimap`}
         />
-      </View>
-      <View style={styles.controls}>
-        <Pressable
-          testID={`${testID}-fit`}
-          accessibilityRole="button"
-          accessibilityLabel={fitLabel}
-          accessibilityState={{ disabled: !zoomed }}
-          disabled={!zoomed}
-          onPress={onFit}
-          style={({ pressed }) => [styles.button, !zoomed && styles.buttonDisabled, pressed && styles.buttonPressed]}
-        >
-          <Text style={styles.buttonLabel}>{fitLabel}</Text>
-        </Pressable>
-        <Pressable
-          testID={`${testID}-focus-region`}
-          accessibilityRole="button"
-          accessibilityLabel={focusLabel}
-          accessibilityState={{ disabled: !hasRegion, selected: regionFocused }}
-          disabled={!hasRegion}
-          onPress={onFocusRegion}
-          style={({ pressed }) => [
-            styles.button,
-            regionFocused && styles.buttonActive,
-            !hasRegion && styles.buttonDisabled,
-            pressed && styles.buttonPressed,
-          ]}
-        >
-          <Text style={[styles.buttonLabel, regionFocused && styles.buttonLabelActive]}>{focusLabel}</Text>
-        </Pressable>
       </View>
     </View>
   )

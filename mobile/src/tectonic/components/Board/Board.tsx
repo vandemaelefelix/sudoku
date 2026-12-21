@@ -1,9 +1,9 @@
-import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { View, type LayoutChangeEvent } from 'react-native'
 import { UnistylesRuntime } from 'react-native-unistyles'
 import type { TectonicLayout } from '@sudoku/core'
 import { ZoomableBoard } from '@/gameKit/components/ZoomableBoard'
-import { isZoomEnabled, zoomControlsHeight } from '@/gameKit/utils/boardCamera.utils'
+import { isZoomEnabled } from '@/gameKit/utils/boardCamera.utils'
 import { Grid } from '@/tectonic/components/Grid'
 import { PauseLayer } from '@/tectonic/components/PauseLayer'
 import { useGameState } from '@/tectonic/hooks/useTectonicGame'
@@ -24,11 +24,13 @@ function ZoomedGameBoard({
 }) {
   const { board, hint, selectedByTap } = useGameState()
   const selected = board.selected
-  const selectedRegionCells = useMemo(() => {
-    if (selected === null) return null
-    const region = layout.regionOf[selected]
-    return region === undefined ? null : (layout.regions[region] ?? null)
-  }, [layout, selected])
+  const areaOf = useCallback(
+    (cell: number) => {
+      const region = layout.regionOf[cell]
+      return region === undefined ? null : (layout.regions[region] ?? null)
+    },
+    [layout],
+  )
   const focusCells = useMemo(() => {
     const highlight = hintHighlight(hint)
     if (highlight === null) return null
@@ -38,13 +40,14 @@ function ZoomedGameBoard({
   const focusKey = hint === null ? null : `${hint.step}-${hint.rung}-${focusCells?.join(',') ?? ''}`
   return (
     <ZoomableBoard
+      overlay={<PauseLayer />}
       fitCell={cellSize}
       rows={layout.rows}
       cols={layout.cols}
       outer={outer}
       selectedCell={selected}
       selectionFromTap={selectedByTap}
-      selectedRegionCells={selectedRegionCells}
+      areaOf={areaOf}
       focusCells={focusCells}
       focusKey={focusKey}
       testID="tectonic-board-zoom"
@@ -66,17 +69,12 @@ export function Board({ layout }: { layout: TectonicLayout }) {
     if (box !== undefined) setSpace({ width: box.width, height: box.height })
   }, [])
   const measure = ({ nativeEvent }: LayoutChangeEvent) => setSpace(nativeEvent.layout)
-  const theme = UnistylesRuntime.getTheme()
-  const { outer } = theme.shape.gridLine
-  const fit = cellSizeIn(space.width, space.height, layout, 2 * outer)
-  // The zoom buttons sit under the board, so a zoomed board gives them their height before it picks the cell size.
-  const cellSize = isZoomEnabled(fit)
-    ? cellSizeIn(space.width, space.height - zoomControlsHeight(theme.size.touch, theme.space.xs), layout, 2 * outer)
-    : fit
-  const content = cellSize > 0 && (
+  const { outer } = UnistylesRuntime.getTheme().shape.gridLine
+  const cellSize = cellSizeIn(space.width, space.height, layout, 2 * outer)
+  const grid = cellSize > 0 && (
     <View testID="tectonic-board-grid">
       <Grid layout={layout} cellSize={cellSize} />
-      <PauseLayer />
+      {!isZoomEnabled(cellSize) && <PauseLayer />}
     </View>
   )
   return (
@@ -84,10 +82,10 @@ export function Board({ layout }: { layout: TectonicLayout }) {
       {cellSize > 0 &&
         (isZoomEnabled(cellSize) ? (
           <ZoomedGameBoard layout={layout} cellSize={cellSize} outer={outer}>
-            {content}
+            {grid}
           </ZoomedGameBoard>
         ) : (
-          content
+          grid
         ))}
     </View>
   )

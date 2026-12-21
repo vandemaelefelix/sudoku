@@ -43,10 +43,9 @@ describe('Board zoom rule', () => {
     expect(screen.queryByTestId('tectonic-board-zoom')).toBeNull()
   })
 
-  it('wraps a 20x20 board in ZoomableBoard because the fit cell is under 32 pt', () => {
+  it('wraps a 20x20 board in ZoomableBoard, which takes the taps while the cells are too small', () => {
     renderBoard(makeLayout(20, 20), 358, 480)
     expect(screen.getByTestId('tectonic-board-zoom')).toBeTruthy()
-    expect(screen.getByTestId('tectonic-board-zoom-fit')).toBeTruthy()
-    expect(screen.getByTestId('tectonic-board-zoom-focus-region')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-board-zoom-transform').props.pointerEvents).toBe('none')
   })
 })

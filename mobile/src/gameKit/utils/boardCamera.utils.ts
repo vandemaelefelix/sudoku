@@ -50,9 +50,10 @@ export function isZoomEnabled(fitCell: number): boolean {
   return fitCell > 0 && fitCell < ZOOM_ENABLE_CELL_PT
 }
 
-/** The height that the zoom buttons take under the board: a touch target and the gap above it. */
-export function zoomControlsHeight(touch: number, gap: number): number {
-  return touch + gap
+/** True while a cell on the screen is under the zoom threshold. A tap cannot name its cell then, so it focuses the area. */
+export function cellsTooSmall(fitCell: number, scale: number): boolean {
+  'worklet'
+  return fitCell * scale < ZOOM_ENABLE_CELL_PT
 }
 
 /** Scale where one cell reaches 56 pt, capped at 4x. Returns 1 when fitCell is not positive. */
@@ -106,6 +107,18 @@ export function zoomAroundPoint(
   const tx = px - (px - camera.tx) * ratio
   const ty = py - (py - camera.ty) * ratio
   return clampCamera({ scale, tx, ty }, geometry)
+}
+
+/** The cell under viewport point (x, y), or null on the frame or outside the board. */
+export function cellAtPoint(camera: Camera, geometry: BoardGeometry, x: number, y: number): number | null {
+  'worklet'
+  if (geometry.cellSize <= 0 || camera.scale <= 0) return null
+  const boardX = geometry.boardWidth / 2 + (x - geometry.viewportWidth / 2 - camera.tx) / camera.scale
+  const boardY = geometry.boardHeight / 2 + (y - geometry.viewportHeight / 2 - camera.ty) / camera.scale
+  const col = Math.floor((boardX - geometry.outer) / geometry.cellSize)
+  const row = Math.floor((boardY - geometry.outer) / geometry.cellSize)
+  if (col < 0 || col >= geometry.cols || row < 0 || row >= geometry.rows) return null
+  return row * geometry.cols + col
 }
 
 /** Visible viewport bounds in board coordinates, clamped to the board outline. */
@@ -233,7 +246,7 @@ export function showCellsCamera(
   )
 }
 
-/** Fits the bounding box of a region plus one cell margin, clamped to maxScale. */
+/** Fits the bounding box of a region plus one cell margin. The scale stays between the comfort scale and maxScale. */
 export function focusRegionCamera(
   cells: readonly number[],
   geometry: BoardGeometry,
@@ -251,7 +264,7 @@ export function focusRegionCamera(
   const boxH = paddedBottom - paddedTop
   const scale = clampNumber(
     Math.min(geometry.viewportWidth / boxW, geometry.viewportHeight / boxH),
-    1,
+    comfortScale(geometry.cellSize),
     maxScale(geometry.cellSize),
   )
   const cx = (paddedLeft + paddedRight) / 2

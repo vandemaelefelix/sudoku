@@ -260,6 +260,7 @@ function mockMakeGesture(kind: string) {
   const builder: Record<string, unknown> = {
     config,
     numberOfTaps: (value: number) => ((config.numberOfTaps = value), builder),
+    maxDistance: (value: number) => ((config.maxDistance = value), builder),
     minPointers: (value: number) => ((config.minPointers = value), builder),
     maxPointers: (value: number) => ((config.maxPointers = value), builder),
     minDistance: (value: number) => ((config.minDistance = value), builder),

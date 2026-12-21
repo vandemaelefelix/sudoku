@@ -22,17 +22,19 @@ export const styles = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  controls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.space.sm,
-    paddingTop: theme.space.xs,
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
-  button: {
-    minHeight: theme.size.touch,
-    minWidth: theme.size.touch,
-    paddingHorizontal: theme.space.md,
+  fit: {
+    position: 'absolute',
+    top: theme.space.xs,
+    right: theme.space.xs,
+    width: theme.size.touch,
+    height: theme.size.touch,
     borderRadius: theme.shape.radius.pill,
     borderWidth: theme.shape.stroke.thin,
     borderColor: theme.colors.lineStrong,
@@ -40,24 +42,8 @@ export const styles = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonActive: {
-    backgroundColor: theme.colors.accentSoft,
-    borderColor: theme.colors.accent,
-  },
-  buttonDisabled: {
-    opacity: theme.opacity.disabled,
-  },
-  buttonPressed: {
+  fitPressed: {
     opacity: theme.opacity.pressed,
-  },
-  buttonLabel: {
-    fontFamily: theme.type.button.family,
-    fontWeight: theme.type.button.weight,
-    fontSize: theme.type.caption.scale,
-    color: theme.colors.text,
-  },
-  buttonLabelActive: {
-    color: theme.colors.accent,
   },
   hint: {
     position: 'absolute',

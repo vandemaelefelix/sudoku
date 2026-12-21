@@ -1,4 +1,6 @@
 import {
+  cellAtPoint,
+  cellsTooSmall,
   clampCamera,
   comfortScale,
   FIT_CAMERA,
@@ -164,13 +166,48 @@ describe('focusRegionCamera', () => {
   })
 
   it('zooms less for a wide region so the whole region plus margin fits', () => {
-    const next = focusRegionCamera([0, 10], BOARD_20)
-    const expectedBoxW = (11 + 1) * BOARD_20.cellSize
+    const next = focusRegionCamera([207, 208, 209, 210, 211, 212], BOARD_20)
+    const expectedBoxW = (6 + 2) * BOARD_20.cellSize
     expect(next.scale).toBeCloseTo(BOARD_20.viewportWidth / expectedBoxW, 1)
+  })
+
+  it('never zooms out below the comfort scale, so a tap on a tiny cell lands on cells that are big enough', () => {
+    expect(focusRegionCamera([0, 10], BOARD_20).scale).toBeCloseTo(comfortScale(BOARD_20.cellSize))
+    expect(focusRegionCamera([210], BOARD_20).scale).toBeCloseTo(maxScale(BOARD_20.cellSize))
   })
 
   it('returns FIT_CAMERA when cells list is empty', () => {
     expect(focusRegionCamera([], BOARD_20)).toEqual(FIT_CAMERA)
+  })
+})
+
+describe('cellsTooSmall', () => {
+  it('is true while a cell on the screen is under 32 pt', () => {
+    expect(cellsTooSmall(17, 1)).toBe(true)
+    expect(cellsTooSmall(17, 1.8)).toBe(true)
+    expect(cellsTooSmall(17, 2)).toBe(false)
+    expect(cellsTooSmall(17, comfortScale(17))).toBe(false)
+  })
+})
+
+describe('cellAtPoint', () => {
+  it('maps a viewport point to the cell at fit', () => {
+    expect(cellAtPoint(FIT_CAMERA, BOARD_20, 179, 179)).toBe(10 * 20 + 10)
+    expect(cellAtPoint(FIT_CAMERA, BOARD_20, 7 + 2 + 1, 7 + 2 + 1)).toBe(0)
+  })
+
+  it('returns null on the frame and outside the board', () => {
+    expect(cellAtPoint(FIT_CAMERA, BOARD_20, 1, 179)).toBeNull()
+    expect(cellAtPoint(FIT_CAMERA, BOARD_20, 179, 357)).toBeNull()
+    expect(cellAtPoint(FIT_CAMERA, { ...BOARD_20, cellSize: 0 }, 179, 179)).toBeNull()
+  })
+
+  it('follows the camera when the board is zoomed and panned', () => {
+    const zoomed = zoomAroundPoint(FIT_CAMERA, 2, 179, 179, BOARD_20)
+    expect(cellAtPoint(zoomed, BOARD_20, 179, 179)).toBe(10 * 20 + 10)
+    const panned = clampCamera({ scale: 2, tx: 100, ty: 0 }, BOARD_20)
+    const cell = cellAtPoint(panned, BOARD_20, 179, 179)!
+    expect(cell % 20).toBeLessThan(10)
   })
 })
 

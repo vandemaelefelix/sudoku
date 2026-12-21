@@ -578,10 +578,8 @@ export const nl: Record<MessageId, string> = {
   'sync.adopt.decline': 'Niet nu',
   'sync.adopt.accept': 'Spellen toevoegen',
   // Board zoom controls
-  'board.zoom.fit': 'Passend',
-  'board.zoom.focusRegion': 'Focus gebied',
-  'board.zoom.previousView': 'Vorig zicht',
-  'board.zoom.hint': 'Knijp om in te zoomen',
+  'board.zoom.fit': 'Toon het hele rooster',
+  'board.zoom.hint': 'Tik op een gebied om in te zoomen',
   'board.zoom.hintDismiss': 'Sluit zoomhint',
   'board.zoom.minimap': 'Overzicht van het rooster',
 }

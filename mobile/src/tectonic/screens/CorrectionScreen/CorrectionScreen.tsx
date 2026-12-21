@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { View } from 'react-native'
 import { useUnistyles } from 'react-native-unistyles'
 import type { TectonicPuzzle } from '@sudoku/core'
 import { ThemeStatusBar } from '@/components/ThemeStatusBar'
 import { CorrectionBar } from '@/gameKit/components/CorrectionBar'
 import { ZoomableBoard } from '@/gameKit/components/ZoomableBoard'
-import { isZoomEnabled, zoomControlsHeight } from '@/gameKit/utils/boardCamera.utils'
+import { isZoomEnabled } from '@/gameKit/utils/boardCamera.utils'
 import { useBoardSpaceLayout } from '@/gameKit/hooks/useBoardSpaceLayout'
 import { useCorrectionMotion } from '@/gameKit/hooks/useCorrectionMotion'
 import type { SweepTiming } from '@/gameKit/utils/sweepTiming.types'
@@ -104,20 +104,18 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
   const [devOpen, setDevOpen] = useState(false)
   const [showConfidence, setShowConfidence] = useState(false)
   const edgeConfidences = useMemo(() => scan.edges.map((edge) => edge.confidence), [scan])
-  const fitCell = cellSizeIn(grid.width, grid.height, draft)
-  // The zoom buttons sit under the board, so a zoomed board gives them their height before it picks the cell size.
-  const cellSize = isZoomEnabled(fitCell)
-    ? cellSizeIn(grid.width, grid.height - zoomControlsHeight(theme.size.touch, theme.space.xs), draft)
-    : fitCell
+  const cellSize = cellSizeIn(grid.width, grid.height, draft)
   // The zoom wrapper mounts only while zoom is on, so a board that stops being zoomable loses its camera.
-  const zoomOn = isZoomEnabled(fitCell)
+  const zoomOn = isZoomEnabled(cellSize)
   const selected = checks.focus?.kind === 'cell' ? checks.focus.index : null
   const focusEdge = checks.focus?.kind === 'edge' ? checks.focus.index : null
-  const selectedRegionCells = useMemo(() => {
-    if (selected === null) return null
-    const region = correction.layout.regionOf[selected]
-    return region === undefined ? null : (correction.layout.regions[region] ?? null)
-  }, [correction.layout, selected])
+  const areaOf = useCallback(
+    (cell: number) => {
+      const region = correction.layout.regionOf[cell]
+      return region === undefined ? null : (correction.layout.regions[region] ?? null)
+    },
+    [correction.layout],
+  )
   const fixEdges = correction.fix?.edges ?? null
   const focusCells = useMemo(() => {
     if (fixEdges !== null && fixEdges.length > 0) {
@@ -195,7 +193,7 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
                 outer={theme.shape.gridLine.outer}
                 selectedCell={selected}
                 selectionFromTap={correction.focusFromTap}
-                selectedRegionCells={selectedRegionCells}
+                areaOf={areaOf}
                 focusCells={focusCells}
                 focusKey={focusKey}
                 testID="tectonic-correct-zoom"
