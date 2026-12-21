@@ -253,3 +253,41 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => require('node:crypto').rando
 
 // The zone is fixed so that day boundaries do not depend on the machine that runs the tests.
 jest.mock('@/utils/timeZone.utils', () => ({ deviceTimeZone: () => 'UTC' }))
+
+// A gesture builder stand-in that stores its config for tests. The name starts with mock so jest.mock may use it.
+function mockMakeGesture(kind: string) {
+  const config: Record<string, unknown> = { kind }
+  const builder: Record<string, unknown> = {
+    config,
+    numberOfTaps: (value: number) => ((config.numberOfTaps = value), builder),
+    minPointers: (value: number) => ((config.minPointers = value), builder),
+    maxPointers: (value: number) => ((config.maxPointers = value), builder),
+    minDistance: (value: number) => ((config.minDistance = value), builder),
+    enabled: (value: boolean) => ((config.enabled = value), builder),
+    onBegin: (fn: unknown) => ((config.onBegin = fn), builder),
+    onStart: (fn: unknown) => ((config.onStart = fn), builder),
+    onUpdate: (fn: unknown) => ((config.onUpdate = fn), builder),
+    onEnd: (fn: unknown) => ((config.onEnd = fn), builder),
+    onFinalize: (fn: unknown) => ((config.onFinalize = fn), builder),
+  }
+  return builder
+}
+
+// Gesture handler is native. Tests keep the handlers on the builder so they can inspect or fire them.
+jest.mock('react-native-gesture-handler', () => {
+  const { View } = jest.requireActual('react-native')
+  const { createElement } = jest.requireActual('react')
+  return {
+    GestureHandlerRootView: ({ children, ...props }: { children?: unknown }) => createElement(View, props, children),
+    GestureDetector: ({ children, gesture }: { children?: unknown; gesture?: unknown }) =>
+      createElement(View, { testID: 'gesture-detector', gesture }, children),
+    Gesture: {
+      Tap: () => mockMakeGesture('tap'),
+      Pinch: () => mockMakeGesture('pinch'),
+      Pan: () => mockMakeGesture('pan'),
+      Simultaneous: (...gestures: unknown[]) => ({ kind: 'simultaneous', gestures }),
+      Race: (...gestures: unknown[]) => ({ kind: 'race', gestures }),
+      Exclusive: (...gestures: unknown[]) => ({ kind: 'exclusive', gestures }),
+    },
+  }
+})

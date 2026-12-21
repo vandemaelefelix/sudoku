@@ -1,0 +1,261 @@
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { View, type LayoutChangeEvent } from 'react-native'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
+import {
+  CAMERA_ANIM_MS,
+  ZOOM_ACTIVE_THRESHOLD,
+  ZOOM_PAN_MIN_DISTANCE_PT,
+  ZOOM_SNAP_FIT_THRESHOLD,
+} from '@/gameKit/constants/boardCamera.constants'
+import {
+  clampCamera,
+  comfortScale,
+  FIT_CAMERA,
+  isZoomEnabled,
+  zoomAroundPoint,
+  type BoardGeometry,
+  type Camera,
+} from '@/gameKit/utils/boardCamera.utils'
+import { easeOut } from '@/utils/motion.utils'
+import { styles } from './ZoomableBoard.styles'
+
+export type ZoomableBoardProps = {
+  /** Measured fit cell size in points. Zoom turns on only when 0 < fitCell < 32. */
+  fitCell: number
+  rows: number
+  cols: number
+  /** Outer grid frame width in points on each side of the board. */
+  outer: number
+  children: ReactNode
+  testID?: string
+}
+
+type GestureParams = {
+  geometry: BoardGeometry
+  zoomed: boolean
+  scale: SharedValue<number>
+  tx: SharedValue<number>
+  ty: SharedValue<number>
+  startScale: SharedValue<number>
+  startTx: SharedValue<number>
+  startTy: SharedValue<number>
+  pinchFocalX: SharedValue<number>
+  pinchFocalY: SharedValue<number>
+  onZoomedChange(zoomed: boolean): void
+}
+
+function buildBoardGestures({
+  geometry,
+  zoomed,
+  scale,
+  tx,
+  ty,
+  startScale,
+  startTx,
+  startTy,
+  pinchFocalX,
+  pinchFocalY,
+  onZoomedChange,
+}: GestureParams) {
+  const applyCamera = (target: Camera, animate: boolean) => {
+    'worklet'
+    if (animate) {
+      const timing = { duration: CAMERA_ANIM_MS, easing: easeOut }
+      scale.set(withTiming(target.scale, timing))
+      tx.set(withTiming(target.tx, timing))
+      ty.set(withTiming(target.ty, timing))
+    } else {
+      scale.set(target.scale)
+      tx.set(target.tx)
+      ty.set(target.ty)
+    }
+    scheduleOnRN(onZoomedChange, target.scale > ZOOM_ACTIVE_THRESHOLD)
+  }
+
+  // Double-tap runs beside child Pressables so single taps select cells with no delay.
+  const doubleTap = Gesture.Tap()
+    .numberOfTaps(2)
+    .onEnd((event) => {
+      if (geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
+      if (scale.get() > ZOOM_ACTIVE_THRESHOLD) {
+        applyCamera(FIT_CAMERA, true)
+        return
+      }
+      const target = zoomAroundPoint(FIT_CAMERA, comfortScale(geometry.cellSize), event.x, event.y, geometry)
+      applyCamera(target, true)
+    })
+
+  const pinch = Gesture.Pinch()
+    .onBegin((event) => {
+      startScale.set(scale.get())
+      startTx.set(tx.get())
+      startTy.set(ty.get())
+      pinchFocalX.set(event.focalX)
+      pinchFocalY.set(event.focalY)
+    })
+    .onUpdate((event) => {
+      if (geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
+      const base: Camera = { scale: startScale.get(), tx: startTx.get(), ty: startTy.get() }
+      const zoomedCamera = zoomAroundPoint(
+        base,
+        base.scale * event.scale,
+        pinchFocalX.get(),
+        pinchFocalY.get(),
+        geometry,
+      )
+      const next = clampCamera(
+        {
+          scale: zoomedCamera.scale,
+          tx: zoomedCamera.tx + (event.focalX - pinchFocalX.get()),
+          ty: zoomedCamera.ty + (event.focalY - pinchFocalY.get()),
+        },
+        geometry,
+      )
+      scale.set(next.scale)
+      tx.set(next.tx)
+      ty.set(next.ty)
+    })
+    .onEnd(() => {
+      if (scale.get() < ZOOM_SNAP_FIT_THRESHOLD) {
+        applyCamera(FIT_CAMERA, true)
+        return
+      }
+      const next = clampCamera({ scale: scale.get(), tx: tx.get(), ty: ty.get() }, geometry)
+      applyCamera(next, false)
+    })
+
+  const twoFingerPan = Gesture.Pan()
+    .minPointers(2)
+    .onBegin(() => {
+      startTx.set(tx.get())
+      startTy.set(ty.get())
+    })
+    .onUpdate((event) => {
+      if (geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
+      const next = clampCamera(
+        { scale: scale.get(), tx: startTx.get() + event.translationX, ty: startTy.get() + event.translationY },
+        geometry,
+      )
+      tx.set(next.tx)
+      ty.set(next.ty)
+    })
+    .onEnd(() => {
+      const next = clampCamera({ scale: scale.get(), tx: tx.get(), ty: ty.get() }, geometry)
+      applyCamera(next, false)
+    })
+
+  const oneFingerPan = Gesture.Pan()
+    .maxPointers(1)
+    .minDistance(ZOOM_PAN_MIN_DISTANCE_PT)
+    .enabled(zoomed)
+    .onBegin(() => {
+      startTx.set(tx.get())
+      startTy.set(ty.get())
+    })
+    .onUpdate((event) => {
+      if (geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
+      const next = clampCamera(
+        { scale: scale.get(), tx: startTx.get() + event.translationX, ty: startTy.get() + event.translationY },
+        geometry,
+      )
+      tx.set(next.tx)
+      ty.set(next.ty)
+    })
+    .onEnd(() => {
+      const next = clampCamera({ scale: scale.get(), tx: tx.get(), ty: ty.get() }, geometry)
+      applyCamera(next, false)
+    })
+
+  return Gesture.Simultaneous(doubleTap, pinch, twoFingerPan, oneFingerPan)
+}
+
+/**
+ * Adds pinch, pan and double-tap zoom around a board when the fit cell is under 32 pt.
+ * Otherwise it renders its children unchanged with no gesture handlers or controls.
+ */
+export function ZoomableBoard({ fitCell, rows, cols, outer, children, testID = 'zoomable-board' }: ZoomableBoardProps) {
+  const enabled = isZoomEnabled(fitCell)
+  const viewportRef = useRef<View>(null)
+  const [viewport, setViewport] = useState({ width: 0, height: 0 })
+  const [zoomed, setZoomed] = useState(false)
+
+  const scale = useSharedValue(1)
+  const tx = useSharedValue(0)
+  const ty = useSharedValue(0)
+  const startScale = useSharedValue(1)
+  const startTx = useSharedValue(0)
+  const startTy = useSharedValue(0)
+  const pinchFocalX = useSharedValue(0)
+  const pinchFocalY = useSharedValue(0)
+
+  const boardWidth = cols * fitCell + 2 * outer
+  const boardHeight = rows * fitCell + 2 * outer
+
+  useLayoutEffect(() => {
+    if (!enabled) return
+    const box = viewportRef.current?.getBoundingClientRect?.()
+    if (box !== undefined && (box.width > 0 || box.height > 0)) {
+      setViewport({ width: box.width, height: box.height })
+    }
+  }, [enabled])
+
+  const onViewportLayout = useCallback(({ nativeEvent }: LayoutChangeEvent) => {
+    setViewport({ width: nativeEvent.layout.width, height: nativeEvent.layout.height })
+  }, [])
+
+  const geometry = useMemo<BoardGeometry>(
+    () => ({
+      viewportWidth: viewport.width,
+      viewportHeight: viewport.height,
+      boardWidth,
+      boardHeight,
+      rows,
+      cols,
+      cellSize: fitCell,
+      outer,
+    }),
+    [viewport.width, viewport.height, boardWidth, boardHeight, rows, cols, fitCell, outer],
+  )
+
+  const syncZoomed = useCallback((nextZoomed: boolean) => {
+    setZoomed((current) => (current === nextZoomed ? current : nextZoomed))
+  }, [])
+
+  const gesture = useMemo(
+    () =>
+      buildBoardGestures({
+        geometry,
+        zoomed,
+        scale,
+        tx,
+        ty,
+        startScale,
+        startTx,
+        startTy,
+        pinchFocalX,
+        pinchFocalY,
+        onZoomedChange: syncZoomed,
+      }),
+    [geometry, pinchFocalX, pinchFocalY, scale, startScale, startTx, startTy, syncZoomed, tx, ty, zoomed],
+  )
+
+  const boardStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: tx.get() }, { translateY: ty.get() }, { scale: scale.get() }],
+  }))
+
+  if (!enabled) return <>{children}</>
+
+  return (
+    <View testID={testID} style={styles.root}>
+      <GestureDetector gesture={gesture}>
+        <View ref={viewportRef} testID={`${testID}-viewport`} style={styles.viewport} onLayout={onViewportLayout}>
+          <Animated.View testID={`${testID}-transform`} style={[styles.content, boardStyle]}>
+            {children}
+          </Animated.View>
+        </View>
+      </GestureDetector>
+    </View>
+  )
+}
