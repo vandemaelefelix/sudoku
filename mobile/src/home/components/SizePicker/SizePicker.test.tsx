@@ -93,3 +93,10 @@ it('speaks Dutch', () => {
   renderPicker('easy', 'nl')
   expect(screen.getByRole('button', { name: 'Klein, 5 bij 4' })).toBeTruthy()
 })
+
+it('adds the big grids in a development build', () => {
+  const onPick = jest.fn()
+  render(<SizePicker level="easy" onPick={onPick} onClose={jest.fn()} />)
+  fireEvent.press(screen.getByTestId('tectonic-size-dev-20x20'))
+  expect(onPick).toHaveBeenCalledWith({ rows: 20, cols: 20 })
+})

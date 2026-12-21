@@ -15,7 +15,7 @@ import { isTectonicPairAllowed, TECTONIC_SIZES, type Level } from '@sudoku/core'
 import { LEVEL_LABELS } from '@/constants/level.constants'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { pressedStyles } from '@/theme/pressed.styles'
-import { SIZE_IDS, SIZE_NAMES } from './SizePicker.constants'
+import { DEV_SIZES, SIZE_IDS, SIZE_NAMES } from './SizePicker.constants'
 import { styles } from './SizePicker.styles'
 
 type SizePickerProps = {
@@ -80,6 +80,20 @@ export function SizePicker({ level, onPick, onClose, busy = false }: SizePickerP
               </Pressable>
             )
           })}
+          {__DEV__ &&
+            level !== null &&
+            DEV_SIZES.map(({ rows, cols }) => (
+              <Pressable
+                key={`dev-${rows}x${cols}`}
+                testID={`tectonic-size-dev-${rows}x${cols}`}
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={() => onPick({ rows, cols })}
+                style={({ pressed }) => [styles.button, pressed && pressedStyles.pressed]}
+              >
+                <Text style={styles.label}>{`Dev: ${rows} x ${cols}`}</Text>
+              </Pressable>
+            ))}
           {busy && (
             <View accessibilityLiveRegion="polite" style={styles.busy}>
               <ActivityIndicator />
