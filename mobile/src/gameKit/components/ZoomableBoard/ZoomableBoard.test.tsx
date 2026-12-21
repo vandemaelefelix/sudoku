@@ -166,4 +166,81 @@ describe('ZoomableBoard', () => {
     expect(transformOf().translateX).toBeCloseTo(maxTx)
     expect(transformOf().translateY).toBeCloseTo(-maxTx)
   })
+
+  it('auto-pans without changing scale when a non-tap selection is outside the view', async () => {
+    const { rerender } = render(
+      <ZoomableBoard fitCell={17} rows={20} cols={20} outer={2} selectedCell={9 * 20 + 9}>
+        <Text testID="board-child">board</Text>
+      </ZoomableBoard>,
+    )
+    layoutViewport(358, 358)
+    const pinch = getGestures().find((g) => g.kind === 'pinch')!
+    await act(async () => {
+      pinch.onBegin?.({ focalX: 179, focalY: 179 })
+      pinch.onUpdate?.({ scale: 2, focalX: 179, focalY: 179 })
+      pinch.onEnd?.()
+    })
+    rerender(
+      <ZoomableBoard fitCell={17} rows={20} cols={20} outer={2} selectedCell={0} selectionFromTap={false}>
+        <Text testID="board-child">board</Text>
+      </ZoomableBoard>,
+    )
+    // Reanimated's Jest mock evaluates useAnimatedStyle only during render, after useEffect updated the values.
+    rerender(
+      <ZoomableBoard fitCell={17} rows={20} cols={20} outer={2} selectedCell={0} selectionFromTap={false}>
+        <Text testID="board-child">board</Text>
+      </ZoomableBoard>,
+    )
+    expect(transformOf().scale).toBeCloseTo(2)
+    expect(transformOf().translateX).toBeGreaterThan(0)
+    expect(transformOf().translateY).toBeGreaterThan(0)
+  })
+
+  it('does not auto-pan on a direct tap selection', async () => {
+    const { rerender } = render(
+      <ZoomableBoard fitCell={17} rows={20} cols={20} outer={2} selectedCell={9 * 20 + 9} selectionFromTap>
+        <Text testID="board-child">board</Text>
+      </ZoomableBoard>,
+    )
+    layoutViewport(358, 358)
+    const pinch = getGestures().find((g) => g.kind === 'pinch')!
+    await act(async () => {
+      pinch.onBegin?.({ focalX: 179, focalY: 179 })
+      pinch.onUpdate?.({ scale: 2, focalX: 179, focalY: 179 })
+      pinch.onEnd?.()
+    })
+    rerender(
+      <ZoomableBoard fitCell={17} rows={20} cols={20} outer={2} selectedCell={0} selectionFromTap>
+        <Text testID="board-child">board</Text>
+      </ZoomableBoard>,
+    )
+    expect(transformOf().translateX).toBeCloseTo(0)
+    expect(transformOf().translateY).toBeCloseTo(0)
+  })
+
+  it('moves the camera to show highlighted cells outside the view', async () => {
+    const { rerender } = render(
+      <ZoomableBoard fitCell={17} rows={20} cols={20} outer={2} focusCells={null}>
+        <Text testID="board-child">board</Text>
+      </ZoomableBoard>,
+    )
+    layoutViewport(358, 358)
+    const pinch = getGestures().find((g) => g.kind === 'pinch')!
+    await act(async () => {
+      pinch.onBegin?.({ focalX: 179, focalY: 179 })
+      pinch.onUpdate?.({ scale: 3, focalX: 179, focalY: 179 })
+      pinch.onEnd?.()
+    })
+    rerender(
+      <ZoomableBoard fitCell={17} rows={20} cols={20} outer={2} focusCells={[0, 19]} focusKey="hint-1">
+        <Text testID="board-child">board</Text>
+      </ZoomableBoard>,
+    )
+    rerender(
+      <ZoomableBoard fitCell={17} rows={20} cols={20} outer={2} focusCells={[0, 19]} focusKey="hint-1">
+        <Text testID="board-child">board</Text>
+      </ZoomableBoard>,
+    )
+    expect(transformOf().scale).toBeLessThan(3)
+  })
 })

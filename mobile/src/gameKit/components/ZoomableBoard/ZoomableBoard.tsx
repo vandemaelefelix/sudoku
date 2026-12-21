@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { View, type LayoutChangeEvent } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
@@ -14,6 +14,8 @@ import {
   comfortScale,
   FIT_CAMERA,
   isZoomEnabled,
+  panToShowCells,
+  showCellsCamera,
   zoomAroundPoint,
   type BoardGeometry,
   type Camera,
@@ -28,6 +30,14 @@ export type ZoomableBoardProps = {
   cols: number
   /** Outer grid frame width in points on each side of the board. */
   outer: number
+  /** Selected cell index, or null when no cell is selected. */
+  selectedCell?: number | null | undefined
+  /** True when the latest selection came from a direct tap on the board. Direct taps do not auto-pan. */
+  selectionFromTap?: boolean | undefined
+  /** Cells highlighted by a hint or check. When outside the view, the camera moves to show them. */
+  focusCells?: readonly number[] | null | undefined
+  /** Optional key that forces re-focus when the same cells are highlighted again. */
+  focusKey?: string | number | null | undefined
   children: ReactNode
   testID?: string
 }
@@ -175,7 +185,18 @@ function buildBoardGestures({
  * Adds pinch, pan and double-tap zoom around a board when the fit cell is under 32 pt.
  * Otherwise it renders its children unchanged with no gesture handlers or controls.
  */
-export function ZoomableBoard({ fitCell, rows, cols, outer, children, testID = 'zoomable-board' }: ZoomableBoardProps) {
+export function ZoomableBoard({
+  fitCell,
+  rows,
+  cols,
+  outer,
+  selectedCell = null,
+  selectionFromTap = false,
+  focusCells = null,
+  focusKey = null,
+  children,
+  testID = 'zoomable-board',
+}: ZoomableBoardProps) {
   const enabled = isZoomEnabled(fitCell)
   const viewportRef = useRef<View>(null)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
@@ -222,6 +243,66 @@ export function ZoomableBoard({ fitCell, rows, cols, outer, children, testID = '
   const syncZoomed = useCallback((nextZoomed: boolean) => {
     setZoomed((current) => (current === nextZoomed ? current : nextZoomed))
   }, [])
+
+  const moveCamera = useCallback(
+    (target: Camera, animate: boolean) => {
+      if (animate) {
+        const timing = { duration: CAMERA_ANIM_MS, easing: easeOut }
+        scale.set(withTiming(target.scale, timing))
+        tx.set(withTiming(target.tx, timing))
+        ty.set(withTiming(target.ty, timing))
+      } else {
+        scale.set(target.scale)
+        tx.set(target.tx)
+        ty.set(target.ty)
+      }
+      scheduleOnRN(syncZoomed, target.scale > ZOOM_ACTIVE_THRESHOLD)
+    },
+    [scale, syncZoomed, tx, ty],
+  )
+
+  useEffect(() => {
+    if (!enabled || geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
+    const current: Camera = { scale: scale.get(), tx: tx.get(), ty: ty.get() }
+    const clamped = clampCamera(current, geometry)
+    if (clamped.scale !== current.scale || clamped.tx !== current.tx || clamped.ty !== current.ty) {
+      moveCamera(clamped, false)
+    }
+  }, [enabled, geometry, moveCamera, scale, tx, ty])
+
+  useEffect(() => {
+    if (
+      !enabled ||
+      selectionFromTap ||
+      selectedCell === null ||
+      geometry.viewportWidth <= 0 ||
+      geometry.viewportHeight <= 0
+    ) {
+      return
+    }
+    const current: Camera = { scale: scale.get(), tx: tx.get(), ty: ty.get() }
+    const next = panToShowCells(current, [selectedCell], geometry)
+    if (next.tx !== current.tx || next.ty !== current.ty) {
+      moveCamera(next, true)
+    }
+  }, [enabled, geometry, moveCamera, scale, selectedCell, selectionFromTap, tx, ty])
+
+  const lastFocusSignature = useRef<string | null>(null)
+  useEffect(() => {
+    if (!enabled || geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
+    if (focusCells === null || focusCells.length === 0) {
+      lastFocusSignature.current = null
+      return
+    }
+    const signature = `${focusKey ?? ''}:${focusCells.join(',')}`
+    if (lastFocusSignature.current === signature) return
+    lastFocusSignature.current = signature
+    const current: Camera = { scale: scale.get(), tx: tx.get(), ty: ty.get() }
+    const next = showCellsCamera(current, focusCells, geometry)
+    if (next.scale !== current.scale || next.tx !== current.tx || next.ty !== current.ty) {
+      moveCamera(next, true)
+    }
+  }, [enabled, focusCells, focusKey, geometry, moveCamera, scale, tx, ty])
 
   const gesture = useMemo(
     () =>
