@@ -12,6 +12,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { isTectonicPairAllowed, TECTONIC_SIZES, type Level } from '@sudoku/core'
+import { isDevelopmentVariant } from '@/utils/appVariant.utils'
 import { LEVEL_LABELS } from '@/constants/level.constants'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { pressedStyles } from '@/theme/pressed.styles'
@@ -80,7 +81,7 @@ export function SizePicker({ level, onPick, onClose, busy = false }: SizePickerP
               </Pressable>
             )
           })}
-          {__DEV__ &&
+          {(__DEV__ || isDevelopmentVariant()) &&
             level !== null &&
             DEV_SIZES.map(({ rows, cols }) => (
               <Pressable
