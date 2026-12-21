@@ -28,6 +28,12 @@ export const MINIMAP_SIZE_PT = 64
 /** Time in milliseconds without camera movement before the Fit icon and the minimap fade out. */
 export const CONTROLS_FADE_DELAY_MS = 1500
 
+/** One bit per thing that a finger can hold, so the controls know whether any touch is still down. */
+export const TOUCH_TAP = 1
+export const TOUCH_PINCH = 2
+export const TOUCH_PAN = 4
+export const TOUCH_MINIMAP = 8
+
 /** Duration in milliseconds of that fade. */
 export const CONTROLS_FADE_MS = 200
 

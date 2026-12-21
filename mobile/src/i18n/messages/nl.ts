@@ -581,5 +581,4 @@ export const nl: Record<MessageId, string> = {
   'board.zoom.fit': 'Toon het hele rooster',
   'board.zoom.hint': 'Tik op een gebied om in te zoomen',
   'board.zoom.hintDismiss': 'Sluit zoomhint',
-  'board.zoom.minimap': 'Overzicht van het rooster',
 }

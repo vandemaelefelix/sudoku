@@ -27,6 +27,9 @@ function makeShared<T>(initial: T): SharedValue<T> {
   return holder as unknown as SharedValue<T>
 }
 
+// The minimap is hidden from screen readers.
+const HIDDEN = { includeHiddenElements: true }
+
 function renderMinimap(props: Partial<BoardMinimapProps> = {}) {
   render(
     <I18nProvider>
@@ -37,6 +40,8 @@ function renderMinimap(props: Partial<BoardMinimapProps> = {}) {
         ty={makeShared(0)}
         opacity={makeShared(1)}
         shown
+        held={makeShared(0)}
+        touches={makeShared(0)}
         visible
         corner="bottomRight"
         onDragStart={jest.fn()}
@@ -48,14 +53,14 @@ function renderMinimap(props: Partial<BoardMinimapProps> = {}) {
 }
 
 function styleOf(testID: string) {
-  const { style } = screen.getByTestId(testID).props
+  const { style } = screen.getByTestId(testID, HIDDEN).props
   return Array.isArray(style) ? Object.assign({}, ...style) : style
 }
 
 describe('BoardMinimap', () => {
   it('renders nothing when not visible', () => {
     renderMinimap({ visible: false })
-    expect(screen.queryByTestId('board-minimap')).toBeNull()
+    expect(screen.queryByTestId('board-minimap', HIDDEN)).toBeNull()
   })
 
   it('draws a 64 pt overview and moves the camera with a tap or drag', async () => {
@@ -88,9 +93,26 @@ describe('BoardMinimap', () => {
     expect(onDragEnd).toHaveBeenCalledTimes(1)
   })
 
+  it('holds the controls while a finger is on it', async () => {
+    const held = makeShared(0)
+    renderMinimap({ held })
+    const gesture = screen.getByTestId('gesture-detector').props.gesture.config as {
+      onBegin(event: { x: number; y: number }): void
+      onFinalize(): void
+    }
+    await act(async () => {
+      gesture.onBegin({ x: 32, y: 32 })
+    })
+    expect(held.get()).not.toBe(0)
+    await act(async () => {
+      gesture.onFinalize()
+    })
+    expect(held.get()).toBe(0)
+  })
+
   it('takes no touch once it has faded out', () => {
     renderMinimap({ shown: false })
-    expect(screen.getByTestId('board-minimap').props.pointerEvents).toBe('none')
+    expect(screen.getByTestId('board-minimap', HIDDEN).props.pointerEvents).toBe('none')
   })
 
   it('places the minimap on the bottom-left when asked to avoid the selection', () => {

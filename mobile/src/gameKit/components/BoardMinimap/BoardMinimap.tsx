@@ -3,6 +3,8 @@ import { View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, { cancelAnimation, useAnimatedStyle, type SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
+import { TOUCH_MINIMAP } from '@/gameKit/constants/boardCamera.constants'
+import { holdControls, releaseControls } from '@/gameKit/hooks/useFadingControls'
 import {
   clampNumber,
   minimapSize,
@@ -11,7 +13,6 @@ import {
   type BoardGeometry,
   type MinimapCorner,
 } from '@/gameKit/utils/boardCamera.utils'
-import { useIntl } from '@/i18n/hooks/useIntl'
 import { styles } from './BoardMinimap.styles'
 
 export type BoardMinimapProps = {
@@ -22,6 +23,9 @@ export type BoardMinimapProps = {
   opacity: SharedValue<number>
   /** False once the minimap has faded out: it takes no touch then. */
   shown: boolean
+  /** The touch state of useFadingControls: a drag keeps the controls. */
+  held: SharedValue<number>
+  touches: SharedValue<number>
   visible: boolean
   corner: MinimapCorner
   onDragStart(): void
@@ -36,7 +40,9 @@ function buildMinimapGesture({
   ty,
   onDragStart,
   onDragEnd,
-}: Pick<BoardMinimapProps, 'geometry' | 'scale' | 'tx' | 'ty' | 'onDragStart' | 'onDragEnd'>) {
+  held,
+  touches,
+}: Pick<BoardMinimapProps, 'geometry' | 'scale' | 'tx' | 'ty' | 'onDragStart' | 'onDragEnd' | 'held' | 'touches'>) {
   const map = minimapSize(geometry.boardWidth, geometry.boardHeight)
   // The drag moves the camera on the UI thread, with no round trip to JS per frame.
   const moveTo = (x: number, y: number) => {
@@ -55,6 +61,7 @@ function buildMinimapGesture({
   return Gesture.Pan()
     .minDistance(0)
     .onBegin((event) => {
+      holdControls(held, touches, TOUCH_MINIMAP)
       cancelAnimation(scale)
       cancelAnimation(tx)
       cancelAnimation(ty)
@@ -65,6 +72,7 @@ function buildMinimapGesture({
       moveTo(event.x, event.y)
     })
     .onFinalize(() => {
+      releaseControls(held, TOUCH_MINIMAP)
       scheduleOnRN(onDragEnd)
     })
 }
@@ -80,17 +88,18 @@ export function BoardMinimap({
   ty,
   opacity,
   shown,
+  held,
+  touches,
   visible,
   corner,
   onDragStart,
   onDragEnd,
   testID = 'board-minimap',
 }: BoardMinimapProps) {
-  const intl = useIntl()
   const map = minimapSize(geometry.boardWidth, geometry.boardHeight)
   const gesture = useMemo(
-    () => buildMinimapGesture({ geometry, scale, tx, ty, onDragStart, onDragEnd }),
-    [geometry, onDragEnd, onDragStart, scale, tx, ty],
+    () => buildMinimapGesture({ geometry, scale, tx, ty, onDragStart, onDragEnd, held, touches }),
+    [geometry, held, onDragEnd, onDragStart, scale, touches, tx, ty],
   )
 
   const containerStyle = useAnimatedStyle(() => ({
@@ -115,9 +124,9 @@ export function BoardMinimap({
     <GestureDetector gesture={gesture}>
       <Animated.View
         testID={testID}
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel={intl.formatMessage({ id: 'board.zoom.minimap' })}
+        // A screen reader cannot drag it. The Fit icon and the auto-pan do its work there.
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
         pointerEvents={shown ? 'auto' : 'none'}
         style={[
           styles.container,

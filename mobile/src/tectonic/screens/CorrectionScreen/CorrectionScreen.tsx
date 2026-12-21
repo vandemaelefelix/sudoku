@@ -74,16 +74,16 @@ export function CorrectionShell({ onBack, reveal }: { onBack(): void; reveal: Re
   )
 }
 
-/**
- * The player fixes a Tectonic scan before play: the digits, given or mine, and the walls (TF-49, TF-50), with the bar and the
- * panel of the Sudoku scan. The screen reads the scan only. Nothing leaves the device (SUD-02).
- */
 /** Returns the two cells on either side of a scanned edge. */
 function edgeCells(edge: { r: number; c: number; down: boolean }, cols: number): [number, number] {
   const first = edge.r * cols + edge.c
   return [first, edge.down ? first + cols : first + 1]
 }
 
+/**
+ * The player fixes a Tectonic scan before play: the digits, given or mine, and the walls (TF-49, TF-50), with the bar and the
+ * panel of the Sudoku scan. The screen reads the scan only. Nothing leaves the device (SUD-02).
+ */
 export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardReady }: CorrectionScreenProps) {
   const intl = useIntl()
   const { theme } = useUnistyles()

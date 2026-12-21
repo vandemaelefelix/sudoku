@@ -576,7 +576,6 @@ export const en = {
   'board.zoom.fit': 'Show the whole board',
   'board.zoom.hint': 'Tap an area to zoom in',
   'board.zoom.hintDismiss': 'Dismiss zoom hint',
-  'board.zoom.minimap': 'Board overview',
 }
 
 export type MessageId = keyof typeof en

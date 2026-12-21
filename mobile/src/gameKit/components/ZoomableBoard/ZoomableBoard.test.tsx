@@ -18,6 +18,7 @@ type GestureConfig = {
   onStart?: (event: Record<string, number>) => void
   onUpdate?: (event: Record<string, number>) => void
   onEnd?: (event?: Record<string, number>, success?: boolean) => void
+  onFinalize?: () => void
 }
 
 function renderBoard(props: Omit<ZoomableBoardProps, 'children'> & { children?: React.ReactNode }) {
@@ -54,8 +55,20 @@ async function pinchTo(factor: number) {
     pinch.onStart?.({ ...at, scale: 1 })
     pinch.onUpdate?.({ ...at, scale: factor })
     pinch.onEnd?.()
+    pinch.onFinalize?.()
   })
   await act(async () => {})
+}
+
+// The minimap is hidden from screen readers.
+const HIDDEN = { includeHiddenElements: true }
+
+function findGesture(kind: string) {
+  return getGestures().find((g) => g.kind === kind)!
+}
+
+function contentPointerEvents() {
+  return screen.getByTestId('zoomable-board-transform').props.pointerEvents as string
 }
 
 function layoutViewport(width = 358, height = 358) {
@@ -301,15 +314,15 @@ describe('ZoomableBoard', () => {
   it('shows the minimap only when scale is above 1.15', async () => {
     renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2 })
     layoutViewport(358, 358)
-    expect(screen.queryByTestId('zoomable-board-minimap')).toBeNull()
+    expect(screen.queryByTestId('zoomable-board-minimap', HIDDEN)).toBeNull()
 
     await pinchTo(1.12)
     await act(async () => {})
-    expect(screen.queryByTestId('zoomable-board-minimap')).toBeNull()
+    expect(screen.queryByTestId('zoomable-board-minimap', HIDDEN)).toBeNull()
 
     await pinchTo(1.5)
     await act(async () => {})
-    expect(screen.getByTestId('zoomable-board-minimap')).toBeTruthy()
+    expect(screen.getByTestId('zoomable-board-minimap', HIDDEN)).toBeTruthy()
   })
 
   it('moves the board with the fingers, and holds it still when one of them lifts', async () => {
@@ -379,5 +392,75 @@ describe('ZoomableBoard', () => {
     })
     await act(async () => {})
     expect(screen.getByTestId('zoomable-board-fit-place').props.pointerEvents).toBe('auto')
+  })
+
+  it('shows the controls on any touch and does not fade them while the finger is down', async () => {
+    // The spy comes before render: the worklet captures withDelay when it is created.
+    const delaySpy = jest.spyOn(Reanimated, 'withDelay')
+    renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2 })
+    layoutViewport(358, 358)
+    await pinchTo(2)
+    const [prepare, react] = jest.mocked(Reanimated.useAnimatedReaction).mock.calls.at(-1)! as unknown as [
+      () => string,
+      (now: string, previous: string | null) => void,
+    ]
+    const before = prepare()
+    delaySpy.mockClear()
+    const pan = getGestures().find((g) => g.kind === 'pan')!
+    // The camera does not move: only the touch changes the state.
+    await act(async () => {
+      pan.onBegin?.({})
+      react(prepare(), before)
+    })
+    expect(prepare()).not.toBe(before)
+    expect(delaySpy).not.toHaveBeenCalled()
+    await act(async () => {
+      pan.onFinalize?.()
+      react(prepare(), before)
+    })
+    expect(delaySpy).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['below the tap size', 1.5],
+    ['at the tap size', comfortScale(17)],
+  ])('takes the touch that stops a fling as no tap, %s', async (_name, factor) => {
+    // A decay that does not end by itself. The spy comes before render, as the worklet captures it.
+    const decaySpy = jest.spyOn(Reanimated, 'withDecay').mockImplementation(() => 0)
+    const onTapCell = jest.fn()
+    renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2, onTapCell })
+    layoutViewport(358, 358)
+    await pinchTo(factor)
+    const atRest = contentPointerEvents()
+    await act(async () => {
+      findGesture('pan').onBegin?.({})
+      findGesture('pan').onStart?.({})
+      findGesture('pan').onEnd?.({ velocityX: 500, velocityY: 500 }, true)
+      findGesture('pan').onFinalize?.()
+    })
+    await act(async () => {})
+    // No cell Pressable can take the touch while the board flings.
+    expect(contentPointerEvents()).toBe('none')
+
+    await act(async () => {
+      findGesture('tap').onBegin?.({})
+      findGesture('pan').onBegin?.({})
+      // The touch stops the decay, so both axes report their end.
+      decaySpy.mock.calls.forEach(([, done]) => done?.(false))
+      findGesture('tap').onEnd?.({ x: 179, y: 179 }, true)
+      findGesture('tap').onFinalize?.()
+      findGesture('pan').onFinalize?.()
+    })
+    await act(async () => {})
+    expect(onTapCell).not.toHaveBeenCalled()
+    expect(contentPointerEvents()).toBe(atRest)
+
+    await act(async () => {
+      findGesture('tap').onBegin?.({})
+      findGesture('tap').onEnd?.({ x: 179, y: 179 }, true)
+      findGesture('tap').onFinalize?.()
+    })
+    expect(onTapCell).toHaveBeenCalledTimes(atRest === 'none' ? 1 : 0)
+    decaySpy.mockRestore()
   })
 })

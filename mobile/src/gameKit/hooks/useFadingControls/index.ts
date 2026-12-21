@@ -1,1 +1,1 @@
-export { useFadingControls } from './useFadingControls'
+export { holdControls, releaseControls, useFadingControls } from './useFadingControls'
