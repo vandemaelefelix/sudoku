@@ -1,6 +1,5 @@
 import { DEFAULT_ASSISTS } from '@/sudoku/constants/assists.constants'
-import { forestColour } from '@/theme/themes/forest'
-import { cellViews, displayFill, type HintHighlight } from './cell.utils'
+import { cellViews, type HintHighlight } from './cell.utils'
 import { sampleGameAfter as gameAfter } from '@/sudoku/sample.testkit'
 
 it('styles givens, entries and wrong entries apart', () => {
@@ -14,33 +13,33 @@ it('styles givens, entries and wrong entries apart', () => {
 it('shades the row, the column and the box of the selected cell', () => {
   const views = cellViews(gameAfter({ type: 'select', cell: 40 }), DEFAULT_ASSISTS)
   // The selected cell keeps the shade of its row under the tile, which the grid slides to it.
-  expect(views[40]).toMatchObject({ fill: 'peer', selected: true })
-  expect(views[36]).toMatchObject({ fill: 'peer', selected: false })
-  expect(views[4]?.fill).toBe('peer')
-  expect(views[30]?.fill).toBe('peer')
-  expect(views[0]?.fill).toBe('plain')
+  expect(views[40]).toMatchObject({ shade: 'peer', selected: true })
+  expect(views[36]).toMatchObject({ shade: 'peer', selected: false })
+  expect(views[4]?.shade).toBe('peer')
+  expect(views[30]?.shade).toBe('peer')
+  expect(views[0]?.shade).toBe('none')
 })
 
 it('shades every cell with the number of the selected cell', () => {
   // Cell 0 holds 5. Cell 14 holds 5 too, outside the row, column and box of cell 0.
   const views = cellViews(gameAfter({ type: 'select', cell: 0 }), DEFAULT_ASSISTS)
-  expect(views[14]?.fill).toBe('same')
+  expect(views[14]?.shade).toBe('same')
 })
 
-it('keeps the conflict fill of a wrong entry under the shades', () => {
+it('gives a wrong entry the conflict fill and no shade', () => {
   const views = cellViews(
     gameAfter({ type: 'select', cell: 2 }, { type: 'digit', digit: 5 }, { type: 'select', cell: 0 }),
     DEFAULT_ASSISTS,
   )
-  expect(views[2]?.fill).toBe('conflict')
+  expect(views[2]).toMatchObject({ fill: 'conflict', shade: 'none' })
 })
 
 it('follows the assists', () => {
   const game = gameAfter({ type: 'select', cell: 40 })
   const views = cellViews(game, { ...DEFAULT_ASSISTS, rowColumn: false, selectedCell: false })
-  expect(views[36]?.fill).toBe('plain')
+  expect(views[36]?.shade).toBe('none')
   // The box shade still covers it. Without the selected-cell assist, no tile marks it.
-  expect(views[40]).toMatchObject({ fill: 'peer', selected: false })
+  expect(views[40]).toMatchObject({ shade: 'peer', selected: false })
 })
 
 it('lists the notes of an empty cell in order', () => {
@@ -61,7 +60,8 @@ it('hides every digit and note while the game is paused', () => {
     gameAfter({ type: 'select', cell: 2 }, { type: 'digit', digit: 4 }, { type: 'pause' }),
     DEFAULT_ASSISTS,
   )
-  for (const view of views) expect(view).toMatchObject({ digit: 0, notes: '', fill: 'plain', selected: false })
+  for (const view of views)
+    expect(view).toMatchObject({ digit: 0, notes: '', fill: 'plain', shade: 'none', selected: false })
 })
 
 const highlight = (roles: Partial<HintHighlight>): HintHighlight => ({
@@ -79,7 +79,7 @@ describe('the hint roles', () => {
   it('draws no role without a highlight', () => {
     const views = cellViews(gameAfter({ type: 'select', cell: 2 }), DEFAULT_ASSISTS)
     for (const view of views) {
-      expect(view).toMatchObject({ hintFill: 'none', hintSupport: false, hintStruck: '', hintTarget: 0 })
+      expect(view).toMatchObject({ hintFill: 'none', accentDigit: false, struckNotes: '', ghostDigit: 0 })
     }
   })
 
@@ -98,10 +98,10 @@ describe('the hint roles', () => {
 
   it('hides the assist shades and the selected cell while a hint is open', () => {
     const views = cellViews(gameAfter({ type: 'select', cell: 0 }), DEFAULT_ASSISTS, highlight({ units: [8] }))
-    expect(views[0]).toMatchObject({ fill: 'plain', selected: false })
-    expect(views[9]?.fill).toBe('plain')
+    expect(views[0]).toMatchObject({ shade: 'none', selected: false })
+    expect(views[9]?.shade).toBe('none')
     // Cell 14 holds the 5 of cell 0.
-    expect(views[14]?.fill).toBe('plain')
+    expect(views[14]?.shade).toBe('none')
   })
 
   it('keeps the conflict fill of a wrong entry, without a hint fill', () => {
@@ -114,7 +114,7 @@ describe('the hint roles', () => {
     const game = gameAfter({ type: 'select', cell: 2 }, { type: 'digit', digit: 5 }, { type: 'select', cell: 40 })
     expect(cellViews(game, DEFAULT_ASSISTS, highlight({ support: [2] }))[2]).toMatchObject({
       digitStyle: 'wrong',
-      hintSupport: false,
+      accentDigit: false,
       hintFill: 'none',
     })
   })
@@ -132,8 +132,8 @@ describe('the hint roles', () => {
 
   it('colours a support digit and gives its cell the focus fill, only on a cell with a digit', () => {
     const views = cellViews(gameAfter(), DEFAULT_ASSISTS, highlight({ support: [0, 5] }))
-    expect(views[0]).toMatchObject({ hintSupport: true, hintFill: 'focus' })
-    expect(views[5]?.hintSupport).toBe(false)
+    expect(views[0]).toMatchObject({ accentDigit: true, hintFill: 'focus' })
+    expect(views[5]?.accentDigit).toBe(false)
   })
 
   it('strikes a candidate only on a note that the player wrote', () => {
@@ -150,8 +150,8 @@ describe('the hint roles', () => {
       { cell: 3, digit: 1 },
     ] as const
     const views = cellViews(game, DEFAULT_ASSISTS, highlight({ eliminations }))
-    expect(views[2]?.hintStruck).toBe('26')
-    expect(views[3]?.hintStruck).toBe('')
+    expect(views[2]?.struckNotes).toBe('26')
+    expect(views[3]?.struckNotes).toBe('')
   })
 
   it('shows the target digit as a ghost on an empty cell, in place of its notes', () => {
@@ -166,21 +166,13 @@ describe('the hint roles', () => {
         ],
       }),
     )
-    expect(views[2]).toMatchObject({ hintTarget: 4, notes: '' })
-    expect(views[0]?.hintTarget).toBe(0)
+    expect(views[2]).toMatchObject({ ghostDigit: 4, notes: '' })
+    expect(views[0]?.ghostDigit).toBe(0)
   })
 
   it('hides every role while the game is paused', () => {
     const game = gameAfter({ type: 'pause' })
     const views = cellViews(game, DEFAULT_ASSISTS, highlight({ units: [0], pattern: [2], support: [0] }))
-    for (const view of views) expect(view).toMatchObject({ fill: 'plain', hintFill: 'none', hintSupport: false })
+    for (const view of views) expect(view).toMatchObject({ shade: 'none', hintFill: 'none', accentDigit: false })
   })
-})
-
-it('gives a display fill the colours of the fill keys of the cell styles', () => {
-  const colours = forestColour.components.cell
-  expect(displayFill(colours, 'plain')).toEqual({ backgroundColor: colours.fill })
-  expect(displayFill(colours, 'peer')).toEqual({ backgroundColor: colours.peer })
-  expect(displayFill(colours, 'same')).toEqual({ backgroundColor: colours.same })
-  expect(displayFill(colours, 'conflict')).toEqual({ backgroundColor: colours.conflictFill })
 })

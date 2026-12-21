@@ -4,6 +4,7 @@ import Storage from 'expo-sqlite/kv-store'
 import type { ReactNode } from 'react'
 import { Linking, ScrollView, StyleSheet } from 'react-native'
 import { AccountContext, UNCONFIGURED_ACCOUNT } from '@/account/hooks/useAccount'
+import { layOutGrid } from '@/sudoku/grid.testkit'
 import { ASSISTS_KEY, DEFAULT_ASSISTS, type AssistName } from '@/sudoku/constants/assists.constants'
 import { useAssists } from '@/sudoku/hooks/useAssists'
 import { TECTONIC_ASSISTS_KEY } from '@/tectonic/constants/assists.constants'
@@ -98,8 +99,10 @@ it('shows the headings and the hint of the canvas', () => {
 
 it('shows a switch in the preview at once', async () => {
   render(<SettingsScreen onBack={jest.fn()} onSignIn={jest.fn()} onTechniques={jest.fn()} />)
+  layOutGrid()
   await act(async () => fireEvent.press(screen.getByLabelText('Box')))
   // Cell 31 is in the box of cell 39, not in its row or column, and holds no 8.
+  expect(screen.queryByTestId('cell-31-shade', { includeHiddenElements: true })).toBeNull()
   const cell31 = screen.getByTestId('cell-31', { includeHiddenElements: true })
   expect(StyleSheet.flatten(cell31.props.style).backgroundColor).toBe(cobalt.components.cell.fill)
 })

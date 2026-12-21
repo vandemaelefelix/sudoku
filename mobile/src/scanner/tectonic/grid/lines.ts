@@ -93,14 +93,15 @@ export function lineKernel(length: number, angle: number, horizontal: boolean): 
   return { width: size, height: size, data }
 }
 
-export type IsolateOptions = { minLength?: number; join?: number; angles?: readonly number[] }
+export type IsolateOptions = { minLength?: number; length?: number; join?: number; angles?: readonly number[] }
 
 /** Keep long strokes in both directions, also tilted by `angles` degrees (default TILT_ANGLES; opening with rotated line kernels,
- * half size). The kernel is LINE_KERNEL_SHARE of the image side, but at least `minLength` px (full size). `join` > 0 first bridges
- * gaps of up to `join` px along each axis (dashed or faint thin lines). */
+ * half size). The kernel is `length` px (full size) when given, else LINE_KERNEL_SHARE of the image side and at least `minLength`
+ * px. `join` > 0 first bridges gaps of up to `join` px along each axis (dashed or faint thin lines). */
 export function isolateLinesTilted(cv: Cv, ink: Img, options: IsolateOptions = {}): Img {
   'worklet'
   const minLength = options.minLength ?? 0
+  const fixed = options.length
   const join = options.join ?? 0
   const angles = options.angles ?? TILT_ANGLES
   if (join) ink = cv.or(cv.morphClose(ink, { width: join, height: 1 }), cv.morphClose(ink, { width: 1, height: join }))
@@ -108,7 +109,10 @@ export function isolateLinesTilted(cv: Cv, ink: Img, options: IsolateOptions = {
   let kept: Img | null = null
   for (const horizontal of [true, false]) {
     const side = horizontal ? small.width : small.height
-    const length = Math.max(Math.trunc(side * LINE_KERNEL_SHARE), Math.trunc(minLength / LINE_SCALE))
+    const length =
+      fixed === undefined
+        ? Math.max(Math.trunc(side * LINE_KERNEL_SHARE), Math.trunc(minLength / LINE_SCALE))
+        : Math.max(1, Math.trunc(fixed / LINE_SCALE))
     for (const angle of angles) {
       const opened = cv.morphOpen(small, lineKernel(length, angle, horizontal))
       kept = kept === null ? opened : cv.or(kept, opened)

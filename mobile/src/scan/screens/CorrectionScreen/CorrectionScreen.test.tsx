@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react-native'
 import { fireEvent } from '@testing-library/react-native'
-import { type SharedValue, useAnimatedReaction } from 'react-native-reanimated'
+import { useAnimatedReaction } from 'react-native-reanimated'
 import { createPicture, Skia } from '@shopify/react-native-skia'
 import { capturing, okResult, review } from '@/scan/scan.testkit'
 import { fullScan } from '@/scan/puzzle.testkit'
@@ -123,8 +123,8 @@ describe('CorrectionScreen in review', () => {
       .props.children.flat(Infinity)
       .filter(Boolean)
       .map(
-        (child: { props?: { testID?: string; n?: number } }) =>
-          child.props?.testID ?? (child.props?.n === 0 ? 'cell-0' : null),
+        (child: { props?: { testID?: string; looks?: unknown } }) =>
+          child.props?.testID ?? (child.props?.looks ? 'cell-0' : null),
       )
     expect(order.indexOf('correction-board')).toBeLessThan(order.indexOf('cell-0'))
     expect(order.indexOf('cell-0')).toBeLessThan(order.indexOf('correction-lines'))
@@ -169,27 +169,10 @@ describe('CorrectionScreen in review', () => {
     expect(onRetake).not.toHaveBeenCalled()
   })
 
-  it('shows a spinner while it waits for the result', () => {
-    render(
-      <CorrectionScreen
-        session={capturing(null, { waiting: { value: true } as SharedValue<boolean> })}
-        layout={layout}
-        onRetake={jest.fn()}
-      />,
-    )
-    expect(style('correction-waiting').opacity).toBe(1)
+  it('shows no panel and no spinner while it waits for the result', () => {
+    render(<CorrectionScreen session={capturing(null)} layout={layout} onRetake={jest.fn()} />)
     expect(screen.queryByTestId('correction-panel')).toBeNull()
-  })
-
-  it('hides the spinner when it does not wait', () => {
-    render(
-      <CorrectionScreen
-        session={capturing(null, { waiting: { value: false } as SharedValue<boolean> })}
-        layout={layout}
-        onRetake={jest.fn()}
-      />,
-    )
-    expect(style('correction-waiting').opacity).toBe(0)
+    expect(screen.queryByTestId('correction-waiting')).toBeNull()
   })
 })
 

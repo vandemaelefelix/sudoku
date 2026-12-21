@@ -1,0 +1,1 @@
+export { TectonicCheck } from './TectonicCheck'

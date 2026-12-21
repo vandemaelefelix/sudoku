@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { SaveState } from '@/scan/components/DevMenu'
+import type { SaveState } from '@/gameKit/components/DevMenuSheet'
 import type { CaptureOk } from '@/scan/utils/captureResult.utils'
 import type { CellLook } from '@/scan/utils/correction.utils'
 import { finalGrid } from '@/scan/utils/finalGrid.utils'

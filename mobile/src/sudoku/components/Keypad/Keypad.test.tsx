@@ -4,6 +4,7 @@ import type { NewGame } from '@sudoku/core'
 import { GameProvider } from '@/sudoku/components/GameProvider'
 import { Grid } from '@/sudoku/components/Grid'
 import { Tools } from '@/sudoku/components/Tools'
+import { layOutGrid } from '@/sudoku/grid.testkit'
 import { sampleStart } from '@/sudoku/utils/sample.utils'
 import { Keypad } from './Keypad'
 
@@ -38,7 +39,7 @@ const oneFourOpen = (): NewGame => ({
   entries: sample.solution.map((value, cell) => (emptyFours.includes(cell) && cell !== LAST_FOUR ? value : 0)),
 })
 
-const renderGame = (start: NewGame) =>
+const renderGame = (start: NewGame) => {
   render(
     <GameProvider start={start}>
       <Grid />
@@ -46,6 +47,8 @@ const renderGame = (start: NewGame) =>
       <Keypad />
     </GameProvider>,
   )
+  layOutGrid()
+}
 
 const placeLastFour = () => {
   fireEvent.press(screen.getByTestId(`cell-${LAST_FOUR}`))

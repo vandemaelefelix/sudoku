@@ -1,7 +1,10 @@
 import { memo, useMemo } from 'react'
 import { View } from 'react-native'
 import { colourTectonicRegions, TECTONIC_TINT_COUNT } from '@sudoku/core'
-import { CellRows } from '@/tectonic/components/Grid'
+import { UnistylesRuntime } from 'react-native-unistyles'
+import { BoardGrid } from '@/gameKit/components/BoardGrid'
+import { boardEdges, tectonicBoard } from '@/gameKit/utils/boardModel.utils'
+import { TECTONIC_DISPLAY_LOOK } from '@/tectonic/constants/board.constants'
 import { useTectonicAssists } from '@/tectonic/hooks/useTectonicAssists'
 import { previewGame } from '@/tectonic/utils/assistPreview.utils'
 import { cellSizeIn } from '@/utils/tectonicBoardSize.utils'
@@ -20,6 +23,9 @@ export const AssistPreview = memo(function AssistPreview() {
   const { assists } = useTectonicAssists()
   const game = useMemo(() => previewGame(), [])
   const { layout } = game
+  const model = useMemo(() => tectonicBoard(layout), [layout])
+  const edges = useMemo(() => boardEdges(model), [model])
+  const cellSize = cellSizeIn(PREVIEW_SIDE, PREVIEW_SIDE, layout)
   const tints = useMemo(() => colourTectonicRegions(layout, TECTONIC_TINT_COUNT), [layout])
   const views = useMemo(() => cellViews(game, tints, false, assists), [game, tints, assists])
   return (
@@ -31,13 +37,16 @@ export const AssistPreview = memo(function AssistPreview() {
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <CellRows
-          layout={layout}
+        <BoardGrid
+          model={model}
+          edges={edges}
           views={views}
-          cellSize={cellSizeIn(PREVIEW_SIDE, PREVIEW_SIDE, layout)}
+          width={layout.cols * cellSize + 2 * UnistylesRuntime.getTheme().shape.gridLine.outer}
+          look={TECTONIC_DISPLAY_LOOK}
           label={noLabel}
           onSelect={noop}
-          interactive={false}
+          testIDPrefix="tectonic-cell"
+          testID="tectonic-grid"
         />
       </View>
     </View>

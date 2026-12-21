@@ -9,19 +9,20 @@ import type { Pulse } from '@/hooks/usePulse'
 import type { GameActions } from '@/sudoku/utils/gameSession.utils'
 import { cellViews } from '@/sudoku/utils/cell.utils'
 import { hintHighlight } from '@/sudoku/utils/hint.utils'
+import { layOutGrid } from '@/sudoku/grid.testkit'
 import { pointingStart, sampleStart } from '@/sudoku/utils/sample.utils'
 import { Grid } from './Grid'
 
 const mockSeen = { renders: 0, pulses: new Set<Pulse | undefined>() }
 
-jest.mock('@/sudoku/components/Cell', () => {
+jest.mock('@/gameKit/components/BoardCell', () => {
   const { createElement, memo } = jest.requireActual<typeof import('react')>('react')
-  const actual = jest.requireActual<typeof import('@/sudoku/components/Cell')>('@/sudoku/components/Cell')
+  const actual = jest.requireActual<typeof import('@/gameKit/components/BoardCell')>('@/gameKit/components/BoardCell')
   return {
-    Cell: memo((props: Parameters<typeof actual.Cell>[0]) => {
+    BoardCell: memo((props: Parameters<typeof actual.BoardCell>[0]) => {
       mockSeen.renders += 1
       mockSeen.pulses.add(props.pulse)
-      return createElement(actual.Cell, props)
+      return createElement(actual.BoardCell, props)
     }),
   }
 })
@@ -55,6 +56,7 @@ it('renders only the changed cells on a move that completes a row, and nothing w
       <Remote />
     </GameProvider>,
   )
+  layOutGrid()
   act(() => remote.actions?.select(2))
   mockSeen.renders = 0
   act(() => remote.actions?.digit(4))
@@ -75,6 +77,7 @@ it('renders only the cells whose role changes when a hint opens', () => {
       <Remote />
     </GameProvider>,
   )
+  layOutGrid()
   mockSeen.renders = 0
   act(() => remote.actions?.hint())
   // The look rung marks only the focus unit: nine cells.
@@ -95,6 +98,7 @@ it('renders only the cells whose role changes on each rung change', () => {
       <Remote />
     </GameProvider>,
   )
+  layOutGrid()
   act(() => remote.actions?.hint())
   for (const rung of [2, 3] as const) {
     mockSeen.renders = 0

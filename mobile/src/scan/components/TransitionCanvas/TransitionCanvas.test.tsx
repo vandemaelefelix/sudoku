@@ -29,7 +29,13 @@ function Harness({ crossFade }: { crossFade: boolean }) {
     { x: 0.8, y: 0.8 },
     { x: 0.2, y: 0.8 },
   ]
-  return <TransitionCanvas session={{ captureFrame, image, quad: locked, crossFade }} view={view} side={320} />
+  return (
+    <TransitionCanvas
+      session={{ captureFrame, image, quad: locked, crossFade, shimmer: useSharedValue({ level: 0, phase: 0 }) }}
+      view={view}
+      side={320}
+    />
+  )
 }
 
 function Lattice() {
@@ -41,7 +47,7 @@ function Lattice() {
   })
   const image = useSharedValue<SkImage | null>(null)
   const view = useSharedValue({ width: 402, height: 874 })
-  const session = { captureFrame, image, quad: null, crossFade: false }
+  const session = { captureFrame, image, quad: null, crossFade: false, shimmer: useSharedValue({ level: 0, phase: 0 }) }
   return <TransitionCanvas session={session} view={view} side={320} lattice={plainLattice(4, 6)} />
 }
 
@@ -55,4 +61,47 @@ it.each([false, true])('draws one picture over the view (cross-fade %s)', (cross
 it('takes the lattice of the scan', () => {
   render(<Lattice />)
   expect(screen.getByTestId('skia-picture')).toBeTruthy()
+})
+
+function Shimmering() {
+  const captureFrame = useSharedValue<CaptureFrame | null>({
+    quad: QUAD,
+    grid: QUAD,
+    channels: transitionAt(0.7, false),
+    crossFade: false,
+  })
+  const image = useSharedValue<SkImage | null>(null)
+  const view = useSharedValue({ width: 402, height: 874 })
+  const shimmer = useSharedValue({ level: 1, phase: 0.5 })
+  return (
+    <TransitionCanvas
+      session={{ captureFrame, image, quad: null, crossFade: false, shimmer }}
+      view={view}
+      side={320}
+      lattice={plainLattice(4, 6)}
+    />
+  )
+}
+
+it('draws the shimmer over the grid while the results gate holds', () => {
+  const canvas = {
+    save: jest.fn(),
+    restore: jest.fn(),
+    clipPath: jest.fn(),
+    drawRect: jest.fn(),
+    drawPath: jest.fn(),
+    drawLine: jest.fn(),
+    drawImageRect: jest.fn(),
+    concat: jest.fn(),
+    drawImage: jest.fn(),
+    saveLayer: jest.fn(),
+  }
+  jest.mocked(createPicture).mockImplementation(((draw: (c: unknown) => void) => {
+    draw(canvas)
+    return {}
+  }) as never)
+  render(<Shimmering />)
+  // The shimmer clips to the grid and fills the bounds of the grid.
+  expect(canvas.clipPath).toHaveBeenCalled()
+  expect(canvas.drawRect).toHaveBeenCalled()
 })

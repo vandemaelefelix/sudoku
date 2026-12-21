@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { CellConfidence } from '@/scan/components/CorrectionCell'
+import type { CellConfidence } from '@/scan/utils/correctionViews.utils'
 import type { CaptureOk } from '@/scan/utils/captureResult.utils'
 import { cellLook, type CellLook } from '@/scan/utils/correction.utils'
 import type { InspectorView } from '@/scan/utils/inspector.utils'

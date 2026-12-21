@@ -75,6 +75,8 @@
     },
     {
       "files": [
+        "mobile/src/gameKit/components/DevMenuSheet/**",
+        "mobile/src/tectonic/components/TectonicDevMenu/**",
         "mobile/src/scan/components/DevMenu/**",
         "mobile/src/scan/components/ScanInspector/**",
         "mobile/src/scan/components/ThresholdSlider/**",
@@ -95,6 +97,8 @@
     },
     {
       "files": [
+        "mobile/src/gameKit/components/DevMenuSheet/**",
+        "mobile/src/tectonic/components/TectonicDevMenu/**",
         "mobile/src/scan/components/DevMenu/**",
         "mobile/src/scan/components/ScanInspector/**",
         "mobile/src/scan/effects/**",

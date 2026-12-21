@@ -6,6 +6,8 @@ import {
   frameAt,
   frameStep,
   type Gates,
+  NO_SHIMMER,
+  type Shimmer,
   stepClockState,
   type TransitionPlan,
 } from '@/scan/utils/transition.utils'
@@ -27,20 +29,20 @@ type TransitionClockInput = {
 
 /**
  * The transition clock (scan-pipeline concept, "The transition"). It runs on the UI thread and holds at the gates.
- * clock: seconds since lock-on. waiting: the results gate held longer than SPINNER_DELAY. resultsAt: the clock value when the
+ * clock: seconds since lock-on. shimmer: the band that sweeps over the grid while the results gate holds. resultsAt: the clock value when the
  * results gate opened, or -1. The clock writes it once. captureFrame: the moving grid and the channels, or null before the first
  * step. stepClock: a worklet. The overlay calls it first in each UI frame, so the overlay draws the grid of this frame.
  */
 export function useTransitionClock({ started, crossFade, lockedView, grid, gates, onEnd }: TransitionClockInput): {
   clock: SharedValue<number>
-  waiting: SharedValue<boolean>
+  shimmer: SharedValue<Shimmer>
   resultsAt: SharedValue<number>
   captureFrame: SharedValue<CaptureFrame | null>
   stepClock: (timestamp: number) => void
 } {
   const planVersion = useRef(0)
   const clock = useSharedValue(0)
-  const waiting = useSharedValue(false)
+  const shimmer = useSharedValue<Shimmer>(NO_SHIMMER)
   const resultsAt = useSharedValue(-1)
   const plan = useSharedValue<TransitionPlan | null>(null)
   const open = useSharedValue<Gates>({ photo: false, results: false })
@@ -70,14 +72,15 @@ export function useTransitionClock({ started, crossFade, lockedView, grid, gates
     lastFrame.set(now)
     const before = clock.get()
     const step = stepClockState(
-      { clock: before, resultsAt: resultsAt.get(), held: held.get() },
+      { clock: before, resultsAt: resultsAt.get(), held: held.get(), shimmer: shimmer.get() },
       dt,
       open.get(),
       path.crossFade,
     )
     if (step.resultsAt !== resultsAt.get()) resultsAt.set(step.resultsAt)
     held.set(step.held)
-    if (step.late !== waiting.get()) waiting.set(step.late)
+    if (step.shimmer.level !== shimmer.get().level || step.shimmer.phase !== shimmer.get().phase)
+      shimmer.set(step.shimmer)
     if (step.clock !== before || path.version !== shownVersion.get()) {
       clock.set(step.clock)
       shownVersion.set(path.version)
@@ -89,5 +92,5 @@ export function useTransitionClock({ started, crossFade, lockedView, grid, gates
     }
   }
 
-  return { clock, waiting, resultsAt, captureFrame, stepClock }
+  return { clock, shimmer, resultsAt, captureFrame, stepClock }
 }

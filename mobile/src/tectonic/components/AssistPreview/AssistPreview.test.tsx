@@ -42,3 +42,8 @@ it('cannot be tapped and VoiceOver skips it', () => {
   expect(preview.props.accessibilityElementsHidden).toBe(true)
   expect(preview.props.pointerEvents).toBe('none')
 })
+
+it('draws the walls and lines of the grid in one canvas over the cells', () => {
+  render(<AssistPreview />)
+  expect(screen.getAllByTestId('tectonic-board-lines', hidden)).toHaveLength(1)
+})

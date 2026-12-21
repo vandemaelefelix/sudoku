@@ -5,6 +5,7 @@ import { orderCorners } from './grid/flatten'
 import { kink } from './grid/lattice'
 import { isConvex, quadArea } from '@/scanner/quad'
 import { findQuads, normalizeLighting, shrunk } from './grid/outline'
+import { type PaperImage, paperImage } from './grid/paper'
 import { type LatticeScan, scanLattice } from './grid/pipeline'
 import { DEFAULT_SETTINGS, type Settings } from './grid/settings'
 import type { Candidate, Shrink, Shrunk } from './types'
@@ -91,6 +92,8 @@ export type BoardScan =
       confidence: number
       quad: Point[]
       corners: Point[] | null
+      /** The straightened paper for the check crops. Absent when it could not be made. */
+      paper?: PaperImage
       attempts: Attempt[]
       warnings: string[]
       timings: Timing[]
@@ -264,6 +267,16 @@ export function plausibleHint(hint: Point[], width: number, height: number): boo
 function detection(s: Settings): string {
   'worklet'
   return `${s.detectLongSide}|${s.blurSize}|${s.thresholdBlock}|${s.thresholdC}|${s.approxEpsilon}`
+}
+
+/** The paper image never decides the scan: a failure here only means no crops. */
+function madePaper(cv: Cv, scan: LatticeScan): PaperImage | null {
+  'worklet'
+  try {
+    return paperImage(cv, scan.flat, scan.lattice)
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -482,12 +495,14 @@ export function scanBoard(
   const read = timed('digits', () => readDigits(cv, winner.scan, walls, model, outputs))
   if (!read.ok)
     return { ok: false, reason: read.reason, walls: read.walls, confidence, attempts, warnings, timings: timings() }
+  const paper = madePaper(cv, winner.scan)
   return {
     ok: true,
     board: read.board,
     confidence,
     quad: winner.scan.quad,
     corners: winner.scan.corners,
+    ...(paper === null ? {} : { paper }),
     attempts,
     warnings,
     timings: timings(),

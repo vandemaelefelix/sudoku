@@ -21,6 +21,11 @@ export type ScanData = {
   entries?: readonly number[] | undefined
   /** The cells that the scanner marks for a check. */
   check?: readonly number[] | undefined
+  /**
+   * The paper, straightened to cols x rows equal cells, as RGBA bytes: the check crops cut from it. It stays in memory and never
+   * leaves the device (SUD-02). A hand-fixed board has none.
+   */
+  paper?: { data: Uint8Array; width: number; height: number } | undefined
 }
 
 /**
@@ -37,6 +42,10 @@ export type Draft = {
   digits: readonly number[]
   /** A printed digit (true) or a digit of the player (false). An empty cell is never a given. */
   given: readonly boolean[]
+  /** One scan confidence per edge, 0 to 1. The suggested fix flips the weakest edges first. */
+  confidence: readonly number[]
+  /** The edges that the player set. The suggested fix leaves them alone. */
+  handEdges: readonly number[]
   unsureEdges: readonly number[]
   unsureCells: readonly number[]
 }
@@ -52,6 +61,8 @@ export function draftFromScan(scan: ScanData): Draft {
     thick: scan.edges.map((edge) => edge.thick),
     digits: Array.from({ length: cells }, (_x, cell) => givens[cell] || entries[cell] || 0),
     given: Array.from({ length: cells }, (_x, cell) => (givens[cell] ?? 0) !== 0),
+    confidence: scan.edges.map((edge) => edge.confidence),
+    handEdges: [],
     unsureEdges: [...scan.uncertain],
     unsureCells: [...(scan.check ?? [])],
   }
@@ -91,13 +102,19 @@ export function regionOfCells(draft: Draft): number[] {
   })
 }
 
-/** The player taps an edge: a wall becomes a thin line and the other way round. The mark of the edge goes. */
-export function toggleWall(draft: Draft, edge: number): Draft {
+/** The player sets an edge to a wall (true) or a thin line (false). The mark of the edge goes. */
+export function setWall(draft: Draft, edge: number, thick: boolean): Draft {
   return {
     ...draft,
-    thick: draft.thick.map((thick, k) => (k === edge ? !thick : thick)),
+    thick: draft.thick.map((old, k) => (k === edge ? thick : old)),
+    handEdges: draft.handEdges.includes(edge) ? draft.handEdges : [...draft.handEdges, edge],
     unsureEdges: draft.unsureEdges.filter((k) => k !== edge),
   }
+}
+
+/** A wall becomes a thin line and the other way round. The mark of the edge goes. */
+export function toggleWall(draft: Draft, edge: number): Draft {
+  return setWall(draft, edge, !draft.thick[edge])
 }
 
 /** Sets the digit of a cell (0 clears it). An empty cell is not a given. The mark of the cell goes. */

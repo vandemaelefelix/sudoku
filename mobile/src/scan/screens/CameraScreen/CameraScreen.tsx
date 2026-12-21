@@ -88,8 +88,8 @@ export function CameraScreen({
   const effect = useSharedValue(DEFAULT_INDEX)
   const photoOutput = usePhotoOutput({
     targetResolution: CommonResolutions.UHD_16_9,
-    // 'speed' throws on a device without it (VisionCamera, PhotoOutputOptions).
-    qualityPrioritization: device?.supportsSpeedQualityPrioritization === true ? 'speed' : 'balanced',
+    // A scan does not need a fast shutter. 'speed' gave washed-out, noisy photos on a OnePlus 6T, and recognition reads a clean photo better.
+    qualityPrioritization: 'quality',
   })
   const { frameOutput, detection, outline, frameQuad } = useFrameTracking(viewSize, useGridDetector())
   const session = useCaptureSession({ photoOutput, layout, detection, viewSize, keepPhoto })

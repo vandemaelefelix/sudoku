@@ -7,24 +7,22 @@ export type SelectionTile = {
   row: SharedValue<number>
   column: SharedValue<number>
   step: SharedValue<number>
-  boxExtra: SharedValue<number>
   shown: SharedValue<number>
 }
 
 /**
  * Moves the tile to the selected cell on the UI thread, so the slide renders no cell.
+ * cellStep is the cell size in points: the tile moves one cell size for each cell step.
  * The timing follows system Reduce Motion, so with it on the tile jumps.
  */
-export function useSelectionTile(cell: number | null, cols: number, cellStep: number, boxExtraSize = 0): SelectionTile {
+export function useSelectionTile(cell: number | null, cols: number, cellStep: number): SelectionTile {
   const row = useSharedValue(0)
   const column = useSharedValue(0)
   const step = useSharedValue(0)
-  const boxExtra = useSharedValue(0)
   const shown = useSharedValue(0)
   useEffect(() => {
     step.set(cellStep)
-    boxExtra.set(boxExtraSize)
-  }, [cellStep, boxExtraSize, step, boxExtra])
+  }, [cellStep, step])
   useEffect(() => {
     if (cell === null || cols <= 0) {
       shown.set(0)
@@ -42,5 +40,5 @@ export function useSelectionTile(cell: number | null, cols: number, cellStep: nu
     row.set(withTiming(targetRow, timing))
     column.set(withTiming(targetCol, timing))
   }, [cell, cols, row, column, shown])
-  return useMemo(() => ({ row, column, step, boxExtra, shown }), [row, column, step, boxExtra, shown])
+  return useMemo(() => ({ row, column, step, shown }), [row, column, step, shown])
 }

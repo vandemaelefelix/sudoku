@@ -8,7 +8,7 @@ import {
   GATE_PHOTO,
   GATE_RESULTS,
   REDUCED_END,
-  SPINNER_DELAY,
+  SHIMMER_DELAY,
   TRANSITION_END,
 } from '@/scan/constants/transition.constants'
 import { correctionLayout } from '@/scan/utils/correction.utils'
@@ -412,15 +412,15 @@ describe('the gates and the clock', () => {
     expect(session().clock.value).toBeGreaterThan(GATE_PHOTO)
   })
 
-  it('holds the clock at the results gate, then waits with a spinner', async () => {
+  it('holds the clock at the results gate, then shows the shimmer', async () => {
     const { session, start, giveImage } = setup()
     await start()
     await giveImage()
-    runFrames(session, 1.2)
+    runFrames(session, GATE_RESULTS + 0.05)
     expect(session().clock.value).toBeCloseTo(GATE_RESULTS)
-    expect(session().waiting.value).toBe(false)
-    runFrames(session, SPINNER_DELAY)
-    expect(session().waiting.value).toBe(true)
+    expect(session().shimmer.value.level).toBe(0)
+    runFrames(session, SHIMMER_DELAY + 0.6)
+    expect(session().shimmer.value.level).toBeGreaterThan(0)
   })
 
   it('writes resultsAt once, when the results gate opens', async () => {

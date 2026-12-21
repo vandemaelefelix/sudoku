@@ -20,9 +20,11 @@ const CROSS_FEATURE_ALLOWLIST = [
   // home/HomeScreen starts a Tectonic game and names its default size.
   '^mobile/src/tectonic/hooks/useTectonicStart/index\\.ts$',
   '^mobile/src/tectonic/constants/start\\.constants\\.ts$',
-  // scan/TectonicScanScreen hands the scan to the Tectonic correction route.
-  '^mobile/src/tectonic/utils/scanHandoff\\.ts$',
+  // scan/TectonicScanScreen hosts the Tectonic correction screen under the scan transition and starts the game from it.
+  '^mobile/src/tectonic/screens/CorrectionScreen/index\\.ts$',
+  '^mobile/src/tectonic/hooks/useScanPlay/index\\.ts$',
   '^mobile/src/tectonic/utils/correction\\.utils\\.ts$',
+  '^mobile/src/tectonic/utils/reveal\\.utils\\.ts$',
   // home/HomeScreen and home/HomeMenu show the stats.
   '^mobile/src/stats/hooks/useIncludeScanned/index\\.ts$',
   '^mobile/src/stats/components/StatsCard/index\\.ts$',

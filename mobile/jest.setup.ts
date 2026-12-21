@@ -174,6 +174,7 @@ jest.mock('@shopify/react-native-skia', () => {
     Picture: (props: object) => createElement(View, { testID: 'skia-picture', ...props }),
     Group: ({ children }: { children?: unknown }) => children,
     Path: (props: object) => createElement(View, { testID: 'skia-path', ...props }),
+    RoundedRect: (props: object) => createElement(View, { testID: 'skia-rounded-rect', ...props }),
     Image: (props: object) => createElement(View, { testID: 'skia-image', ...props }),
     createPicture: jest.fn(() => ({})),
     matchFont: jest.fn(() => ({ measureText: () => ({ width: 10 }) })),
@@ -184,6 +185,7 @@ jest.mock('@shopify/react-native-skia', () => {
     BlendMode: { Modulate: 13, DstOut: 7 },
     makeImageFromView: jest.fn(() => Promise.resolve({ width: () => 780, height: () => 1688, dispose: jest.fn() })),
     TileMode: { Clamp: 0 },
+    ClipOp: { Difference: 0, Intersect: 1 },
     ColorType: { RGBA_8888: 4, BGRA_8888: 6 },
     AlphaType: { Opaque: 1, Premul: 2 },
     Skia: {
@@ -204,7 +206,7 @@ jest.mock('@shopify/react-native-skia', () => {
       Path: { Make: mockPath },
       RSXform: (scos: number, ssin: number, tx: number, ty: number) => ({ scos, ssin, tx, ty }),
       XYWHRect: (x: number, y: number, width: number, height: number) => ({ x, y, width, height }),
-      Shader: { MakeRadialGradient: jest.fn(() => ({})) },
+      Shader: { MakeRadialGradient: jest.fn(() => ({})), MakeLinearGradient: jest.fn(() => ({})) },
       RuntimeEffect: { Make: jest.fn(() => ({ makeShader: jest.fn(() => ({})) })) },
       Surface: {
         Make: jest.fn(() => ({

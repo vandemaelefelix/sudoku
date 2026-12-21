@@ -1,20 +1,18 @@
 import { Canvas, Picture } from '@shopify/react-native-skia'
-import { ActivityIndicator, View } from 'react-native'
-import Animated from 'react-native-reanimated'
-import { useUnistyles } from 'react-native-unistyles'
+import { View } from 'react-native'
+import { CorrectionBar } from '@/gameKit/components/CorrectionBar'
+import { useCorrectionMotion } from '@/gameKit/hooks/useCorrectionMotion'
+import type { CorrectionLayout } from '@/gameKit/utils/correctionLayout.types'
 import { useIntl } from '@/i18n/hooks/useIntl'
-import { CorrectionBar } from '@/scan/components/CorrectionBar'
-import { CorrectionCell } from '@/scan/components/CorrectionCell'
-import { CorrectionPanel } from '@/scan/components/CorrectionPanel'
+import { CorrectionCells } from '@/scan/components/CorrectionCells'
 import { CorrectionTile } from '@/scan/components/CorrectionTile'
 import { DevMenu } from '@/scan/components/DevMenu'
+import { ScanCorrectionPanel } from '@/scan/components/ScanCorrectionPanel'
 import type { CaptureSession } from '@/scan/hooks/useCaptureSession'
 import { useCorrectionBoard } from '@/scan/hooks/useCorrectionBoard'
-import { useCorrectionMotion } from '@/scan/hooks/useCorrectionMotion'
 import { type CorrectionExits, useCorrectionSession } from '@/scan/hooks/useCorrectionSession'
 import { useDevOverlay } from '@/scan/hooks/useDevOverlay'
-import { useDigitSizes } from '@/scan/hooks/useDigitSizes'
-import type { CorrectionLayout } from '@/scan/utils/correction.utils'
+import { SCAN_CURVES } from '@/scan/utils/transition.utils'
 import { cellRect } from '@/utils/grid.utils'
 import { styles } from './CorrectionScreen.styles'
 
@@ -23,26 +21,24 @@ export type CorrectionProps = CorrectionExits & {
    * The capture session. In the capturing phase the clock drives every layer and the results may be null. In the review phase
    * everything shows and the player can edit.
    */
-  session: Pick<CaptureSession, 'phase' | 'origin' | 'result' | 'crossFade' | 'clock' | 'waiting' | 'resultsAt'>
+  session: Pick<CaptureSession, 'phase' | 'origin' | 'result' | 'crossFade' | 'clock' | 'resultsAt'>
   layout: CorrectionLayout
 }
 
 export function CorrectionScreen({ session: capture, layout, ...exits }: CorrectionProps) {
-  const { theme } = useUnistyles()
   const intl = useIntl()
   const correction = useCorrectionSession(capture, exits)
-  const { actions, editable, looks, openCell, timing, waiting, dev } = correction
+  const { actions, editable, looks, openCell, timing, dev } = correction
   const { grid } = layout
   const cellSize = grid.width / 9
-  const digitSizes = useDigitSizes(cellSize)
   const { board, lines } = useCorrectionBoard(grid.width)
   const overlay = useDevOverlay({ editable, scan: dev.scan, looks, threshold: dev.threshold })
   const failed = correction.panel === 'failure'
-  const { motion, titleStyle, panelStyle, waitingStyle } = useCorrectionMotion({
+  const { motion, titleStyle, panelStyle } = useCorrectionMotion({
     timing,
-    waiting,
     failed,
     panelHeight: layout.panel.height,
+    curves: SCAN_CURVES,
   })
   const open = openCell?.cell ?? null
   const transitioning = timing.clock !== undefined
@@ -72,45 +68,23 @@ export function CorrectionScreen({ session: capture, layout, ...exits }: Correct
         onOpenDev={overlay.devTools ? () => overlay.setOpen(true) : undefined}
       />
       <CorrectionTile rect={tile} />
-      {looks.map((look, n) => {
-        const { left, top } = cellRect(grid, cellSize, n)
-        return (
-          <CorrectionCell
-            // oxlint-disable-next-line react/no-array-index-key -- the index is the cell position, a fixed identity of 81 cells
-            key={n}
-            n={n}
-            look={look}
-            size={cellSize}
-            digitSizes={digitSizes}
-            left={left}
-            top={top}
-            selected={open === n}
-            conflict={correction.conflictCells.has(n)}
-            hint={String(correction.hints[n] ?? '')}
-            pulse={correction.celebrated ? correction.pulse : undefined}
-            solution={
-              correction.play.solution === null || look.digit !== '' ? '' : String(correction.play.solution[n] ?? '')
-            }
-            confidence={overlay.confidences?.[n] ?? null}
-            onSelect={editable ? actions.select : undefined}
-            timing={timing}
-          />
-        )
-      })}
+      <CorrectionCells
+        grid={grid}
+        looks={looks}
+        open={open}
+        conflicts={correction.conflictCells}
+        hints={correction.hints}
+        solution={correction.play.solution}
+        confidences={overlay.confidences}
+        pulse={correction.celebrated ? correction.pulse : undefined}
+        timing={timing}
+        onSelect={editable ? actions.select : undefined}
+      />
       <Canvas testID="correction-lines" pointerEvents="none" style={boardBox}>
         <Picture picture={lines} />
       </Canvas>
-      {correction.panel === null && waiting && (
-        <Animated.View
-          testID="correction-waiting"
-          pointerEvents="none"
-          style={[styles.waiting, { left: grid.x, top: grid.y, width: grid.width, height: grid.height }, waitingStyle]}
-        >
-          <ActivityIndicator color={theme.colors.textMuted} />
-        </Animated.View>
-      )}
       {correction.panel !== null && (
-        <CorrectionPanel
+        <ScanCorrectionPanel
           session={correction}
           layout={layout}
           style={panelStyle}

@@ -6,21 +6,6 @@ const session = sampleSession()
 const { layout } = session
 const tints = colourTectonicRegions(layout, TECTONIC_TINT_COUNT)
 
-it('draws a wall where two regions meet, a line inside a region and no edge at the frame', () => {
-  const views = cellViews(session, tints, false)
-  views.forEach((view, cell) => {
-    const row = Math.floor(cell / layout.cols)
-    const col = cell % layout.cols
-    const right =
-      col === layout.cols - 1 ? 'none' : layout.regionOf[cell] === layout.regionOf[cell + 1] ? 'line' : 'wall'
-    const bottom =
-      row === layout.rows - 1 ? 'none' : layout.regionOf[cell] === layout.regionOf[cell + layout.cols] ? 'line' : 'wall'
-    expect([view.right, view.bottom]).toEqual([right, bottom])
-  })
-  // Every region has a wall on at least one side, or it fills the grid.
-  expect(views.some((view) => view.right === 'wall' || view.bottom === 'wall')).toBe(true)
-})
-
 it('gives each cell the tint of its region', () => {
   cellViews(session, tints, false).forEach((view, cell) => expect(view.tint).toBe(tints[layout.regionOf[cell]!]))
 })

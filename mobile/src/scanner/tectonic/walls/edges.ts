@@ -28,6 +28,23 @@ const LOCAL_INK_PERCENTILE = 2
 const EDGE_BLOCK_CELLS = 0.3
 const EDGE_TILT_MARGIN = 5
 
+/**
+ * The most rows or columns for which the line kernel keeps its share of the image side. Above it, 8 percent of the side is longer
+ * than one cell, which erases a wall of one cell. A larger grid gets a fixed kernel of edgeLineCells cells instead.
+ */
+export const SHARE_KERNEL_MAX_CELLS = 12
+
+/** The kernel of the line filter for the wall widths: a minimum for a small grid, a fixed length for a large grid. */
+export function edgeLineKernel(
+  rows: number,
+  cols: number,
+  cells: number,
+  size: number,
+): { minLength: number } | { length: number } {
+  'worklet'
+  return Math.max(rows, cols) > SHARE_KERNEL_MAX_CELLS ? { length: cells * size } : { minLength: cells * size }
+}
+
 /** All edges, row by row: the vertical edge to the right of the cell first, then the horizontal edge below it. */
 export function listEdges(rows: number, cols: number): EdgeRef[] {
   'worklet'
@@ -189,7 +206,7 @@ function wallGray(cv: Cv, flat: Img, s: Settings, lattice: WallLattice): { gray:
   const size = Math.sqrt(lattice.medianArea)
   const ink = inkMask(cv, flat, { inkBlock: edgeInkBlock(size, s.inkBlock), inkC: s.inkC })
   const isolated = isolateLinesTilted(cv, ink, {
-    minLength: s.edgeLineCells * size,
+    ...edgeLineKernel(lattice.rows, lattice.cols, s.edgeLineCells, size),
     join: s.joinGap,
     angles: edgeTiltAngles(lattice.V, lattice.rows, lattice.cols),
   })

@@ -152,7 +152,7 @@ The clock holds at two gates.
 | Gate | At (s) | Opens when | While closed |
 | --- | --- | --- | --- |
 | Photo | 0.05 | The photo is a Skia image: `photo.toImageAsync()`, then a nitro-image `resize` to a long side of 1600 px (it also makes the pixels upright), then `Skia.Image.MakeImage` | The preview stays visible |
-| Results | 0.70 | `recognise()` returns ok | A spinner shows after 1 s. On a failure the gate stays closed. The panel slides up with the failure and Retake |
+| Results | 0.70 | `recognise()` returns ok, and (Tectonic) the correction board has mounted | After 0.15 s a soft band of the accent colour sweeps over the grid, from the top left to the bottom right, every 1.1 s. No spinner shows. The band fades in and out within 0.2 s. On a failure the gate stays closed. The panel slides up with the failure and Retake |
 
 ### Layers
 
@@ -161,9 +161,9 @@ The layers are listed from the bottom to the top.
 | Layer | Content |
 | --- | --- |
 | Camera preview | Stops when the photo draws |
-| Transition canvas | Light background, the photo warped by a homography from the locked quad to a quad that moves into the grid square, the white cells, the growing lines |
+| Transition canvas | Light background, the photo warped by a homography from the locked quad to a quad that moves into the grid square, the white cells, the growing lines, and the shimmer while the results gate holds |
 | Overlay, capture phase | The gathered dots ride the same quad, pulse, turn to ink and shrink into the crossings. The free dots drift 40 pt out and fade. The dim fades |
-| Correction screen views | Title, digits, rings and panel, driven by the clock |
+| Correction screen views | Title, digits, rings and panel, driven by the clock. On Tectonic: the bar (title), the walls (they are drawn from the top left corner), the region tints (they fade in under the walls), the digits (a diagonal sweep, 0.3 s later) and the panel |
 | Flash | A white flash |
 
 ### Sweep shift
@@ -172,6 +172,14 @@ The digit sweep, the rings and the panel start later by the wait for the results
 shift = max(0, the clock time when the results arrived − 0.55 s). The lines still finish while the
 results gate holds. A slow `recognise()` ends the transition later than 1.5 s by the wait. The
 title fades in at 0.20–0.50 s. This follows the prototype. The spec table has no title row.
+
+### Tectonic
+
+The Tectonic scan follows the same transition. The correction screen lives in the scan screen, under the transition, as the
+Sudoku one does. It has no route of its own. Before the read ends, the screen shows only the bar and a
+place for the board. The layout gives that place (`boardSpaceLayout`). The screen, the shell and the transition all read it through `useBoardSpaceLayout`, so the last frame of the transition is the screen. The transition aims at the board in that place, frame included. When the result arrives, the board mounts under the transition on the scanned lattice. The results gate
+stays closed until it has mounted, so no cell appears late. The shimmer covers that wait. A canvas draws the frame, the thin lines and the walls of the board with the same line positions as the transition canvas, so the walls draw over the empty grid. The root view of the correction screen sets `collapsable={false}`: its `pointerEvents` changes at the review, and a view that stops being a stacking context makes Fabric move its children to another native parent. That recreates the Skia surfaces, which blank for one frame. A photo from the library starts the same transition and
+cross-fades. The correction screen reaches the scan through memory only (SUD-02).
 
 ### Cross-fade path
 
@@ -272,9 +280,9 @@ in `play` and the fields of the dev menu in `dev`.
 The session returns `timing` once. It holds the clock, the results time and the `crossFade` flag. The cells, the rings and the panel
 read it. Without a clock (the review), every layer shows and nothing waits. Only the session writes this rule.
 
-The screen composes the pieces. `CorrectionBar`, `CorrectionPanel` and `FailurePanel` draw the bar, the panel and the failure.
-`useCorrectionBoard`, `useDigitSizes`, `useCorrectionMotion` and `useDevOverlay` hold the Skia pictures, the digit sizes, the
-animated styles of the transition and the switches of the dev menu. `failureCopy` picks the words of the failure panel.
+The screen composes the pieces. `CorrectionBar` and `CorrectionPanel` (in `gameKit/`, shared with Tectonic) and `FailurePanel` draw the bar, the panel and the failure. `ScanCorrectionPanel` gives the panel its summary, its check and its failure.
+`CorrectionCells` draws the 81 cells with the shared `BoardGrid` (ADR-037). `useCorrectionBoard`, `useCorrectionMotion` (in `gameKit/`) and
+`useDevOverlay` hold the Skia pictures, the animated styles of the transition and the switches of the dev menu. `failureCopy` picks the words of the failure panel.
 
 ```mermaid
 stateDiagram-v2
@@ -324,3 +332,48 @@ It reads only the `FinalGrid` type in `src/utils/`.
 | --- | --- |
 | SUD-02 | Camera frames and cell images MUST NOT leave the device. A photo MUST leave only through the setting "Help improve the app". An imported image MUST NOT leave the device. |
 | SUD-05 | The app MUST reach the scanner only through `src/scanner/index.ts`. |
+
+### The Tectonic correction screen
+
+The Tectonic correction screen looks and moves like the Sudoku one. It uses the same bar (`CorrectionBar`), the same panel
+(`CorrectionPanel` with its summary, its check and its decoration edge) and the same motion hook (`useCorrectionMotion`). These pieces live
+in `gameKit/` and take plain props. The Tectonic reveal gives the hook its curves (`Reveal.curves`).
+
+`useTectonicCorrection` owns the state: the draft, the check flow, the play gate and the solution. The scan marks unsure cells and unsure edges.
+The panel counts them together as "N items to check", in reading order. An edge comes after the cell it starts at.
+
+| Item | Question | Yes | No |
+| --- | --- | --- | --- |
+| Unsure cell | "Is this a N?" or "Is this empty?" | Keeps the digit | Opens the pad: the digits 1 to 9, Empty, Given or Mine |
+| Unsure edge | "Is this a wall?" or "Is this a line?" | Keeps the edge | Flips the edge |
+
+The pad always offers the digits 1 to 9, not only the digits up to the size of the region. A digit above the size of its region shows as an issue of the draft.
+A tap on an edge selects it: the grid highlights it and the panel shows the buttons Wall and Line, with the current state as the main button. A button sets the edge. A tap on the selected edge, on a cell or on the close button deselects it. Selecting an edge closes the selection of a cell, and the other way round. An edge that the scan is unsure of opens on the question, as the table shows.
+The grid highlights the edge in the panel. The check shows a crop of the paper at the item, as the Sudoku check does. A sure cell opens on the pad. The solver runs when the panel shows the summary, never during
+the transition. The summary status line shows the first issue of the draft (a region with more than 9 cells, a wall with the same region on both
+sides, a digit above the size of its region) or the reason of the play gate. Each one blocks Play. Solve shows the solution digits in the empty
+cells, with the same fade as Sudoku.
+
+Under the reason, the summary offers a Suggested fix when walls break a rule. `suggestFixes` (`tectonic/utils/suggestFix.utils.ts`) searches
+the smallest sets of edge flips that give every region 1 to 9 cells and no loose wall. It also prefers the sets after which every digit fits its
+region. It flips at most 3 edges, checks at most 4000 layouts, tries the edges that touch a broken region, and tries the edges with the lowest scan
+confidence first. It never flips an edge that the player set. The ranking is the number of flips, then the digits that do not fit, then the sum
+of the confidence. The panel shows the suggestion in the check state: the grid highlights the edges, the crop shows the first edge, and the
+buttons are Apply and Next suggestion. Apply flips all the edges as one edit. The player owns those edges after that, so a new suggestion does not
+flip them back. A fix can leave an issue, and the summary then shows it.
+
+The crop comes from the paper image. After the digits, the scanner warps the flat image so that the outer crossings of the lattice become
+the corners of a rows × cols grid of equal cells (96 px for each cell, fewer for a large grid). It gives the bytes as RGBA, in the
+result field `paper`. The scan screen hands them to the correction screen. The first check makes the Skia image from them. A cell
+item shows its own cell. An edge item shows a window of 2 × 2 cells, centred on the edge. The 2 dots sit on the crossings that the
+edge joins, so the paper line stays free. The image stays in memory and never leaves the device (SUD-02, ADR-036). A board that the player
+fixes by hand has no paper and no crop.
+
+| Difference from Sudoku | Reason |
+| --- | --- |
+| The crop shows the straightened lattice, not the 576 px flat grid. A hand-fixed board has no crop | The grid has other sizes. A board with no scan has no paper |
+| An edge item has a crop of 2 × 2 cells with 2 dots | An edge sits between 2 cells |
+| The dev menu has no threshold slider, no cell tags, no kind labels and no Save | The scan keeps no confidence per cell and no flat image to inspect. The menu shows the read, the timings, the warnings, the weakest edges and a switch for the confidence of each edge |
+| A full grid shows the reason of the play gate. It has no Verify | Tectonic has no verify |
+| A failed scan keeps its own screen (Retry, Fix by hand) | The failure screen is outside this change |
+

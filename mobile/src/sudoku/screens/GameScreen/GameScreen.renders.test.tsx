@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { useSyncExternalStore } from 'react'
+import { layOutGrid } from '@/sudoku/grid.testkit'
 import { sampleStart } from '@/sudoku/utils/sample.utils'
 import { GameScreen } from './GameScreen'
 
@@ -15,13 +16,13 @@ jest.mock('@/sudoku/components/Grid', () => {
   }
 })
 
-jest.mock('@/sudoku/components/Cell', () => {
+jest.mock('@/gameKit/components/BoardCell', () => {
   const { createElement, memo } = jest.requireActual<typeof import('react')>('react')
-  const actual = jest.requireActual<typeof import('@/sudoku/components/Cell')>('@/sudoku/components/Cell')
+  const actual = jest.requireActual<typeof import('@/gameKit/components/BoardCell')>('@/gameKit/components/BoardCell')
   return {
-    Cell: memo((props: Parameters<typeof actual.Cell>[0]) => {
+    BoardCell: memo((props: Parameters<typeof actual.BoardCell>[0]) => {
       mockRenders.cell += 1
-      return createElement(actual.Cell, props)
+      return createElement(actual.BoardCell, props)
     }),
   }
 })
@@ -60,6 +61,7 @@ afterEach(() => {
 function renderScreen() {
   render(<GameScreen start={sampleStart()} onBack={jest.fn()} onRetry={jest.fn()} />)
   fireEvent(screen.getByTestId('board'), 'layout', { nativeEvent: { layout: { width: 358, height: 358 } } })
+  layOutGrid()
   mockRenders.grid = 0
   mockRenders.cell = 0
 }

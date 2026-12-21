@@ -1,4 +1,5 @@
 import type { SharedValue } from 'react-native-reanimated'
+import type { MotionCurves, SweepTiming } from '@/gameKit/utils/sweepTiming.types'
 import { lerpQuad, type Quad } from '@/utils/geometry.utils'
 import { type Homography, quadToQuad } from '@/utils/homography.utils'
 import { easeOut } from '@/utils/motion.utils'
@@ -8,8 +9,12 @@ import {
   GATE_PHOTO,
   GATE_RESULTS,
   MAX_CLOCK_STEP,
-  SPINNER_DELAY,
+  SHIMMER_DELAY,
+  SHIMMER_FADE,
+  SHIMMER_PERIOD,
 } from '@/scan/constants/transition.constants'
+
+export type { SweepTiming }
 
 // Seconds from lock-on. docs/architecture/00-concepts/scan-pipeline.md describes the stages.
 
@@ -35,6 +40,10 @@ export type Channels = {
 const DIGIT_SWEEP_START = 0.55
 const DIGIT_STEP = 0.028
 const DIGIT_FADE = 0.15
+// The Tectonic board comes in three steps from the start of the sweep: the walls draw, the tints fade in under them, the digits follow.
+const WALL_DRAW = 0.6
+const TINT_LAG = 0.35
+const TINT_FADE = 0.45
 
 function ramp(t: number, from: number, to: number): number {
   'worklet'
@@ -105,11 +114,27 @@ export function transitionAt(t: number, crossFade: boolean, shift = 0): Channels
     cells: ramp(t, 0.3, 0.55),
     lines: ramp(t, 0.35, 0.7),
     photo: 1 - ramp(t, 0.5, 0.8),
-    shrink: ramp(t, 0.65, 0.95),
+    shrink: ramp(t, 0.35, 0.7),
     title: ramp(t, 0.2, 0.5),
     rings: ringsAt(t, false, shift),
     panel: panelAt(t, false, shift),
   }
+}
+
+/**
+ * How far the walls of the correction board are drawn. They grow from the top left corner, with the digit sweep. In the
+ * cross-fade nothing moves: the walls fade in.
+ */
+export function wallsAt(t: number, crossFade: boolean, shift = 0): number {
+  'worklet'
+  return crossFade ? ramp(t, 0, REDUCED_END) : ramp(t, DIGIT_SWEEP_START + shift, DIGIT_SWEEP_START + shift + WALL_DRAW)
+}
+
+/** The opacity of the region tints. They fade in under the walls, when the walls are almost drawn. */
+export function tintAt(t: number, crossFade: boolean, shift = 0): number {
+  'worklet'
+  const from = DIGIT_SWEEP_START + shift + TINT_LAG
+  return crossFade ? ramp(t, 0, REDUCED_END) : ramp(t, from, from + TINT_FADE)
 }
 
 export function digitAlpha(t: number, row: number, col: number, crossFade: boolean, shift = 0): number {
@@ -151,37 +176,41 @@ export function photoMatrix(photoWidth: number, photoHeight: number, locked: Qua
   return quadToQuad(inPixels, screenQuad)
 }
 
-/**
- * What a cell, a ring or the panel of the correction screen follows. Without a clock, everything shows (the review phase).
- * crossFade: the transition has no movement, so the layers fade (the cross-fade path of the scan pipeline concept).
- */
-export type SweepTiming = {
-  clock?: SharedValue<number> | undefined
-  resultsAt?: SharedValue<number> | undefined
-  crossFade: boolean
-}
-
 /** The sweep shift at clock time t. 0 before the results arrive. */
 export function shiftOf(t: number, resultsAt: SharedValue<number> | undefined, crossFade: boolean): number {
   'worklet'
   return resultsAt ? sweepShift(resultsAt.value, t, crossFade) : 0
 }
 
-/** m with the unit square shrunk by inset points on each side of a square of side points, so the last frame matches the board. */
-export function insetUnit(m: Homography, inset: number, side: number): Homography {
+/** The opacity of the bar and the title of the correction screen. */
+export function titleAt(t: number, crossFade: boolean, shift: number): number {
   'worklet'
-  const a = (side - 2 * inset) / side
-  const b = inset / side
-  const c = (m[6] + m[7]) * b + 1
+  return transitionAt(t, crossFade, shift).title
+}
+
+/** The curves of the scan transition for the bar and the panel of the correction screen. */
+export const SCAN_CURVES: MotionCurves = { titleAt, panelAt, shiftOf, resultsGateReached }
+
+/**
+ * m with the unit square shrunk by inset points on each side of a board of width x height points (a square when height is
+ * left out), so the last frame matches the board.
+ */
+export function insetUnit(m: Homography, inset: number, width: number, height = width): Homography {
+  'worklet'
+  const ax = (width - 2 * inset) / width
+  const ay = (height - 2 * inset) / height
+  const bx = inset / width
+  const by = inset / height
+  const c = m[6] * bx + m[7] * by + 1
   return [
-    (m[0] * a) / c,
-    (m[1] * a) / c,
-    ((m[0] + m[1]) * b + m[2]) / c,
-    (m[3] * a) / c,
-    (m[4] * a) / c,
-    ((m[3] + m[4]) * b + m[5]) / c,
-    (m[6] * a) / c,
-    (m[7] * a) / c,
+    (m[0] * ax) / c,
+    (m[1] * ay) / c,
+    (m[0] * bx + m[1] * by + m[2]) / c,
+    (m[3] * ax) / c,
+    (m[4] * ay) / c,
+    (m[3] * bx + m[4] * by + m[5]) / c,
+    (m[6] * ax) / c,
+    (m[7] * ay) / c,
   ]
 }
 
@@ -200,12 +229,35 @@ export type TransitionPlan = { from: Quad; to: Quad; crossFade: boolean; version
 
 /**
  * What the clock keeps from one frame to the next. clock: seconds since lock-on. resultsAt: the clock value when the results gate
- * opened, or -1. held: seconds that the results gate has held the clock.
+ * opened, or -1. held: seconds that the results gate has held the clock. shimmer: see Shimmer.
  */
-export type ClockState = { clock: number; resultsAt: number; held: number }
+export type ClockState = { clock: number; resultsAt: number; held: number; shimmer: Shimmer }
 
-/** The next state, with shift (see sweepShift), late (the gate held longer than SPINNER_DELAY) and done (the transition ended). */
-export type ClockStep = ClockState & { shift: number; late: boolean; done: boolean }
+/**
+ * The shimmer that sweeps over the grid while the results gate holds, so a slow read does not look frozen: no spinner.
+ * level: 0..1, how strong it shows. It fades in and out. phase: 0..1, where the band is on its way from one corner to the other.
+ */
+export type Shimmer = { level: number; phase: number }
+
+export const NO_SHIMMER: Shimmer = { level: 0, phase: 0 }
+
+/** The next state, with shift (see sweepShift) and done (the transition ended). */
+export type ClockStep = ClockState & { shift: number; done: boolean }
+
+/**
+ * The shimmer after dt seconds. It fades in once the results gate has held longer than SHIMMER_DELAY, and fades out when the gate
+ * opens. The phase keeps running while it fades out, and starts again from 0 for the next wait. A state that did not change is
+ * returned as it is.
+ */
+export function shimmerAfter(shimmer: Shimmer, dt: number, held: number, resultsOpen: boolean): Shimmer {
+  'worklet'
+  const waiting = !resultsOpen && held > SHIMMER_DELAY
+  const level = waiting
+    ? Math.min(1, shimmer.level + dt / SHIMMER_FADE)
+    : Math.max(0, shimmer.level - dt / SHIMMER_FADE)
+  const phase = level > 0 ? (shimmer.phase + dt / SHIMMER_PERIOD) % 1 : 0
+  return level === shimmer.level && phase === shimmer.phase ? shimmer : { level, phase }
+}
 
 /** Seconds from the previous frame to this one, at most MAX_CLOCK_STEP. previous below 0: no frame came yet, so the step is 0. */
 export function frameStep(now: number, previous: number): number {
@@ -228,8 +280,8 @@ export function stepClockState(state: ClockState, dt: number, gates: Gates, cros
     clock,
     resultsAt,
     held,
+    shimmer: shimmerAfter(state.shimmer, dt, held, gates.results),
     shift,
-    late: held > SPINNER_DELAY,
     done: gates.results && clock >= transitionEnd(crossFade, shift),
   }
 }

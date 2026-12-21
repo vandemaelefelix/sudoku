@@ -10,7 +10,8 @@ import type { Quad } from '@/utils/geometry.utils'
 import type { Rect } from '@/utils/geometry.utils'
 import type { CellResult } from '@/scanner'
 import type { SkCanvas, SkPaint } from '@shopify/react-native-skia'
-import { unitToQuad, type Homography } from '@/utils/homography.utils'
+import { lineAt } from '@/gameKit/utils/boardLines.utils'
+import { project, unitToQuad, type Homography } from '@/utils/homography.utils'
 import { insetUnit } from '@/scan/utils/transition.utils'
 import { PANEL_HEIGHT, REVIEW_CONFIDENCE } from '@/scan/constants/correction.constants'
 import { cobalt } from '@/theme/themes/cobalt'
@@ -259,6 +260,18 @@ describe('boardLinesMatrix', () => {
     ]
     const last = insetUnit(unitToQuad(board)!, frameWidth / 2, side)
     boardLinesMatrix(side, frameWidth).forEach((value, i) => expect(value).toBeCloseTo(last[i]!, 9))
+  })
+})
+
+describe('boardLinesMatrix and lineAt', () => {
+  it('place every line of the board where the shared line positions put it', () => {
+    const side = 354.5
+    const m = boardLinesMatrix(side, 3)
+    for (let i = 0; i <= 9; i++) {
+      const at = lineAt(i, 9, side, 3)
+      expect(project(m, 0.5, i / 9).y).toBeCloseTo(at, 9)
+      expect(project(m, i / 9, 0.5).x).toBeCloseTo(at, 9)
+    }
   })
 })
 

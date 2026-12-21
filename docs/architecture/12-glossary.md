@@ -215,11 +215,14 @@ status: DRAFT
 | Retry | Try this puzzle again on the game over sheet. It starts the same puzzle from its first state as a new game in progress, with a new id and the same seed. The lost game stays one history entry |
 | Save queue | The queue in front of `PuzzleRepository.save`. One write runs at a time, and only the newest game waits |
 | Pause layer | The layer over the grid while a game is paused. It says "Paused" and "Tap to resume". It hides every digit and note |
+| Suggested fix | The proposal of the Tectonic correction screen for walls that break a rule: the smallest set of edge flips (at most 3) that gives valid regions. The player applies it as one edit or sees the next one. `suggestFixes` |
 | Correction pad | The edit pad on the correction screen: a Given and Entry switch, the keys 1 to 9 and Clear |
 | Correction panel | The panel below the grid on the correction screen. It has three states: the summary state, the check state and the pick state |
 | Summary state | The correction panel state that shows the count of cells to check, the level, Play this puzzle and Solve |
 | Check state | The correction panel state for one uncertain cell: its crop from the photo and "Is this a N?" with No and Yes |
+| Check item | A cell or an edge that the Tectonic scan doubts. The panel counts both, in reading order |
 | Pick state | The correction panel state with the keypad 1–9 and Empty. It opens after No, or after a tap on a sure cell |
+| Check ring | The dashed ring around a cell that the scan doubts. The shared `BoardCell` draws it as an optional layer above the digit. Only the correction screens turn it on (ADR-037) |
 | Ring threshold | The confidence below which a cell gets a dashed ring on the correction screen: `REVIEW_CONFIDENCE`, 0.8 |
 | Dev menu | The sheet of the correction screen in a development build. It shows the debug views, the kind labels, the ring threshold slider and Save corrections |
 | Given conflict | Two givens with the same digit in one row, column or box. The correction screen marks both |
@@ -334,3 +337,7 @@ status: DRAFT
 | Tectonic assists | The three shades of a Tectonic game: region, neighbours and same numbers. They have their own setting key `tectonic.assists`. The Sudoku key `game.assists` does not change (TF-22) |
 | Neighbours | The 8 cells that touch a Tectonic cell, also on the diagonal. The neighbours assist shades them |
 | Region tint | The fill of a Tectonic region. A theme holds five of them in `components.cell.regionTints`. The colouring function gives no two touching regions the same tint (TF-10) |
+| Board model | The shape of a grid for the shared board grid: `rows`, `cols` and `regionOf`, the region of each cell. Sudoku builds it from a box size. Tectonic builds it from its layout (ADR-037) |
+| Cell view | The plain data that tells one `BoardCell` what to show: its digit, notes, shade, role, conflict and hint extras. A connector makes it from the game state (ADR-037) |
+| Layer stack | The fixed order of the layers in one cell: base, shade, selection tile, hint role, conflict, pulse, mark flash, then the digit or the notes (ADR-037) |
+| Connector | The thin component of one game that turns the game state into the board model and the cell views for the shared board grid (ADR-037) |

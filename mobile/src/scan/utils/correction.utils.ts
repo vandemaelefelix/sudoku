@@ -1,28 +1,18 @@
+import { correctionFrame, type Insets } from '@/gameKit/utils/correctionLayout.utils'
+import type { CorrectionLayout } from '@/gameKit/utils/correctionLayout.types'
 import type { Rect, ViewSize } from '@/utils/geometry.utils'
 import type { CellResult } from '@/scanner'
 import { PaintStyle, Skia, type SkCanvas, type SkPaint } from '@shopify/react-native-skia'
 import { project, type Homography } from '@/utils/homography.utils'
-import { PANEL_HEIGHT, REVIEW_CONFIDENCE } from '@/scan/constants/correction.constants'
+import { REVIEW_CONFIDENCE } from '@/scan/constants/correction.constants'
 import { type EffectLattice, SUDOKU_LATTICE } from '@/scan/effects/common/lattice'
 import type { Theme } from '@/theme/theme.types'
 
-export type Insets = { top: number; bottom: number; left: number; right: number }
-/**
- * bar: Retake, the title and the dev menu. title: the large title block under the bar, 0 high in a theme without one.
- * panel: the bottom panel at its smallest, down to the bottom edge. panelInset: the extra side padding of the panel
- * content, so the content keeps the width of the bar and the grid. 0 on an iPhone.
- */
-export type CorrectionLayout = { bar: Rect; title: Rect; grid: Rect; panel: Rect; panelInset: number }
-
-const MARGIN = 16
-const BAR_HEIGHT = 48
-const GAP = 12
-const GRID_TOP_GAP = 28
+export type { CorrectionLayout, Insets }
 
 /**
  * Points, not rounded. The transition and the correction screen both read this, so the last frame matches the screen.
- * titleBlock: the theme token size.titleBlock. panelEdge: the theme token size.panelEdge, which adds to the panel height.
- * content: the theme token size.content, the widest content. An iPad centres the content in it.
+ * The frame (bar, title, panel) is the same for both games. Here the grid is the largest square in the board space.
  */
 export function correctionLayout(
   view: ViewSize,
@@ -32,19 +22,11 @@ export function correctionLayout(
   content = Infinity,
 ): CorrectionLayout {
   'worklet'
-  const fullWidth = view.width - 2 * MARGIN - insets.left - insets.right
-  const contentWidth = Math.min(fullWidth, content)
-  const panelInset = (fullWidth - contentWidth) / 2
-  const contentLeft = insets.left + MARGIN + panelInset
-  const bar: Rect = { x: contentLeft, y: insets.top, width: contentWidth, height: BAR_HEIGHT }
-  const title: Rect = { x: contentLeft, y: bar.y + bar.height, width: contentWidth, height: titleBlock }
-  const panelHeight = PANEL_HEIGHT + panelEdge + insets.bottom
-  const panelTop = view.height - panelHeight
-  const panel: Rect = { x: 0, y: panelTop, width: view.width, height: panelHeight }
-  const gridTop = title.y + title.height + (titleBlock > 0 ? GAP : GRID_TOP_GAP)
-  const side = Math.max(0, Math.min(contentWidth, panelTop - GAP - gridTop))
-  const grid: Rect = { x: contentLeft + (contentWidth - side) / 2, y: gridTop, width: side, height: side }
-  return { bar, title, grid, panel, panelInset }
+  const frame = correctionFrame(view, insets, titleBlock, panelEdge, content)
+  const { boardTop, boardBottom, contentLeft, contentWidth } = frame
+  const side = Math.max(0, Math.min(contentWidth, boardBottom - boardTop))
+  const grid: Rect = { x: contentLeft + (contentWidth - side) / 2, y: boardTop, width: side, height: side }
+  return { bar: frame.bar, title: frame.title, grid, panel: frame.panel, panelInset: frame.panelInset }
 }
 
 /** given and entry hold a digit. notes: the paper cell has pencil marks, the game loads it empty. */
