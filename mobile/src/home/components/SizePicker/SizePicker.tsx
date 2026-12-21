@@ -15,7 +15,7 @@ import { isTectonicPairAllowed, TECTONIC_SIZES, type Level } from '@sudoku/core'
 import { LEVEL_LABELS } from '@/constants/level.constants'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { pressedStyles } from '@/theme/pressed.styles'
-import { DEV_SIZES, SIZE_IDS, SIZE_NAMES } from './SizePicker.constants'
+import { DEV_NAME, DEV_SIZES, SIZE_IDS, SIZE_NAMES } from './SizePicker.constants'
 import { styles } from './SizePicker.styles'
 
 type SizePickerProps = {
@@ -91,7 +91,9 @@ export function SizePicker({ level, onPick, onClose, busy = false }: SizePickerP
                 onPress={() => onPick({ rows, cols })}
                 style={({ pressed }) => [styles.button, pressed && pressedStyles.pressed]}
               >
-                <Text style={styles.label}>{`Dev: ${rows} x ${cols}`}</Text>
+                <Text style={styles.label}>
+                  {intl.formatMessage({ id: 'tectonic.size.option' }, { name: DEV_NAME, rows, cols })}
+                </Text>
               </Pressable>
             ))}
           {busy && (
