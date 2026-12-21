@@ -28,6 +28,7 @@ import {
   remainingItems,
   startCheck,
 } from '@/tectonic/utils/correctionFlow.utils'
+import { applyFix, type Fix, suggestFixes } from '@/tectonic/utils/suggestFix.utils'
 import { checkTectonicPlay, type TectonicPlayBlock } from '@/tectonic/utils/play.utils'
 
 type Done = (result: { puzzle: TectonicPuzzle; entries: number[] }) => Promise<TectonicPlayBlock | null> | void
@@ -72,6 +73,10 @@ export type TectonicCorrection = {
   remaining: readonly CheckItem[]
   toCheck: number
   play: TectonicPlay
+  /** The suggested fix that the panel shows, with the number of the suggestion and how many there are. Null while none shows. */
+  fix: { edges: Fix; index: number; total: number } | null
+  /** The summary can offer a suggested fix: the walls break a rule, and a few flips mend them. */
+  canSuggest: boolean
   actions: {
     selectCell(cell: number): void
     /** A tap on an edge selects it, and a second tap closes it. The Wall and Line buttons set it. */
@@ -86,6 +91,10 @@ export type TectonicCorrection = {
     setDigit(digit: number, given?: boolean): void
     setGiven(given: boolean): void
     toggleSolution(): void
+    startFix(): void
+    nextFix(): void
+    applyFix(): void
+    closeFix(): void
     play(): void
   }
 }
@@ -97,6 +106,8 @@ type State = {
   solutionOf: Draft | null
   startBlock: TectonicPlayBlock | null
   checking: boolean
+  /** The suggestion in the panel, or null. */
+  fix: number | null
 }
 
 /**
@@ -110,8 +121,9 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
     solutionOf: null,
     startBlock: null,
     checking: false,
+    fix: null,
   }))
-  const { draft, checks, solutionOf, startBlock, checking } = state
+  const { draft, checks, solutionOf, startBlock, checking, fix: fixIndex } = state
   const layout = useMemo(() => layoutOfDraft(draft), [draft])
   const issues = useMemo(() => checkDraft(draft), [draft])
   const clean = issues.bigRegions.length + issues.looseWalls.length + issues.badDigits.length === 0
@@ -144,9 +156,26 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
     startBlock,
   }
 
+  // The search runs on the summary only, and only for a draft with an issue. It takes a few milliseconds.
+  const suggestions = useMemo(
+    () => (gate && summary && !clean ? suggestFixes(draft) : []),
+    [gate, summary, clean, draft],
+  )
+  const fix = useMemo(
+    () =>
+      fixIndex === null || suggestions.length === 0
+        ? null
+        : {
+            edges: suggestions[fixIndex % suggestions.length]!,
+            index: fixIndex % suggestions.length,
+            total: suggestions.length,
+          },
+    [fixIndex, suggestions],
+  )
+
   // An edit of the draft ends the solution and the reason of the last Play.
   const edit = useCallback(
-    (change: (old: State) => State) => setState((old) => ({ ...change(old), startBlock: null })),
+    (change: (old: State) => State) => setState((old) => ({ ...change(old), startBlock: null, fix: null })),
     [],
   )
   const answered = useCallback((old: State, draftAfter: Draft, checksAfter: CheckState): State => {
@@ -161,14 +190,14 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
 
   const actions = useMemo<TectonicCorrection['actions']>(
     () => ({
-      selectCell: (cell) => setState((old) => ({ ...old, checks: focusCell(old.draft, old.checks, cell) })),
-      selectEdge: (edge) => setState((old) => ({ ...old, checks: focusEdge(old.draft, old.checks, edge) })),
+      selectCell: (cell) => setState((old) => ({ ...old, fix: null, checks: focusCell(old.draft, old.checks, cell) })),
+      selectEdge: (edge) => setState((old) => ({ ...old, fix: null, checks: focusEdge(old.draft, old.checks, edge) })),
       setWall: (thick) =>
         edit((old) => {
           const item = old.checks.focus
           return item?.kind === 'edge' ? { ...old, draft: setWall(old.draft, item.index, thick) } : old
         }),
-      startCheck: () => setState((old) => ({ ...old, checks: startCheck(old.draft, old.checks) })),
+      startCheck: () => setState((old) => ({ ...old, fix: null, checks: startCheck(old.draft, old.checks) })),
       close: () => setState((old) => ({ ...old, checks: closeFocus(old.checks) })),
       yes: () =>
         setState((old) => {
@@ -198,6 +227,12 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
         }),
       toggleSolution: () =>
         setState((old) => ({ ...old, solutionOf: old.solutionOf === old.draft ? null : old.draft })),
+      startFix: () => setState((old) => ({ ...old, fix: 0 })),
+      nextFix: () => setState((old) => ({ ...old, fix: old.fix === null ? 0 : old.fix + 1 })),
+      applyFix: () => {
+        if (fix !== null) edit((old) => ({ ...old, draft: applyFix(old.draft, fix.edges) }))
+      },
+      closeFix: () => setState((old) => ({ ...old, fix: null })),
       play: () => {
         const result = puzzleFromDraft(draft)
         if (!clean || !result.ok || checking || onDone === undefined) return
@@ -207,8 +242,22 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
           .finally(() => setState((old) => ({ ...old, checking: false })))
       },
     }),
-    [edit, answered, draft, clean, checking, onDone],
+    [edit, answered, draft, clean, checking, onDone, fix],
   )
 
-  return { draft, shown, layout, issues, clean, checks, flow, remaining, toCheck: remaining.length, play, actions }
+  return {
+    draft,
+    shown,
+    layout,
+    issues,
+    clean,
+    checks,
+    flow,
+    remaining,
+    toCheck: remaining.length,
+    play,
+    fix,
+    canSuggest: suggestions.length > 0,
+    actions,
+  }
 }

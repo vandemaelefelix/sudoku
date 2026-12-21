@@ -40,6 +40,8 @@ export type CorrectionSummaryProps = {
   onPlay?: (() => void) | undefined
   onToggleSolve(): void
   full?: FullGridPanel | null | undefined
+  /** A tappable line under the reason that Play is off, for a fix that the game offers. Sudoku gives none. */
+  suggestion?: { label: string; onPress(): void } | undefined
 }
 
 // A new status crossfades with the old one, and the buttons glide to a new place, so a change of state does not jump.
@@ -64,6 +66,7 @@ export function CorrectionSummary({
   onPlay,
   onToggleSolve,
   full = null,
+  suggestion,
 }: CorrectionSummaryProps) {
   const intl = useIntl()
   let status: Status = 'ready'
@@ -112,6 +115,20 @@ export function CorrectionSummary({
         <Animated.Text testID="play-blocked" {...fade} style={styles.blocked}>
           {blockText}
         </Animated.Text>
+      )}
+      {suggestion !== undefined && (
+        <Animated.View {...fade}>
+          <Pressable
+            testID="suggest-fix"
+            accessibilityRole="button"
+            onPress={suggestion.onPress}
+            style={({ pressed }) => [styles.toCheck, pressed && pressedStyles.pressed]}
+          >
+            <View style={styles.glyph} />
+            <Text style={[styles.status, styles.statusWarning]}>{suggestion.label}</Text>
+            <Icon name="next" tone="warningText" size={16} />
+          </Pressable>
+        </Animated.View>
       )}
       {full !== null ? (
         full.phase === 'wrong' || full.phase === 'clash' ? null : (

@@ -215,6 +215,7 @@ status: DRAFT
 | Retry | Try this puzzle again on the game over sheet. It starts the same puzzle from its first state as a new game in progress, with a new id and the same seed. The lost game stays one history entry |
 | Save queue | The queue in front of `PuzzleRepository.save`. One write runs at a time, and only the newest game waits |
 | Pause layer | The layer over the grid while a game is paused. It says "Paused" and "Tap to resume". It hides every digit and note |
+| Suggested fix | The proposal of the Tectonic correction screen for walls that break a rule: the smallest set of edge flips (at most 3) that gives valid regions. The player applies it as one edit or sees the next one. `suggestFixes` |
 | Correction pad | The edit pad on the correction screen: a Given and Entry switch, the keys 1 to 9 and Clear |
 | Correction panel | The panel below the grid on the correction screen. It has three states: the summary state, the check state and the pick state |
 | Summary state | The correction panel state that shows the count of cells to check, the level, Play this puzzle and Solve |

@@ -26,6 +26,8 @@ type CorrectionGridProps = {
   selected: number | null
   /** The edge in the panel, which the grid highlights. */
   focusEdge?: number | null | undefined
+  /** The edges of the suggested fix, which the grid highlights like the edge in the panel. */
+  suggested?: readonly number[] | undefined
   /** The solution digit of each cell while Solve shows it. The grid draws it in the empty cells. */
   solution?: readonly number[] | null | undefined
   /** The dev menu shows the confidence of each edge, in the order of the scan, as a small number on the edge. Null for none. */
@@ -94,6 +96,7 @@ export function CorrectionGrid({
   issues,
   selected,
   focusEdge = null,
+  suggested,
   solution = null,
   edgeConfidences = null,
   cellSize,
@@ -190,7 +193,7 @@ export function CorrectionGrid({
                 style={[
                   styles.edge,
                   unsureEdge && styles.unsure,
-                  focusEdge === k && styles.focus,
+                  (focusEdge === k || suggested?.includes(k)) && styles.focus,
                   loose && styles.loose,
                   down
                     ? {

@@ -250,6 +250,43 @@ describe('the crop of the paper', () => {
   })
 })
 
+describe('the suggested fix', () => {
+  it('offers no fix for a good layout', async () => {
+    await open()
+    expect(screen.queryByTestId('suggest-fix')).toBeNull()
+  })
+
+  it('shows the weakest edge, highlights it, and applies it', async () => {
+    await open()
+    // A line at the edge 6 leaves the wall of the edge 2 with the same region on both sides.
+    setEdge(6, false)
+    expect(screen.getByText(/same region on both sides/)).toBeTruthy()
+    press('suggest-fix')
+    expect(text('tectonic-fix-title')).toBe('Suggested: change 1 wall')
+    expect(screen.getByText(/Suggestion 1 of/)).toBeTruthy()
+    expect(StyleSheet.flatten(screen.getByTestId('tectonic-correct-edge-2').props.style)).toMatchObject({
+      backgroundColor: cobalt.colors.accent,
+    })
+    press('tectonic-fix-apply')
+    expect(screen.queryByTestId('tectonic-fix')).toBeNull()
+    expect(screen.queryByText(/same region on both sides/)).toBeNull()
+    expect(screen.queryByTestId('suggest-fix')).toBeNull()
+  })
+
+  it('cycles to the next suggestion and closes', async () => {
+    await open()
+    setEdge(6, false)
+    press('suggest-fix')
+    const first = text('tectonic-fix-title')
+    press('tectonic-fix-next')
+    expect(screen.getByText(/Suggestion 2 of/)).toBeTruthy()
+    expect(first).toBeTruthy()
+    press('tectonic-fix-close')
+    expect(screen.queryByTestId('tectonic-fix')).toBeNull()
+    expect(screen.getByTestId('suggest-fix')).toBeTruthy()
+  })
+})
+
 describe('selecting an edge', () => {
   it('selects the edge on a tap and changes nothing', async () => {
     await open()

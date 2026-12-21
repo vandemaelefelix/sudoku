@@ -129,6 +129,7 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
               issues={correction.issues}
               selected={selected}
               focusEdge={focusEdge}
+              suggested={correction.fix?.edges}
               solution={play.solution}
               edgeConfidences={devTools && showConfidence ? edgeConfidences : null}
               cellSize={cellSize}

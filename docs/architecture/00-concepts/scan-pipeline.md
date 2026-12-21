@@ -354,6 +354,14 @@ the transition. The summary status line shows the first issue of the draft (a re
 sides, a digit above the size of its region) or the reason of the play gate. Each one blocks Play. Solve shows the solution digits in the empty
 cells, with the same fade as Sudoku.
 
+Under the reason, the summary offers a Suggested fix when walls break a rule. `suggestFixes` (`tectonic/utils/suggestFix.utils.ts`) searches
+the smallest sets of edge flips that give every region 1 to 9 cells and no loose wall. It also prefers the sets after which every digit fits its
+region. It flips at most 3 edges, checks at most 4000 layouts, tries the edges that touch a broken region, and tries the edges with the lowest scan
+confidence first. It never flips an edge that the player set. The ranking is the number of flips, then the digits that do not fit, then the sum
+of the confidence. The panel shows the suggestion in the check state: the grid highlights the edges, the crop shows the first edge, and the
+buttons are Apply and Next suggestion. Apply flips all the edges as one edit. The player owns those edges after that, so a new suggestion does not
+flip them back. A fix can leave an issue, and the summary then shows it.
+
 The crop comes from the paper image. After the digits, the scanner warps the flat image so that the outer crossings of the lattice become
 the corners of a rows × cols grid of equal cells (96 px for each cell, fewer for a large grid). It gives the bytes as RGBA, in the
 result field `paper`. The scan screen hands them to the correction screen. The first check makes the Skia image from them. A cell

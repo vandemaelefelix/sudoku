@@ -42,6 +42,10 @@ export type Draft = {
   digits: readonly number[]
   /** A printed digit (true) or a digit of the player (false). An empty cell is never a given. */
   given: readonly boolean[]
+  /** One scan confidence per edge, 0 to 1. The suggested fix flips the weakest edges first. */
+  confidence: readonly number[]
+  /** The edges that the player set. The suggested fix leaves them alone. */
+  handEdges: readonly number[]
   unsureEdges: readonly number[]
   unsureCells: readonly number[]
 }
@@ -57,6 +61,8 @@ export function draftFromScan(scan: ScanData): Draft {
     thick: scan.edges.map((edge) => edge.thick),
     digits: Array.from({ length: cells }, (_x, cell) => givens[cell] || entries[cell] || 0),
     given: Array.from({ length: cells }, (_x, cell) => (givens[cell] ?? 0) !== 0),
+    confidence: scan.edges.map((edge) => edge.confidence),
+    handEdges: [],
     unsureEdges: [...scan.uncertain],
     unsureCells: [...(scan.check ?? [])],
   }
@@ -101,6 +107,7 @@ export function setWall(draft: Draft, edge: number, thick: boolean): Draft {
   return {
     ...draft,
     thick: draft.thick.map((old, k) => (k === edge ? thick : old)),
+    handEdges: draft.handEdges.includes(edge) ? draft.handEdges : [...draft.handEdges, edge],
     unsureEdges: draft.unsureEdges.filter((k) => k !== edge),
   }
 }

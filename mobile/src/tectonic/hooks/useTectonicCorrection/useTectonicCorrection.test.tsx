@@ -31,6 +31,15 @@ const scan: ScanData = {
 
 const open = (gate = true, onDone?: jest.Mock) => renderHook(() => useTectonicCorrection(scan, { gate, onDone }))
 
+const broken = () => {
+  const hook = open(true, jest.fn())
+  // A line at the edge 2 leaves the wall of the edge 6 with the same region on both sides.
+  act(() => hook.result.current.actions.selectEdge(2))
+  act(() => hook.result.current.actions.setWall(false))
+  act(() => hook.result.current.actions.close())
+  return hook
+}
+
 it('counts the unsure cells and edges together, in reading order', () => {
   const { result } = open()
   expect(result.current.toCheck).toBe(2)
@@ -113,6 +122,51 @@ describe('the play gate', () => {
     expect(result.current.issues.looseWalls).toEqual([6])
     expect(result.current.clean).toBe(false)
     expect(result.current.play.canPlay).toBe(false)
+  })
+
+  describe('the suggested fix', () => {
+    it('offers nothing for a clean draft', () => {
+      expect(open(true, jest.fn()).result.current.canSuggest).toBe(false)
+    })
+
+    it('offers a fix for a layout issue, and shows it on request', () => {
+      const { result } = broken()
+      expect(result.current.canSuggest).toBe(true)
+      expect(result.current.fix).toBeNull()
+      act(() => result.current.actions.startFix())
+      expect(result.current.fix).toMatchObject({ index: 0 })
+      expect(result.current.fix!.edges).not.toContain(2)
+    })
+
+    it('cycles with next, and closes', () => {
+      const { result } = broken()
+      act(() => result.current.actions.startFix())
+      const first = result.current.fix!.edges
+      expect(result.current.fix!.total).toBeGreaterThan(1)
+      act(() => result.current.actions.nextFix())
+      expect(result.current.fix!.index).toBe(1)
+      expect(result.current.fix!.edges).not.toEqual(first)
+      act(() => result.current.actions.closeFix())
+      expect(result.current.fix).toBeNull()
+    })
+
+    it('applies all the flips as one edit and ends with no wall issue', () => {
+      const { result } = broken()
+      act(() => result.current.actions.startFix())
+      const { edges: flips } = result.current.fix!
+      act(() => result.current.actions.applyFix())
+      expect(result.current.fix).toBeNull()
+      expect(result.current.issues.looseWalls).toEqual([])
+      expect(result.current.issues.bigRegions).toEqual([])
+      for (const flip of flips) expect(result.current.draft.handEdges).toContain(flip)
+    })
+
+    it('drops the suggestion when the player selects a cell', () => {
+      const { result } = broken()
+      act(() => result.current.actions.startFix())
+      act(() => result.current.actions.selectCell(0))
+      expect(result.current.fix).toBeNull()
+    })
   })
 
   it('selects an edge, sets it by button and changes nothing on the tap', () => {

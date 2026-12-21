@@ -77,3 +77,12 @@ it('shows the text of the game for the items to check', () => {
   render(<CorrectionSummary {...base} toCheck={2} toCheckLabel="2 items to check" />)
   expect(screen.getByText('2 items to check')).toBeTruthy()
 })
+
+it('shows a suggestion line when the game gives one, and none otherwise', () => {
+  const onPress = jest.fn()
+  const { rerender } = render(<CorrectionSummary {...base} suggestion={{ label: 'Suggested fix', onPress }} />)
+  fireEvent.press(screen.getByTestId('suggest-fix'))
+  expect(onPress).toHaveBeenCalledTimes(1)
+  rerender(<CorrectionSummary {...base} />)
+  expect(screen.queryByTestId('suggest-fix')).toBeNull()
+})
