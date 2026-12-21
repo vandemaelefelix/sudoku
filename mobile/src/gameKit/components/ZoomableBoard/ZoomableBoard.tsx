@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { View, type LayoutChangeEvent } from 'react-native'
+import { AccessibilityInfo, Pressable, Text, View, type LayoutChangeEvent } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
-import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import {
   CAMERA_ANIM_MS,
@@ -13,6 +19,7 @@ import {
   clampCamera,
   comfortScale,
   FIT_CAMERA,
+  focusRegionCamera,
   isZoomEnabled,
   panToShowCells,
   showCellsCamera,
@@ -20,6 +27,9 @@ import {
   type BoardGeometry,
   type Camera,
 } from '@/gameKit/utils/boardCamera.utils'
+import { zoomHintStore } from '@/gameKit/zoomHintStore'
+import { useIntl } from '@/i18n/hooks/useIntl'
+import { useSettingValue } from '@/preferences/hooks/useSettingValue'
 import { easeOut } from '@/utils/motion.utils'
 import { styles } from './ZoomableBoard.styles'
 
@@ -34,6 +44,8 @@ export type ZoomableBoardProps = {
   selectedCell?: number | null | undefined
   /** True when the latest selection came from a direct tap on the board. Direct taps do not auto-pan. */
   selectionFromTap?: boolean | undefined
+  /** Cells of the selected cell's region, used by the Focus region button. */
+  selectedRegionCells?: readonly number[] | null | undefined
   /** Cells highlighted by a hint or check. When outside the view, the camera moves to show them. */
   focusCells?: readonly number[] | null | undefined
   /** Optional key that forces re-focus when the same cells are highlighted again. */
@@ -45,6 +57,7 @@ export type ZoomableBoardProps = {
 type GestureParams = {
   geometry: BoardGeometry
   zoomed: boolean
+  reduceMotion: SharedValue<boolean>
   scale: SharedValue<number>
   tx: SharedValue<number>
   ty: SharedValue<number>
@@ -54,11 +67,13 @@ type GestureParams = {
   pinchFocalX: SharedValue<number>
   pinchFocalY: SharedValue<number>
   onZoomedChange(zoomed: boolean): void
+  onUserCameraChange(): void
 }
 
 function buildBoardGestures({
   geometry,
   zoomed,
+  reduceMotion,
   scale,
   tx,
   ty,
@@ -68,10 +83,11 @@ function buildBoardGestures({
   pinchFocalX,
   pinchFocalY,
   onZoomedChange,
+  onUserCameraChange,
 }: GestureParams) {
   const applyCamera = (target: Camera, animate: boolean) => {
     'worklet'
-    if (animate) {
+    if (animate && !reduceMotion.get()) {
       const timing = { duration: CAMERA_ANIM_MS, easing: easeOut }
       scale.set(withTiming(target.scale, timing))
       tx.set(withTiming(target.tx, timing))
@@ -89,6 +105,7 @@ function buildBoardGestures({
     .numberOfTaps(2)
     .onEnd((event) => {
       if (geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
+      scheduleOnRN(onUserCameraChange)
       if (scale.get() > ZOOM_ACTIVE_THRESHOLD) {
         applyCamera(FIT_CAMERA, true)
         return
@@ -128,6 +145,7 @@ function buildBoardGestures({
       ty.set(next.ty)
     })
     .onEnd(() => {
+      scheduleOnRN(onUserCameraChange)
       if (scale.get() < ZOOM_SNAP_FIT_THRESHOLD) {
         applyCamera(FIT_CAMERA, true)
         return
@@ -152,6 +170,7 @@ function buildBoardGestures({
       ty.set(next.ty)
     })
     .onEnd(() => {
+      scheduleOnRN(onUserCameraChange)
       const next = clampCamera({ scale: scale.get(), tx: tx.get(), ty: ty.get() }, geometry)
       applyCamera(next, false)
     })
@@ -174,6 +193,7 @@ function buildBoardGestures({
       ty.set(next.ty)
     })
     .onEnd(() => {
+      scheduleOnRN(onUserCameraChange)
       const next = clampCamera({ scale: scale.get(), tx: tx.get(), ty: ty.get() }, geometry)
       applyCamera(next, false)
     })
@@ -192,16 +212,22 @@ export function ZoomableBoard({
   outer,
   selectedCell = null,
   selectionFromTap = false,
+  selectedRegionCells = null,
   focusCells = null,
   focusKey = null,
   children,
   testID = 'zoomable-board',
 }: ZoomableBoardProps) {
+  const intl = useIntl()
   const enabled = isZoomEnabled(fitCell)
+  const hintSeen = useSettingValue(zoomHintStore)
   const viewportRef = useRef<View>(null)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
   const [zoomed, setZoomed] = useState(false)
+  const [previousCamera, setPreviousCamera] = useState<Camera | null>(null)
+  const regionFocused = previousCamera !== null
 
+  const reduceMotion = useSharedValue(useReducedMotion())
   const scale = useSharedValue(1)
   const tx = useSharedValue(0)
   const ty = useSharedValue(0)
@@ -210,6 +236,21 @@ export function ZoomableBoard({
   const startTy = useSharedValue(0)
   const pinchFocalX = useSharedValue(0)
   const pinchFocalY = useSharedValue(0)
+
+  useEffect(() => {
+    let mounted = true
+    const apply = (on: boolean) => {
+      if (mounted) reduceMotion.set(on)
+    }
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then(apply)
+      .catch(() => undefined)
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', apply)
+    return () => {
+      mounted = false
+      subscription.remove()
+    }
+  }, [reduceMotion])
 
   const boardWidth = cols * fitCell + 2 * outer
   const boardHeight = rows * fitCell + 2 * outer
@@ -244,9 +285,20 @@ export function ZoomableBoard({
     setZoomed((current) => (current === nextZoomed ? current : nextZoomed))
   }, [])
 
+  const dismissHint = useCallback(() => {
+    if (!zoomHintStore.get()) {
+      void zoomHintStore.set(true, { retrySave: true })
+    }
+  }, [])
+
+  const onUserCameraChange = useCallback(() => {
+    setPreviousCamera(null)
+    dismissHint()
+  }, [dismissHint])
+
   const moveCamera = useCallback(
     (target: Camera, animate: boolean) => {
-      if (animate) {
+      if (animate && !reduceMotion.get()) {
         const timing = { duration: CAMERA_ANIM_MS, easing: easeOut }
         scale.set(withTiming(target.scale, timing))
         tx.set(withTiming(target.tx, timing))
@@ -258,8 +310,29 @@ export function ZoomableBoard({
       }
       scheduleOnRN(syncZoomed, target.scale > ZOOM_ACTIVE_THRESHOLD)
     },
-    [scale, syncZoomed, tx, ty],
+    [reduceMotion, scale, syncZoomed, tx, ty],
   )
+
+  const onFit = useCallback(() => {
+    setPreviousCamera(null)
+    dismissHint()
+    moveCamera(FIT_CAMERA, true)
+  }, [dismissHint, moveCamera])
+
+  const hasRegion = selectedRegionCells !== null && selectedRegionCells.length > 0
+
+  const onFocusRegion = useCallback(() => {
+    if (geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
+    dismissHint()
+    if (previousCamera !== null) {
+      setPreviousCamera(null)
+      moveCamera(clampCamera(previousCamera, geometry), true)
+      return
+    }
+    if (!hasRegion || selectedRegionCells === null) return
+    setPreviousCamera({ scale: scale.get(), tx: tx.get(), ty: ty.get() })
+    moveCamera(focusRegionCamera(selectedRegionCells, geometry), true)
+  }, [dismissHint, geometry, hasRegion, moveCamera, previousCamera, scale, selectedRegionCells, tx, ty])
 
   useEffect(() => {
     if (!enabled || geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
@@ -309,6 +382,7 @@ export function ZoomableBoard({
       buildBoardGestures({
         geometry,
         zoomed,
+        reduceMotion,
         scale,
         tx,
         ty,
@@ -318,8 +392,23 @@ export function ZoomableBoard({
         pinchFocalX,
         pinchFocalY,
         onZoomedChange: syncZoomed,
+        onUserCameraChange,
       }),
-    [geometry, pinchFocalX, pinchFocalY, scale, startScale, startTx, startTy, syncZoomed, tx, ty, zoomed],
+    [
+      geometry,
+      onUserCameraChange,
+      pinchFocalX,
+      pinchFocalY,
+      reduceMotion,
+      scale,
+      startScale,
+      startTx,
+      startTy,
+      syncZoomed,
+      tx,
+      ty,
+      zoomed,
+    ],
   )
 
   const boardStyle = useAnimatedStyle(() => ({
@@ -328,6 +417,11 @@ export function ZoomableBoard({
 
   if (!enabled) return <>{children}</>
 
+  const fitLabel = intl.formatMessage({ id: 'board.zoom.fit' })
+  const focusLabel = intl.formatMessage({
+    id: regionFocused ? 'board.zoom.previousView' : 'board.zoom.focusRegion',
+  })
+
   return (
     <View testID={testID} style={styles.root}>
       <GestureDetector gesture={gesture}>
@@ -335,8 +429,48 @@ export function ZoomableBoard({
           <Animated.View testID={`${testID}-transform`} style={[styles.content, boardStyle]}>
             {children}
           </Animated.View>
+          {!hintSeen && (
+            <Pressable
+              testID={`${testID}-hint`}
+              accessibilityRole="button"
+              accessibilityLabel={intl.formatMessage({ id: 'board.zoom.hintDismiss' })}
+              onPress={dismissHint}
+              style={styles.hint}
+            >
+              <Text style={styles.hintText}>{intl.formatMessage({ id: 'board.zoom.hint' })}</Text>
+            </Pressable>
+          )}
         </View>
       </GestureDetector>
+      <View style={styles.controls}>
+        <Pressable
+          testID={`${testID}-fit`}
+          accessibilityRole="button"
+          accessibilityLabel={fitLabel}
+          accessibilityState={{ disabled: !zoomed }}
+          disabled={!zoomed}
+          onPress={onFit}
+          style={({ pressed }) => [styles.button, !zoomed && styles.buttonDisabled, pressed && styles.buttonPressed]}
+        >
+          <Text style={styles.buttonLabel}>{fitLabel}</Text>
+        </Pressable>
+        <Pressable
+          testID={`${testID}-focus-region`}
+          accessibilityRole="button"
+          accessibilityLabel={focusLabel}
+          accessibilityState={{ disabled: !hasRegion, selected: regionFocused }}
+          disabled={!hasRegion}
+          onPress={onFocusRegion}
+          style={({ pressed }) => [
+            styles.button,
+            regionFocused && styles.buttonActive,
+            !hasRegion && styles.buttonDisabled,
+            pressed && styles.buttonPressed,
+          ]}
+        >
+          <Text style={[styles.buttonLabel, regionFocused && styles.buttonLabelActive]}>{focusLabel}</Text>
+        </Pressable>
+      </View>
     </View>
   )
 }

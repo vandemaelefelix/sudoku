@@ -572,6 +572,12 @@ export const en = {
     'These games were played before you signed in. They will back up to your account and show on your other devices.',
   'sync.adopt.decline': 'Not now',
   'sync.adopt.accept': 'Add games',
+  // Board zoom controls
+  'board.zoom.fit': 'Fit',
+  'board.zoom.focusRegion': 'Focus region',
+  'board.zoom.previousView': 'Previous view',
+  'board.zoom.hint': 'Pinch to zoom',
+  'board.zoom.hintDismiss': 'Dismiss zoom hint',
 }
 
 export type MessageId = keyof typeof en

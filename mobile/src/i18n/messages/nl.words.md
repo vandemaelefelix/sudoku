@@ -141,3 +141,7 @@ The names follow the Dutch sudoku sites where a Dutch name exists. The fish and 
 | small | klein | The Tectonic size 5 by 4 |
 | medium (size) | middelgroot | The Tectonic size 8 by 7. The level Medium stays "gemiddeld" |
 | large | groot | The Tectonic size 11 by 9 |
+| zoom | zoomen | "Knijp om in te zoomen" |
+| pinch | knijpen | Gesture to zoom the board |
+| fit | passend | Returns the zoomed board to scale 1 |
+| focus | focus | "Focus gebied" button |

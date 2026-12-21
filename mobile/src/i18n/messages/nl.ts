@@ -577,4 +577,10 @@ export const nl: Record<MessageId, string> = {
     'Je speelde deze spellen voor je je aanmeldde. Ze worden bewaard in je account en verschijnen op je andere toestellen.',
   'sync.adopt.decline': 'Niet nu',
   'sync.adopt.accept': 'Spellen toevoegen',
+  // Board zoom controls
+  'board.zoom.fit': 'Passend',
+  'board.zoom.focusRegion': 'Focus gebied',
+  'board.zoom.previousView': 'Vorig zicht',
+  'board.zoom.hint': 'Knijp om in te zoomen',
+  'board.zoom.hintDismiss': 'Sluit zoomhint',
 }

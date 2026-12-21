@@ -39,3 +39,6 @@ export const AUTO_PAN_MARGIN_CELLS = 1
 
 /** Margin in cell widths around a region bounding box for Focus region. */
 export const FOCUS_REGION_MARGIN_CELLS = 1
+
+/** Settings key for the one-time "Pinch to zoom" hint flag. */
+export const ZOOM_HINT_SEEN_KEY = 'board.zoomHintSeen'
