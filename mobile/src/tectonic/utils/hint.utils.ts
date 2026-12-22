@@ -22,7 +22,7 @@ export function hintHighlight(hint: OpenHint | null): HintHighlight | null {
   const { plan, step: index, rung } = hint
   switch (plan.kind) {
     case 'mistake':
-      return { focus: [], pattern: [plan.cell], target: [] }
+      return { focus: [], pattern: [], target: [plan.cell] }
     case 'fallback':
       return { focus: [], pattern: [], target: [plan.answer.cell] }
     case 'steps':
@@ -37,11 +37,14 @@ export function hintHighlight(hint: OpenHint | null): HintHighlight | null {
       : step.technique === 'trialAndError'
         ? step.pattern
         : step.eliminations.map((item) => item.cell)
+  // A naked single has no region, so its one cell is all that the text talks about: it gets the strongest fill at once.
+  if (region.length === 0) return { focus: [], pattern: rung >= 2 ? step.pattern : [], target: step.pattern }
+  // The explanation of a shared neighbour already names the cells that lose the digit.
+  const named = rung === 4 || (rung === 3 && step.technique === 'sharedNeighbour')
   return {
-    // A naked single has no region: its cell is the focus.
-    focus: region.length > 0 ? region : step.pattern,
+    focus: region,
     pattern: rung >= 2 ? step.pattern : [],
-    target: rung === 4 ? target : [],
+    target: named ? target : [],
   }
 }
 
@@ -76,12 +79,12 @@ const HELP: readonly ButtonId[] = [
   { action: 'hintAnswer', label: 'hint.button.answer' },
 ]
 
-export function hintCardView(intl: Formatter, cols: number, hint: OpenHint): HintCardView {
+export function hintCardView(intl: Formatter, hint: OpenHint): HintCardView {
   const { plan, step, rung } = hint
   const label = (buttons: readonly ButtonId[]): HintButton[] =>
     buttons.map((button) => ({ action: button.action, label: intl.formatMessage({ id: button.label }) }))
   const hintTitle = intl.formatMessage({ id: 'hint.title' })
-  const text = tectonicHintText(intl, cols, tectonicHintMessage(plan, step, rung))
+  const text = tectonicHintText(intl, tectonicHintMessage(plan, step, rung))
   switch (plan.kind) {
     case 'mistake':
       return {

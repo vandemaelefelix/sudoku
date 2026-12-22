@@ -67,6 +67,8 @@ export type TectonicCorrection = {
   /** No issue: the draft is a valid layout with digits that fit their regions. */
   clean: boolean
   checks: CheckState
+  /** True when the latest focus change came from a direct tap on the board. */
+  focusFromTap: boolean
   /** The items that the scan was unsure of, in reading order: the progress dots of the check. */
   flow: readonly CheckItem[]
   /** The items that still need a check. */
@@ -102,6 +104,7 @@ export type TectonicCorrection = {
 type State = {
   draft: Draft
   checks: CheckState
+  focusFromTap: boolean
   /** The draft for which Solve shows the solution. Another draft means an edit, and the solution goes. */
   solutionOf: Draft | null
   startBlock: TectonicPlayBlock | null
@@ -118,13 +121,16 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
   const [state, setState] = useState<State>(() => ({
     draft: draftFromScan(scan),
     checks: NO_CHECKS,
+    focusFromTap: false,
     solutionOf: null,
     startBlock: null,
     checking: false,
     fix: null,
   }))
-  const { draft, checks, solutionOf, startBlock, checking, fix: fixIndex } = state
-  const layout = useMemo(() => layoutOfDraft(draft), [draft])
+  const { draft, checks, focusFromTap, solutionOf, startBlock, checking, fix: fixIndex } = state
+  // A digit edit keeps the walls, so it must keep the layout: the board rebuilds everything that hangs on it.
+  const { rows, cols, edges, thick: walls } = draft
+  const layout = useMemo(() => layoutOfDraft({ rows, cols, edges, thick: walls }), [rows, cols, edges, walls])
   const issues = useMemo(() => checkDraft(draft), [draft])
   const clean = issues.bigRegions.length + issues.looseWalls.length + issues.badDigits.length === 0
   const flow = useMemo(() => checkItems(draftFromScan(scan)), [scan])
@@ -185,19 +191,32 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
       ...old,
       draft: draftAfter,
       checks: moveOn(draftAfter, checksAfter, item, needsCheck(old.draft, old.checks, item)),
+      focusFromTap: false,
     }
   }, [])
 
+  // The board keeps these through every edit: a new one renders hundreds of cells or wall targets again.
+  const selectCell = useCallback(
+    (cell: number) =>
+      setState((old) => ({ ...old, fix: null, focusFromTap: true, checks: focusCell(old.draft, old.checks, cell) })),
+    [],
+  )
+  const selectEdge = useCallback(
+    (edge: number) =>
+      setState((old) => ({ ...old, fix: null, focusFromTap: true, checks: focusEdge(old.draft, old.checks, edge) })),
+    [],
+  )
   const actions = useMemo<TectonicCorrection['actions']>(
     () => ({
-      selectCell: (cell) => setState((old) => ({ ...old, fix: null, checks: focusCell(old.draft, old.checks, cell) })),
-      selectEdge: (edge) => setState((old) => ({ ...old, fix: null, checks: focusEdge(old.draft, old.checks, edge) })),
+      selectCell,
+      selectEdge,
       setWall: (thick) =>
         edit((old) => {
           const item = old.checks.focus
           return item?.kind === 'edge' ? { ...old, draft: setWall(old.draft, item.index, thick) } : old
         }),
-      startCheck: () => setState((old) => ({ ...old, fix: null, checks: startCheck(old.draft, old.checks) })),
+      startCheck: () =>
+        setState((old) => ({ ...old, fix: null, focusFromTap: false, checks: startCheck(old.draft, old.checks) })),
       close: () => setState((old) => ({ ...old, checks: closeFocus(old.checks) })),
       yes: () =>
         setState((old) => {
@@ -242,7 +261,7 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
           .finally(() => setState((old) => ({ ...old, checking: false })))
       },
     }),
-    [edit, answered, draft, clean, checking, onDone, fix],
+    [selectCell, selectEdge, edit, answered, draft, clean, checking, onDone, fix],
   )
 
   return {
@@ -252,6 +271,7 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
     issues,
     clean,
     checks,
+    focusFromTap,
     flow,
     remaining,
     toCheck: remaining.length,

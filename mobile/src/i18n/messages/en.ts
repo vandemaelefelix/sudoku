@@ -410,7 +410,10 @@ export const en = {
   'tectonic.size.option': '{name}, {rows} by {cols}',
   'tectonic.cell.place':
     'Row {row}, column {column}, region {region} of {regions}, {size, plural, one {# cell} other {# cells}}',
-  'tectonic.hint.part.region': 'region {region}',
+  'tectonic.hint.part.region': 'the shaded area',
+  'tectonic.hint.part.cell': 'the marked cell',
+  'tectonic.hint.part.cells': '{count, plural, one {the marked cell} other {the marked cells}}',
+  'tectonic.hint.part.targets': '{count, plural, one {the darkest cell} other {the darkest cells}}',
   'tectonic.hint.mistake': '{cell} holds a wrong digit. Erase it first.',
   'tectonic.hint.fallback':
     'No technique fits this board. Put {digit} in {cell}, the cell with the fewest possible digits.',
@@ -572,6 +575,10 @@ export const en = {
     'These games were played before you signed in. They will back up to your account and show on your other devices.',
   'sync.adopt.decline': 'Not now',
   'sync.adopt.accept': 'Add games',
+  // Board zoom controls
+  'board.zoom.fit': 'Show the whole board',
+  'board.zoom.hint': 'Tap an area to zoom in',
+  'board.zoom.hintDismiss': 'Dismiss zoom hint',
 }
 
 export type MessageId = keyof typeof en

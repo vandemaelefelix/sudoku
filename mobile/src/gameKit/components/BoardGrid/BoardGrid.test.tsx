@@ -76,6 +76,16 @@ it('draws no lines on a bare grid', () => {
   expect(screen.queryByTestId('lines-stub')).toBeNull()
 })
 
+it('draws the lines as views, so they stay sharp under a zoom', () => {
+  mockSeen.lines = true
+  render(<BoardGrid {...props} width={190} />)
+  expect(screen.queryByTestId('skia-path')).toBeNull()
+  expect(screen.getAllByTestId('board-line-thin').length).toBeGreaterThan(0)
+  expect(screen.getAllByTestId('board-line-wall').length).toBeGreaterThan(0)
+  // The frame of the grid is a view of the grid, so the lines draw none.
+  expect(screen.queryByTestId('board-line-frame')).toBeNull()
+})
+
 it('passes the mark to its cell only', () => {
   render(<BoardGrid {...props} width={190} mark={{ id: 1, cell: 4, kind: 'hint' }} />)
   expect(screen.getByTestId('cell-4-flash-hint')).toBeTruthy()
@@ -107,7 +117,7 @@ describe('a theme switch (ADR-037)', () => {
     theming.mockRestore()
   })
 
-  it('has the lines canvas as its one subscriber', () => {
+  it('has the lines layer as its one subscriber', () => {
     mockSeen.lines = true
     const theming = jest.spyOn(unistyles, 'useUnistyles')
     render(<BoardGrid {...props} width={190} />)
@@ -134,4 +144,13 @@ it('reports the cell size to the selection tile when it changes', () => {
   // The frame is 2 x outer wide, so each of the 6 columns is (190 - 2 outer) / 6.
   const first = StyleSheet.flatten(screen.getByTestId('cell-0').props.style)
   expect(onCellSize).toHaveBeenLastCalledWith(first.width)
+})
+
+it('animates no cell of a large board', () => {
+  const wave = { delays: { get: () => [] }, elapsed: { get: () => 0 }, look: { get: () => ({}) } } as never
+  const large = sudokuBoard(3, 4)
+  const views12 = Array.from({ length: 144 }, (_, cell): CellView => ({ ...plain, digit: 1, selected: cell === 4 }))
+  render(<BoardGrid {...props} model={large} views={views12} width={400} pulse={wave} />)
+  expect(screen.queryAllByTestId(/-wave$/)).toHaveLength(0)
+  expect(screen.getAllByTestId(/-tile$/)).toHaveLength(1)
 })

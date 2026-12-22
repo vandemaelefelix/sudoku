@@ -60,6 +60,8 @@ export type BoardLook = {
   digitFit?: 'fit' | 'scale'
   digitFade?: boolean
   outerTile?: boolean
+  /** The hint target takes the fill of a selection and a ring: a hint fill is too close to a region tint. */
+  strongTarget?: boolean
 }
 
 /** The test IDs of the parts of a cell that are not named by the cell: `tectonic-cell` gives `tectonic-note` and `tectonic-conflict-hatch`. */

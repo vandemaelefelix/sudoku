@@ -20,6 +20,8 @@ type TectonicCorrectionPanelProps = {
   motion: boolean
   /** The transition runs: the panel plays no swap, and the buttons do not rise in. */
   transitioning: boolean
+  /** The top of the panel in the screen, in points. */
+  onTop(y: number): void
 }
 
 /** The bottom panel of the Tectonic scan: it gives the shared panel the summary or the check of one cell or edge. */
@@ -30,6 +32,7 @@ export function TectonicCorrectionPanel({
   style,
   motion,
   transitioning,
+  onTop,
 }: TectonicCorrectionPanelProps) {
   const intl = useIntl()
   const { actions, checks, draft, issues, play } = correction
@@ -62,6 +65,7 @@ export function TectonicCorrectionPanel({
       style={style}
       motion={motion}
       transitioning={transitioning}
+      onTop={onTop}
       failure={null}
       check={
         fix !== null ? (

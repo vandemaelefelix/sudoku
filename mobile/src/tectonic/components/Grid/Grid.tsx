@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { UnistylesRuntime } from 'react-native-unistyles'
 import { colourTectonicRegions, TECTONIC_TINT_COUNT, type TectonicLayout } from '@sudoku/core'
 import { BoardGrid } from '@/gameKit/components/BoardGrid'
@@ -10,7 +10,7 @@ import { useIntl } from '@/i18n/hooks/useIntl'
 import { TECTONIC_LOOK } from '@/tectonic/constants/board.constants'
 import { useTectonicAssists } from '@/tectonic/hooks/useTectonicAssists'
 import { useGameActions, useGameState } from '@/tectonic/hooks/useTectonicGame'
-import { cellViews } from '@/tectonic/utils/cell.utils'
+import { cellViews, type CellView } from '@/tectonic/utils/cell.utils'
 import { cellLabel } from '@/tectonic/utils/cellLabel.utils'
 import { hintHighlight } from '@/tectonic/utils/hint.utils'
 
@@ -39,6 +39,8 @@ export function Grid({ layout, cellSize }: GridProps) {
   const intro = useGridIntro(layout.rows + layout.cols - 2)
   const selected = views.findIndex((view) => view.selected)
   const tile = useSelectionTile(selected === -1 ? null : selected, layout.cols, cellSize)
+  // It must keep its identity: a new one renders every row.
+  const label = useCallback((cell: number, view: CellView) => cellLabel(intl, layout, cell, view), [intl, layout])
   return (
     <BoardGrid
       model={model}
@@ -46,7 +48,7 @@ export function Grid({ layout, cellSize }: GridProps) {
       views={views}
       width={layout.cols * cellSize + 2 * UnistylesRuntime.getTheme().shape.gridLine.outer}
       look={TECTONIC_LOOK}
-      label={(cell, view) => cellLabel(intl, layout, cell, view)}
+      label={label}
       onSelect={select}
       pulse={pulse}
       intro={intro}

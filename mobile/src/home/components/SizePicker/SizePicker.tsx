@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   findNodeHandle,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   StyleSheet,
@@ -12,10 +13,12 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { isTectonicPairAllowed, TECTONIC_SIZES, type Level } from '@sudoku/core'
+import { isDevelopmentVariant } from '@/utils/appVariant.utils'
 import { LEVEL_LABELS } from '@/constants/level.constants'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { pressedStyles } from '@/theme/pressed.styles'
-import { SIZE_IDS, SIZE_NAMES } from './SizePicker.constants'
+import { DevSizeForm } from './DevSizeForm'
+import { DEV_NAME, DEV_SIZES, SIZE_IDS, SIZE_NAMES } from './SizePicker.constants'
 import { styles } from './SizePicker.styles'
 
 type SizePickerProps = {
@@ -43,7 +46,8 @@ export function SizePicker({ level, onPick, onClose, busy = false }: SizePickerP
     level === null ? [] : TECTONIC_SIZES.filter((size) => isTectonicPairAllowed(size.rows, size.cols, level))
   return (
     <Modal visible={level !== null} transparent animationType="slide" onRequestClose={close}>
-      <View style={styles.backdrop}>
+      {/* A Modal is its own window on Android, so the sheet must move above the keyboard itself. */}
+      <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
         <Pressable
           testID="tectonic-size-backdrop"
           importantForAccessibility="no"
@@ -80,6 +84,23 @@ export function SizePicker({ level, onPick, onClose, busy = false }: SizePickerP
               </Pressable>
             )
           })}
+          {(__DEV__ || isDevelopmentVariant()) &&
+            level !== null &&
+            DEV_SIZES.map(({ rows, cols }) => (
+              <Pressable
+                key={`dev-${rows}x${cols}`}
+                testID={`tectonic-size-dev-${rows}x${cols}`}
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={() => onPick({ rows, cols })}
+                style={({ pressed }) => [styles.button, pressed && pressedStyles.pressed]}
+              >
+                <Text style={styles.label}>
+                  {intl.formatMessage({ id: 'tectonic.size.option' }, { name: DEV_NAME, rows, cols })}
+                </Text>
+              </Pressable>
+            ))}
+          {(__DEV__ || isDevelopmentVariant()) && level !== null && <DevSizeForm onPick={onPick} busy={busy} />}
           {busy && (
             <View accessibilityLiveRegion="polite" style={styles.busy}>
               <ActivityIndicator />
@@ -96,7 +117,7 @@ export function SizePicker({ level, onPick, onClose, busy = false }: SizePickerP
             <Text style={styles.cancelLabel}>{intl.formatMessage({ id: 'common.cancel' })}</Text>
           </Pressable>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   )
 }

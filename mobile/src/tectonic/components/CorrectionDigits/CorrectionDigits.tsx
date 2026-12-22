@@ -1,11 +1,19 @@
-import { memo } from 'react'
-import { Text } from 'react-native'
+import { memo, type ReactNode } from 'react'
+import { Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { INTRO_RISE } from '@/gameKit/constants/intro.constants'
 import type { CellView } from '@/tectonic/utils/cell.utils'
 import type { Reveal } from '@/tectonic/utils/reveal.utils'
 import { cellDigitMetrics, fittedDigitSize } from '@/theme/typography'
 import { styles } from './CorrectionDigits.styles'
+
+type SweptProps = {
+  reveal: Reveal
+  row: number
+  col: number
+  style: StyleProp<ViewStyle>
+  children: ReactNode
+}
 
 type DigitProps = {
   digit: number
@@ -18,28 +26,40 @@ type DigitProps = {
   reveal: Reveal | undefined
 }
 
-// One hook per digit, not per cell: an empty cell makes no animated style, which keeps the mount of the board short.
-const Digit = memo(function Digit({ digit, digitStyle, row, col, cellSize, outer, reveal }: DigitProps) {
+function SweptDigit({ reveal, row, col, style, children }: SweptProps) {
   const sweep = useAnimatedStyle(() => {
     const alpha = reveal ? reveal.digitAt(row, col) : 1
     return { opacity: alpha, transform: [{ translateY: reveal && !reveal.still ? (1 - alpha) * INTRO_RISE : 0 }] }
   })
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        styles.slot,
-        { left: outer + col * cellSize, top: outer + row * cellSize, width: cellSize, height: cellSize },
-        sweep,
-      ]}
-    >
-      <Text
-        allowFontScaling={false}
-        style={[styles[digitStyle], cellDigitMetrics(fittedDigitSize(cellSize, styles[digitStyle].fontSize))]}
-      >
-        {digit}
-      </Text>
+    <Animated.View pointerEvents="none" style={[style, sweep]}>
+      {children}
     </Animated.View>
+  )
+}
+
+// Only the scan transition animates a digit: in the review a large board has hundreds, so they are plain views.
+const Digit = memo(function Digit({ digit, digitStyle, row, col, cellSize, outer, reveal }: DigitProps) {
+  const style = [
+    styles.slot,
+    { left: outer + col * cellSize, top: outer + row * cellSize, width: cellSize, height: cellSize },
+  ]
+  const text = (
+    <Text
+      allowFontScaling={false}
+      style={[styles[digitStyle], cellDigitMetrics(fittedDigitSize(cellSize, styles[digitStyle].fontSize))]}
+    >
+      {digit}
+    </Text>
+  )
+  return reveal ? (
+    <SweptDigit reveal={reveal} row={row} col={col} style={style}>
+      {text}
+    </SweptDigit>
+  ) : (
+    <View pointerEvents="none" style={style}>
+      {text}
+    </View>
   )
 })
 
@@ -47,7 +67,7 @@ const Digit = memo(function Digit({ digit, digitStyle, row, col, cellSize, outer
  * The digits of the correction board, in a layer over the cells. The tints and walls fade apart from the digits, so the digits
  * sweep in on the empty grid. reveal: undefined in the review, when every digit shows.
  */
-export function CorrectionDigits({
+export const CorrectionDigits = memo(function CorrectionDigits({
   views,
   cols,
   cellSize,
@@ -79,4 +99,4 @@ export function CorrectionDigits({
       )}
     </>
   )
-}
+})

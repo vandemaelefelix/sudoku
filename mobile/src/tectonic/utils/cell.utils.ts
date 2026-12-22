@@ -31,7 +31,7 @@ function shades(game: TectonicGame, assists: TectonicAssists): Shade[] {
 
 /**
  * The view of each cell, row by row. tints holds one tint index per region. A paused game hides the digits, the
- * selection and the shades, but not the regions.
+ * selection and the shades, but not the regions. With a hint highlight, the selection and the shades step back (ADR-032).
  */
 export function cellViews(
   game: TectonicGame,
@@ -42,7 +42,8 @@ export function cellViews(
 ): CellView[] {
   const { layout } = game
   const conflicts = paused ? new Set<number>() : conflictCells(game)
-  const shade = paused ? game.givens.map((): Shade => 'none') : shades(game, assists)
+  const calm = paused || highlight !== null
+  const shade = calm ? game.givens.map((): Shade => 'none') : shades(game, assists)
   return game.givens.map((given, cell) => {
     const wrong = conflicts.has(cell)
     return {
@@ -50,7 +51,7 @@ export function cellViews(
       notes: paused || tectonicValueAt(game, cell) !== 0 ? '' : game.notes[cell]!.join(''),
       digitStyle: given !== 0 ? 'given' : wrong ? 'wrong' : 'entry',
       fill: wrong ? 'conflict' : 'plain',
-      selected: !paused && game.selected === cell,
+      selected: !calm && game.selected === cell,
       shade: shade[cell]!,
       hintFill: paused ? 'none' : hintFillOf(cell, highlight),
       tint: tints[layout.regionOf[cell]!]!,

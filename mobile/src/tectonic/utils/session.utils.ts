@@ -42,6 +42,8 @@ export type Session = {
   move: MoveHapticInput | null
   mark: Mark | null
   pulseTrigger: CellPulseTrigger | null
+  /** True when the latest selection came from a direct cell tap rather than a hint or move. */
+  selectedByTap: boolean
   effectId: number
 }
 
@@ -68,6 +70,7 @@ export function startSession(game: TectonicSession): Session {
     move: null,
     mark: null,
     pulseTrigger: null,
+    selectedByTap: false,
     effectId: 0,
   }
 }
@@ -170,7 +173,9 @@ export function reduceSession(session: Session, action: SessionAction): Session 
       pulseTrigger = { id: ++effectId, origin: effectCell ?? 0, cells }
     }
   }
-  return { ...next, board: next.game, move, mark, pulseTrigger, effectId }
+  const selectedChanged = next.game.selected !== session.game.selected
+  const selectedByTap = selectedChanged ? action.type === 'select' : next.selectedByTap
+  return { ...next, board: next.game, move, mark, pulseTrigger, selectedByTap, effectId }
 }
 
 export function canUndo(game: TectonicGame): boolean {

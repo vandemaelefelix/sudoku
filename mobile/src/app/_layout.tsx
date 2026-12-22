@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router'
 import { useEffect } from 'react'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { AccountProvider } from '@/account/components/AccountProvider'
 import { I18nProvider } from '@/i18n/components/I18nProvider'
 import { ScanShareDrainer } from '@/scanShare/components/ScanShareDrainer'
@@ -32,23 +33,25 @@ export default function RootLayout() {
   }, [])
 
   return (
-    <I18nProvider>
-      <SplashProvider>
-        <ThemeTransitionProvider>
-          <SystemAppearanceFollower />
-          <AccountProvider>
-            <GameStorageProvider>
-              <SyncProvider>
-                <ScanShareDrainer />
-                <ScanShareNotice />
-                <SplashRouteReady />
-                <Stack screenOptions={{ headerShown: false }} screenLayout={ScreenShowLayout} />
-              </SyncProvider>
-            </GameStorageProvider>
-          </AccountProvider>
-        </ThemeTransitionProvider>
-        <SplashOverlay />
-      </SplashProvider>
-    </I18nProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <I18nProvider>
+        <SplashProvider>
+          <ThemeTransitionProvider>
+            <SystemAppearanceFollower />
+            <AccountProvider>
+              <GameStorageProvider>
+                <SyncProvider>
+                  <ScanShareDrainer />
+                  <ScanShareNotice />
+                  <SplashRouteReady />
+                  <Stack screenOptions={{ headerShown: false }} screenLayout={ScreenShowLayout} />
+                </SyncProvider>
+              </GameStorageProvider>
+            </AccountProvider>
+          </ThemeTransitionProvider>
+          <SplashOverlay />
+        </SplashProvider>
+      </I18nProvider>
+    </GestureHandlerRootView>
   )
 }

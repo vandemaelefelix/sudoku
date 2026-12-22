@@ -79,7 +79,7 @@ export function cellEdges(draft: Draft): { right: number[]; bottom: number[] } {
 }
 
 /** The region of each cell. The ids follow the first cell of each region, as in core. */
-export function regionOfCells(draft: Draft): number[] {
+export function regionOfCells(draft: Pick<Draft, 'rows' | 'cols' | 'edges' | 'thick'>): number[] {
   const { rows, cols } = draft
   const root = Array.from({ length: rows * cols }, (_x, cell) => cell)
   const find = (cell: number): number => {
@@ -133,7 +133,7 @@ export function setGiven(draft: Draft, cell: number, given: boolean): Draft {
 }
 
 /** The regions as a layout, without the checks of core: the screen colours and labels regions that are still too big. */
-export function layoutOfDraft(draft: Draft): TectonicLayout {
+export function layoutOfDraft(draft: Pick<Draft, 'rows' | 'cols' | 'edges' | 'thick'>): TectonicLayout {
   const regionOf = regionOfCells(draft)
   const regions: number[][] = []
   regionOf.forEach((id, cell) => (regions[id] ??= []).push(cell))

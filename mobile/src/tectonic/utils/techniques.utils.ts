@@ -66,9 +66,9 @@ export function exampleHighlight({ plan }: TechniqueExample): HintHighlight {
 /**
  * What VoiceOver reads for the example board: the why and the answer of its step. Trial and error has the answer only.
  */
-export function exampleSpeech(intl: Formatter, { game, plan }: TechniqueExample): string {
+export function exampleSpeech(intl: Formatter, { plan }: TechniqueExample): string {
   return tectonicRungsOf(plan, 0)
     .filter((rung) => rung >= 3)
-    .map((rung) => tectonicHintText(intl, game.layout.cols, tectonicHintMessage(plan, 0, rung)))
+    .map((rung) => tectonicHintText(intl, tectonicHintMessage(plan, 0, rung)))
     .join(' ')
 }

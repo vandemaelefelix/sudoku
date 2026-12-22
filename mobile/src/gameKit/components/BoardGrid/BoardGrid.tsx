@@ -1,8 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
+import { MAX_ANIMATED_CELLS } from './BoardGrid.constants'
 import { View, type LayoutChangeEvent } from 'react-native'
 import { UnistylesRuntime } from 'react-native-unistyles'
 import { BoardCell } from '@/gameKit/components/BoardCell'
 import { BoardLines } from '@/gameKit/components/BoardLines'
+import { TapMark } from '@/gameKit/components/TapMark'
 import type { Intro } from '@/gameKit/hooks/useGridIntro'
 import type { SelectionTile } from '@/gameKit/hooks/useSelectionTile'
 import type { BoardEdges } from '@/gameKit/utils/boardLines.utils'
@@ -44,10 +46,61 @@ type BoardGridProps = {
   testID?: string
 }
 
+type BoardRowProps = Omit<
+  ComponentProps<typeof BoardCell>,
+  keyof CellView | 'cell' | 'label' | 'markKind' | 'markId'
+> & {
+  views: readonly CellView[]
+  /** The cell index of the first view. */
+  start: number
+  label(cell: number, view: CellView): string
+  /** The mark of the last move, when its cell is in this row. */
+  mark: Mark | null
+}
+
+function sameView(a: CellView, b: CellView): boolean {
+  const keys = Object.keys(a) as (keyof CellView)[]
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]))
+}
+
+function sameRow(a: BoardRowProps, b: BoardRowProps): boolean {
+  const keys = Object.keys(b) as (keyof BoardRowProps)[]
+  // The count: pulse, intro and tile are left out, not undefined, when the grid stops passing them.
+  if (Object.keys(a).length !== keys.length) return false
+  return keys.every((key) =>
+    key === 'views'
+      ? a.views.length === b.views.length && a.views.every((view, i) => sameView(view, b.views[i]!))
+      : Object.is(a[key], b[key]),
+  )
+}
+
+/** One row of cells. A large board has hundreds of cells, so a change skips the whole of each row that it leaves alone. */
+const BoardRow = memo(function BoardRow({ views, start, label, mark, ...cellProps }: BoardRowProps) {
+  return (
+    <View style={styles.row}>
+      {views.map((view, column) => {
+        const cell = start + column
+        const marked = mark !== null && mark.cell === cell
+        return (
+          <BoardCell
+            key={cell}
+            {...cellProps}
+            {...view}
+            cell={cell}
+            label={label(cell, view)}
+            markKind={marked ? mark.kind : undefined}
+            markId={marked ? mark.id : undefined}
+          />
+        )
+      })}
+    </View>
+  )
+}, sameRow)
+
 /**
- * The framed rows of equal square cells, with the lines in one canvas over them (ADR-037). The grid knows no game: the
- * engine of a game gives it the views. It reads no theme hook: the cells use stylesheet colours and only the canvas
- * subscribes to the theme. Without a fixed width it measures itself, so the cell size is (width - frame) / columns.
+ * The framed rows of equal square cells, with the lines in one layer over them (ADR-037). The grid knows no game: the
+ * engine of a game gives it the views. It reads no theme hook: the cells use stylesheet colours and only the lines
+ * layer subscribes to the theme. Without a fixed width it measures itself, so the cell size is (width - frame) / columns.
  */
 export function BoardGrid({
   model,
@@ -76,6 +129,7 @@ export function BoardGrid({
   const { outer } = UnistylesRuntime.getTheme().shape.gridLine
   const { rows, cols } = model
   const lines = useMemo(() => edges ?? boardEdges(model), [edges, model])
+  const animated = interactive && rows * cols <= MAX_ANIMATED_CELLS
   const side = width ?? measured
   const cellSize = side > 0 ? (side - 2 * outer) / cols : 0
   // The new architecture knows the layout before the first paint, so a state set here draws the cells on the first frame.
@@ -101,41 +155,34 @@ export function BoardGrid({
     >
       {(width !== undefined || measured > 0) &&
         Array.from({ length: rows }, (_row, row) => (
-          <View key={row} style={styles.row}>
-            {views.slice(row * cols, (row + 1) * cols).map((view, column) => {
-              const cell = row * cols + column
-              const marked = mark !== null && mark.cell === cell
-              return (
-                <BoardCell
-                  key={cell}
-                  cell={cell}
-                  cols={cols}
-                  size={cellSize}
-                  {...view}
-                  label={label(cell, view)}
-                  shadeOpacity={look.shadeOpacity}
-                  digitSize={look.digitSize ?? 'full'}
-                  digitFit={look.digitFit ?? 'fit'}
-                  digitFade={look.digitFade ?? false}
-                  outerTile={look.outerTile ?? false}
-                  disabled={disabled}
-                  interactive={interactive}
-                  ring={look.ring}
-                  reveal={reveal}
-                  ids={ids}
-                  testIDPrefix={testIDPrefix}
-                  {...(interactive && pulse ? { pulse } : {})}
-                  {...(interactive && intro ? { intro } : {})}
-                  {...(tile ? { tile } : {})}
-                  markKind={marked ? mark.kind : undefined}
-                  markId={marked ? mark.id : undefined}
-                  onSelect={onSelect}
-                />
-              )
-            })}
-          </View>
+          <BoardRow
+            key={row}
+            views={views.slice(row * cols, (row + 1) * cols)}
+            start={row * cols}
+            label={label}
+            mark={mark !== null && Math.floor(mark.cell / cols) === row ? mark : null}
+            cols={cols}
+            size={cellSize}
+            shadeOpacity={look.shadeOpacity}
+            digitSize={look.digitSize ?? 'full'}
+            digitFit={look.digitFit ?? 'fit'}
+            digitFade={look.digitFade ?? false}
+            outerTile={look.outerTile ?? false}
+            strongTarget={look.strongTarget ?? false}
+            disabled={disabled}
+            interactive={interactive}
+            ring={look.ring}
+            reveal={reveal}
+            ids={ids}
+            testIDPrefix={testIDPrefix}
+            {...(animated && pulse ? { pulse } : {})}
+            {...(animated && intro ? { intro } : {})}
+            {...(animated && tile ? { tile } : {})}
+            onSelect={onSelect}
+          />
         ))}
-      {!bare && (
+      {!bare && cellSize > 0 && <TapMark cols={cols} cellSize={cellSize} outer={outer} />}
+      {!bare && cellSize > 0 && (
         <BoardLines board={lines} width={side} height={rows * cellSize + 2 * outer} cell={cellSize} drawFrame={false} />
       )}
     </View>
