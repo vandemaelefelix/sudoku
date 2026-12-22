@@ -28,6 +28,8 @@ type HomeMenuProps = {
   game: GameType
   /** The level of the game in progress. Null when no game is in progress, undefined until the store answers. */
   continueLevel: Level | null | undefined
+  /** The grid size of the game in progress. Only a Tectonic game shows one. */
+  continueSize?: { rows: number; cols: number } | undefined
   /** The numbers of the stats card of `game`. Undefined until the store answers. Null when they do not load. */
   stats: HomeStats | null | undefined
   onGameChange(game: GameType): void
@@ -48,6 +50,7 @@ type HomeMenuProps = {
 export function HomeMenu({
   game,
   continueLevel,
+  continueSize,
   stats,
   onGameChange,
   onNewGame,
@@ -79,12 +82,22 @@ export function HomeMenu({
             <Pressable
               testID="continue"
               accessibilityRole="button"
-              accessibilityLabel={intl.formatMessage({ id: 'home.continueLabel' }, { level: levelName(continueLevel) })}
+              accessibilityLabel={intl.formatMessage(
+                { id: continueSize ? 'home.continueSizedLabel' : 'home.continueLabel' },
+                { level: levelName(continueLevel), ...continueSize },
+              )}
               onPress={onContinue}
               style={({ pressed }) => [styles.button, styles.continue, pressed && pressedStyles.pressed]}
             >
               <Text style={styles.continueLabel}>{intl.formatMessage({ id: 'home.continue' })}</Text>
-              <Text style={styles.continueCaption}>{levelName(continueLevel)}</Text>
+              <Text style={styles.continueCaption}>
+                {continueSize
+                  ? intl.formatMessage(
+                      { id: 'tectonic.game.caption' },
+                      { level: levelName(continueLevel), ...continueSize },
+                    )
+                  : levelName(continueLevel)}
+              </Text>
             </Pressable>
           </Animated.View>
         )}

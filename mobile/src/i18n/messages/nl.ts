@@ -399,6 +399,7 @@ export const nl: Record<MessageId, string> = {
   'home.title': 'Sudoku',
   'home.continue': 'Verdergaan',
   'home.continueLabel': 'Verdergaan, {level}',
+  'home.continueSizedLabel': 'Verdergaan, {level}, {rows} bij {cols}',
   'home.newGame': 'Nieuw spel',
   'home.noStats': 'Nog geen uitgespeelde spellen. Je statistieken verschijnen hier.',
   'home.scan': 'Scan een puzzel',

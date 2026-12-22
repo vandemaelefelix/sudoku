@@ -192,6 +192,7 @@ describe('the game slider', () => {
 
   it('continues the live Tectonic game', async () => {
     const storage = createMemoryStorage()
+    await startEasy(storage)
     await storage.puzzles.start({
       gameType: 'tectonic',
       level: 'easy',
@@ -201,6 +202,13 @@ describe('the game slider', () => {
     })
     renderHome(storage)
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
+    expect(await screen.findByRole('button', { name: 'Continue, Easy, 5 by 4' })).toBeTruthy()
+    expect(screen.getByText('Easy · 5 by 4')).toBeTruthy()
+    // Both games are live now. The Sudoku side must not show the Tectonic size.
+    await act(async () => fireEvent.press(screen.getByTestId('home-game-sudoku')))
+    expect(screen.getByRole('button', { name: 'Continue, Easy' })).toBeTruthy()
+    expect(screen.queryByText('Easy · 5 by 4')).toBeNull()
+    await act(async () => fireEvent.press(screen.getByTestId('home-game-tectonic')))
     await act(async () => fireEvent.press(await screen.findByTestId('continue')))
     await waitFor(() => expect(screen).toHavePathname('/tectonic'))
   })
