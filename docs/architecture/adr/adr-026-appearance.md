@@ -198,3 +198,11 @@ replaces the ring of decision 7 and of the amendment of 2026-10-21.
 8. **Without the selected-cell assist,** no tile shows. The row, column and box shades still show where the selection is.
 
 The segmented control of decision 10 is not a grid. It keeps its fill and its ring.
+
+## Amendment 2026-12-21: the correction panel has a top line
+
+The correction panel and the page have the same fill in Light. Without the wavy edge, the panel had no visible top.
+
+The panel has a top line of 1.5 points in the strong line colour, in both looks. In Colour the strong line is `white(0.55)`.
+This replaces the panel line in the "Cell line, panel line" row of decision 6. The cell line stays `white(0.3)`.
+The panel has no shadow and no backdrop.
