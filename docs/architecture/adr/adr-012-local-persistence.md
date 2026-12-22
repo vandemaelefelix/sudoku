@@ -1,5 +1,5 @@
 ---
-status: DRAFT
+status: ACCEPTED
 ---
 
 # ADR-012: SQLite for local data, behind repository interfaces, ready for sync
@@ -7,7 +7,7 @@ status: DRAFT
 | Field   | Value      |
 | ------- | ---------- |
 | Project | Sudoku     |
-| Status  | Proposed   |
+| Status  | Accepted   |
 | Date    | 2026-10-09 |
 | Contact | Felix      |
 
@@ -101,3 +101,62 @@ The time played is saved with each move. Time after the last move and before the
   saves, because the Jest adapter and the phone have no busy timeout.
 
 The other points stay.
+
+## Amendment 2026-10-21: the sync operations of the history repository
+
+[ADR-028](adr-028-history-sync.md) has the sync rules. This amendment changes the interface that carries them. The
+sync rules and the table layout stay.
+
+- `HistoryRepository` no longer has one method for each SQL statement of the sync. `pending`, `markPushed`,
+  `upsertRemote`, `adoptUnowned` and `countUnowned` are gone. Each operation below is one transaction.
+
+  | Operation | What it does |
+  | --- | --- |
+  | `nextBatch(owner)` | Reads the waiting list. It gives at most one request of entries that meet the sync contract |
+  | `hasWaiting(owner)` | Says if the waiting list holds an entry, valid or not |
+  | `applySyncPage(page)` | Marks the pushed entries, writes the downloaded entries and saves the cursor, all or none |
+  | `adoptable(owner)` | Counts the live entries without an owner. It gives 0 after the owner answered the adopt prompt |
+  | `answerAdopt(owner, accepted)` | Saves the answer. On yes it gives the live entries without an owner to the owner |
+  | `deleteOwner(owner)` | Deletes the rows of the owner and the sync state of the owner |
+
+- Every one of these writes goes through the shared write queue and `withExclusiveTransactionAsync`. A caller
+  never sequences two repository calls to get one change.
+- `SyncStateRepository` keeps the cursor and the time of the last run. It loses `saveCursor`, `adoptAsked`,
+  `markAdoptAsked` and `clear`. Only `applySyncPage` writes the cursor. The history repository writes those keys of `sync_state` in its own transactions.
+- The history repository checks each entry with the zod schema of `shared/sync-contract/`. The check is part of
+  the repository, so `src/storage/` imports `@sudoku/sync-contract`. `wireEntry.ts` moved from `src/sync/` to
+  `src/storage/`. A test keeps `HistoryRecord` and the contract equal.
+- The in-memory fake shares one table of sync state between its history and its sync state. It passes the same
+  contract tests as the SQLite repositories.
+
+## Amendment 2026-10-21: hintsUsed counts answers shown
+
+[ADR-032](adr-032-hints-that-teach.md) changes the meaning of `hintsUsed`.
+
+- For a new game, it counts the answers that a hint showed. Rungs 1 to 3 do not count.
+- The type and the columns stay the same.
+- A history row saved before this change keeps the old meaning: one cell filled.
+- The best time rule (zero hints) stays.
+
+## Amendment 2026-10-22: accepted
+
+The code on `develop` proves this decision. The status moves from Proposed to Accepted. The decision does not change.
+
+- `mobile/src/storage/` holds the expo-sqlite storage behind `PuzzleRepository`, `HistoryRepository` and
+  `StatsRepository` (#60, #97). `mobile/src/settings/SettingsRepository.ts` holds the settings.
+- `mobile/src/storage/migrations.ts` holds the numbered migrations. Each row has a UUID, `updated_at` and
+  `deleted_at`.
+- `mobile/src/sudoku/utils/gameSession.utils.ts` saves the progress after every move that changes the game (#60,
+  #176).
+- #118 and #181 built the amendments for the sync.
+- The pool of point 1 is not built. [ADR-011](adr-011-puzzle-generation-and-hints.md) decides it.
+
+## Amendment 2026-12-15: two games, one live game per game type
+
+[ADR-036](adr-036-tectonic-second-game.md) adds Tectonic as a second game. Migration 6 changes the tables in an additive way.
+
+- `game_history` has the new columns `game` (default `'sudoku'`), `rows` and `cols` (default 9). One table holds the history of both games.
+- `game_in_progress` has the new column `game` (default `'sudoku'`). It needs no other change. Its key is `id`, and it has no unique rule on the live rows.
+- The player has one live game for each game type. A new Sudoku game replaces the live Sudoku game only. A new Tectonic game replaces the live Tectonic game only. The repository enforces this rule, not the schema.
+- The best time index `game_history_best_time` starts with `game`, `level`, `rows` and `cols`. The index `game_history_owner` keeps its columns.
+- No CHECK value changes. Every old row becomes a 9 by 9 Sudoku row.

@@ -1,5 +1,5 @@
 ---
-status: DRAFT
+status: ACCEPTED
 ---
 
 # ADR-022: Two app variants and an icon generated from the Op-art theme
@@ -7,7 +7,7 @@ status: DRAFT
 | Field   | Value      |
 | ------- | ---------- |
 | Project | Sudoku     |
-| Status  | Proposed   |
+| Status  | Accepted   |
 | Date    | 2026-10-14 |
 | Contact | Felix      |
 
@@ -55,8 +55,50 @@ Android rules (an adaptive icon with a safe zone, plus a monochrome layer).
 `isDevelopmentVariant()` reads it with `expo-constants`. The development variant uses it for tools that the production app
 must not show, such as the reset of the stats (ADR-023).
 
+## Amendment 2026-10-16: the pull recipe
+
+The Consequences name `just pull-scans`. The recipe for the device corrections is now `just pull-device-scans`.
+`just pull-scans` pulls the shared scans from the cloud (ADR-030). The old line stays as written.
+
+## Amendment 2026-10-18: the scatter grid icon
+
+The icon is now the "Scatter with digits" design. The serif 9 over the waves is gone. The decisions above stay as written.
+
+1. The icon is a flat 3 × 3 grid that fills the whole image. It has no margin and no rounded corners. White lines 16 px wide
+   separate the cells. Three cells have a light tint. Six cells hold one white digit of Instrument Serif: 5, 7, 8, 2, 6 and 9.
+2. iOS light: the ground is the cobalt accent `#1f3fd1`. The tint is the accent mixed 20 % with white.
+3. iOS dark: the ground is the accent darkened 16 % towards black. The tint is white at 12 % and the lines are white at 30 %.
+4. iOS tinted: a grey version on a transparent ground, as before.
+5. Android: the background is the solid accent. The foreground is the grid at `ANDROID_SCALE`, so it stays in the visible 72 dp.
+   The monochrome layer has white lines and digits on a transparent ground.
+6. The DEV ribbon is white now, because a cobalt band does not show on a cobalt ground. The iOS ribbon crosses the
+   bottom-left corner, over the empty tinted cell. It keeps a clear margin, so it does not touch a digit.
+   The Android ribbon is a short plate over the empty tinted cell at the top centre.
+
 ## Reassessment Triggers
 
 - EAS Build is adopted (ADR-010): move `APP_VARIANT` into the build profiles of `eas.json`.
 - A preview variant for testers is needed.
 - Icon Composer files become available from a script: replace the iOS PNGs with a `.icon` file.
+
+## Amendment 2026-10-22: accepted
+
+The code on `develop` proves this decision. The status moves from Proposed to Accepted. The decision does not change.
+
+- `mobile/app.config.ts` reads `APP_VARIANT`. `mobile/app.config.test.ts` covers the two variants and an unknown
+  value (#94).
+- `tools/icons/` draws the icons, and `just icons` renders them (#94, #159).
+  [ADR-029](adr-029-repository-layout.md) moved `scripts/icons/` to `tools/icons/`.
+- Decision 5 is superseded by [ADR-024](adr-024-animated-splash.md).
+
+## Amendment 2026-12-15: the name stays Sudoku
+
+[ADR-036](adr-036-tectonic-second-game.md) adds a second game to the same app.
+
+- The app name stays "Sudoku". The bundle IDs, the scheme and the icons do not change. A new bundle ID would start with an empty history.
+- Both variants (development and production) show the two games.
+- The development variant ("Sudoku Dev") keeps its tools. They gain a game choice where the data differs, such as the reset of the stats (ADR-023).
+
+### Reassessment Triggers of the amendment
+
+- Tectonic ships to other people. Then decide a new display name. Keep the bundle ID.

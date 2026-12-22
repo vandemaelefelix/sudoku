@@ -1,19 +1,22 @@
 import json
-import tomllib
 from pathlib import Path
 
 import numpy as np
 import pytest
 import torch
+from cells import load_cells
 from PIL import Image
 
+import sudoku_ml.training.train as train_module
+from configs import ML, smoke_config
 from sudoku_ml.contract import DIGIT_CLASSES, UNKNOWN_KIND, kind_index
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.dataset import load_cells, read_kinds
-from sudoku_ml.fixtures import FIXTURE_SEED
-from sudoku_ml.journal import Line, append_records
-from sudoku_ml.manifest import pixel_id, write_cells_manifest
-from sudoku_ml.train import (
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.manifest import write_cells_manifest
+from sudoku_ml.dataset.tables import pixel_id, read_cells
+from sudoku_ml.labelling.journal import Line, append_records
+from sudoku_ml.training.fixtures import FIXTURE_SEED
+from sudoku_ml.training.model import CellClassifier
+from sudoku_ml.training.train import (
     expected_calibration_error,
     fit_temperature,
     label_state_lines,
@@ -22,8 +25,6 @@ from sudoku_ml.train import (
     review_accuracy,
     train,
 )
-
-ML = Path(__file__).parents[1]
 
 
 def test_unknown_kind_adds_no_kind_loss():
@@ -95,13 +96,6 @@ def test_unknown_config_key_is_rejected(tmp_path: Path):
         load_config(bad)
 
 
-def smoke_config(tmp_path: Path, **changes) -> Path:
-    values = tomllib.loads((ML / "configs" / "smoke.toml").read_text()) | changes
-    path = tmp_path / "config.toml"
-    path.write_text("\n".join(f"{k} = {json.dumps(v)}" for k, v in values.items()))
-    return path
-
-
 def test_real_cells_without_data_raise(tmp_path: Path):
     config = load_config(smoke_config(tmp_path, real_cells=True))
     data = DataPaths.under(tmp_path / "data")
@@ -154,8 +148,8 @@ def test_real_run_reads_the_cells_table_in_the_new_format(tmp_path: Path):
     )
     write_cells_manifest(data)
     data.journal.unlink()
-    assert read_kinds(data.cells_csv)[sevens[0][:16]] == "printed"
-    samples = load_cells(data.cells, data.cells_csv)
+    assert read_cells(data.cells_csv)[sevens[0]].kind == "printed"
+    samples = load_cells(data)
     assert sum(s.kind == kind_index("printed") for s in samples) == 12
     config = load_config(smoke_config(tmp_path, real_cells=True))
     run = train(config, data, artifacts_dir=tmp_path / "out")
@@ -166,17 +160,15 @@ def test_real_run_reads_the_cells_table_in_the_new_format(tmp_path: Path):
     assert metrics["eval_set"] == "real" and metrics["n_test"] > 0
 
 
-def test_label_state_lines_report_labels_review_and_check():
+def test_label_state_lines_report_labels_and_check():
     state = {
         "printed": 1160,
         "handwritten": 375,
         "unsure": 12,
-        "review_open": 4,
         "check": {"n": 200, "agreement": 0.975, "confusion": {}, "date": "2026-10-20"},
     }
     assert label_state_lines(state, 0.9812, 160) == (
         "- Kind labels: 1160 printed, 375 handwritten, 12 unsure\n"
-        "- Open Review items: 4\n"
         "- Last check: 97.5% agreement on 200 cells, 2026-10-20\n"
         "- Kind accuracy (real test cells): 0.9812 on 160 cells\n"
     )
@@ -187,3 +179,67 @@ def test_label_state_lines_when_the_state_is_unknown():
         "- Kind labels: unknown (cells.csv is out of date)\n"
         "- Kind accuracy (real test cells): no labelled test cells\n"
     )
+
+
+def test_the_flag_for_unedited_scan_cells_is_gone(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("sudoku_ml.training.train.train", lambda config: tmp_path)
+    path = smoke_config(tmp_path, real_cells=True)
+    assert train_module.main([str(path)]) == tmp_path
+    with pytest.raises(SystemExit):
+        train_module.main([str(path), "--app-unedited"])
+
+
+@pytest.mark.parametrize("split", [[0.8, 0.1, 0.2], [0.5, 0.2, 0.2]])
+def test_a_split_that_does_not_add_up_to_one_is_rejected(tmp_path: Path, split: list[float]):
+    with pytest.raises(ValueError, match="not 1"):
+        load_config(smoke_config(tmp_path, split=split))
+
+
+def test_fit_draws_from_every_pool_and_trains_in_place():
+    images, digit, kind = (
+        torch.zeros(8, 64, 64, 3, dtype=torch.uint8),
+        torch.zeros(8, dtype=torch.long),
+        torch.zeros(8, dtype=torch.long),
+    )
+    model = CellClassifier()
+    before = [p.clone() for p in model.parameters()]
+    pools = [train_module.Pool(images, digit, kind, 2), train_module.Pool(images, digit, kind, 2)]
+    train_module.fit(model, pools, 1, torch.device("cpu"), torch.Generator().manual_seed(0))
+    assert any(not torch.equal(a, b) for a, b in zip(before, model.parameters(), strict=True))
+
+
+def test_fit_draws_the_pools_in_order_for_every_step(monkeypatch):
+    # The draw order fixes the random stream, so a reorder would change every trained model.
+    calls = []
+    real_randint = torch.randint
+
+    def spy(high, size, generator):
+        calls.append((high, size[0]))
+        return real_randint(high, size, generator=generator)
+
+    monkeypatch.setattr(train_module.torch, "randint", spy)
+    pools = [
+        train_module.Pool(
+            torch.zeros(n, 64, 64, 3, dtype=torch.uint8),
+            torch.zeros(n, dtype=torch.long),
+            torch.zeros(n, dtype=torch.long),
+            per_batch,
+        )
+        for n, per_batch in ((6, 3), (4, 1))
+    ]
+    model = CellClassifier()
+    train_module.fit(model, pools, 2, torch.device("cpu"), torch.Generator().manual_seed(0))
+    assert calls == [(6, 3), (4, 1)] * 4
+
+
+def test_fit_with_the_same_seed_gives_the_same_model():
+    def trained() -> list[torch.Tensor]:
+        torch.manual_seed(0)
+        model = CellClassifier()
+        rng = torch.Generator().manual_seed(0)
+        images = torch.randint(0, 256, (8, 64, 64, 3), dtype=torch.uint8, generator=rng)
+        pool = train_module.Pool(images, torch.arange(8) % 10, torch.zeros(8, dtype=torch.long), 4)
+        train_module.fit(model, [pool], 1, torch.device("cpu"), torch.Generator().manual_seed(1))
+        return [p.detach().clone() for p in model.parameters()]
+
+    assert all(torch.equal(a, b) for a, b in zip(trained(), trained(), strict=True))

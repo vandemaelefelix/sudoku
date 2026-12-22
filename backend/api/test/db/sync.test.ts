@@ -1,36 +1,27 @@
 import { TransactionCanceledException } from '@aws-sdk/client-dynamodb'
-import { GetCommand, PutCommand, ScanCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb'
+import { PutCommand, ScanCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb'
 import { errorBodySchema, syncResponseSchema, type HistoryEntry } from '@sudoku/sync-contract'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { encodeCursor } from '../../src/cursor'
 import { findOrCreateUserId } from '../../src/identity'
 import type { SyncDeps } from '../../src/deps'
 import type { LogFields } from '../../src/log'
 import { logLine } from '../../src/log'
 import { route } from '../../src/route'
-import { countSk, identityKey, userPk } from '../../src/tableDesign'
+import { countSk, gameSk, identityKey, userPk } from '../../src/tableDesign'
 import { dayKey } from '../../src/dailyCount'
 import { entryWithId, validEntry } from '../fixtures'
 import { syncEvent } from './event'
-import { createTestTable, type TestTable } from './table'
+import { NOW, getItem, makeDeps, suiteTable } from './harness'
 
-const NOW = new Date('2026-10-15T09:00:00.000Z')
-
-let table: TestTable
+const table = suiteTable()
 let subs = 0
 let lines: LogFields[] = []
 const newSub = () => `user_sync_${++subs}`
 
 function deps(): SyncDeps {
   let ids = 0
-  return {
-    db: table.db,
-    tableName: table.tableName,
-    now: () => NOW,
-    newUserId: () => `id-${subs}-${++ids}`,
-    log: (fields) => lines.push(fields),
-    clerk: { deleteUser: async () => undefined },
-  }
+  return makeDeps(table, { newUserId: () => `id-${subs}-${++ids}`, log: (fields) => lines.push(fields) })
 }
 
 async function call(body: unknown, options: Parameters<typeof syncEvent>[1] = {}) {
@@ -49,13 +40,6 @@ async function gameRowCount(): Promise<number> {
   return Items.length
 }
 
-beforeAll(async () => {
-  table = await createTestTable()
-})
-afterAll(async () => {
-  await table.drop()
-})
-
 describe('POST /v1/sync', () => {
   it('pushes, then pulls: the response holds the own changes and a cursor string', async () => {
     const entry = validEntry()
@@ -66,6 +50,43 @@ describe('POST /v1/sync', () => {
       changes: [entry],
       cursor: encodeCursor({ v: 1, since: NOW.toISOString(), after: null }),
       more: false,
+    })
+  })
+
+  it('pushes a Tectonic entry and pulls it back with game, rows and cols', async () => {
+    const entry = validEntry({ game: 'tectonic', rows: 5, cols: 7, seed: null })
+    const sub = newSub()
+    const pushed = await call({ entries: [entry], cursor: null }, { sub })
+    expect(syncResponseSchema.parse(pushed.body).changes).toEqual([entry])
+    const pulled = await call({ entries: [], cursor: null }, { sub })
+    expect(syncResponseSchema.parse(pulled.body).changes).toEqual([entry])
+  })
+
+  it('pulls a stored row without game, rows and cols as a 9 by 9 Sudoku', async () => {
+    const { game: _game, rows: _rows, cols: _cols, id, ...old } = validEntry()
+    const sub = newSub()
+    const userId = await findOrCreateUserId(deps(), sub)
+    await table.db.send(
+      new PutCommand({
+        TableName: table.tableName,
+        Item: { pk: userPk(userId), sk: gameSk(id), ...old, syncedAt: NOW.toISOString() },
+      }),
+    )
+    const pulled = await call({ entries: [], cursor: null }, { sub })
+    expect(syncResponseSchema.parse(pulled.body).changes).toEqual([validEntry()])
+  })
+
+  it('stores a pushed entry without game, rows and cols as a 9 by 9 Sudoku', async () => {
+    const { game: _game, rows: _rows, cols: _cols, ...old } = validEntry()
+    const sub = newSub()
+    const { status, body } = await call({ entries: [old], cursor: null }, { sub })
+    expect(status).toBe(200)
+    expect(syncResponseSchema.parse(body).changes).toEqual([validEntry()])
+    const userId = await findOrCreateUserId(deps(), sub)
+    expect(await getItem(table, { pk: userPk(userId), sk: gameSk(old.id) })).toMatchObject({
+      game: 'sudoku',
+      rows: 9,
+      cols: 9,
     })
   })
 
@@ -98,7 +119,7 @@ describe('the daily count at the route', () => {
   it('stores what fits, answers 200 and still pulls', async () => {
     const sub = newSub()
     await call({ entries: [entryWithId(0)], cursor: null }, { sub })
-    const { Item } = await table.db.send(new GetCommand({ TableName: table.tableName, Key: identityKey(sub) }))
+    const Item = await getItem(table, identityKey(sub))
     await table.db.send(
       new PutCommand({
         TableName: table.tableName,
@@ -125,6 +146,18 @@ describe('refusals', () => {
     ['101 entries', { entries: Array.from({ length: 101 }, (_, n) => entryWithId(n)), cursor: null }, false],
     ['a bad UUID', { entries: [validEntry({ id: 'not-a-uuid' })], cursor: null }, false],
     ['schemaVersion 2', { entries: [{ ...validEntry(), schemaVersion: 2 }], cursor: null }, false],
+    ['a Sudoku with 8 rows', { entries: [validEntry({ game: 'sudoku', rows: 8 })], cursor: null }, false],
+    ['a Sudoku with 10 columns', { entries: [validEntry({ game: 'sudoku', cols: 10 })], cursor: null }, false],
+    [
+      'a Tectonic grid with 0 rows',
+      { entries: [validEntry({ game: 'tectonic', rows: 0, cols: 7 })], cursor: null },
+      false,
+    ],
+    [
+      'a Tectonic grid with 33 columns',
+      { entries: [validEntry({ game: 'tectonic', rows: 5, cols: 33 })], cursor: null },
+      false,
+    ],
   ])('answers 400 invalid_request for %s and writes no game row', async (_name, body, raw) => {
     const before = await gameRowCount()
     const response = await call(body, { sub: newSub(), raw })
@@ -186,8 +219,7 @@ describe('refusals', () => {
     expect(response.status).toBe(410)
     expect(errorBodySchema.parse(response.body).code).toBe('account_deleted')
     expect(await gameRowCount()).toBe(before)
-    const { Item } = await table.db.send(new GetCommand({ TableName: table.tableName, Key: identityKey(sub) }))
-    expect(Item).toEqual(tombstone)
+    expect(await getItem(table, identityKey(sub))).toEqual(tombstone)
   })
 
   it('answers 404 for an unknown route', async () => {

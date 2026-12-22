@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 from sudoku_ml.contract import DIGIT_CLASSES, KIND_CLASSES, is_valid_pair, kind_index
-from sudoku_ml.synthetic import font_files, generate, render_cell
+from sudoku_ml.dataset.synthetic import font_files, generate, render_cell
 
 FONTS = font_files(Path(__file__).parents[1] / "fonts")
 

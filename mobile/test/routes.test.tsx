@@ -2,18 +2,43 @@
 // useReducedMotion. Jest keeps a module that is already loaded, so the mock of jest.setup.ts stays.
 // oxlint-disable-next-line import/no-unassigned-import -- the import loads the jest.setup.ts mock before expo-router/testing-library.
 import 'react-native-reanimated'
-import { Stack } from 'expo-router'
+import { router, Stack } from 'expo-router'
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library'
-import { Alert, type AlertButton } from 'react-native'
+import { Alert, Text, type AlertButton } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
-import { GIVENS_TARGET, createGame, generate, type Game } from '@sudoku/core'
-import { formatPuzzleNumber } from '@/game/utils/finish.utils'
+import {
+  createGame,
+  generate,
+  generateTectonic,
+  grade,
+  hintMessage,
+  makeTectonicPuzzle,
+  planHint,
+  planTectonicHint,
+  tectonicRegionSizeOf,
+  TECTONIC_HINT_TECHNIQUE_ID,
+  type Game,
+} from '@sudoku/core'
+import { sampleSession } from '@/tectonic/sample.testkit'
+import { createAppIntl } from '@/i18n/utils/intl.utils'
+import { hintText } from '@/utils/hintText.utils'
+import { formatPuzzleNumber } from '@/sudoku/utils/finish.utils'
 import { createMemoryStorage, type GameStorage } from '@/storage'
-import { newGame, wonGame } from '@/storage/repositories.contract'
+import { newGame, nearlyWon, wonGame } from '@/storage/contract/fixtures.testkit'
 import GameRoute from '@/app/game'
 import HomeRoute from '@/app/index'
 import ScanRoute from '@/app/scan'
 import SettingsRoute from '@/app/settings'
+import TectonicRoute from '@/app/tectonic'
+import type { ScanData } from '@/tectonic/utils/correction.utils'
+import { checkTectonicPlay } from '@/tectonic/utils/play.utils'
+import { useScanPlay } from '@/tectonic/hooks/useScanPlay'
+import { CorrectionScreen } from '@/tectonic/screens/CorrectionScreen'
+import TechniqueRoute from '@/app/techniques/[technique]'
+import TechniquesRoute from '@/app/techniques/index'
+import TectonicTechniqueRoute from '@/app/tectonic/techniques/[id]'
+import TectonicTechniquesRoute from '@/app/tectonic/techniques/index'
+import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
 import { OwnerContext } from '@/storage/hooks/useOwner'
 
@@ -30,25 +55,36 @@ function renderApp(storage: GameStorage = createMemoryStorage(), owner: string |
   renderRouter({
     _layout: () => (
       <GameStorageContext value={storage}>
-        <OwnerContext value={owner}>
-          <Stack screenOptions={{ headerShown: false }} />
-        </OwnerContext>
+        <FeatureFlagsContext value={new Set(['tectonic'] as const)}>
+          <OwnerContext value={owner}>
+            <Stack screenOptions={{ headerShown: false }} />
+          </OwnerContext>
+        </FeatureFlagsContext>
       </GameStorageContext>
     ),
     index: HomeRoute,
     game: GameRoute,
     scan: ScanRoute,
     settings: SettingsRoute,
+    'techniques/index': TechniquesRoute,
+    'techniques/[technique]': TechniqueRoute,
+    tectonic: TectonicRoute,
+    'tectonic/correct': TectonicCorrectRoute,
+    'tectonic/techniques/index': TectonicTechniquesRoute,
+    'tectonic/techniques/[id]': TectonicTechniqueRoute,
   })
   return storage
 }
 
 // The board draws the grid after it knows its size.
-const layOutBoard = async () =>
+const layOutBoard = async () => {
   fireEvent(await screen.findByTestId('board'), 'layout', { nativeEvent: { layout: { width: 358, height: 358 } } })
+  // The grid measures itself and draws no cell before it has a width.
+  fireEvent(await screen.findByTestId('grid'), 'layout', { nativeEvent: { layout: { width: 358, height: 358 } } })
+}
 
 async function inProgress(storage: GameStorage) {
-  const progress = await storage.puzzles.current()
+  const progress = await storage.puzzles.current('sudoku')
   if (progress === null) throw new Error('No game in progress')
   return progress
 }
@@ -59,8 +95,6 @@ async function startGame(storage: GameStorage, name = 'Easy') {
   await layOutBoard()
   return inProgress(storage)
 }
-
-const givensOf = (grid: readonly number[]) => grid.filter((digit) => digit !== 0).length
 
 /** Answers each Alert with the button of that text. */
 function answerAlert(text: string) {
@@ -118,7 +152,7 @@ it('starts a new game at the tapped level and saves it', async () => {
   const storage = renderApp()
   const progress = await startGame(storage)
   expect(progress).toMatchObject({ level: 'easy', source: 'generated' })
-  expect(givensOf(progress.game.givens)).toBe(GIVENS_TARGET.easy)
+  expect(grade(progress.game.givens).level).toBe('easy')
   expect(screen.getAllByTestId(/^cell-\d+$/)).toHaveLength(81)
   expect((await inProgress(storage)).seed).toEqual(expect.any(Number))
 })
@@ -154,6 +188,7 @@ it('a double tap on Continue opens one game screen', async () => {
   const storage = createMemoryStorage()
   const { givens, solution } = generate('easy', 5)
   await storage.puzzles.start({
+    gameType: 'sudoku',
     level: 'easy',
     source: 'generated',
     game: createGame({ givens, solution }),
@@ -181,6 +216,7 @@ it('Continue resumes the time played', async () => {
   const storage = createMemoryStorage()
   const { givens, solution } = generate('medium', 7)
   await storage.puzzles.start({
+    gameType: 'sudoku',
     level: 'medium',
     source: 'generated',
     game: { ...createGame({ givens, solution }), playedMs: 65_000 },
@@ -229,7 +265,7 @@ it('asks before a new game replaces the game in progress, then discards it witho
   const alert = answerAlert('New game')
   await screen.findByRole('button', { name: 'Continue, Easy' })
   const second = await startGame(storage, 'Hard')
-  expect(alert).toHaveBeenCalledWith('Start a new game?', 'Your current game ends.', expect.any(Array))
+  expect(alert).toHaveBeenCalledWith('Start a new Sudoku game?', 'Your current Sudoku game ends.', expect.any(Array))
   expect(second.id).not.toBe(first.id)
   expect(second.level).toBe('hard')
   expect(await storage.history.list(null)).toEqual([])
@@ -276,6 +312,18 @@ it('opens the scan flow', async () => {
   expect(screen).toHavePathname('/scan')
 })
 
+it('opens the Tectonic scan from the same link on the Tectonic side', async () => {
+  renderApp()
+  fireEvent.press(await screen.findByTestId('home-game-tectonic'))
+  fireEvent.press(await screen.findByRole('button', { name: 'Scan a puzzle' }))
+  expect(await screen.findByTestId('tectonic-scan-screen')).toBeTruthy()
+  expect(screen.queryByTestId('shutter')).toBeNull()
+  expect(screen).toHavePathname('/scan')
+  // The side is a saved setting: put it back for the next test.
+  fireEvent.press(screen.getByTestId('scan-close'))
+  fireEvent.press(await screen.findByTestId('home-game-sudoku'))
+})
+
 it('opens Settings', async () => {
   renderApp()
   fireEvent.press(await screen.findByRole('button', { name: 'Settings' }))
@@ -300,7 +348,13 @@ it('a double tap on Settings opens one Settings screen', async () => {
 it('New puzzle after a scanned game saves a generated game', async () => {
   const storage = createMemoryStorage()
   const { givens, solution } = generate('easy', 11)
-  await storage.puzzles.start({ level: 'easy', source: 'scanned', game: createGame({ givens, solution }), owner: null })
+  await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'easy',
+    source: 'scanned',
+    game: createGame({ givens, solution }),
+    owner: null,
+  })
   renderApp(storage)
   fireEvent.press(await screen.findByRole('button', { name: 'Continue, Easy' }))
   await waitFor(() => expect(screen).toHavePathname('/game'))
@@ -353,6 +407,7 @@ it('Try this puzzle again keeps the start entries', async () => {
   const scanned = givens.flatMap((digit, cell) => (digit === 0 ? [cell] : [])).slice(1, 3)
   const entries = givens.map((_, cell) => (scanned.includes(cell) ? (solution[cell] ?? 0) : 0))
   await storage.puzzles.start({
+    gameType: 'sudoku',
     level: 'easy',
     source: 'scanned',
     game: createGame({ givens, solution, entries }),
@@ -386,7 +441,7 @@ it('Back to home after a loss shows no Continue', async () => {
   fireEvent.press(within(await screen.findByTestId('game-over-sheet')).getByRole('button', { name: 'Back to home' }))
   await waitFor(() => expect(screen).toHavePathname('/'))
   expect(await screen.findByRole('button', { name: 'Easy' })).toBeTruthy()
-  expect(await storage.puzzles.current()).toBeNull()
+  expect(await storage.puzzles.current('sudoku')).toBeNull()
   await waitFor(() => expect(screen.queryByRole('button', { name: /^Continue/ })).toBeNull())
 })
 
@@ -412,7 +467,13 @@ it('a won game shows the finish card, and New puzzle starts a new game at the sa
 it('the finish card shows no New best when the stored best time is not beaten', async () => {
   jest.mocked(useReducedMotion).mockReturnValue(true)
   const storage = createMemoryStorage()
-  const earlier = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+  const earlier = await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'easy',
+    source: 'generated',
+    game: newGame(),
+    owner: null,
+  })
   await storage.puzzles.save(earlier.id, wonGame(0), null)
   renderApp(storage)
   const won = await startGame(storage)
@@ -423,9 +484,21 @@ it('the finish card shows no New best when the stored best time is not beaten', 
 
 it('the next game compares against the best time of the game that just finished', async () => {
   jest.mocked(useReducedMotion).mockReturnValue(true)
-  const storage = renderApp()
-  const first = await startGame(storage)
-  winGame(first.game)
+  const storage = createMemoryStorage()
+  // The first game is one move from won, so only the second game is played in full: two full games pass the 5 s limit.
+  await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'easy',
+    source: 'generated',
+    game: nearlyWon(),
+    owner: null,
+  })
+  renderApp(storage)
+  fireEvent.press(await screen.findByRole('button', { name: 'Continue, Easy' }))
+  await waitFor(() => expect(screen).toHavePathname('/game'))
+  await layOutBoard()
+  fireEvent.press(screen.getByTestId('cell-2'))
+  fireEvent.press(screen.getByLabelText('Enter 4'))
   await screen.findByText('New best')
   fireEvent.press(await screen.findByRole('button', { name: 'New puzzle' }))
   await waitFor(() => expect(screen.queryByTestId('finish')).toBeNull())
@@ -460,4 +533,208 @@ it('starts and finishes a game for the signed-in owner', async () => {
     expect(await storage.history.list('user-alice')).toMatchObject([{ id: lost.id, result: 'lost' }]),
   )
   expect(await storage.history.list(null)).toEqual([])
+})
+
+describe('the techniques screen', () => {
+  it('opens from Settings, and lists the pages of the techniques', async () => {
+    renderApp()
+    fireEvent.press(await screen.findByRole('button', { name: 'Settings' }))
+    fireEvent.press(await screen.findByRole('button', { name: 'Techniques' }))
+    await waitFor(() => expect(screen).toHavePathname('/techniques'))
+    fireEvent.press(screen.getByRole('button', { name: 'X-wing' }))
+    await waitFor(() => expect(screen).toHavePathname('/techniques/xWing'))
+    expect(screen.getByRole('header', { name: 'X-wing' })).toBeTruthy()
+  })
+
+  it('opens the Tectonic page from the hint card, and Back returns to the open hint with the game intact', async () => {
+    const storage = renderApp()
+    const game = sampleSession()
+    await storage.puzzles.start({ gameType: 'tectonic', level: 'easy', source: 'generated', game, owner: null })
+    act(() => router.push('/tectonic'))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
+    fireEvent(await screen.findByTestId('tectonic-board'), 'layout', {
+      nativeEvent: { layout: { width: 358, height: 480 } },
+    })
+    const plan = planTectonicHint(game)
+    if (plan?.kind !== 'steps') throw new Error('expected a plan with steps')
+    fireEvent.press(screen.getByTestId('tectonic-tool-hint'))
+    fireEvent.press(screen.getByTestId('tectonic-hint-more'))
+    const text = screen.getByTestId('tectonic-hint-text').props.children[0] as string
+    fireEvent.press(screen.getByTestId('tectonic-hint-learn'))
+    await waitFor(() =>
+      expect(screen).toHavePathname(`/tectonic/techniques/${TECTONIC_HINT_TECHNIQUE_ID[plan.steps[0]!.technique]}`),
+    )
+    expect(screen.getByTestId('tectonic-learn-example')).toBeTruthy()
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
+    expect(screen.getByTestId('tectonic-hint-card')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-hint-text').props.children[0]).toBe(text)
+    expect(screen.getByTestId('tectonic-hint-rung-2-on')).toBeTruthy()
+  })
+
+  it('says so for an unknown Tectonic technique id', async () => {
+    renderApp()
+    act(() => router.push('/tectonic/techniques/tectonic.technique.nope'))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic/techniques/tectonic.technique.nope'))
+    expect(screen.getByText('This technique is not in the app.')).toBeTruthy()
+    expect(screen.queryByTestId('tectonic-learn-page')).toBeNull()
+  })
+
+  it('opens the Tectonic list from Settings when home shows Tectonic, and a page from the list', async () => {
+    renderApp()
+    fireEvent.press(await screen.findByTestId('home-game-tectonic'))
+    fireEvent.press(await screen.findByRole('button', { name: 'Settings' }))
+    fireEvent.press(await screen.findByRole('button', { name: 'Techniques' }))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic/techniques'))
+    expect(screen.getByTestId('tectonic-learn-list')).toBeTruthy()
+    fireEvent.press(screen.getByRole('button', { name: 'Hidden subset' }))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic/techniques/tectonic.technique.hiddenSubset'))
+    expect(screen.getByRole('header', { name: 'Hidden subset' })).toBeTruthy()
+    expect(screen.getByTestId('tectonic-learn-example')).toBeTruthy()
+    // The side is a saved setting: put it back for the next test.
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.press(await screen.findByTestId('home-game-sudoku'))
+  })
+
+  it('opens the page of the hint technique from the card, and Back returns to the open hint', async () => {
+    const storage = renderApp()
+    const { game } = await startGame(storage)
+    const plan = planHint(game)
+    if (plan?.kind !== 'steps') throw new Error('expected a plan with steps')
+    const technique = plan.steps[0]!.technique
+    fireEvent.press(screen.getByLabelText('Hint'))
+    fireEvent.press(screen.getByRole('button', { name: 'More help' }))
+    fireEvent.press(screen.getByRole('link', { name: 'Learn more' }))
+    await waitFor(() => expect(screen).toHavePathname(`/techniques/${technique}`))
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(screen).toHavePathname('/game'))
+    expect(screen.getByTestId('hint-card')).toBeTruthy()
+    // The rung text ends with the inline link, so the match is not exact.
+    expect(screen.getByText(hintText(createAppIntl('en'), hintMessage(plan, 0, 2)), { exact: false })).toBeTruthy()
+  })
+})
+
+// The correction screen lives in the scan screen. The play gate is a hook, so these tests open the screen on a scan of their own.
+let offered: ScanData | null = null
+function TectonicCorrectRoute() {
+  const play = useScanPlay()
+  return offered === null ? null : <CorrectionScreen scan={offered} onBack={() => router.back()} onDone={play} />
+}
+
+// The panel opens Play only when the gate passes, so the player taps it once it is on.
+const play = () => fireEvent.press(screen.getByTestId('play'))
+
+describe('the Tectonic play gate after the correction screen', () => {
+  const made = generateTectonic(1, 5, 4, 'medium')
+
+  // The scan of the generated puzzle: a wall on each edge between two regions, the givens as printed digits.
+  function scanOf(givens: readonly number[]): ScanData {
+    const { rows, cols, regionOf } = made.layout
+    const edges: ScanData['edges'][number][] = []
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cell = r * cols + c
+        if (c + 1 < cols) edges.push({ r, c, down: false, thick: regionOf[cell] !== regionOf[cell + 1], confidence: 1 })
+        if (r + 1 < rows)
+          edges.push({ r, c, down: true, thick: regionOf[cell] !== regionOf[cell + cols], confidence: 1 })
+      }
+    }
+    return { rows, cols, edges, uncertain: [], givens }
+  }
+
+  // Two givens that fit and clash with nothing, yet leave no solution.
+  function noSolutionGivens(): number[] {
+    for (const cell of made.givens.keys()) {
+      if (made.givens[cell] !== 0) continue
+      for (let digit = 1; digit <= tectonicRegionSizeOf(made.layout, cell); digit++) {
+        const givens = made.givens.map((old, n) => (n === cell ? digit : old))
+        const check = checkTectonicPlay(
+          makeTectonicPuzzle(made.layout, givens),
+          givens.map(() => 0),
+        )
+        if (!check.ok && check.block === 'none') return givens
+      }
+    }
+    throw new Error('No fixture')
+  }
+
+  async function openCorrection(storage: GameStorage, givens: readonly number[]) {
+    renderApp(storage)
+    offered = scanOf(givens)
+    act(() => router.push('/tectonic/correct'))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic/correct'))
+  }
+
+  it('starts a unique scan as a scanned game at the level of its grade', async () => {
+    const storage = createMemoryStorage()
+    await openCorrection(storage, made.givens)
+    play()
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
+    expect(await storage.puzzles.current('tectonic')).toMatchObject({ source: 'scanned', level: made.level })
+  })
+
+  it('blocks a scan with several solutions and lets the player correct it', async () => {
+    const storage = createMemoryStorage()
+    await openCorrection(
+      storage,
+      made.givens.map(() => 0),
+    )
+    expect(await screen.findByText(/more than one solution/)).toBeTruthy()
+    expect(screen.getByTestId('play').props.accessibilityState?.disabled).toBe(true)
+    expect(screen).toHavePathname('/tectonic/correct')
+    expect(await storage.puzzles.current('tectonic')).toBeNull()
+    // The player corrects the scan: a digit from the pad changes the cell.
+    await screen.findByTestId('tectonic-cell-0')
+    fireEvent.press(screen.getByTestId('tectonic-cell-0'))
+    fireEvent.press(screen.getByTestId('tectonic-correct-key-1'))
+    expect(await screen.findByTestId('correction-summary')).toBeTruthy()
+  })
+
+  it('blocks a scan with no solution', async () => {
+    const storage = createMemoryStorage()
+    await openCorrection(storage, noSolutionGivens())
+    expect(await screen.findByText(/no solution/)).toBeTruthy()
+    expect(await storage.puzzles.current('tectonic')).toBeNull()
+  })
+
+  it('asks before a scan replaces the Tectonic game in progress', async () => {
+    const storage = createMemoryStorage()
+    const live = await storage.puzzles.start({
+      gameType: 'tectonic',
+      level: 'easy',
+      source: 'generated',
+      game: sampleSession(),
+      owner: null,
+    })
+    const alert = answerAlert('Cancel')
+    await openCorrection(storage, made.givens)
+    play()
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith('Start a new Tectonic game?', expect.any(String), expect.any(Array)),
+    )
+    expect(screen).toHavePathname('/tectonic/correct')
+    expect((await storage.puzzles.current('tectonic'))?.id).toBe(live.id)
+    alert.mockRestore()
+    answerAlert('New game')
+    play()
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
+    expect((await storage.puzzles.current('tectonic'))?.source).toBe('scanned')
+  })
+})
+
+describe('without the Tectonic flag', () => {
+  it('sends the Tectonic routes home', async () => {
+    renderRouter(
+      {
+        _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+        index: () => <Text>home</Text>,
+        tectonic: TectonicRoute,
+      },
+      { initialUrl: '/tectonic' },
+    )
+    await waitFor(() => expect(screen).toHavePathname('/'))
+    expect(screen.getByText('home')).toBeTruthy()
+  })
 })

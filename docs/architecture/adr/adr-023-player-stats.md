@@ -1,5 +1,5 @@
 ---
-status: DRAFT
+status: ACCEPTED
 ---
 
 # ADR-023: Player stats from the game history, with the abandoned result and a StatsRepository
@@ -93,7 +93,7 @@ after a backend exists.
 
    The streak counts back from today. A streak stays alive until the end of the next day.
 5. **One contract test fixes the rules for every implementation.**
-   - It extends `repositories.contract.ts`.
+   - It extends `describeGameStorage` in `mobile/src/storage/contract/`.
    - The SQLite repository and the in-memory fake must pass it. A future remote or sync
      implementation must pass it too.
    - The contract test is the one place that states the numbers for a given history.
@@ -130,3 +130,33 @@ again. The game in progress stays. The stats screen shows a "Reset stats" button
 [ADR-028](adr-028-history-sync.md) makes decision 6 concrete. `StatsFilter` gets
 `owner: string | null`, a Clerk user ID. Every stat counts only the history entries of that owner. The contract test covers
 the filter. The rules of decision 4 stay.
+
+## Amendment 2026-10-21: one counted-game rule and one clock format
+
+- `@sudoku/core` owns the rule for the best time and the average time: `countsForBestTime`. A counted game is a
+  won generated game without hints. The in-memory fakes and the finish card call it.
+- The SQL keeps its own copy of the rule (decision 3). The contract test builds the expected best time and
+  average time from `list()` and `countsForBestTime`, and compares them with the SQL result.
+- `formatClock` in `@sudoku/core` is the one time format. It rounds **down** to whole seconds. The timer on the
+  game screen already rounded down. A time never shows a second that has not passed. The finish card
+  and the stats screen both use it. The stats screen rounded to the nearest second before, so 59 999 ms read
+  `01:00` there and `00:59` on the finish card. It now reads `00:59` in both places.
+- The decisions above stay.
+
+## Amendment 2026-10-21: the hint count
+
+[ADR-032](adr-032-hints-that-teach.md) decides what a hint is. The hints in the summary, the
+flawless win and the average hints count answers shown. Old rows keep the old meaning. The sync
+contract does not change ([ADR-028](adr-028-history-sync.md)).
+
+## Amendment 2026-12-15: the game in every stats query
+
+[ADR-036](adr-036-tectonic-second-game.md) adds Tectonic. The rows of both games share one history, so a query without a game would mix their numbers.
+
+- A `GameKey` is a required argument of `summary`, `byLevel` and `recentTimes` in `StatsRepository`, and of `bestTimes` in `HistoryRepository`. The code does not compile without it. The SQL tests `game`, `rows` and `cols`. The in-memory fake does the same.
+- The best time is per (game, level, size). Sudoku has one size, so the stats need none: the key `{ game: 'sudoku' }` stands for 9 by 9. A Tectonic key must give its size: `{ game: 'tectonic', size }`. A Tectonic caller cannot leave the size out.
+- `GameType` comes from one place, `common/gameType.ts` in `@sudoku/core`. Storage imports it.
+- `bestTimeKey` in `@sudoku/core` is the one key (game, level, rows, columns). The SQL repeats it as the columns `game`, `level`, `rows` and `cols`. The index of migration 6 starts with them.
+- `countsForBestTime` does not change: a won generated game without hints counts. A game with a hint never counts, in either game. The contract suite runs both games with mixed rows against the SQL and the fake.
+- `streak` has no `game` argument. The streak counts a day with a win in either game (TF-78). This is a developer decision. The missing argument shows it in the type.
+- The decisions above stay.

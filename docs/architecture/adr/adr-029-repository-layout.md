@@ -1,5 +1,5 @@
 ---
-status: DRAFT
+status: ACCEPTED
 ---
 
 # ADR-029: Repository layout: one folder per area
@@ -53,3 +53,48 @@ parts. The backend sits in two folders. The dataset sits next to the code that o
 - A second deployable web or mobile app appears. Then `apps/` may fit again.
 - CI time grows past 15 minutes. Then add a task cache.
 - SST changes where it expects `sst.config.ts`.
+
+## Amendment 2026-10-22: the labelling app joins the workspace
+
+[ADR-034](adr-034-labelling-app.md) adds the workspace glob `tools/label-app`. Decision 7 now lists seven globs. The
+root does not change, so SUD-12 holds.
+
+## Amendment 2026-10-23: shared folders in the app
+
+The folder layout of `mobile/src/` changes. Decisions 1 to 8 stay.
+
+- Context: the game and the settings held code that other features used. For example, 12 files outside `game/` imported its `Icon`. The settings store lived in `settings/`, and `theme/` and `i18n/` imported it.
+- Decision: `src/components/` holds the UI that more than one feature uses. It now includes `Icon`, `ThemeStatusBar`, `Toggle`, `SegmentedControl`, `Screen`, `ScreenHeader`, `SectionHeading`, `FramedCard` and `CardRow`.
+- Decision: the new `src/hooks/` holds the hooks that more than one feature uses: `useEased`, `useSystemReduceMotion` and `usePulse`. Their plain code lives in `src/utils/` and `src/constants/`.
+- Decision: the new `src/preferences/` holds the saved settings: `SettingsRepository`, the setting store, `memorySettings`, `useSettingValue` and `useHaptics`. `src/settings/` keeps only the Settings UI.
+- Decision: `just lint` refuses a feature that imports a sibling feature. A named allowlist in `.dependency-cruiser.cjs` holds the imports that remain. Nothing in `src/components/`, `src/hooks/` or `src/preferences/` imports a feature folder. A test may use a fixture of a feature.
+- The features are `home`, `game`, `settings`, `stats`, `techniques` and `scan`.
+- Consequence: ADR-012 names `src/settings/SettingsRepository.ts`. The file is now `src/preferences/SettingsRepository.ts`.
+- Reassessment: remove a line of the allowlist when the code moves to a shared folder. Delete the allowlist when it is empty.
+
+## Amendment 2026-10-23: a licence file at the root
+
+The repository becomes public. `LICENSE` joins the known root files of decision 8. Decisions 1 to 8 stay.
+
+- Context: a public repository without a licence gives readers no right to reuse the code. GitHub reads the licence from a root file.
+- Decision: the root holds `LICENSE` with the MIT licence. `tools/layout/check-layout.mjs` lists it.
+- Consequence: the fonts in `ml/fonts/` and `mobile/assets/fonts/` keep their own OFL licences. The trained model and the images are not in git, so the licence does not cover them (ADR-009, ADR-013).
+
+## Amendment 2026-12-15: feature names for two games
+
+[ADR-036](adr-036-tectonic-second-game.md) adds a second game. Decisions 1 to 8 stay. The root does not change, so SUD-12 holds.
+
+- `mobile/src/game/` becomes `mobile/src/sudoku/`. The new `mobile/src/tectonic/` has the usual folder shape.
+- The route `/game`, the setting key `game.assists` and every `testID` do not change. `/game` is the Sudoku game. Tectonic has its own routes.
+- `shared/core/src/` holds three folders: `common/`, `sudoku/` and `tectonic/`. `sudoku/` and `tectonic/` do not import each other. `common/` imports neither.
+- The folders `sudoku/` and `tectonic/` of the app do not import each other. Shared UI stays in `src/components/` (amendment 2026-10-23).
+- `scanner/` keeps its flat Sudoku files. The Tectonic scanner is `scanner/tectonic/`.
+- `.dependency-cruiser.cjs` follows in the rename issue (#306) and in the issues that add the rules.
+
+## Amendment 2026-12-17: gameKit for shared game code
+
+Issue #365 adds `mobile/src/gameKit/` for components, hooks, utils and constants shared by `sudoku/` and `tectonic/`.
+
+- `sudoku/` and `tectonic/` may import `gameKit/`, and neither imports the other.
+- `gameKit/` imports no feature folder (`home`, `sudoku`, `tectonic`, `settings`, `stats`, `techniques`, `scan`, `storage`, `splash`, `account`, `sync`, `scanShare`), except `storage` types or hooks where shared game progress/save hooks need `PuzzleRepository`.
+- `.dependency-cruiser.cjs` enforces the `gameKit/` boundary alongside `components/`, `hooks/` and `preferences/`.

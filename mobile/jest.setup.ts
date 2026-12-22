@@ -36,6 +36,23 @@ jest.mock('react-native-vision-camera', () => {
   }
 })
 
+// nitro-image makes its native objects when it loads. A test that loads an image gives its own stand-in.
+jest.mock('react-native-nitro-image', () => ({
+  loadImage: jest.fn(async () => {
+    throw new Error('Jest has no native images')
+  }),
+}))
+
+// The picker is closed until a test gives a result.
+jest.mock('expo-image-picker', () => ({
+  launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: null })),
+  UIImagePickerPreferredAssetRepresentationMode: {
+    Automatic: 'automatic',
+    Compatible: 'compatible',
+    Current: 'current',
+  },
+}))
+
 jest.mock('react-native-fast-opencv', () => ({
   DataTypes: { CV_8U: 0 },
   Mat: {
@@ -145,13 +162,19 @@ function mockPath() {
 // Skia's own Jest setup needs CanvasKit. Views are enough for these tests.
 jest.mock('@shopify/react-native-skia', () => {
   const { View } = jest.requireActual('react-native')
-  const { createElement } = jest.requireActual('react')
+  const { createElement, useImperativeHandle } = jest.requireActual('react')
+  // A test reads canvasRedraw to see which canvas, by its testID, a ref asked to draw again.
+  const canvasRedraw = jest.fn()
   return {
-    Canvas: ({ children, ...props }: { children?: unknown }) =>
-      createElement(View, { testID: 'skia-canvas', ...props }, children),
+    canvasRedraw,
+    Canvas: ({ children, ref, ...props }: { children?: unknown; ref?: unknown; testID?: string }) => {
+      useImperativeHandle(ref, () => ({ redraw: () => canvasRedraw(props.testID) }))
+      return createElement(View, { testID: 'skia-canvas', ...props }, children)
+    },
     Picture: (props: object) => createElement(View, { testID: 'skia-picture', ...props }),
     Group: ({ children }: { children?: unknown }) => children,
     Path: (props: object) => createElement(View, { testID: 'skia-path', ...props }),
+    RoundedRect: (props: object) => createElement(View, { testID: 'skia-rounded-rect', ...props }),
     Image: (props: object) => createElement(View, { testID: 'skia-image', ...props }),
     createPicture: jest.fn(() => ({})),
     matchFont: jest.fn(() => ({ measureText: () => ({ width: 10 }) })),
@@ -162,6 +185,7 @@ jest.mock('@shopify/react-native-skia', () => {
     BlendMode: { Modulate: 13, DstOut: 7 },
     makeImageFromView: jest.fn(() => Promise.resolve({ width: () => 780, height: () => 1688, dispose: jest.fn() })),
     TileMode: { Clamp: 0 },
+    ClipOp: { Difference: 0, Intersect: 1 },
     ColorType: { RGBA_8888: 4, BGRA_8888: 6 },
     AlphaType: { Opaque: 1, Premul: 2 },
     Skia: {
@@ -182,7 +206,7 @@ jest.mock('@shopify/react-native-skia', () => {
       Path: { Make: mockPath },
       RSXform: (scos: number, ssin: number, tx: number, ty: number) => ({ scos, ssin, tx, ty }),
       XYWHRect: (x: number, y: number, width: number, height: number) => ({ x, y, width, height }),
-      Shader: { MakeRadialGradient: jest.fn(() => ({})) },
+      Shader: { MakeRadialGradient: jest.fn(() => ({})), MakeLinearGradient: jest.fn(() => ({})) },
       RuntimeEffect: { Make: jest.fn(() => ({ makeShader: jest.fn(() => ({})) })) },
       Surface: {
         Make: jest.fn(() => ({
@@ -223,3 +247,48 @@ jest.mock('expo-network', () => ({
   addNetworkStateListener: jest.fn(() => ({ remove: jest.fn() })),
   getNetworkStateAsync: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })),
 }))
+
+// expo-crypto is native. Tests get a real v4 UUID from Node.
+jest.mock('expo-crypto', () => ({ randomUUID: () => require('node:crypto').randomUUID() }))
+
+// The zone is fixed so that day boundaries do not depend on the machine that runs the tests.
+jest.mock('@/utils/timeZone.utils', () => ({ deviceTimeZone: () => 'UTC' }))
+
+// A gesture builder stand-in that stores its config for tests. The name starts with mock so jest.mock may use it.
+function mockMakeGesture(kind: string) {
+  const config: Record<string, unknown> = { kind }
+  const builder: Record<string, unknown> = {
+    config,
+    numberOfTaps: (value: number) => ((config.numberOfTaps = value), builder),
+    maxDistance: (value: number) => ((config.maxDistance = value), builder),
+    minPointers: (value: number) => ((config.minPointers = value), builder),
+    maxPointers: (value: number) => ((config.maxPointers = value), builder),
+    minDistance: (value: number) => ((config.minDistance = value), builder),
+    enabled: (value: boolean) => ((config.enabled = value), builder),
+    onBegin: (fn: unknown) => ((config.onBegin = fn), builder),
+    onStart: (fn: unknown) => ((config.onStart = fn), builder),
+    onUpdate: (fn: unknown) => ((config.onUpdate = fn), builder),
+    onEnd: (fn: unknown) => ((config.onEnd = fn), builder),
+    onFinalize: (fn: unknown) => ((config.onFinalize = fn), builder),
+  }
+  return builder
+}
+
+// Gesture handler is native. Tests keep the handlers on the builder so they can inspect or fire them.
+jest.mock('react-native-gesture-handler', () => {
+  const { View } = jest.requireActual('react-native')
+  const { createElement } = jest.requireActual('react')
+  return {
+    GestureHandlerRootView: ({ children, ...props }: { children?: unknown }) => createElement(View, props, children),
+    GestureDetector: ({ children, gesture }: { children?: unknown; gesture?: unknown }) =>
+      createElement(View, { testID: 'gesture-detector', gesture }, children),
+    Gesture: {
+      Tap: () => mockMakeGesture('tap'),
+      Pinch: () => mockMakeGesture('pinch'),
+      Pan: () => mockMakeGesture('pan'),
+      Simultaneous: (...gestures: unknown[]) => ({ kind: 'simultaneous', gestures }),
+      Race: (...gestures: unknown[]) => ({ kind: 'race', gestures }),
+      Exclusive: (...gestures: unknown[]) => ({ kind: 'exclusive', gestures }),
+    },
+  }
+})

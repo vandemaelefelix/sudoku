@@ -6,7 +6,7 @@
 | Date | 2026-10-11 |
 | Issue | [#20](https://github.com/vandemaelefelix/sudoku/issues/20) (effect lab) |
 | Prototype | [Scan flow studies](https://claude.ai/artifact/QcWFdfZ8nQASvLDieeEcZV), sections 1, 1b, 1c and 1d |
-| Related | [Scan experience design](2026-10-11-scan-experience-design.md), [Scan pipeline](../../architecture/00-concepts/scan-pipeline.md), [ADR-012](../../architecture/adr/adr-012-local-persistence.md), SUD-05, QR-06 |
+| Related | [Scan pipeline](../../architecture/00-concepts/scan-pipeline.md), [ADR-012](../../architecture/adr/adr-012-local-persistence.md), SUD-05, QR-06 |
 | Depends on | [#18](https://github.com/vandemaelefelix/sudoku/issues/18) (dot field overlay) |
 
 ## Goal

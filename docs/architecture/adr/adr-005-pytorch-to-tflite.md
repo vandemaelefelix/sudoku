@@ -72,7 +72,7 @@ mean op: the export checks every op version against 2.17 (#4). The phone side is
 - The ops are DEPTHWISE_CONV_2D v1, CONV_2D v1, MAX_POOL_2D v1, SUM v1, MUL v1, RESHAPE v1,
   GATHER_ND v1, FULLY_CONNECTED v5 and SOFTMAX v1. All are within TFLite 2.17.
 - Global average pooling exports as SUM and MUL, not MEAN.
-- The op table `ml/src/sudoku_ml/tflite_2_17_ops.json` holds 168 ops from v2.17.0 `register.cc`.
+- The op table `ml/src/sudoku_ml/training/tflite_2_17_ops.json` holds 168 ops from v2.17.0 `register.cc`.
 
 **Measured on the iPhone** (development build, fast-tflite 3.0.1, CPU delegate, run
 `20261009-210543-cell-classifier`):

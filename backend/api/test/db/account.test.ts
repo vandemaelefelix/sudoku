@@ -1,13 +1,5 @@
-import {
-  BatchWriteCommand,
-  GetCommand,
-  PutCommand,
-  QueryCommand,
-  ScanCommand,
-  TransactWriteCommand,
-  UpdateCommand,
-} from '@aws-sdk/lib-dynamodb'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { BatchWriteCommand, PutCommand, ScanCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
+import { describe, expect, it, vi } from 'vitest'
 import type { SyncDeps } from '../../src/deps'
 import { ClerkError, lazyClerkClient } from '../../src/clerk'
 import type { LogFields } from '../../src/log'
@@ -16,63 +8,37 @@ import { BY_SYNCED, countSk, identityKey, userPk } from '../../src/tableDesign'
 import { entryWithId } from '../fixtures'
 import { syncEvent } from './event'
 import { seedGames, times } from './seed'
-import { createTestTable, type TestTable } from './table'
+import { NOW, getItem, makeDeps, queryPartition, suiteTable } from './harness'
 
-const NOW = new Date('2026-10-15T09:00:00.000Z')
 const DAY = 86_400
 const DELETE = 'DELETE /v1/account'
 
 describe('DELETE /v1/account', () => {
-  let table: TestTable
-  let n = 0
+  const table = suiteTable()
   let clerkCalls: string[]
   let clerk: SyncDeps['clerk']
   let logged: LogFields[]
+  let photoDeletes: string[]
+  let photoFailure: boolean
   let sendWrap: ((db: SyncDeps['db']) => SyncDeps['db']) | undefined
 
-  const deps = (): SyncDeps => ({
-    db: sendWrap ? sendWrap(table.db) : table.db,
-    tableName: table.tableName,
-    now: () => NOW,
-    newUserId: () => `user-${++n}`,
-    log: (fields) => logged.push(fields),
-    sleep: async () => undefined,
-    clerk,
-  })
+  const deps = (): SyncDeps =>
+    makeDeps(table, {
+      db: sendWrap ? sendWrap(table.db) : table.db,
+      log: (fields) => logged.push(fields),
+      clerk,
+      photos: {
+        delete: async (key) => {
+          if (photoFailure) throw new Error('S3 down')
+          photoDeletes.push(key)
+        },
+      },
+    })
   const del = (sub: string) => route(deps(), syncEvent(null, { sub, routeKey: DELETE }))
   const sync = (sub: string) => route(deps(), syncEvent({ entries: [], cursor: null }, { sub }))
-  const rows = async (userId: string) =>
-    (
-      await table.db.send(
-        new QueryCommand({
-          TableName: table.tableName,
-          KeyConditionExpression: 'pk = :pk',
-          ExpressionAttributeValues: { ':pk': userPk(userId) },
-          ConsistentRead: true,
-        }),
-      )
-    ).Items ?? []
-  const bySynced = async (userId: string) =>
-    (
-      await table.db.send(
-        new QueryCommand({
-          TableName: table.tableName,
-          IndexName: BY_SYNCED,
-          KeyConditionExpression: 'pk = :pk',
-          ExpressionAttributeValues: { ':pk': userPk(userId) },
-        }),
-      )
-    ).Items ?? []
-  const identity = async (sub: string) =>
-    (
-      await table.db.send(
-        new GetCommand({
-          TableName: table.tableName,
-          Key: identityKey(sub),
-          ConsistentRead: true,
-        }),
-      )
-    ).Item
+  const rows = (userId: string) => queryPartition(table, userPk(userId))
+  const bySynced = (userId: string) => queryPartition(table, userPk(userId), { indexName: BY_SYNCED })
+  const identity = (sub: string) => getItem(table, identityKey(sub))
   const seedPlayer = async (sub: string, userId: string, games: number) => {
     await table.db.send(
       new PutCommand({
@@ -94,15 +60,11 @@ describe('DELETE /v1/account', () => {
     )
   }
 
-  beforeAll(async () => {
-    table = await createTestTable()
-  })
-  afterAll(async () => {
-    await table.drop()
-  })
   const reset = () => {
     clerkCalls = []
     logged = []
+    photoDeletes = []
+    photoFailure = false
     sendWrap = undefined
     clerk = { deleteUser: async (sub) => void clerkCalls.push(sub) }
   }
@@ -329,6 +291,38 @@ describe('DELETE /v1/account', () => {
     })
     expect((await del('sub_noclerk')).statusCode).toBe(500)
     expect(logged.at(-1)?.errorName).toBe('ClerkError')
+  })
+
+  it('deletes the photo of each SCAN row before the row', async () => {
+    reset()
+    await seedPlayer('sub_scan', 'user-scan', 1)
+    const items = ['s-1', 's-2'].map((id) => ({
+      pk: userPk('user-scan'),
+      sk: `SCAN#${id}`,
+      gsiPending: 'PENDING',
+      createdAt: NOW.toISOString(),
+    }))
+    await Promise.all(items.map((Item) => table.db.send(new PutCommand({ TableName: table.tableName, Item }))))
+    expect((await del('sub_scan')).statusCode).toBe(204)
+    // oxlint-disable-next-line unicorn/no-array-sort -- The copy is sorted, and lib has no toSorted.
+    expect([...photoDeletes].sort()).toEqual(['scans/s-1.jpg', 'scans/s-2.jpg'])
+    expect(await rows('user-scan')).toEqual([])
+  })
+
+  it('keeps the SCAN row when the photo delete fails, so a retry finds it', async () => {
+    reset()
+    await seedPlayer('sub_scanfail', 'user-scanfail', 0)
+    await table.db.send(
+      new PutCommand({ TableName: table.tableName, Item: { pk: userPk('user-scanfail'), sk: 'SCAN#s-9' } }),
+    )
+    photoFailure = true
+    expect((await del('sub_scanfail')).statusCode).toBe(500)
+    expect((await rows('user-scanfail')).map((row) => row.sk)).toContain('SCAN#s-9')
+    expect(clerkCalls).toEqual([])
+    photoFailure = false
+    expect((await del('sub_scanfail')).statusCode).toBe(204)
+    expect(photoDeletes).toEqual(['scans/s-9.jpg'])
+    expect(await rows('user-scanfail')).toEqual([])
   })
 
   it('leaves the rows of another player', async () => {

@@ -6,9 +6,10 @@ import { Stack } from 'expo-router'
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import { generate } from '@sudoku/core'
 import GameRoute from '@/app/game'
+import type { SharedValue } from 'react-native-reanimated'
 import type { CellResult, RecogniseResult } from '@/scanner'
 import { useScannedStart } from '@/scan/hooks/useScannedStart'
-import { CorrectionScreen } from '@/scan/screens/CorrectionScreen'
+import { type CorrectionProps, CorrectionScreen } from '@/scan/screens/CorrectionScreen'
 import { correctionLayout } from '@/scan/utils/correction.utils'
 import { createMemoryStorage, type GameStorage } from '@/storage'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
@@ -44,9 +45,19 @@ function scanResult(): RecogniseResult {
   }
 }
 
+// The finished scan: the clock values are not read in the review phase.
+const review: CorrectionProps['session'] = {
+  phase: 'review',
+  origin: 'camera',
+  result: scanResult(),
+  crossFade: false,
+  clock: { value: 0 } as SharedValue<number>,
+  resultsAt: { value: 0 } as SharedValue<number>,
+}
+
 function ScanReview() {
   const play = useScannedStart()
-  return <CorrectionScreen result={scanResult()} layout={layout} onRetake={jest.fn()} onPlay={play} />
+  return <CorrectionScreen session={review} layout={layout} onRetake={jest.fn()} onPlay={play} />
 }
 
 function renderScan(storage: GameStorage = createMemoryStorage()) {
@@ -75,6 +86,7 @@ async function playScan() {
   await waitFor(() => expect(screen).toHavePathname('/game'))
   // The board draws the grid after it knows its size.
   fireEvent(await screen.findByTestId('board'), 'layout', { nativeEvent: { layout: { width: 358, height: 358 } } })
+  fireEvent(await screen.findByTestId('grid'), 'layout', { nativeEvent: { layout: { width: 358, height: 358 } } })
   return storage
 }
 
@@ -82,7 +94,7 @@ it('plays the scan: printed digits are givens, handwritten digits are entries', 
   const storage = await playScan()
   expect(labelOf(givenCell)).toBe(`${place(givenCell)}, given ${givens[givenCell]}`)
   expect(labelOf(rightCell)).toBe(`${place(rightCell)}, ${solution[rightCell]}`)
-  expect(await storage.puzzles.current()).toMatchObject({ source: 'scanned', level: 'medium' })
+  expect(await storage.puzzles.current('sudoku')).toMatchObject({ source: 'scanned', level: 'medium' })
 })
 
 it('shows a wrong handwritten digit as wrong, without a mistake', async () => {

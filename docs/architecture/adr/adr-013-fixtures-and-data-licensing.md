@@ -76,3 +76,43 @@ It no longer describes the app as a whole. Decision 5 stays valid for the camera
 3. **A privacy policy page is required.** The source is [`docs/privacy/privacy-policy.md`](../../privacy/privacy-policy.md).
    The App Store form and the Google consent screen link to the public page.
    Vercel hosts the page at `https://sudoku.felixvandemaele.be/privacy`. `site/build.mjs` renders it from the source.
+
+## Amendment 2026-10-16: the privacy labels with scan collection
+
+[ADR-030](adr-030-scan-collection.md) uploads scan photos and a device ID. This amends decision 5 and the first
+amendment.
+
+1. **The App Store privacy labels also declare these data types.** All data is linked to the player. None is used for
+   tracking.
+
+   | Data type | Purpose |
+   | --- | --- |
+   | Photos or videos: photos (the scan photo) | App functionality (improve the cell classifier) |
+   | Identifiers: device ID (the contributor ID) | App functionality |
+
+2. **"Data Not Collected" is no longer true** for any player. The exact label values are fixed before the first
+   submission.
+3. **Photos and videos leave the list of undeclared data types** in the first amendment. Camera frames, location,
+   advertising ID, diagnostics and usage data stay undeclared.
+4. **The camera text** says that the scan runs on the phone and that the app can upload the photo of a finished scan.
+   The player can turn this off in Settings.
+5. **Scan photos stay out of git** (SUD-08). Scan cells never become fixtures (SUD-10).
+
+## Amendment 2026-10-22: the camera text only asks for the camera
+
+Point 4 of the amendment of 2026-10-16 put the upload in the camera text. This amendment replaces that point, and the
+camera text of decision 5.
+
+1. **The camera text only asks for the camera:** "Sudoku uses the camera to scan a paper sudoku." The Dutch text says
+   the same.
+2. **The camera text makes no claim about uploads.** "Help improve the app" has its own first-upload notice
+   ([ADR-030](adr-030-scan-collection.md)). The old text "The photos never leave your iPhone" was not true with that
+   setting on.
+3. **The privacy labels do not change.** The amendment of 2026-10-16 still holds for them.
+
+## Amendment 2026-12-15: Tectonic fixtures and the privacy labels
+
+[ADR-036](adr-036-tectonic-second-game.md) amends this ADR for Tectonic.
+
+1. Tectonic fixtures follow the same rules: public-safe fixtures in git, real photos outside git (SUD-08), a licence per source.
+2. A Tectonic scan never leaves the device. The privacy labels do not change for it (SUD-02).

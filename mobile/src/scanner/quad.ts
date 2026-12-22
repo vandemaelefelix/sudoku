@@ -86,15 +86,20 @@ export function orderCorners(points: Point[]): Quad {
   return rotateQuad(ring, first)
 }
 
-/** points: pixel coordinates in a width × height image. Null when they are not a plausible grid. */
-export function toGridDetection(points: Point[], width: number, height: number): GridDetection | null {
+/** points: pixel coordinates in a width × height image. Null when they are not a plausible grid. minArea: the least share of the image that the grid covers (MIN_AREA_FRACTION when left out). */
+export function toGridDetection(
+  points: Point[],
+  width: number,
+  height: number,
+  minArea?: number,
+): GridDetection | null {
   'worklet'
   if (points.length !== 4) return null
   // +0.5 moves a pixel index to the centre of its pixel.
   const quad = orderCorners(points.map((p) => ({ x: (p.x + 0.5) / width, y: (p.y + 0.5) / height })))
   if (!isConvex(quad)) return null
   const score = quadArea(quad)
-  if (score < MIN_AREA_FRACTION) return null
+  if (score < (minArea ?? MIN_AREA_FRACTION)) return null
   const touchesBorder = quad.some(
     (p) => p.x < BORDER_MARGIN || p.x > 1 - BORDER_MARGIN || p.y < BORDER_MARGIN || p.y > 1 - BORDER_MARGIN,
   )

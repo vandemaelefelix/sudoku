@@ -8,7 +8,8 @@
     "icon": "./assets/icons/production/ios-light.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": false,
+      "supportsTablet": true,
+      "requireFullScreen": true,
       "bundleIdentifier": "com.vandemaelefelix.sudoku",
       "icon": {
         "light": "./assets/icons/production/ios-light.png",
@@ -16,13 +17,14 @@
         "tinted": "./assets/icons/production/ios-tinted.png"
       },
       "infoPlist": {
-        "NSCameraUsageDescription": "Sudoku uses the camera to scan a paper sudoku. The photos never leave your iPhone."
+        "NSCameraUsageDescription": "Sudoku uses the camera to scan a paper sudoku.",
+        "CFBundleAllowMixedLocalizations": true
       }
     },
     "android": {
       "package": "com.vandemaelefelix.sudoku",
       "adaptiveIcon": {
-        "backgroundColor": "#ffffff",
+        "backgroundColor": "#1f3fd1",
         "foregroundImage": "./assets/icons/production/android-foreground.png",
         "backgroundImage": "./assets/icons/production/android-background.png",
         "monochromeImage": "./assets/icons/production/android-monochrome.png"
@@ -35,6 +37,7 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
+      ["expo-build-properties", { "ios": { "enableSceneSupport": true }, "android": { "minSdkVersion": 26 } }],
       [
         "@clerk/expo",
         {
@@ -45,9 +48,17 @@
       "expo-secure-store",
       "expo-web-browser",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#ffffff",
+          "android": { "image": "./assets/splash/android-blank.png" }
         }
       ],
       [
@@ -58,13 +69,24 @@
             "./assets/fonts/InstrumentSans-Medium.ttf",
             "./assets/fonts/InstrumentSans-Regular.ttf",
             "./assets/fonts/InstrumentSans-SemiBold.ttf",
+            "./assets/fonts/InstrumentSerif-Italic.ttf",
             "./assets/fonts/InstrumentSerif-Regular.ttf"
           ]
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": ["en", "nl"]
         }
       ]
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "locales": {
+      "en": "./locales/en.json",
+      "nl": "./locales/nl.json"
     }
   }
 }

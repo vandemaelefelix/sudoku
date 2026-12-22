@@ -1,14 +1,6 @@
-import { useSignInWithGoogle } from '@clerk/expo/google'
+import { googleAnswers } from '@/account/account.testkit'
 import { act, renderHook } from '@testing-library/react-native'
 import { useGoogleSignIn } from './useGoogleSignIn'
-
-function googleAnswers(flow: () => Promise<unknown>) {
-  const start = jest.fn(flow)
-  jest
-    .mocked(useSignInWithGoogle)
-    .mockReturnValue({ startGoogleAuthenticationFlow: start } as unknown as ReturnType<typeof useSignInWithGoogle>)
-  return start
-}
 
 it('activates the new session and finishes', async () => {
   const setActive = jest.fn(async () => undefined)
@@ -36,7 +28,7 @@ it('gives a short message when Google sign-in fails', async () => {
   })
   const { result } = renderHook(() => useGoogleSignIn(jest.fn()))
   await act(() => result.current.signIn())
-  expect(result.current.error).toBe('Google sign-in did not work. Try again.')
+  expect(result.current.error).toBe('account.error.googleAuth')
 })
 
 it('says when the phone is offline', async () => {
@@ -45,5 +37,5 @@ it('says when the phone is offline', async () => {
   })
   const { result } = renderHook(() => useGoogleSignIn(jest.fn()))
   await act(() => result.current.signIn())
-  expect(result.current.error).toBe('No connection. Try again when you are online.')
+  expect(result.current.error).toBe('account.error.offline')
 })

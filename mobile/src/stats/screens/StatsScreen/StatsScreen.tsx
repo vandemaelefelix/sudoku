@@ -1,10 +1,15 @@
-import { useState, type ReactNode } from 'react'
-import { Pressable, ScrollView, Text, View } from 'react-native'
+import { useFeatureFlag } from '@/hooks/useFeatureFlag'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Text, View } from 'react-native'
 import { useUnistyles } from 'react-native-unistyles'
-import { Icon } from '@/game/components/Icon'
-import { ThemeStatusBar } from '@/game/components/ThemeStatusBar'
-import { AssistRow } from '@/settings/components/AssistRow'
-import { useHaptics } from '@/settings/hooks/useHaptics'
+import { GAME_TYPES, TECTONIC_SIZES, type GameType } from '@sudoku/core'
+import { CardRow } from '@/components/CardRow'
+import { Screen } from '@/components/Screen'
+import { SegmentedControl } from '@/components/SegmentedControl'
+import { ScreenHeader } from '@/components/ScreenHeader'
+import { Toggle } from '@/components/Toggle'
+import { useHomeGame } from '@/preferences/hooks/useHomeGame'
+import { useHaptics } from '@/preferences/hooks/useHaptics'
 import { DayStrip } from '@/stats/components/DayStrip'
 import { LevelDetail } from '@/stats/components/LevelDetail'
 import { LevelTable } from '@/stats/components/LevelTable'
@@ -16,8 +21,8 @@ import { StatsCard } from '@/stats/components/StatsCard'
 import type { StatsTab } from '@/stats/constants/stats.constants'
 import { useIncludeScanned } from '@/stats/hooks/useIncludeScanned'
 import { useStats, type StatsData } from '@/stats/hooks/useStats'
-import { countOf } from '@/stats/utils/format.utils'
-import { pressedStyles } from '@/theme/pressed.styles'
+import { useIntl } from '@/i18n/hooks/useIntl'
+import { SUDOKU, type GameKey } from '@/storage'
 import { isDevelopmentVariant } from '@/utils/appVariant.utils'
 import { styles } from './StatsScreen.styles'
 
@@ -29,16 +34,27 @@ type StatsScreenProps = {
   refreshKey?: number
 }
 
+function sizeIdOf(size: { rows: number; cols: number } | undefined): string {
+  return size === undefined ? '' : `${size.rows}x${size.cols}`
+}
+
 function Overview({ data }: { data: StatsData }) {
+  const intl = useIntl()
+  const days = (count: number) => intl.formatMessage({ id: 'stats.days' }, { count })
   return (
     <>
       <LevelTable levels={data.levels} />
-      <StatSection title="Streak" note="all levels">
-        <StatRow label="Current" value={countOf(data.streak.current, 'day')} />
-        <StatRow label="Longest" value={countOf(data.streak.longest, 'day')} />
+      <StatSection
+        title={intl.formatMessage({ id: 'stats.streak.title' })}
+        note={intl.formatMessage({ id: 'stats.streak.note' })}
+      >
+        <StatRow label={intl.formatMessage({ id: 'stats.streak.current' })} value={days(data.streak.current)} />
+        <StatRow label={intl.formatMessage({ id: 'stats.streak.longest' })} value={days(data.streak.longest)} />
         <View style={styles.stripHeader}>
-          <Text style={styles.stripTitle}>Last 14 days</Text>
-          <Text style={styles.stripNote}>today on the right</Text>
+          <Text style={styles.stripTitle}>
+            {intl.formatMessage({ id: 'stats.strip.title' }, { count: data.streak.recent.length })}
+          </Text>
+          <Text style={styles.stripNote}>{intl.formatMessage({ id: 'stats.strip.note' })}</Text>
         </View>
         <DayStrip days={data.streak.recent} />
       </StatSection>
@@ -50,80 +66,117 @@ function Overview({ data }: { data: StatsData }) {
 export function StatsScreen({ onBack, footer, refreshKey = 0 }: StatsScreenProps) {
   const { theme } = useUnistyles()
   const [tab, setTab] = useState<StatsTab>('all')
+  // includeScanned also reaches the Tectonic side: the shared streak counts a scanned Sudoku win the same way on both sides (TF-78).
+  // The screen opens on the game of the home slider. The switch here does not change the slider.
+  const { game: homeGame } = useHomeGame()
+  const [picked, setPicked] = useState<GameType | null>(null)
+  const tectonicOn = useFeatureFlag('tectonic')
+  const game = tectonicOn ? (picked ?? homeGame) : 'sudoku'
+  const [sizeId, setSizeId] = useState(sizeIdOf(TECTONIC_SIZES[0]))
+  const gameKey = useMemo<GameKey>(() => {
+    const size = TECTONIC_SIZES.find((candidate) => sizeIdOf(candidate) === sizeId) ?? TECTONIC_SIZES[0]
+    return game === 'sudoku' || size === undefined
+      ? SUDOKU
+      : { game: 'tectonic', size: { rows: size.rows, cols: size.cols } }
+  }, [game, sizeId])
   const { includeScanned, setIncludeScanned } = useIncludeScanned()
   const haptics = useHaptics()
+  const intl = useIntl()
+  const title = intl.formatMessage({ id: 'stats.title' })
+  const scannedLabel = intl.formatMessage({ id: 'stats.includeScanned.label' })
+  const scannedDescription = intl.formatMessage({ id: 'stats.includeScanned.description' })
   // A reset changes the key, so the numbers load again.
   const [reloadKey, setReloadKey] = useState(0)
-  const state = useStats(includeScanned, reloadKey + refreshKey)
+  const state = useStats(includeScanned, reloadKey + refreshKey, gameKey)
   // A theme with a title block shows a large title under the bar. The others put the title in the bar.
   const hasTitleBlock = theme.size.titleBlock > 0
 
   return (
-    <>
-      <ThemeStatusBar />
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.content}
-        // The scroll bar follows the iOS appearance. The page follows the theme, so the two can differ (ADR-026).
-        indicatorStyle={theme.scrollIndicator}
-      >
-        <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            onPress={onBack}
-            style={({ pressed }) => [styles.back, pressed && pressedStyles.pressed]}
-          >
-            <Icon name="back" tone="text" />
-          </Pressable>
-          {!hasTitleBlock && (
-            <Text accessibilityRole="header" style={styles.barTitle}>
-              Stats
-            </Text>
-          )}
+    <Screen layout="flow">
+      <ScreenHeader title={hasTitleBlock ? undefined : title} onBack={onBack} />
+      {hasTitleBlock && (
+        <View testID="title-block" style={styles.titleBlock}>
+          <Text accessibilityRole="header" style={styles.display}>
+            {title}
+          </Text>
         </View>
-        {hasTitleBlock && (
-          <View testID="title-block" style={styles.titleBlock}>
-            <Text accessibilityRole="header" style={styles.display}>
-              Stats
-            </Text>
-          </View>
-        )}
-        {state.status === 'failed' && <Text style={styles.message}>The stats do not load.</Text>}
-        {state.status === 'ready' && (
-          <>
-            <View style={styles.card}>
-              <StatsCard winRate={state.data.overall.winRate} streak={state.data.streak.current} />
-            </View>
-            <LevelTabs
-              value={tab}
-              onChange={(next) => {
-                haptics.play('tick')
-                setTab(next)
-              }}
-            />
-            {tab === 'all' ? (
-              <Overview data={state.data} />
-            ) : (
-              <LevelDetail level={tab} summary={state.data.levels[tab]} times={state.data.times[tab]} />
-            )}
-            <View style={styles.settings}>
-              <AssistRow
-                label="Include scanned puzzles"
-                description="A scanned level is an estimate."
-                value={includeScanned}
-                divider={false}
-                onChange={(on) => {
+      )}
+      {state.status === 'failed' && (
+        <Text style={styles.message}>{intl.formatMessage({ id: 'stats.loadFailed' })}</Text>
+      )}
+      {state.status === 'ready' && (
+        <>
+          <View style={styles.controls}>
+            {tectonicOn && (
+              <SegmentedControl
+                testID="stats-game"
+                kind="tabs"
+                options={GAME_TYPES.map((value) => ({
+                  value,
+                  label: intl.formatMessage({ id: `game.name.${value}` }),
+                }))}
+                value={game}
+                onChange={(next) => {
                   haptics.play('tick')
-                  setIncludeScanned(on)
+                  setPicked(next)
                 }}
               />
+            )}
+            {game === 'tectonic' && (
+              <SegmentedControl
+                testID="tectonic-stats-size"
+                kind="tabs"
+                options={TECTONIC_SIZES.map((size) => ({
+                  value: sizeIdOf(size),
+                  label: intl.formatMessage({ id: 'tectonic.stats.size' }, { rows: size.rows, cols: size.cols }),
+                }))}
+                value={sizeId}
+                onChange={(next) => {
+                  haptics.play('tick')
+                  setSizeId(next)
+                }}
+              />
+            )}
+          </View>
+          <View style={styles.card}>
+            <StatsCard winRate={state.data.overall.winRate} streak={state.data.streak.current} />
+          </View>
+          <LevelTabs
+            value={tab}
+            onChange={(next) => {
+              haptics.play('tick')
+              setTab(next)
+            }}
+          />
+          {tab === 'all' ? (
+            <Overview data={state.data} />
+          ) : (
+            <LevelDetail level={tab} summary={state.data.levels[tab]} times={state.data.times[tab]} />
+          )}
+          {game === 'sudoku' && (
+            <View style={styles.settings}>
+              <CardRow
+                testID={`assist-row-${scannedLabel}`}
+                label={scannedLabel}
+                description={scannedDescription}
+                trailing={
+                  <Toggle
+                    label={scannedLabel}
+                    hint={scannedDescription}
+                    value={includeScanned}
+                    onChange={(on) => {
+                      haptics.play('tick')
+                      setIncludeScanned(on)
+                    }}
+                  />
+                }
+              />
             </View>
-            {isDevelopmentVariant() && <ResetStats onReset={() => setReloadKey((key) => key + 1)} />}
-          </>
-        )}
-        {footer}
-      </ScrollView>
-    </>
+          )}
+          {isDevelopmentVariant() && <ResetStats onReset={() => setReloadKey((key) => key + 1)} />}
+        </>
+      )}
+      {footer}
+    </Screen>
   )
 }

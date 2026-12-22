@@ -1,18 +1,19 @@
 import type { SkImage } from '@shopify/react-native-skia'
 import { Pressable, Text, View } from 'react-native'
-import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated'
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated'
 import type { Digit } from '@sudoku/core'
-import { Icon } from '@/game/components/Icon'
-import { useEased } from '@/game/hooks/useEased'
+import { Icon } from '@/components/Icon'
+import { CheckProgress } from '@/gameKit/components/CheckProgress'
 import { CellCrop } from '@/scan/components/CellCrop'
 import { CorrectionPad } from '@/scan/components/CorrectionPad'
-import { PanelButton } from '@/scan/components/PanelButton'
+import { PanelButton } from '@/components/PanelButton'
+import { useIntl } from '@/i18n/hooks/useIntl'
 import type { CellLook, CellStyle } from '@/scan/utils/correction.utils'
-import { cellPlace, panelQuestion, yesLabel } from '@/scan/utils/correctionEdit.utils'
-import { swapInButtons } from '@/scan/utils/swap.utils'
+import { cellPlaceLabel, panelQuestion, yesLabel } from '@/scan/utils/correctionLabels.utils'
+import { swapInButtons } from '@/gameKit/utils/swap.utils'
 import { pressedStyles } from '@/theme/pressed.styles'
 import { easeOut } from '@/utils/motion.utils'
-import { DOT_NOW_SCALE, KIND_LABELS, TEXT_FADE_MS } from './CorrectionCheck.constants'
+import { KIND_LABELS, TEXT_FADE_MS } from './CorrectionCheck.constants'
 import { styles } from './CorrectionCheck.styles'
 
 type CorrectionCheckProps = {
@@ -44,24 +45,6 @@ type CorrectionCheckProps = {
   onKind(style: CellStyle): void
 }
 
-/** One dot of the check progress. The done fill and the current mark fade in, so the progress moves instead of jumps. */
-function ProgressDot({ done, now }: { done: boolean; now: boolean }) {
-  const reduceMotion = useReducedMotion()
-  const doneFill = useEased(done ? 1 : 0)
-  const nowMark = useEased(now ? 1 : 0)
-  const doneStyle = useAnimatedStyle(() => ({ opacity: doneFill.get() }))
-  const nowStyle = useAnimatedStyle(() => {
-    const scale = reduceMotion ? DOT_NOW_SCALE : 1 + (DOT_NOW_SCALE - 1) * nowMark.get()
-    return { opacity: nowMark.get(), transform: [{ scale }] }
-  })
-  return (
-    <View testID={now ? 'progress-dot-now' : done ? 'progress-dot-done' : 'progress-dot'} style={styles.dot}>
-      <Animated.View style={[styles.dotLayer, styles.dotDone, doneStyle]} />
-      <Animated.View style={[styles.dotLayer, styles.dotNow, nowStyle]} />
-    </View>
-  )
-}
-
 /** The check state and the pick state of the correction panel: one cell, its crop and the question about it. */
 export function CorrectionCheck({
   cell,
@@ -80,21 +63,15 @@ export function CorrectionCheck({
   onClear,
   onKind,
 }: CorrectionCheckProps) {
+  const intl = useIntl()
   const done = flow.filter((n) => !looks[n]?.uncertain).length
   return (
     <View testID="correction-check" style={styles.check}>
       {look.uncertain && (
-        <View
-          testID="correction-progress"
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={`${done} of ${flow.length} cells checked`}
-          style={styles.progress}
-        >
-          {flow.map((n) => (
-            <ProgressDot key={n} done={!looks[n]?.uncertain} now={n === cell} />
-          ))}
-        </View>
+        <CheckProgress
+          label={intl.formatMessage({ id: 'scan.check.progress' }, { done, total: flow.length })}
+          dots={flow.map((n) => ({ key: n, done: !looks[n]?.uncertain, now: n === cell }))}
+        />
       )}
       <View style={styles.head}>
         <CellCrop image={image} cell={cell} animate={animate} />
@@ -107,14 +84,14 @@ export function CorrectionCheck({
           style={styles.text}
         >
           <Text testID="correction-question" style={styles.question}>
-            {panelQuestion(look, picking)}
+            {panelQuestion(intl, look, picking)}
           </Text>
-          <Text style={styles.place}>{cellPlace(cell)}</Text>
+          <Text style={styles.place}>{cellPlaceLabel(intl, cell)}</Text>
         </Animated.View>
         <Pressable
           testID="correction-close"
           accessibilityRole="button"
-          accessibilityLabel="Close"
+          accessibilityLabel={intl.formatMessage({ id: 'common.close' })}
           onPress={onClose}
           style={({ pressed }) => [styles.close, pressed && pressedStyles.pressed]}
         >
@@ -153,10 +130,16 @@ export function CorrectionCheck({
           />
         ) : (
           <View style={styles.answers}>
-            <PanelButton testID="correction-no" label="No" kind="second" grow onPress={onNo} />
+            <PanelButton
+              testID="correction-no"
+              label={intl.formatMessage({ id: 'scan.check.no' })}
+              kind="second"
+              grow
+              onPress={onNo}
+            />
             <PanelButton
               testID="correction-yes"
-              label={yesLabel(look)}
+              label={yesLabel(intl, look)}
               kind="primary"
               grow
               animateLabel={animate}

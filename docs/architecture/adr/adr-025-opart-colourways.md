@@ -1,5 +1,5 @@
 ---
-status: DRAFT
+status: ACCEPTED
 ---
 
 # ADR-025: One style, three Op-art colourways
@@ -7,7 +7,7 @@ status: DRAFT
 | Field | Value |
 | --- | --- |
 | Project | Sudoku |
-| Status | Proposed |
+| Status | Accepted |
 | Date | 2026-10-14 |
 | Contact | Felix |
 | Supersedes | Decision 1, 2 and 3 of ADR-021 (the four themes), and the dark splash of ADR-024 |
@@ -76,10 +76,14 @@ The other themes make the app larger and harder to keep:
     The effect uses the splash cells of ADR-024, in the colours of the new theme. It takes 700 ms.
     It works like a view transition: the old screen stays on top, and a moving boundary reveals the
     new screen. The boundary is the front of the cell wave, and it is not see through.
+    - A choice in Settings moves the picker indicator at once. The provider takes the picture
+      when the 160 ms slide of the indicator ends, so the picture never cuts the slide.
     - The provider takes a picture of the app with Skia `makeImageFromView`. It draws the picture
       over every screen at full strength. The player sees no change at that moment.
     - The theme switches under the picture, after the first layout of the overlay and one frame.
       The new theme is live under the overlay before the wave starts.
+    - The wave starts when the screens have rendered the new theme, and one frame later. A Skia surface
+      takes the new colours only in that render. The wave waits 250 ms at most.
     - The wave is the splash exit, sped up. It rises from the bottom row to the top row. Each cell
       has its own delay, as in ADR-024. The wave passes once.
     - Before its peak, a cell grows to solid. The cell is the ground colour with the tint of the new
@@ -98,7 +102,8 @@ The other themes make the app larger and harder to keep:
       the current theme.
     - The provider frees the picture only after the overlay is gone, one frame later. A frame
       that draws a freed picture crashes the app.
-    - A choice in Settings during the effect is refused. The picker does not move.
+    - A choice in Settings during the effect waits. The picker moves at once. When the wave ends, the
+      last choice plays its own wave. A choice of the look on screen plays no wave.
     - With Reduce Motion the theme switches at once and nothing draws.
     - If the picture fails or is empty, the theme switches at once and nothing draws. The app logs
       the failure in development.
@@ -111,7 +116,7 @@ The other themes make the app larger and harder to keep:
 - A player who saved Daylight, Midnight, Op-art or Progressive sees Cobalt at the next start.
 - The contrast test covers three themes, and all three use one builder.
 - The app has no dark mode. The iPhone setting changes nothing.
-- A theme switch takes 700 ms. The player cannot choose again during that time.
+- A theme switch takes 700 ms. A switch from Settings waits 160 ms more for the slide of the picker. A choice during the effect waits for its end, so quick choices play their waves one after the other.
 - The picture of the app uses memory for one frame of the screen until the effect ends. The provider frees it then.
 - A native modal is not part of the picture, because it lives outside the app view. A switch with a modal open shows no old modal in the effect.
 - The splash cells and the picture draw for 700 ms per switch. Each frame builds one path of up to 189 rectangles and one erase. The cost on an older iPhone is not measured.
@@ -122,3 +127,29 @@ The other themes make the app larger and harder to keep:
 - The developer wants a dark mode. Then a dark palette per colourway and the System choice return.
 - The developer wants a fourth colourway. Check its contrast before the app uses it.
 - The developer wants the app icon to follow the colourway. Then the icon needs alternate icons.
+
+## Amendment 2026-10-22: accepted
+
+The code on `develop` proves this decision. The status moves from Proposed to Accepted. The decision does not change.
+
+- `buildOpartTheme` in `mobile/src/theme/opart/` builds the three colourways. The palettes are in
+  `mobile/src/theme/themes/cobalt/`, `forest/` and `bordeaux/` (#114).
+- `mobile/src/theme/transition/` holds the cell wave of decision 10 (#114, #186).
+- #186 built the amendment of 2026-10-21.
+- Decision 5 (light only) is superseded by [ADR-026](adr-026-appearance.md).
+
+## Amendment 2026-10-22: a hidden screen draws its Skia surfaces again when it shows
+
+A theme switch in Settings left the wavy lines of the Home stats card in the old colour. They changed only after Home
+showed again.
+
+- **Cause.** Skia draws into a Metal layer. Settings covers Home, so the Home view is out of the window. The switch
+  renders Home again, and Skia draws the new picture into a layer that the screen does not show. When Home shows
+  again, the layer still holds the old frame. The native stack does not freeze the screen under the focused one, so
+  React did render the new colour.
+- **Decision.** Each screen of the root stack gets its own events through `screenLayout`. `ScreenShowLayout` and
+  `useRedrawOnShow` live in `mobile/src/theme/decorations/ScreenShow/`. At `transitionStart` with `closing: false`,
+  every wave canvas of that screen draws again. The native stack sends this event from `onWillAppear`, before the
+  first frame of the transition.
+- `src/theme/` does not import expo-router. The layout takes only the `addListener` of the screen.
+- A new Skia surface on a screen that the player can leave and see again uses `useRedrawOnShow`.

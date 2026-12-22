@@ -1,15 +1,14 @@
 import type { TfliteModel } from './classifier'
-import { findGrid, findGrids } from './findGrid'
+import { findGrids } from './findGrid'
 import { downscaleSize, searchRect, toPhotoPixels } from './photoGeometry'
 import { FLAT_SIZE } from './pixels'
-import { type ImageSource, recognise, SEARCH_GROW } from './recognise'
+import { INNER_INSET, type ImageSource, recognise, recogniseStill, SEARCH_GROW, STILL_MAX_SIDE } from './recognise'
 import { warpGrid } from './warp'
 import type { Rect, Quad } from '@/utils/geometry.utils'
 
 jest.mock('./findGrid', () => ({ findGrid: jest.fn(), findGrids: jest.fn() }))
 jest.mock('./warp', () => ({ warpGrid: jest.fn() }))
 
-const find = jest.mocked(findGrid)
 const findAll = jest.mocked(findGrids)
 const warp = jest.mocked(warpGrid)
 const OUTPUTS = { digit: 0, kind: 1 }
@@ -71,6 +70,17 @@ function inCrop(quad: Quad, rect: Rect): Quad {
   return [map(quad[0]), map(quad[1]), map(quad[2]), map(quad[3])]
 }
 
+/** A grid across the middle of the photo, from y top to top + 0.2. score: the share of the photo it covers. */
+function band(top: number) {
+  const quad: Quad = [
+    { x: 0.3, y: top },
+    { x: 0.7, y: top },
+    { x: 0.7, y: top + 0.2 },
+    { x: 0.3, y: top + 0.2 },
+  ]
+  return { quad, score: 0.08 }
+}
+
 function moved(quad: Quad, dx: number, dy: number): Quad {
   const move = (p: { x: number; y: number }) => ({ x: p.x + dx, y: p.y + dy })
   return [move(quad[0]), move(quad[1]), move(quad[2]), move(quad[3])]
@@ -96,7 +106,6 @@ function expectQuad(actual: Quad, expected: Quad) {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks()
   photoHas([LOCKED])
   warp.mockImplementation((_raw, _corners, side) => ({
     buffer: new ArrayBuffer(side * side * 4),
@@ -172,15 +181,25 @@ it('flattens the full photo to the flat size', () => {
 })
 
 it('searches the whole photo when there is no quad', () => {
-  find.mockReturnValue({ quad: LOCKED, score: 0.5 })
+  findAll.mockReturnValue([{ quad: LOCKED, score: 0.5 }])
   const result = recognise(photo(), null, model(), OUTPUTS)
   if (!result.ok) throw new Error(result.reason)
   expect(result.corners).toBe('found')
-  expect(at(find.mock.calls, 0).slice(1)).toEqual([SMALL.width, SMALL.height])
+  expect(at(findAll.mock.calls, 0).slice(1)).toEqual([SMALL.width, SMALL.height])
+})
+
+it('takes the grid nearest the centre when there is no quad, not the largest', () => {
+  // The centre grid has more than 60 % of the area of the larger one, so it counts.
+  const larger = { ...band(0.05), score: 0.1 }
+  findAll.mockReturnValue([larger, band(0.4)])
+  const result = recognise(photo(), null, model(), OUTPUTS)
+  if (!result.ok) throw new Error(result.reason)
+  expect(result.corners).toBe('found')
+  expectQuad(result.quad, band(0.4).quad)
 })
 
 it('fails when there is no quad and no grid in the photo', () => {
-  find.mockReturnValue(null)
+  findAll.mockReturnValue([])
   expect(recognise(photo(), null, model(), OUTPUTS)).toEqual({ ok: false, reason: 'no grid in the photo' })
 })
 
@@ -195,13 +214,89 @@ it('fails with the reason when a step throws, and disposes every image', () => {
   })
   const disposed: string[] = []
   expect(recognise(photo(disposed), LOCKED, model(), OUTPUTS)).toEqual({ ok: false, reason: 'warp failed' })
-  expect(disposed.toSorted()).toEqual(
-    [`${PHOTO.width}x${PHOTO.height}`, `${PHOTO.width}x${PHOTO.height}`, `${SMALL.width}x${SMALL.height}`].toSorted(),
+  expect([...disposed].sort()).toEqual(
+    [`${PHOTO.width}x${PHOTO.height}`, `${PHOTO.width}x${PHOTO.height}`, `${SMALL.width}x${SMALL.height}`].sort(),
   )
 })
 
 it('gives the time of each step', () => {
   const result = recognise(photo(), LOCKED, model(), OUTPUTS)
   if (!result.ok) throw new Error(result.reason)
-  expect(Object.keys(result.timings).toSorted()).toEqual(['classifyMs', 'detectMs', 'flattenMs', 'imageMs'])
+  expect(Object.keys(result.timings).sort()).toEqual(['classifyMs', 'detectMs', 'flattenMs', 'imageMs'])
+})
+
+describe('a still image', () => {
+  it('searches the whole image with findGrid, as after a shutter press without a grid', () => {
+    findAll.mockReturnValueOnce([{ quad: LOCKED, score: 0.5 }]).mockReturnValue([])
+    const result = recogniseStill(image(PHOTO.width, PHOTO.height, []), model(), OUTPUTS)
+    if (!result.ok) throw new Error(result.reason)
+    expect(result).toMatchObject({ corners: 'found', cornerOffset: null })
+    expectQuad(result.quad, LOCKED)
+    expect(at(findAll.mock.calls, 0).slice(1)).toEqual([SMALL.width, SMALL.height])
+    expect(at(warp.mock.calls, 0)[0]).toMatchObject({ width: PHOTO.width, height: PHOTO.height })
+  })
+
+  it('searches inside the found quad, so a photo of a whole page finds the grid on the page', () => {
+    const page: Quad = [
+      { x: 0.1, y: 0.1 },
+      { x: 0.9, y: 0.1 },
+      { x: 0.9, y: 0.9 },
+      { x: 0.1, y: 0.9 },
+    ]
+    const inside = searchRect(page, SMALL.width, SMALL.height, -INNER_INSET)
+    findAll
+      .mockReturnValueOnce([{ quad: page, score: 0.64 }])
+      .mockReturnValueOnce([{ quad: inCrop(LOCKED, inside), score: 0.3 }])
+      .mockReturnValue([])
+    const result = recogniseStill(image(PHOTO.width, PHOTO.height, []), model(), OUTPUTS)
+    if (!result.ok) throw new Error(result.reason)
+    expectQuad(result.quad, LOCKED)
+    expect(at(findAll.mock.calls, 1).slice(1)).toEqual([inside.width, inside.height])
+    // The search stops when the inside of the grid has no quad.
+    expect(findAll).toHaveBeenCalledTimes(3)
+  })
+
+  it('stops after the deepest search it allows', () => {
+    findAll.mockReturnValue([{ quad: LOCKED, score: 0.5 }])
+    recogniseStill(image(PHOTO.width, PHOTO.height, []), model(), OUTPUTS)
+    expect(findAll).toHaveBeenCalledTimes(4)
+  })
+
+  it('reads a large image at most STILL_MAX_SIDE on its long side, upright', () => {
+    findAll.mockReturnValueOnce([{ quad: LOCKED, score: 0.5 }]).mockReturnValue([])
+    recogniseStill(image(8064, 6048, []), model(), OUTPUTS)
+    expect(at(warp.mock.calls, 0)[0]).toMatchObject({ width: STILL_MAX_SIDE, height: 3024 })
+  })
+
+  it('reads a small image at its own size', () => {
+    findAll.mockReturnValueOnce([{ quad: LOCKED, score: 0.5 }]).mockReturnValue([])
+    recogniseStill(image(1206, 2622, []), model(), OUTPUTS)
+    expect(at(warp.mock.calls, 0)[0]).toMatchObject({ width: 1206, height: 2622 })
+  })
+
+  it('takes the grid nearest the image centre on a page of three equal grids, not the first one', () => {
+    findAll.mockReturnValueOnce([band(0.1), band(0.4), band(0.7)]).mockReturnValue([])
+    const result = recogniseStill(image(PHOTO.width, PHOTO.height, []), model(), OUTPUTS)
+    if (!result.ok) throw new Error(result.reason)
+    expect(result.corners).toBe('found')
+    expectQuad(result.quad, band(0.4).quad)
+  })
+
+  it('fails when the image has no grid', () => {
+    findAll.mockReturnValue([])
+    expect(recogniseStill(image(PHOTO.width, PHOTO.height, []), model(), OUTPUTS)).toEqual({
+      ok: false,
+      reason: 'no grid in the photo',
+    })
+  })
+
+  it('disposes the images it makes, but not the image of the caller', () => {
+    findAll.mockReturnValue([{ quad: LOCKED, score: 0.5 }])
+    const disposed: string[] = []
+    const still = image(PHOTO.width, PHOTO.height, disposed)
+    const own = jest.spyOn(still, 'dispose')
+    recogniseStill(still, model(), OUTPUTS)
+    expect(own).not.toHaveBeenCalled()
+    expect([...disposed].sort()).toEqual([`${PHOTO.width}x${PHOTO.height}`, `${SMALL.width}x${SMALL.height}`].sort())
+  })
 })

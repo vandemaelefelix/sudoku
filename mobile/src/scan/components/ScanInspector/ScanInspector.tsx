@@ -1,22 +1,21 @@
 import { Canvas, Circle, Image as SkiaImage, Line, Rect as SkiaRect, useImage, vec } from '@shopify/react-native-skia'
 import { Text } from 'react-native'
 import { useUnistyles } from 'react-native-unistyles'
-import type { RecogniseResult } from '@/scanner'
+import type { CaptureOk } from '@/scan/utils/captureResult.utils'
 import { FLAT_SIDE } from '@/scan/utils/flatImage.utils'
-import { cornerLabel, fitRect, MODEL_CROP, projectGrid, quadInRect } from '@/scan/utils/inspector.utils'
+import { cornerLabel, fitRect, projectGrid, quadInRect } from '@/scan/utils/inspector.utils'
 import type { Quad, Rect } from '@/utils/geometry.utils'
 import { BAR_HEIGHT, DOT_RADIUS, EDGE_WIDTH, LINE_WIDTH } from './ScanInspector.constants'
 import { styles } from './ScanInspector.styles'
 import type { InspectorView } from '@/scan/utils/inspector.utils'
-
-type OkResult = Extract<RecogniseResult, { ok: true }>
+import { cellRect } from '@/utils/grid.utils'
 
 function fileUri(path: string | undefined): string | null {
   return path == null ? null : `file://${path.replace(/^file:\/\//, '')}`
 }
 
 /** threshold: the ring threshold. A cell below it shows its bar in the warning colour on the Cells tab. */
-type Props = { view: InspectorView; result: OkResult; region: Rect; threshold: number }
+type Props = { view: InspectorView; result: CaptureOk; region: Rect; threshold: number }
 
 /** Development view of a scan: what the detection found, how the grid is cut and what the model read. Draws inside `region`. */
 export function ScanInspector({ view, result, region, threshold }: Props) {
@@ -34,17 +33,20 @@ export function ScanInspector({ view, result, region, threshold }: Props) {
     return (
       <Canvas testID="inspector-cells" style={canvasStyle}>
         {flat && <SkiaImage image={flat} x={box.x} y={box.y} width={box.width} height={box.height} fit="fill" />}
-        {result.cells.map((read, n) => (
-          <SkiaRect
-            // oxlint-disable-next-line react/no-array-index-key -- the index is the cell position, a fixed identity of 81 cells
-            key={n}
-            x={box.x + (n % 9) * cell}
-            y={box.y + (Math.floor(n / 9) + 1) * cell - BAR_HEIGHT}
-            width={cell * read.confidence}
-            height={BAR_HEIGHT}
-            color={read.confidence < threshold ? theme.colors.warning : theme.colors.accent}
-          />
-        ))}
+        {result.cells.map((read, n) => {
+          const { left, top } = cellRect(box, cell, n)
+          return (
+            <SkiaRect
+              // oxlint-disable-next-line react/no-array-index-key -- the index is the cell position, a fixed identity of 81 cells
+              key={n}
+              x={left}
+              y={top + cell - BAR_HEIGHT}
+              width={cell * read.confidence}
+              height={BAR_HEIGHT}
+              color={read.confidence < threshold ? theme.colors.warning : theme.colors.accent}
+            />
+          )
+        })}
       </Canvas>
     )
   }
@@ -52,24 +54,9 @@ export function ScanInspector({ view, result, region, threshold }: Props) {
   if (view === 'cutout') {
     const box = fitRect(FLAT_SIDE, FLAT_SIDE, local)
     const cell = box.width / 9
-    const inner = (cell * MODEL_CROP.size) / MODEL_CROP.cell
-    const margin = (cell * MODEL_CROP.start) / MODEL_CROP.cell
     return (
       <Canvas testID="inspector-cutout" style={canvasStyle}>
         {flat && <SkiaImage image={flat} x={box.x} y={box.y} width={box.width} height={box.height} fit="fill" />}
-        {Array.from({ length: 81 }, (_, n) => (
-          <SkiaRect
-            // oxlint-disable-next-line react/no-array-index-key -- the index is the cell position, a fixed identity of 81 cells
-            key={n}
-            x={box.x + (n % 9) * cell + margin}
-            y={box.y + Math.floor(n / 9) * cell + margin}
-            width={inner}
-            height={inner}
-            style="stroke"
-            strokeWidth={1}
-            color={theme.colors.warningText}
-          />
-        ))}
         {Array.from({ length: 10 }, (_, i) => (
           <Line
             key={`v${i}`}

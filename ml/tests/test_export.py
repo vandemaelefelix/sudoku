@@ -8,7 +8,7 @@ import pytest
 import torch
 from ai_edge_litert import schema_py_generated as schema
 
-from sudoku_ml.export import (
+from sudoku_ml.training.export import (
     check_float32,
     check_op_versions,
     check_same_argmax,
@@ -17,13 +17,13 @@ from sudoku_ml.export import (
     op_versions,
     run_tflite,
 )
-from sudoku_ml.fixtures import load_reference_inputs
-from sudoku_ml.model import CellClassifier, ExportModel
-from sudoku_ml.train import load_config, train
+from sudoku_ml.training.fixtures import load_reference_inputs
+from sudoku_ml.training.model import CellClassifier, ExportModel
+from sudoku_ml.training.train import load_config, train
 
 ROOT = Path(__file__).parents[2]
 FIXTURES = ROOT / "shared" / "fixtures" / "preprocess"
-TABLE = json.loads((ROOT / "ml/src/sudoku_ml/tflite_2_17_ops.json").read_text())
+TABLE = json.loads((ROOT / "ml/src/sudoku_ml/training/tflite_2_17_ops.json").read_text())
 
 
 @pytest.fixture(scope="module")

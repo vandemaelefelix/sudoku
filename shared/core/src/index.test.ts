@@ -11,7 +11,10 @@ describe('@sudoku/core', () => {
       'toggleNote',
       'erase',
       'undo',
-      'hint',
+      'planHint',
+      'hintMessage',
+      'revealHint',
+      'fillHint',
       'pause',
       'resume',
       'tick',
@@ -21,9 +24,24 @@ describe('@sudoku/core', () => {
       'valueAt',
       'toSavedGame',
       'fromSavedGame',
+      'needsSave',
     ]) {
       expect(typeof exported[name]).toBe('function')
     }
     expect(core.MAX_MISTAKES).toBe(3)
+  })
+
+  it('exports the technique solver', () => {
+    expect(typeof core.computeCandidates).toBe('function')
+    expect(typeof core.nextSteps).toBe('function')
+    expect(core.TECHNIQUE_ORDER[0]?.technique).toBe('fullHouse')
+    expect(core.UNITS).toHaveLength(27)
+  })
+
+  it('exports the technique pages', () => {
+    expect(core.techniqueExample('hiddenSingle')?.step.technique).toBe('hiddenSingle')
+    expect(core.TECHNIQUE_PAGES.xWing?.example).toHaveLength(2)
+    expect(core.HINT_MESSAGE_IDS).toContain('hint.put')
+    expect(core.HINT_TECHNIQUE_IDS).toContain('xWing')
   })
 })

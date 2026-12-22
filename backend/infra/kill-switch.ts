@@ -1,4 +1,5 @@
-import { STAGES } from './config.ts'
+import { API_FUNCTION_NAMES, APP_NAME, FLAG_PREFIX } from '../kill-switch/src/flag.ts'
+import { AWS_REGION, STAGES } from './config.ts'
 import { LOG_DELIVERY_ACTIONS } from './kill-switch-settings.ts'
 
 // The account-wide kill switch (ADR-027, decision 9). The caller runs this only on ACCOUNT_STAGE.
@@ -52,18 +53,27 @@ export function createKillSwitch(email: $util.Input<string>): { topicArn: $util.
     environment: { STAGES: STAGES.join(','), ALERT_TOPIC_ARN: alertTopic.arn },
     permissions: [
       {
-        actions: ['apigateway:GET', 'apigateway:PATCH'],
-        resources: ['arn:aws:apigateway:*::/apis', 'arn:aws:apigateway:*::/apis/*'],
+        actions: ['apigateway:GET'],
+        resources: [
+          `arn:aws:apigateway:${AWS_REGION}::/apis`,
+          `arn:aws:apigateway:${AWS_REGION}::/apis/*/stages/$default`,
+        ],
+      },
+      {
+        actions: ['apigateway:PATCH'],
+        resources: [`arn:aws:apigateway:${AWS_REGION}::/apis/*/stages/$default`],
       },
       { actions: [...LOG_DELIVERY_ACTIONS], resources: ['*'] },
       { actions: ['lambda:ListFunctions'], resources: ['*'] },
       {
         actions: ['lambda:PutFunctionConcurrency'],
-        resources: [$interpolate`arn:aws:lambda:*:${accountId}:function:sudoku-*`],
+        resources: Object.values(API_FUNCTION_NAMES).map(
+          (name) => $interpolate`arn:aws:lambda:${AWS_REGION}:${accountId}:function:${APP_NAME}-*-${name}*`,
+        ),
       },
       {
         actions: ['ssm:PutParameter'],
-        resources: [$interpolate`arn:aws:ssm:*:${accountId}:parameter/sudoku/kill-switch/*`],
+        resources: [$interpolate`arn:aws:ssm:${AWS_REGION}:${accountId}:parameter${FLAG_PREFIX}/*`],
       },
       { actions: ['sns:Publish'], resources: [alertTopic.arn] },
     ],

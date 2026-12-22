@@ -1,5 +1,5 @@
 ---
-status: DRAFT
+status: ACCEPTED
 ---
 
 # ADR-014: Scan overlay effects as plug-in modules, with an effect lab in development builds
@@ -7,7 +7,7 @@ status: DRAFT
 | Field   | Value      |
 | ------- | ---------- |
 | Project | Sudoku     |
-| Status  | Proposed   |
+| Status  | Accepted   |
 | Date    | 2026-10-11 |
 | Contact | Felix      |
 
@@ -49,6 +49,18 @@ reasoning.
    on the expo-sqlite key-value store (ADR-012).
 7. A release build has no pill, reads no setting and runs `DEFAULT_EFFECT` (Gathering dots) only.
 
+## Amendment: the lock-on tracker beside the scene (2026-10-21)
+
+The lock-on rule of ADR-019 does not live in the scene. The scene held the drift, the dwell and the warm-up, so every effect could read them.
+
+- The lock-on tracker (`src/scan/utils/lockOn.utils.ts`) owns the drift window, the dwell, the warm-up, the minimum grid size and the one-shot lock.
+- The engine runs it after `stepScene`. It gives the tracker the grid, the found event and the time.
+- The engine copies two values to the scene: `lockProgress` and `lockedAt`. An effect reads only these two.
+- From lock-on, the scene keeps the locked quad. The tracker fires once, in the frame of lock-on.
+- The lock latch (same file) lets the first of the shutter and the automatic lock-on start the scan.
+
+Decision 1 and decision 2 stay. An effect still reads the scene and never changes it.
+
 ## Consequences
 
 - To add an effect, add a folder in `src/scan/effects/` and one line in `effects/registry.ts`. To
@@ -67,3 +79,11 @@ reasoning.
   screen.
 - One effect needs more than 4 ms per frame, or needs a fact that the scene does not give.
 - The lock-on rule exists. Then the scene gives a real lock-on event in place of the steady state.
+
+## Amendment 2026-10-22: accepted
+
+The code on `develop` proves this decision. The status moves from Proposed to Accepted. The decision does not change.
+
+- `mobile/src/scan/effects/` holds the effect modules, the registry and `EffectCanvas` (#23, #24).
+- The effect lab and its dev pill run only in development builds (#24).
+- `mobile/src/scan/utils/lockOn.utils.ts` holds the lock-on tracker of the amendment (#183).

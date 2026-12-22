@@ -1,5 +1,5 @@
 ---
-status: DRAFT
+status: ACCEPTED
 ---
 
 # ADR-026: Appearance: Auto, Light and Colour
@@ -7,7 +7,7 @@ status: DRAFT
 | Field | Value |
 | --- | --- |
 | Project | Sudoku |
-| Status | Proposed |
+| Status | Accepted |
 | Date | 2026-10-14 |
 | Contact | Felix |
 | Supersedes | Decision 1 of ADR-025 in part (three themes in total, light only, no dark mode, no System choice) and the white-only splash text of ADR-024 in part |
@@ -145,3 +145,64 @@ So each colourway has two looks, and the player chooses how the app picks one.
 - The app needs a dark look that is not the accent as the page. Then it is a new ADR with its own palette.
 - The iPhone setting flicker at the start of the app causes a flash of the wrong look. Then Auto waits for the first scheme event.
 - The developer wants the app icon to follow the look. Then the icon needs alternate icons.
+
+## Amendment 2026-10-21: stronger grid highlights
+
+In Colour, each fill step was 1.1 to 1.2 : 1 against the next. The row, the column and the box of the selected cell were hard to see. A wrong digit was white, the colour of a given. In Light, a peer was 1.08 : 1 against the page, and the selected cell was lighter than the same-number cells (#163).
+
+1. **The Colour page is darker.** The page is `A` mixed with black by 0.30, not 0.16. At 0.16 the typed digit on a lighter fill fell below 4.5 : 1 before the peers stood out.
+2. **The Colour fills have wider steps.** This replaces the peer, same-number and selected rows of decision 6.
+
+   | Role | Value |
+   | --- | --- |
+   | Peer, same-number cell | `white(0.12)`, `white(0.20)` |
+   | Selected cell | `white(0.24)` with a 3 point white ring. The digits keep their colours |
+
+   A peer has at least 1.37 : 1 against the page. The weakest digit on the selected cell has 4.72 : 1, in Forest.
+3. **A wrong digit in Colour is amber.** This replaces the conflict row of decision 6 and the colour of decision 8. The digit is `#ffc94d`, the amber of danger text. The stripes are the same amber at 0.25 opacity. The pattern of decision 8 stays. The amber digit has at least 3.28 : 1 on a stripe and 5.18 : 1 on the fill.
+4. **Light rings the selected cell too.** This replaces the Light value of decision 7: `cell.selectedRingWidth` is 2 in Light and 3 in Colour. The Light ring is the accent. A peer is `tint100` and a same-number cell is `tint200`. The selected cell stays `tint150`, so its notes in muted text pass 4.5 : 1. The palettes drop `tint175` and `tint050`, which no role uses now.
+5. **The app icon keeps its ground.** The iOS dark icon of ADR-022 stays the accent darkened 16 %. The icon is its own design.
+
+## Amendment 2026-10-22: accepted
+
+The code on `develop` proves this decision. The status moves from Proposed to Accepted. The decision does not change.
+
+- The Appearance setting and the six looks shipped in #114.
+- `mobile/src/theme/system/` follows the iPhone setting for Auto. `mobile/app.json` sets `userInterfaceStyle` to
+  `automatic`.
+- #188 built the amendment of 2026-10-21.
+
+## Amendment 2026-10-22: a sliding tile marks the selected cell
+
+The ring of decision 7 was a border of the selected cell. React Native draws a border inside its view. Next to a grid
+line, the ring and the line showed as two parallel lines (#250). A frame on the grid lines removed the double line, but the
+developer did not like a border at all. The developer liked the slide of the frame to the new cell. This amendment
+replaces the ring of decision 7 and of the amendment of 2026-10-21.
+
+1. **A filled tile marks the selected cell. No border.** The token `cell.selectedTile` is `tint300` in Light and
+   `white(0.28)` in Colour. It differs from the hint fills of ADR-032. `cell.selectedRingWidth` goes.
+2. **The same-number shade steps down,** so the tile stands clearly apart from it in all six looks. A same-number cell
+   is `tint150` in Light and `white(0.16)` in Colour. This replaces those values in the amendment of 2026-10-21. The
+   contrast test keeps the tile at least 1.3 : 1 above the peer and same-number shades.
+3. **The tile lies above the cell fills and under the digits and the grid lines.** In the game grid, each cell draws its
+   own part of the tile between its fill and its digit, cut to its square. So the tile never covers a grid line, and a
+   line never doubles. On the correction screen, the tile lies under the cells and under the line canvas.
+4. **The tile slides to a new cell in 120 ms.** The slide runs on the UI thread and renders no cell. With Reduce Motion
+   it jumps. A pause or an open hint hides it at once.
+5. **The selected cell keeps its own fill under the tile.** A wrong selected cell keeps its hatch on top.
+6. **The notes on the tile take `cell.selectedNote`:** the ink in Light, white in Colour. The muted note colour is too
+   faint on the tile.
+7. **Contrast.** A given and the notes reach 4.5 : 1 on the tile. A typed and a wrong digit reach 3 : 1. A cell digit is
+   large text (23 pt), so WCAG AA asks 3 : 1. A tile that stands clearly above the same-number shade cannot keep them at
+   4.5 : 1 in these palettes. The amber wrong digit was already below 4.5 : 1 on the old selected fill of Colour.
+8. **Without the selected-cell assist,** no tile shows. The row, column and box shades still show where the selection is.
+
+The segmented control of decision 10 is not a grid. It keeps its fill and its ring.
+
+## Amendment 2026-12-21: the correction panel has a top line
+
+The correction panel and the page have the same fill in Light. Without the wavy edge, the panel had no visible top.
+
+The panel has a top line of 1.5 points in the strong line colour, in both looks. In Colour the strong line is `white(0.55)`.
+This replaces the panel line in the "Cell line, panel line" row of decision 6. The cell line stays `white(0.3)`.
+The panel has no shadow and no backdrop.

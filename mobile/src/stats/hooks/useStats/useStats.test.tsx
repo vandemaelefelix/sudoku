@@ -1,12 +1,10 @@
 import { renderHook, waitFor } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
 import { createMemoryStorage } from '@/storage'
-import { newGame, wonGame } from '@/storage/repositories.contract'
+import { newGame, wonGame } from '@/storage/contract/fixtures.testkit'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
 import { OwnerContext } from '@/storage/hooks/useOwner'
 import { useStats } from './useStats'
-
-jest.mock('@/utils/timeZone.utils', () => ({ deviceTimeZone: () => 'UTC' }))
 
 function wrapperFor(storage: ReturnType<typeof createMemoryStorage>, owner: string | null = null) {
   return ({ children }: { children: ReactNode }) => (
@@ -18,7 +16,13 @@ function wrapperFor(storage: ReturnType<typeof createMemoryStorage>, owner: stri
 
 it('loads the overview, the levels, the times and the streak', async () => {
   const storage = createMemoryStorage()
-  const { id } = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner: null })
+  const { id } = await storage.puzzles.start({
+    gameType: 'sudoku',
+    level: 'easy',
+    source: 'generated',
+    game: newGame(),
+    owner: null,
+  })
   await storage.puzzles.save(id, wonGame(60_000), null)
 
   const { result } = renderHook(() => useStats(false), { wrapper: wrapperFor(storage) })
@@ -48,7 +52,13 @@ it('counts only the games of the signed-in owner', async () => {
   const storage = createMemoryStorage()
   for (const owner of ['user-alice', null]) {
     // oxlint-disable-next-line no-await-in-loop -- the fake gives ids in call order, so the games start one by one.
-    const { id } = await storage.puzzles.start({ level: 'easy', source: 'generated', game: newGame(), owner })
+    const { id } = await storage.puzzles.start({
+      gameType: 'sudoku',
+      level: 'easy',
+      source: 'generated',
+      game: newGame(),
+      owner,
+    })
     // oxlint-disable-next-line no-await-in-loop -- the save belongs to the start above.
     await storage.puzzles.save(id, wonGame(owner === null ? 30_000 : 60_000), owner)
   }

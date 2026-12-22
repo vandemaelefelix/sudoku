@@ -55,12 +55,18 @@ differs from its `updated_at`. `pushed_at` holds the `updatedAt` that the server
 clock time. The server accepts an id when it stores the history entry, or when it already holds an
 equal or newer `updatedAt` for that id. So a lost response is harmless.
 
+**The page.** `HistoryRepository.applySyncPage` applies one answer of the server in one transaction. It marks the pushed
+entries, writes the downloaded entries and saves the cursor. It drops a downloaded entry that breaks the sync contract
+or a CHECK. `nextBatch` reads the waiting list and leaves out the entries that break the contract. The sync run
+keeps the network, the retries and the pause. The details are in the amendment of 2026-10-21 in
+[ADR-028](../adr/adr-028-history-sync.md).
+
 **The sync contract.** The zod schemas in `shared/sync-contract/` define every body of
 `POST /v1/sync`. The app and the `sync-api` Lambda import them. The package depends only on zod.
 
 | Schema | Holds | Limits |
 | --- | --- | --- |
-| History entry | `schemaVersion`, `id`, `level`, `source`, `result`, `seed`, `playedMs`, `mistakes`, `hintsUsed`, `finishedAt`, `createdAt`, `updatedAt`, `deletedAt` | `schemaVersion` is `1`. `id` is a UUID. Numbers are integers, 0 or more. `seed` is null or at most 4294967295. Times are UTC ISO 8601 with 3 decimals |
+| History entry | `schemaVersion`, `id`, `game`, `rows`, `cols`, `level`, `source`, `result`, `seed`, `playedMs`, `mistakes`, `hintsUsed`, `finishedAt`, `createdAt`, `updatedAt`, `deletedAt` | `schemaVersion` is `1`. `id` is a UUID. `game` is `sudoku` or `tectonic`. `rows` and `cols` are 1 to 32, and 9 for Sudoku. An entry without them is a 9 by 9 Sudoku. Numbers are integers, 0 or more. `seed` is null or at most 4294967295. Times are UTC ISO 8601 with 3 decimals |
 | Sync request | `entries`, `cursor` | At most 100 history entries. The cursor is null or 1 to 1024 characters |
 | Sync response | `acceptedIds`, `changes`, `cursor`, `more` | At most 100 accepted ids and 500 changes |
 | Error body | `code`, `message` | The message has 1 to 500 characters. It never repeats the request or personal data |
@@ -89,12 +95,12 @@ sequenceDiagram
   participant DB as DynamoDB
   Game->>Repo: finish: history entry with owner, pushed_at null
   Repo-->>Sync: trigger
-  Sync->>Repo: pending(owner, 100)
+  Sync->>Repo: nextBatch(owner)
   Sync->>API: POST /v1/sync (history entries, cursor), fresh Clerk token
   API->>DB: put each history entry if new or newer, up to the daily count, stamp syncedAt
   API->>DB: query bySynced from the watermark minus 5 min, max 500 rows
   API-->>Sync: accepted ids, changes, cursor, more
-  Sync->>Repo: markPushed(id and updatedAt of each accepted id), upsertRemote(changes)
+  Sync->>Repo: applySyncPage(sent, accepted ids, changes, cursor): one transaction
   Note over Sync: more = true: call again. A failure: keep the list, retry at the next trigger
 ```
 
@@ -105,8 +111,9 @@ that account. No request goes out before the answer. The adopt of the entries of
 after a provider switch is deferred ([ADR-028](../adr/adr-028-history-sync.md)).
 
 **The errors in the app.** A 400 `invalid_cursor` clears the cursor and makes one full pull. A 410
-`account_deleted` deletes the local entries of the owner, clears the state of that owner, signs
-out and shows one alert. Every other failure is silent.
+`account_deleted` goes to the account lifecycle. It deletes the local entries of the owner, clears the
+state of that owner, signs out and shows one alert. The delete-account flow uses the same cleanup, so
+a delete and a 410 together clean up once. Every other failure is silent.
 
 **Accounts on one phone.** Every history entry has an owner: the Clerk user ID of the player. The
 app knows it at sign-in, also offline. A game finished while signed out has no owner. The first sign-in asks to add those games to the account. A sign-out hides the
@@ -141,7 +148,7 @@ maps the Clerk user ID to our own user ID and reads and writes one DynamoDB tabl
 flowchart TD
   start["trigger"] --> push["push up to 100 waiting entries"]
   push --> answer{"answer"}
-  answer -->|"200"| store["markPushed, upsertRemote, save cursor"]
+  answer -->|"200"| store["applySyncPage: mark pushed, store changes, save cursor"]
   store --> more{"more, or more waiting?"}
   more -->|"yes"| push
   more -->|"no"| done["save the sync time"]
@@ -154,7 +161,7 @@ flowchart TD
 ```mermaid
 flowchart LR
   subgraph Phone["iPhone app"]
-    game["game/ and stats/"]
+    game["sudoku/, tectonic/ and stats/"]
     account["account/"]
     sync["sync/"]
     storage["storage/ (SQLite)"]
@@ -192,4 +199,4 @@ flowchart LR
 | SUD-11 | The AWS bill MUST stay below €10 a month. A kill switch stops every stage at the budget. |
 | Owner | The sync and the stats MUST use only the history entries of the signed-in owner, or of no owner when signed out. |
 | Player from the token | The Lambda MUST take the player from the verified token, never from the path or the body. |
-| Boundaries | `game/` and `stats/` MUST NOT import `account/` or `sync/`. |
+| Boundaries | `sudoku/`, `tectonic/` and `stats/` MUST NOT import `account/` or `sync/`. |

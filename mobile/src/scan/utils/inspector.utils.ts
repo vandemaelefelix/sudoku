@@ -42,9 +42,6 @@ export function projectGrid(quad: Quad): { lines: Segment[]; centres: Point[] } 
   return { lines, centres }
 }
 
-/** The inner square of a cell that the model reads, in cell units of the 64 px cell: 6 px off each side (model contract). */
-export const MODEL_CROP = { start: 6, size: 52, cell: 64 }
-
 /** cornerOffset: a share of the grid side, or null. */
 export function cornerLabel(corners: CornerSource, cornerOffset: number | null): string {
   return cornerOffset == null

@@ -1,7 +1,8 @@
 import type { Channels } from '@/scan/utils/transition.utils'
 import { assignNearest } from '@/scan/effects/common/assign'
-import { intersections, isBoxCorner, pushOutside } from '@/scan/effects/common/geometry'
-import { createDots, type Dot, twinkle, wander } from '@/scan/effects/common/layout'
+import { crossingAt, intersections, isBoxCorner, pushOutside } from '@/scan/effects/common/geometry'
+import { type EffectLattice } from '@/scan/effects/common/lattice'
+import { createDots, type Dot, dotAt, twinkle, wander } from '@/scan/effects/common/layout'
 import { spreadStep } from '@/scan/effects/common/spread'
 import { diagonal, type Scene } from '@/scan/effects/scene'
 import type { Point, Quad, ViewSize } from '@/utils/geometry.utils'
@@ -26,6 +27,7 @@ import {
   PULSE_GROW,
   INK_RADIUS,
   FREE_DRIFT,
+  SPARE_OUTSIDE,
 } from './gathering-dots.constants'
 
 /** Motion above which the homes keep spreading after the first SPREAD_TIME. */
@@ -33,7 +35,10 @@ const SPREAD_MOTION = 0.5
 /** The share of the dot-to-target vector by which a flight bends sideways. */
 const ARC = 0.18
 
-/** origX, origY: the home from the layout. since: start of the flight or the release. x, y, radius, alpha: what drawField draws. */
+/** origX, origY: the home from the layout. since: start of the flight or the release. x, y, radius, alpha: what drawField draws.
+ * spare: a dot that the layout does not have, for a lattice with more crossings than the layout has dots. It comes from outside the view.
+ * A releasing spare leaves, and then stepField removes it. The layout dots come first in the list.
+ */
 export type FieldDot = Dot & {
   origX: number
   origY: number
@@ -41,6 +46,7 @@ export type FieldDot = Dot & {
   delay: number
   since: number
   releasing: boolean
+  spare: boolean
   fromX: number
   fromY: number
   x: number
@@ -58,6 +64,12 @@ export type FieldState = {
   holding: boolean
   gatheredAt: number
   capturing: boolean
+  lattice: EffectLattice | null
+}
+
+function sameLattice(a: EffectLattice, b: EffectLattice): boolean {
+  'worklet'
+  return a.rows === b.rows && a.cols === b.cols && a.box === b.box
 }
 
 function smooth(x: number): number {
@@ -66,37 +78,108 @@ function smooth(x: number): number {
   return c * c * (3 - 2 * c)
 }
 
+function fieldDot(dot: Dot, spare: boolean): FieldDot {
+  'worklet'
+  return {
+    ...dot,
+    origX: dot.homeX,
+    origY: dot.homeY,
+    target: -1,
+    delay: 0,
+    since: -1,
+    releasing: false,
+    spare,
+    fromX: dot.homeX,
+    fromY: dot.homeY,
+    x: dot.homeX,
+    y: dot.homeY,
+    radius: dot.size,
+    alpha: FREE_ALPHA,
+  }
+}
+
 export function createField(view: ViewSize): FieldState {
   'worklet'
   const dots: FieldDot[] = createDots(view).map((dot) => {
     'worklet'
-    return {
-      ...dot,
-      origX: dot.homeX,
-      origY: dot.homeY,
-      target: -1,
-      delay: 0,
-      since: -1,
-      releasing: false,
-      fromX: dot.homeX,
-      fromY: dot.homeY,
-      x: dot.homeX,
-      y: dot.homeY,
-      radius: dot.size,
-      alpha: FREE_ALPHA,
-    }
+    return fieldDot(dot, false)
   })
-  return { dots, holding: false, gatheredAt: -1, capturing: false }
+  return { dots, holding: false, gatheredAt: -1, capturing: false, lattice: null }
 }
 
-function gather(state: FieldState, m: Homography, t: number) {
+/** The point just past the view edge that is nearest to p. */
+function outside(p: Point, view: ViewSize): Point {
   'worklet'
-  const targets = intersections(m)
+  const nearest = Math.min(p.x, view.width - p.x, p.y, view.height - p.y)
+  if (nearest === p.x) return { x: -SPARE_OUTSIDE, y: p.y }
+  if (nearest === view.width - p.x) return { x: view.width + SPARE_OUTSIDE, y: p.y }
+  if (nearest === p.y) return { x: p.x, y: -SPARE_OUTSIDE }
+  return { x: p.x, y: view.height + SPARE_OUTSIDE }
+}
+
+/** Sends a spare dot out of the view from where it is drawn. A spare that leaves already keeps its flight. */
+function leave(d: FieldDot, t: number, view: ViewSize) {
+  'worklet'
+  if (d.releasing) return
+  const exit = outside(d, view)
+  d.homeX = exit.x
+  d.homeY = exit.y
+  d.fromX = d.x
+  d.fromY = d.y
+  d.since = t
+  d.releasing = true
+  d.target = -1
+}
+
+/** The dot of each target. The layout dots go first. Spare dots, old ones before new ones, cover only the targets that are left. */
+function assignDots(state: FieldState, targets: Point[], view: ViewSize): number[] {
+  'worklet'
+  const layout: Point[] = []
+  const spares: Point[] = []
+  for (const d of state.dots) (d.spare ? spares : layout).push({ x: d.x, y: d.y })
+  const owner = assignNearest(layout, targets)
+  const uncovered: number[] = []
+  const open: Point[] = []
+  for (let j = 0; j < targets.length; j++) {
+    const target = targets[j]
+    if (target === undefined || (owner[j] ?? -1) >= 0) continue
+    uncovered.push(j)
+    open.push(target)
+  }
+  if (open.length === 0) return owner
+  const reused = assignNearest(spares, open)
+  for (let k = 0; k < open.length; k++) {
+    const j = uncovered[k]
+    const target = open[k]
+    if (j === undefined || target === undefined) continue
+    const spare = reused[k] ?? -1
+    if (spare >= 0) {
+      owner[j] = layout.length + spare
+      continue
+    }
+    const start = outside(target, view)
+    owner[j] = state.dots.length
+    state.dots.push(fieldDot(dotAt(state.dots.length, start.x, start.y), true))
+  }
+  return owner
+}
+
+function gather(state: FieldState, m: Homography, t: number, lattice: EffectLattice, view: ViewSize) {
+  'worklet'
+  const targets = intersections(m, lattice)
+  const owner = assignDots(state, targets, view)
   const positions: Point[] = []
   for (const d of state.dots) positions.push({ x: d.x, y: d.y })
-  const owner = assignNearest(positions, targets)
+  const needed: boolean[] = []
+  for (const dot of owner) needed[dot] = true
   // Each flight starts where the dot is drawn, so a re-gather does not jump.
-  for (const d of state.dots) {
+  for (let i = 0; i < state.dots.length; i++) {
+    const d = state.dots[i]
+    if (d === undefined) continue
+    if (d.spare && !needed[i]) {
+      leave(d, t, view)
+      continue
+    }
     d.target = -1
     d.releasing = false
     d.fromX = d.x
@@ -123,12 +206,17 @@ function gather(state: FieldState, m: Homography, t: number) {
     d.delay = longest > 0 ? (Math.hypot(p.x - target.x, p.y - target.y) / longest) * MAX_DELAY : 0
   }
   state.holding = true
+  state.lattice = lattice
   state.gatheredAt = t
 }
 
-function release(state: FieldState, t: number) {
+function release(state: FieldState, t: number, view: ViewSize) {
   'worklet'
   for (const d of state.dots) {
+    if (d.spare) {
+      leave(d, t, view)
+      continue
+    }
     d.fromX = d.x
     d.fromY = d.y
     d.since = t
@@ -148,7 +236,7 @@ export function selectSpreadDots(state: FieldState, centre: Point, reach: number
   for (let i = 0; i < state.dots.length; i++) {
     const d = state.dots[i]
     if (d === undefined) continue
-    if (d.target >= 0) continue
+    if (d.target >= 0 || d.spare) continue
     if (Math.hypot(d.homeX - centre.x, d.homeY - centre.y) < limit) chosen.push(i)
   }
   return chosen
@@ -184,10 +272,19 @@ export function spreadHomes(state: FieldState, scene: Scene, quad: Quad, m: Homo
   }
 }
 
-function placeGathered(d: FieldDot, t: number, m: Homography, motion: number, lock: number, reduceMotion: boolean) {
+function placeGathered(
+  d: FieldDot,
+  t: number,
+  m: Homography,
+  lattice: EffectLattice,
+  motion: number,
+  lock: number,
+  reduceMotion: boolean,
+) {
   'worklet'
-  const at = project(m, (d.target % 10) / 9, Math.floor(d.target / 10) / 9)
-  const grow = isBoxCorner(d.target) ? GROW_BOX : GROW
+  const cross = crossingAt(d.target, lattice)
+  const at = project(m, cross.x, cross.y)
+  const grow = isBoxCorner(d.target, lattice) ? GROW_BOX : GROW
   if (reduceMotion) {
     d.x = at.x
     d.y = at.y
@@ -253,6 +350,22 @@ function placeFree(
   d.alpha = FREE_ALPHA * (reduceMotion ? 1 : twinkle(d, t))
 }
 
+function leaveTime(reduceMotion: boolean): number {
+  'worklet'
+  return reduceMotion ? REDUCED_FADE : RELEASE_TIME
+}
+
+/** Under Reduce Motion the dot fades where it is. */
+function placeLeaving(d: FieldDot, t: number, reduceMotion: boolean) {
+  'worklet'
+  const u = smooth((t - d.since) / leaveTime(reduceMotion))
+  const move = reduceMotion ? 0 : u
+  d.x = d.fromX + (d.homeX - d.fromX) * move
+  d.y = d.fromY + (d.homeY - d.fromY) * move
+  d.radius = d.size
+  d.alpha = FREE_ALPHA * (reduceMotion ? 1 - u : twinkle(d, t))
+}
+
 /**
  * The capture phase: the gathered dots ride the quad into the crossings of the correction screen, and the free dots leave.
  * A dot still in flight lands at once, because the flatten moves the grid faster than a flight.
@@ -271,10 +384,11 @@ function stepCapture(state: FieldState, scene: Scene, capture: Channels): FieldS
   const scale = (1 + PULSE_GROW * capture.pulse) * (1 - capture.shrink) * (1 + (INK_RADIUS - 1) * capture.ink)
   for (const d of state.dots) {
     if (d.target >= 0 && m != null) {
-      const at = project(m, (d.target % 10) / 9, Math.floor(d.target / 10) / 9)
+      const cross = crossingAt(d.target, scene.lattice)
+      const at = project(m, cross.x, cross.y)
       d.x = at.x
       d.y = at.y
-      d.radius = d.size * (isBoxCorner(d.target) ? GROW_BOX : GROW) * scale
+      d.radius = d.size * (isBoxCorner(d.target, scene.lattice) ? GROW_BOX : GROW) * scale
       d.alpha = 1 - capture.shrink
       continue
     }
@@ -310,16 +424,23 @@ export function stepField(state: FieldState, scene: Scene): FieldState {
   const inverse = scene.inverse
   const usable = quad != null && m != null && inverse != null
   if (usable) {
-    if (scene.event === 'found' || !state.holding) gather(state, m, t)
+    const moved = state.lattice != null && !sameLattice(state.lattice, scene.lattice)
+    if (scene.event === 'found' || !state.holding || moved) gather(state, m, t, scene.lattice, scene)
   } else if (state.holding) {
-    release(state, t)
+    release(state, t, scene)
   }
   // While the grid moves, homes that it sweeps along keep spreading, so they do not pile on the margin.
   const spreading = t - state.gatheredAt < SPREAD_TIME || scene.motion > SPREAD_MOTION
   if (usable && !scene.reduceMotion && spreading) spreadHomes(state, scene, quad, m, inverse)
   for (const d of state.dots) {
-    if (d.target >= 0 && m != null) placeGathered(d, t, m, scene.motion, scene.lockProgress, scene.reduceMotion)
+    if (d.target >= 0 && m != null)
+      placeGathered(d, t, m, scene.lattice, scene.motion, scene.lockProgress, scene.reduceMotion)
+    else if (d.spare) placeLeaving(d, t, scene.reduceMotion)
     else placeFree(state, d, t, m, inverse, scene.reduceMotion)
   }
+  state.dots = state.dots.filter((d) => {
+    'worklet'
+    return !(d.spare && d.releasing && t - d.since >= leaveTime(scene.reduceMotion))
+  })
   return state
 }

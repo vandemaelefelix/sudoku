@@ -11,14 +11,18 @@ sudoku/
 ├── mobile/                  # Expo / React Native app: game UI, scan UI, local storage
 │   ├── src/app/             # routes (Expo Router, ADR-016): each file renders one screen
 │   ├── src/home/            # home UI: the levels, Continue, Scan and Settings
-│   ├── src/game/            # game UI: screens/, components/, hooks/, utils/, constants/
-│   ├── src/settings/        # settings UI and SettingsRepository: assists, theme
+│   ├── src/sudoku/          # Sudoku UI: screens/, components/, hooks/, utils/, constants/
+│   ├── src/settings/        # settings UI: assists, theme, language
+│   ├── src/preferences/     # the saved settings: SettingsRepository, the setting store, useSettingValue, useHaptics
 │   ├── src/scan/            # scan UI: screens/, components/, hooks/, utils/, constants/, effects/
 │   ├── src/scanner/         # scanner module, entered only through src/scanner/index.ts
 │   ├── src/storage/         # game storage: PuzzleRepository, HistoryRepository (ADR-012)
 │   ├── src/account/         # sign-in, sign-out and delete account with Clerk (ADR-027)
 │   ├── src/sync/            # SyncService: pushes and pulls the history (ADR-028)
-│   ├── src/utils/           # code that more than one feature uses: geometry, homography, logs
+│   ├── src/scanShare/       # the scan upload: record, crop, queue, uploader, sharing switch (ADR-030)
+│   ├── src/components/      # UI that more than one feature uses: Icon, Toggle, Screen, FramedCard, CardRow, PanelButton
+│   ├── src/hooks/           # hooks that more than one feature uses: useEased, usePulse
+│   ├── src/utils/           # code that more than one feature uses: geometry, homography, logs, the final grid type
 │   └── assets/models/       # promoted model files + manifest.json (committed)
 ├── ml/                      # Python (uv): training, evaluation, export, promote
 │   ├── src/
@@ -36,7 +40,7 @@ sudoku/
 │   └── infra/               # SST infrastructure, one file per area (ADR-027)
 ├── web/                     # static site on Vercel: home page, privacy policy
 ├── shared/
-│   ├── core/                # @sudoku/core: board, rules, generator, solver, hints. Pure TS
+│   ├── core/                # @sudoku/core: common/, sudoku/, tectonic/. Pure TS
 │   ├── sync-contract/       # zod schemas of the sync API, shared by the app and the Lambda
 │   ├── model-contract/      # model contract and data formats shared by ml/ and the app (plain files)
 │   └── fixtures/            # plain files that Python and TypeScript both read
@@ -75,13 +79,17 @@ flowchart TB
 
 | Block | Responsibility | Depends on | Must not depend on |
 | --- | --- | --- | --- |
-| **@sudoku/core** | Board model, rule checks, a backtracking solver (uniqueness), a technique solver (grading and hints), the generator ([ADR-011](adr/adr-011-puzzle-generation-and-hints.md)) | nothing | React Native, Expo, any I/O (SUD-04) |
-| **Game UI** | Playing: input, notes, undo, timer, mistake highlighting, stats screens | @sudoku/core, local storage | the scanner (SUD-03), account, sync (ADR-028) |
-| **Scan UI** | Camera screen, live outline, lock-on, capture, transition animation, correction screen | scanner module, @sudoku/core (to validate and solve the corrected grid) | scanner internals |
+| **@sudoku/core** | Board model, rule checks, a backtracking solver (uniqueness), a technique solver (grading and hints), the generator ([ADR-011](adr/adr-011-puzzle-generation-and-hints.md)), the streak, the counted-game rule for the best time and the clock format ([ADR-023](adr/adr-023-player-stats.md)) | nothing | React Native, Expo, any I/O (SUD-04) |
+| **Game UI** | Playing: input, notes, undo, timer, mistake highlighting, stats screens. One game session (`createGameSession`) holds the game in progress: the reducer, the clock, the pause and the saves. One puzzle start (`createPuzzleStart`) starts every game: from a level, from a scan, a new puzzle and a retry | @sudoku/core, local storage | the scanner (SUD-03), account, sync (ADR-028) |
+| **Scan UI** | Camera screen, live outline, lock-on, capture, transition animation, correction screen. The capture session holds the state from lock-on to the review. The correction session holds the state of the review | scanner module, @sudoku/core (to validate and solve the corrected grid) | scanner internals |
 | **scanner module** | Frame → corners (live). Photo + corners → 81 recognised cells (on capture). Loads the promoted model | VisionCamera, fast-opencv, fast-tflite (ADR-002), the promoted model | the game UI, local storage |
-| **Shared utils** (`src/utils/`) | Geometry types, the one homography implementation, development logs. Code that more than one feature uses | nothing in the app | React, React Native, any feature folder |
-| **Local storage** | Puzzles, progress, puzzle pool, history, settings in expo-sqlite, behind repository interfaces so a sync layer can be added later ([ADR-012](adr/adr-012-local-persistence.md)). Holds the sync state and tells the sync about a finished game | expo-sqlite | — |
-| **Account** (`src/account/`) | Sign-in, sign-out and delete account with Clerk. Gives a fresh token for each request ([ADR-027](adr/adr-027-backend-platform.md)) | `@clerk/expo` | the game UI |
+| **Shared utils** (`src/utils/`) | Geometry types, the one homography implementation, development logs, the `FinalGrid` type. Code that more than one feature uses | nothing in the app | React, React Native, any feature folder |
+| **Shared components** (`src/components/`) | UI that more than one feature uses, for example `Icon`, `Screen`, `FramedCard` and `PanelButton` | the theme, `src/utils/`, `src/hooks/`, `src/preferences/` | any feature folder |
+| **Shared hooks** (`src/hooks/`) | Hooks that more than one feature uses: `useEased`, `useSystemReduceMotion` and `usePulse` | the theme, `src/utils/`, `src/constants/` | any feature folder |
+| **Preferences** (`src/preferences/`) | The saved settings: `SettingsRepository`, the setting store, `useSettingValue` and `useHaptics` ([ADR-012](adr/adr-012-local-persistence.md)) | expo-sqlite, `src/utils/` | any feature folder |
+| **Scan share** (`src/scanShare/`) | Builds the upload record from the scan result and the `FinalGrid`, crops the photo, queues and uploads it ([ADR-030](adr/adr-030-scan-collection.md)) | scanner module, `src/utils/`, `src/components/`, scan contract | the scan UI (`src/scan/`) |
+| **Local storage** | Puzzles, progress, puzzle pool, history, settings in expo-sqlite, behind repository interfaces so a sync layer can be added later ([ADR-012](adr/adr-012-local-persistence.md)). Holds the sync state. Applies each sync page, the adopt and the owner delete in one transaction each. Tells the sync about a finished game | expo-sqlite, sync contract (the check of each history entry) | — |
+| **Account** (`src/account/`) | Sign-in, sign-out and delete account with Clerk. Gives a fresh token for each request ([ADR-027](adr/adr-027-backend-platform.md)). The account lifecycle owns the delete order, the 410 reaction and the owner cache behind a Clerk adapter ([ADR-028](adr/adr-028-history-sync.md)). It imports only types of `src/sync/` for this | `@clerk/expo` | the game UI |
 | **Sync** (`src/sync/`) | Pushes the waiting list and pulls the changes on each trigger. Silent on failure ([ADR-028](adr/adr-028-history-sync.md)) | local storage, account, sync contract, `expo-network` | the game UI, the stats UI |
 | **Sync contract** (`shared/sync-contract/`) | The zod schemas of the requests and responses | zod | React Native, AWS SDK |
 | **sync-api** (`backend/api/`) | The Lambda: maps the token to our own user ID, stores and returns history entries, deletes an account, counts writes for SUD-11 | sync contract, AWS SDK | the app, `backend/infra/` |
@@ -119,6 +127,14 @@ recognise(photo: Photo, quad: Quad): Promise<{
 
 Smoothing the live corners, the lock-on rule and the animation live in the Scan UI, not in the
 scanner. See [scan-pipeline](00-concepts/scan-pipeline.md).
+
+## App boundaries
+
+dependency-cruiser enforces this rule in `just boundaries` ([ADR-030](adr/adr-030-scan-collection.md), amendment 2026-10-21):
+
+| Rule | Forbids |
+| --- | --- |
+| `adr-030-scanshare-does-not-use-scan` | `mobile/src/scanShare/` imports `mobile/src/scan/` |
 
 ## Backend boundaries
 

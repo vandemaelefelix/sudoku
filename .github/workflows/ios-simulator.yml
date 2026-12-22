@@ -1,0 +1,42 @@
+name: ios-simulator
+# A macOS minute counts ten times on the Free plan of a private repository (ADR-010, amendment 2026-10-22).
+# So the build runs only when a native input of the app changes, and on a manual run.
+# pnpm-lock.yaml, pnpm-workspace.yaml and the justfile are not paths: each changes in many pull requests that touch no native code.
+# mobile/ios is not a path: it is generated and git ignores it (ADR-002).
+# A push to an open pull request starts no run: one run costs about 120 of the 2,000 monthly minutes.
+# A manual run checks the branch again before the merge.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+    paths:
+      - mobile/package.json
+      - mobile/app.json
+      - mobile/app.config.ts
+      - .github/workflows/ios-simulator.yml
+      - .github/actions/ios-simulator-build/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-simulator:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/ios-simulator-build
+      # ditto keeps the permissions and symlinks of the bundle. The zip goes up as it is, without a second archive.
+      - run: ditto -c -k --keepParent SudokuDev.app "$GITHUB_WORKSPACE/SudokuDev-simulator.zip"
+        working-directory: mobile/ios/DerivedData/Build/Products/Release-iphonesimulator
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: SudokuDev-simulator.zip
+          archive: false
+          if-no-files-found: error
+          # The Free plan has 500 MB of artifact storage for a private repository.
+          retention-days: 7

@@ -32,6 +32,8 @@ The scanner's per-cell flatten ([scan-pipeline](scan-pipeline.md)) produces one 
 | 4. Polarity and range | `x = 1 − gray / 255`, as `float32`. Ink is near `1.0`, paper near `0.0`. Absolute, never normalised per cell |
 | 5. Shape | `[81, 32, 32, 1]`. The batch is static: always the 81 cells of one grid |
 
+A Tectonic grid does not have 81 cells. A grid of 11 × 9 has 99. The Tectonic scanner sends its cells in padded batches of 81. It fills the last batch with blank cells and drops their outputs ([Tectonic](tectonic.md), TF-45). The contract does not change.
+
 **Exact area average.** The resize from 64 × 64 to 32 × 32 is a weighted average. Output pixel `i`
 covers the source interval `[i × 2, (i + 1) × 2)`. Weight `W[i][j]` is the overlap of
 source pixel `j` (the interval `[j, j + 1)`) with that interval, divided by 2. The resized
@@ -88,7 +90,7 @@ straight into a dataset.
 - A training dataset manifest MUST reject any entry with `source: fixture` (SUD-10). Fixtures are
   for evaluation only.
 - `photo` means a cell cut from a sudoku photo. Its kind is the `kind` column of
-  `ml/dataset/cells.csv` (ADR-018), set on the labelling page. Cells in `cells/unlabeled/` get a label
+  `ml/dataset/cells.csv` (ADR-018), set in the labelling app. Cells in `cells/unlabeled/` get a label
   by hand: `empty`, a digit or `discarded`.
 
 ## Manifest

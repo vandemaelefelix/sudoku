@@ -1,4 +1,4 @@
-import type { HistoryRecord } from '@/storage'
+import type { SyncResponse } from '@sudoku/sync-contract'
 
 export type SyncTrigger = 'game-end' | 'foreground' | 'network' | 'sign-in'
 
@@ -11,7 +11,7 @@ export type SyncSession = {
 }
 
 /** The lenient body of a 200: the changes are checked one by one, so one bad entry cannot reject a page. */
-export type SyncPage = { acceptedIds: string[]; changes: unknown[]; cursor: string; more: boolean }
+export type SyncPage = Omit<SyncResponse, 'changes'> & { changes: unknown[] }
 
 /** The API client never throws. The kind says what the run does next (ADR-028, decision 8). */
 export type SyncApiResult =
@@ -39,5 +39,3 @@ export type RunResult = 'synced' | 'partial' | 'failed' | 'skipped' | 'stopped' 
 export type RunOutcome = { result: RunResult; changed: boolean; retryAfterMs: number | null }
 
 export type SyncStatus = { lastSyncedAt: string | null; revision: number }
-
-export type RemoteRecords = { records: HistoryRecord[]; dropped: number }

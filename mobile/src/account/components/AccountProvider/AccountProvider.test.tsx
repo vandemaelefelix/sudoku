@@ -6,22 +6,17 @@ import * as SecureStore from 'expo-secure-store'
 import type { ReactNode } from 'react'
 import { Text } from 'react-native'
 import { useAccount } from '@/account/hooks/useAccount'
+import { useFeatureFlag } from '@/hooks/useFeatureFlag'
 import { useOwner } from '@/storage/hooks/useOwner'
 import { OWNER_CACHE_KEY, PENDING_SIGN_OUT_KEY } from '@/account/constants/account.constants'
+import { clerkSignedIn, clerkSignedOut } from '@/account/account.testkit'
 import { AccountProvider } from './AccountProvider'
 
 type AuthResult = ReturnType<typeof useAuth>
 type UserResult = ReturnType<typeof useUser>
 
 function signedIn(userId: string, email: string) {
-  const signOut = jest.fn(async () => undefined)
-  jest.mocked(useAuth).mockReturnValue({
-    isLoaded: true,
-    isSignedIn: true,
-    userId,
-    getToken: jest.fn(),
-    signOut,
-  } as unknown as AuthResult)
+  const signOut = clerkSignedIn(userId)
   jest.mocked(useUser).mockReturnValue({
     isLoaded: true,
     isSignedIn: true,
@@ -31,13 +26,7 @@ function signedIn(userId: string, email: string) {
 }
 
 function signedOut() {
-  jest.mocked(useAuth).mockReturnValue({
-    isLoaded: true,
-    isSignedIn: false,
-    userId: null,
-    getToken: jest.fn(),
-    signOut: jest.fn(),
-  } as unknown as AuthResult)
+  clerkSignedOut()
   jest.mocked(useUser).mockReturnValue({ isLoaded: true, isSignedIn: false, user: null } as UserResult)
 }
 
@@ -208,13 +197,7 @@ describe('the owner before Clerk has loaded (ADR-028)', () => {
 
   it('asks Clerk to skip its token cache when the caller wants a fresh token', async () => {
     const getToken = jest.fn(async () => 'jwt')
-    jest.mocked(useAuth).mockReturnValue({
-      isLoaded: true,
-      isSignedIn: true,
-      userId: 'user_alice',
-      getToken,
-      signOut: jest.fn(),
-    } as unknown as AuthResult)
+    clerkSignedIn('user_alice', { getToken })
     jest.mocked(useUser).mockReturnValue({
       isLoaded: true,
       isSignedIn: true,
@@ -229,15 +212,15 @@ describe('the owner before Clerk has loaded (ADR-028)', () => {
 })
 
 describe('after the server deleted the account', () => {
-  it('forces no owner and a signed-out status although Clerk is still signed in, and flags the sign-out', async () => {
+  it('forces no owner and a signed-out status although Clerk is still signed in, and clears the cache', async () => {
     signedIn('user_alice', 'alice@example.com')
     const { result } = await renderAccount()
     expect(result.current.owner).toBe('user_alice')
-    act(() => result.current.account.markDeleted({ signedOut: false }))
+    act(() => result.current.account.markDeleted())
     await waitFor(() => expect(result.current.owner).toBeNull())
     expect(result.current.account.status).toBe('signedOut')
+    expect(await result.current.account.getApiToken()).toBeNull()
     expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith(OWNER_CACHE_KEY)
-    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(PENDING_SIGN_OUT_KEY, '1')
   })
 
   it('signs out again at the next start, without a message, and forgets the flag', async () => {
@@ -247,5 +230,36 @@ describe('after the server deleted the account', () => {
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith(PENDING_SIGN_OUT_KEY))
     await waitFor(() => expect(result.current.owner).toBeNull())
+  })
+})
+
+const renderFlag = () => renderHook(() => useFeatureFlag('tectonic'), { wrapper: withKey('pk_test_abc') })
+
+const withMetadata = (publicMetadata: unknown) =>
+  jest.mocked(useUser).mockReturnValue({
+    isLoaded: true,
+    isSignedIn: true,
+    user: { primaryEmailAddress: { emailAddress: 'a@b.c' }, publicMetadata },
+  } as unknown as UserResult)
+
+describe('feature flags', () => {
+  it('turns the flag on for a signed-in user whose metadata lists it', async () => {
+    clerkSignedIn('user_1')
+    withMetadata({ features: ['tectonic'] })
+    const { result } = renderFlag()
+    await waitFor(() => expect(result.current).toBe(true))
+  })
+
+  it('keeps the flag off for a user whose metadata does not list it', async () => {
+    clerkSignedIn('user_1')
+    withMetadata({})
+    const { result } = renderFlag()
+    await waitFor(() => expect(result.current).toBe(false))
+  })
+
+  it('keeps the flag off while signed out', async () => {
+    signedOut()
+    const { result } = renderFlag()
+    await waitFor(() => expect(result.current).toBe(false))
   })
 })

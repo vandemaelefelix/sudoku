@@ -1,4 +1,4 @@
-import { PlayScreen } from '@/game/screens/PlayScreen'
+import { PlayScreen } from '@/sudoku/screens/PlayScreen'
 
 export default function GameRoute() {
   return <PlayScreen />

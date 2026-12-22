@@ -5,5 +5,7 @@ export const MAX_CHANGES_PER_SYNC = 500
 export const MAX_CURSOR_LENGTH = 1024
 /** The generator accepts a seed from 0 to 0xffffffff (ADR-011). */
 export const MAX_SEED = 0xffffffff
+/** The most rows or columns of a grid. Sudoku is 9 and the largest Tectonic size is 11 (ADR-036). */
+export const MAX_GRID_SIDE = 32
 /** Characters. */
 export const MAX_ERROR_MESSAGE_LENGTH = 500

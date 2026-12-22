@@ -7,6 +7,7 @@
   "arrowParens": "always",
   "ignorePatterns": [
     "**/*.md",
+    "docs/guide/**",
     "**/dist/**",
     "**/.expo/**",
     "mobile/ios/**",

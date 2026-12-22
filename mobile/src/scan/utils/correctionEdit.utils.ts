@@ -138,30 +138,3 @@ export function correctedGrid(looks: readonly CellLook[]): CorrectedGrid {
   })
   return { givens, entries }
 }
-
-/** For example "Row 1, column 3". cell: the index, row-major. */
-export function cellPlace(cell: number): string {
-  return `Row ${Math.floor(cell / 9) + 1}, column ${(cell % 9) + 1}`
-}
-
-/** The VoiceOver label of a correction cell, for example "Row 1, column 3, entry 7, check this cell". */
-export function correctionCellLabel(cell: number, look: CellLook, conflict: boolean, hint = ''): string {
-  const parts = [cellPlace(cell)]
-  parts.push(hasDigit(look) ? `${look.style} ${look.digit}` : look.style === 'notes' ? 'notes' : 'empty')
-  if (hint !== '') parts.push(`differs from the solution, solution ${hint}`)
-  else if (conflict) parts.push(look.style === 'entry' ? 'same digit as another cell' : 'same digit as another given')
-  if (look.uncertain) parts.push('check this cell')
-  return parts.join(', ')
-}
-
-/** The question of the panel for an open cell, for example "Is this a 4?" in the check state. */
-export function panelQuestion(look: CellLook, picking: boolean): string {
-  if (look.uncertain && !picking) return hasDigit(look) ? `Is this a ${look.digit}?` : 'Is this empty?'
-  if (look.uncertain) return 'What is it?'
-  return hasDigit(look) ? `Change this ${look.digit}` : 'Fill this cell'
-}
-
-/** The label of the Yes button, for example "Yes, 4". */
-export function yesLabel(look: CellLook): string {
-  return hasDigit(look) ? `Yes, ${look.digit}` : 'Yes, empty'
-}

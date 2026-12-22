@@ -1,7 +1,7 @@
 name: ci-ts
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
     paths: &paths
       - mobile/**
       - shared/**
@@ -15,8 +15,10 @@ on:
       - .nvmrc
       - tsconfig.base.json
       - tsconfig.infra.json
+      - tsconfig.boundaries.json
       - sst.config.ts
       - .oxlintrc.json
+      - .oxfmtrc.json
       - .dependency-cruiser.cjs
       - justfile
       - .github/workflows/ci-ts.yml

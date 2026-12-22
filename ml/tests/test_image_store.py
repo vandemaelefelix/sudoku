@@ -3,23 +3,23 @@
 from pathlib import Path
 
 import pytest
-from test_label_store import Clock, build
+from cells import Clock, build, save_kinds, settle_kinds
 
-from sudoku_ml import manifest
-from sudoku_ml.data_paths import DataPaths
-from sudoku_ml.finish import finish
-from sudoku_ml.label_server import main as server_main
-from sudoku_ml.label_store import LabelStore
-from sudoku_ml.manifest import repair_and_write, write_cells_manifest
-from sudoku_ml.relabel import apply_relabels
+from sudoku_ml.dataset import manifest
+from sudoku_ml.dataset.data_paths import DataPaths
+from sudoku_ml.dataset.manifest import repair_and_write, write_cells_manifest
+from sudoku_ml.labelling.finish import finish
+from sudoku_ml.labelling.label_server import main as server_main
+from sudoku_ml.labelling.label_store import LabelStore
+from sudoku_ml.labelling.relabel import apply_relabels
 
 HINT = "Check SUDOKU_IMAGES or restore the images. The table was not changed."
 
 
 @pytest.fixture
 def populated(tmp_path: Path) -> tuple[DataPaths, bytes]:
-    paths, _ = build(tmp_path, {"7": 2, "unlabeled": 1}, {"7": [[0, 1]]})
-    LabelStore(paths, Clock()).save([], "groups")
+    paths, _ = build(tmp_path, {"7": 2, "unlabeled": 1})
+    save_kinds(LabelStore(paths, Clock()), [])
     return paths, paths.cells_csv.read_bytes()
 
 
@@ -60,12 +60,15 @@ def test_the_flag_drops_the_rows_of_vanished_cells(populated, capsys):
     assert len(paths.cells_csv.read_text().splitlines()) == 3
 
 
-def test_the_store_finish_and_the_server_refuse_a_wrong_store(populated, tmp_path, capsys):
+def test_the_store_finish_and_the_server_refuse_a_wrong_store(
+    populated, tmp_path, capsys, make_store
+):
     paths, table = populated
     wrong = wrong_store(paths, tmp_path)
     with pytest.raises(ValueError, match=HINT):
-        LabelStore(wrong, Clock())
-    store = LabelStore(paths, Clock())
+        make_store(wrong)
+    store = make_store(paths)
+    settle_kinds(store)
     one_cell_gone(paths)
     paths.journal.write_text("")
     with pytest.raises(ValueError, match=f"Finish stopped and deleted nothing.*{HINT}"):
@@ -87,11 +90,11 @@ def test_relabel_against_a_wrong_store_moves_nothing(populated, tmp_path: Path):
     assert paths.cells_csv.read_bytes() == table
 
 
-def test_a_fresh_empty_dataset_starts(tmp_path: Path):
+def test_a_fresh_empty_dataset_starts(tmp_path: Path, make_store):
     paths = DataPaths.under(tmp_path / "data")
     paths.cells.mkdir(parents=True)
     assert write_cells_manifest(paths) == 0
-    assert LabelStore(paths, Clock()).folder == {}
+    assert make_store(paths).folder == {}
 
 
 def test_no_table_and_no_image_store_is_refused(tmp_path: Path):

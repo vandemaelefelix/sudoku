@@ -1,132 +1,136 @@
-import { Pressable, ScrollView, Text, View } from 'react-native'
-import { useUnistyles } from 'react-native-unistyles'
 import { AccountSection } from '@/account/components/AccountSection'
-import { Icon } from '@/game/components/Icon'
-import { ThemeStatusBar } from '@/game/components/ThemeStatusBar'
-import { useAssists } from '@/game/hooks/useAssists'
+import { FramedCard } from '@/components/FramedCard'
+import { LinkRow } from '@/components/LinkRow'
+import { Screen } from '@/components/Screen'
+import { ScreenHeader } from '@/components/ScreenHeader'
+import { SectionHeading } from '@/components/SectionHeading'
+import { useAssists } from '@/sudoku/hooks/useAssists'
+import { FeatureGate } from '@/components/FeatureGate'
+import { AssistPreview as TectonicAssistPreview } from '@/tectonic/components/AssistPreview'
+import { useTectonicAssists } from '@/tectonic/hooks/useTectonicAssists'
 import { AssistPreview } from '@/settings/components/AssistPreview'
 import { AppearancePicker } from '@/settings/components/AppearancePicker'
+import { LanguagePicker } from '@/settings/components/LanguagePicker'
 import { AssistRow } from '@/settings/components/AssistRow'
+import { ScanningSection } from '@/settings/components/ScanningSection'
+import { SettingsFooter } from '@/settings/components/SettingsFooter'
 import { ThemePicker } from '@/settings/components/ThemePicker'
-import { useHaptics } from '@/settings/hooks/useHaptics'
+import { useHaptics } from '@/preferences/hooks/useHaptics'
 import { useThemePreference } from '@/settings/hooks/useThemePreference'
-import { ThemeDecoration } from '@/theme/decorations/ThemeDecoration'
-import { pressedStyles } from '@/theme/pressed.styles'
-import { ASSIST_ROWS, HAPTICS_ROW } from './SettingsScreen.constants'
-import { styles } from './SettingsScreen.styles'
+import { useIntl } from '@/i18n/hooks/useIntl'
+import { useLanguage } from '@/i18n/hooks/useLanguage'
+import { ASSIST_ROWS, TECTONIC_ASSIST_ROWS } from './SettingsScreen.constants'
 
-type SettingsScreenProps = { onBack(): void; onSignIn(): void }
+type SettingsScreenProps = { onBack(): void; onSignIn(): void; onTechniques(): void }
 
 /**
  * The assists, the haptics switch, the colourway and the appearance. Each change applies at once, ticks and is saved.
- * The account section comes last, in a build with a Clerk key.
+ * The scanning switch comes before the account section, which is there in a build with a Clerk key. The footer shows the version and the ID.
  */
-export function SettingsScreen({ onBack, onSignIn }: SettingsScreenProps) {
+export function SettingsScreen({ onBack, onSignIn, onTechniques }: SettingsScreenProps) {
   const { assists, setAssist } = useAssists()
+  const tectonic = useTectonicAssists()
   const { preference, appearance, choose, chooseAppearance } = useThemePreference()
   const haptics = useHaptics()
-  const { theme } = useUnistyles()
+  const language = useLanguage()
+  const intl = useIntl()
   // play runs after the change, so turning haptics on ticks and turning them off is silent.
   const switchHaptics = (on: boolean) => {
     haptics.setOn(on)
     haptics.play('tick')
   }
   return (
-    <>
-      <ThemeStatusBar />
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.content}
-        // The scroll bar follows the iOS appearance. The page follows the theme, so the two can differ (ADR-026).
-        indicatorStyle={theme.scrollIndicator}
-      >
-        <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            onPress={onBack}
-            style={({ pressed }) => [styles.back, pressed && pressedStyles.pressed]}
-          >
-            <Icon name="back" tone="text" />
-          </Pressable>
-          <Text accessibilityRole="header" style={styles.title}>
-            Settings
-          </Text>
-        </View>
-        <View style={styles.section}>
-          <View style={styles.heading}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>
-              Assists
-            </Text>
-            <ThemeDecoration slot="sectionRule" />
-          </View>
-          <Text style={styles.hint}>Turn these off for a raw game.</Text>
-        </View>
-        <View testID="assist-card" style={styles.card}>
-          <AssistPreview />
-          {ASSIST_ROWS.map(({ name, label, description }, index) => (
+    <Screen>
+      <ScreenHeader title={intl.formatMessage({ id: 'settings.title' })} onBack={onBack} />
+      <SectionHeading
+        title={intl.formatMessage({ id: 'settings.assists.title' })}
+        hint={intl.formatMessage({ id: 'settings.assists.hint' })}
+      />
+      <FramedCard testID="assist-card">
+        <AssistPreview />
+        {ASSIST_ROWS.map(({ name, label, description }) => (
+          <AssistRow
+            key={name}
+            label={intl.formatMessage({ id: label })}
+            description={intl.formatMessage({ id: description })}
+            value={assists[name]}
+            onChange={(on) => {
+              haptics.play('tick')
+              setAssist(name, on)
+            }}
+          />
+        ))}
+      </FramedCard>
+      <FeatureGate flag="tectonic">
+        <SectionHeading
+          title={intl.formatMessage({ id: 'settings.tectonicAssists.title' })}
+          hint={intl.formatMessage({ id: 'settings.tectonicAssists.hint' })}
+        />
+        <FramedCard testID="tectonic-assist-card">
+          <TectonicAssistPreview />
+          {TECTONIC_ASSIST_ROWS.map(({ name, label, description }) => (
             <AssistRow
               key={name}
-              label={label}
-              description={description}
-              value={assists[name]}
-              divider={index > 0}
+              testID={`tectonic-assist-row-${name}`}
+              toggleTestID={`tectonic-assist-${name}`}
+              label={intl.formatMessage({ id: label })}
+              description={intl.formatMessage({ id: description })}
+              value={tectonic.assists[name]}
               onChange={(on) => {
                 haptics.play('tick')
-                setAssist(name, on)
+                tectonic.setAssist(name, on)
               }}
             />
           ))}
-        </View>
-        <View style={styles.section}>
-          <View style={styles.heading}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>
-              Theme
-            </Text>
-            <ThemeDecoration slot="sectionRule" />
-          </View>
-          <ThemePicker
-            value={preference}
-            onChange={(next) => {
-              haptics.play('tick')
-              choose(next)
-            }}
-          />
-        </View>
-        <View style={styles.section}>
-          <View style={styles.heading}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>
-              Appearance
-            </Text>
-            <ThemeDecoration slot="sectionRule" />
-          </View>
-          <AppearancePicker
-            value={appearance}
-            onChange={(next) => {
-              haptics.play('tick')
-              chooseAppearance(next)
-            }}
-          />
-        </View>
-        <View style={styles.section}>
-          <View style={styles.heading}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>
-              Feedback
-            </Text>
-            <ThemeDecoration slot="sectionRule" />
-          </View>
-        </View>
-        <View style={styles.card}>
-          <AssistRow
-            label={HAPTICS_ROW.label}
-            description={HAPTICS_ROW.description}
-            value={haptics.on}
-            divider={false}
-            onChange={switchHaptics}
-          />
-        </View>
-        <AccountSection onSignIn={onSignIn} />
-      </ScrollView>
-    </>
+        </FramedCard>
+      </FeatureGate>
+      <SectionHeading title={intl.formatMessage({ id: 'settings.theme.title' })}>
+        <ThemePicker
+          value={preference}
+          onChange={(next) => {
+            haptics.play('tick')
+            choose(next)
+          }}
+        />
+      </SectionHeading>
+      <SectionHeading title={intl.formatMessage({ id: 'settings.appearance.title' })}>
+        <AppearancePicker
+          value={appearance}
+          onChange={(next) => {
+            haptics.play('tick')
+            chooseAppearance(next)
+          }}
+        />
+      </SectionHeading>
+      <SectionHeading title={intl.formatMessage({ id: 'settings.language.title' })}>
+        <LanguagePicker
+          value={language.choice}
+          onChange={(next) => {
+            haptics.play('tick')
+            language.choose(next)
+          }}
+        />
+      </SectionHeading>
+      <SectionHeading title={intl.formatMessage({ id: 'settings.feedback.title' })} />
+      <FramedCard>
+        <AssistRow
+          label={intl.formatMessage({ id: 'settings.haptics.label' })}
+          description={intl.formatMessage({ id: 'settings.haptics.description' })}
+          value={haptics.on}
+          onChange={switchHaptics}
+        />
+      </FramedCard>
+      <SectionHeading title={intl.formatMessage({ id: 'settings.learn.title' })} />
+      <FramedCard>
+        <LinkRow
+          label={intl.formatMessage({ id: 'techniques.title' })}
+          description={intl.formatMessage({ id: 'settings.learn.techniques' })}
+          onPress={onTechniques}
+        />
+      </FramedCard>
+      <ScanningSection />
+      <AccountSection onSignIn={onSignIn} />
+      <SettingsFooter />
+    </Screen>
   )
 }

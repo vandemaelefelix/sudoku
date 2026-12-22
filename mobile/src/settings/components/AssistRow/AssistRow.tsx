@@ -1,24 +1,23 @@
-import { Text, View } from 'react-native'
-import { Toggle } from '@/settings/components/Toggle'
-import { styles } from './AssistRow.styles'
+import { CardRow } from '@/components/CardRow'
+import { Toggle } from '@/components/Toggle'
 
 type AssistRowProps = {
   label: string
   description: string
   value: boolean
-  /** A line above the row. The first row of the card has none. */
-  divider: boolean
   onChange(on: boolean): void
+  /** The test ID of the row. It defaults to one from the label. */
+  testID?: string
+  toggleTestID?: string
 }
 
-export function AssistRow({ label, description, value, divider, onChange }: AssistRowProps) {
+export function AssistRow({ label, description, value, onChange, testID, toggleTestID }: AssistRowProps) {
   return (
-    <View testID={`assist-row-${label}`} style={[styles.row, divider && styles.divider]}>
-      <View style={styles.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Text style={styles.label}>{label}</Text>
-        <Text style={styles.description}>{description}</Text>
-      </View>
-      <Toggle label={label} hint={description} value={value} onChange={onChange} />
-    </View>
+    <CardRow
+      testID={testID ?? `assist-row-${label}`}
+      label={label}
+      description={description}
+      trailing={<Toggle testID={toggleTestID} label={label} hint={description} value={value} onChange={onChange} />}
+    />
   )
 }

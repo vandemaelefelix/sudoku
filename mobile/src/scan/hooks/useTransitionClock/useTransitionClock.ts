@@ -1,73 +1,96 @@
+import { useEffect, useRef } from 'react'
 import { type SharedValue, useSharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import {
-  advanceClock,
   type CaptureFrame,
+  frameAt,
+  frameStep,
   type Gates,
-  sweepShift,
-  transitionAt,
-  transitionEnd,
+  NO_SHIMMER,
+  type Shimmer,
+  stepClockState,
   type TransitionPlan,
 } from '@/scan/utils/transition.utils'
-import { lerpQuad } from '@/utils/geometry.utils'
-import { GATE_RESULTS, SPINNER_DELAY } from '@/scan/constants/transition.constants'
-import { MAX_CLOCK_STEP } from './useTransitionClock.constants'
+import { type Quad, type Rect, rectQuad } from '@/utils/geometry.utils'
 
 /**
- * Returns the step of the transition clock: a worklet that advances the clock once per UI frame and publishes the moving grid with
- * its channels. timestamp: milliseconds, the frame clock. Nothing changes while a gate holds the clock, so then it writes nothing.
- * The overlay calls it first in its own frame callback, so the overlay always draws the grid of this frame.
+ * started: the attempt left the live state. lockedView: the locked grid in view points, or null. grid: the grid square of the
+ * correction screen, where the transition ends. gates: see Gates. onEnd: runs once on the JS thread, when the clock reaches the end
+ * with the results gate open.
  */
-export function useTransitionClock({
-  plan,
-  gates,
-  clock,
-  waiting,
-  resultsAt,
-  capture,
-  onEnd,
-}: {
-  plan: SharedValue<TransitionPlan | null>
-  gates: SharedValue<Gates>
+type TransitionClockInput = {
+  started: boolean
+  crossFade: boolean
+  lockedView: Quad | null
+  grid: Rect
+  gates: Gates
+  onEnd(): void
+}
+
+/**
+ * The transition clock (scan-pipeline concept, "The transition"). It runs on the UI thread and holds at the gates.
+ * clock: seconds since lock-on. shimmer: the band that sweeps over the grid while the results gate holds. resultsAt: the clock value when the
+ * results gate opened, or -1. The clock writes it once. captureFrame: the moving grid and the channels, or null before the first
+ * step. stepClock: a worklet. The overlay calls it first in each UI frame, so the overlay draws the grid of this frame.
+ */
+export function useTransitionClock({ started, crossFade, lockedView, grid, gates, onEnd }: TransitionClockInput): {
   clock: SharedValue<number>
-  waiting: SharedValue<boolean>
-  /** The clock value when the results gate opened, or -1 before. This writes it once. */
+  shimmer: SharedValue<Shimmer>
   resultsAt: SharedValue<number>
-  capture: SharedValue<CaptureFrame | null>
-  onEnd: () => void
-}): (timestamp: number) => void {
+  captureFrame: SharedValue<CaptureFrame | null>
+  stepClock: (timestamp: number) => void
+} {
+  const planVersion = useRef(0)
+  const clock = useSharedValue(0)
+  const shimmer = useSharedValue<Shimmer>(NO_SHIMMER)
+  const resultsAt = useSharedValue(-1)
+  const plan = useSharedValue<TransitionPlan | null>(null)
+  const open = useSharedValue<Gates>({ photo: false, results: false })
+  const captureFrame = useSharedValue<CaptureFrame | null>(null)
   const lastFrame = useSharedValue(-1)
   const held = useSharedValue(0)
   const shownVersion = useSharedValue(-1)
   const ended = useSharedValue(false)
-  return (timestamp: number) => {
+
+  useEffect(() => {
+    if (!started) return
+    const to = rectQuad(grid)
+    planVersion.current++
+    plan.set({ from: lockedView ?? to, to, crossFade, version: planVersion.current })
+  }, [started, crossFade, lockedView, grid, plan])
+
+  useEffect(() => {
+    open.set({ photo: gates.photo, results: gates.results })
+  }, [gates.photo, gates.results, open])
+
+  const stepClock = (timestamp: number) => {
     'worklet'
     const path = plan.get()
     if (path == null) return
     const now = timestamp / 1000
-    const previous = lastFrame.get()
+    const dt = frameStep(now, lastFrame.get())
     lastFrame.set(now)
-    const dt = previous < 0 ? 0 : Math.min(MAX_CLOCK_STEP, Math.max(0, now - previous))
-    const open = gates.get()
     const before = clock.get()
-    if (open.results && resultsAt.get() < 0) resultsAt.set(before)
-    const shift = sweepShift(resultsAt.get(), before, path.crossFade)
-    const t = advanceClock(before, dt, open, path.crossFade, shift)
-    const resultsGate = path.crossFade ? 0 : GATE_RESULTS
-    held.set(!open.results && t >= resultsGate ? held.get() + dt : 0)
-    const late = held.get() > SPINNER_DELAY
-    if (late !== waiting.get()) waiting.set(late)
-    if (t !== before || path.version !== shownVersion.get()) {
-      clock.set(t)
+    const step = stepClockState(
+      { clock: before, resultsAt: resultsAt.get(), held: held.get(), shimmer: shimmer.get() },
+      dt,
+      open.get(),
+      path.crossFade,
+    )
+    if (step.resultsAt !== resultsAt.get()) resultsAt.set(step.resultsAt)
+    held.set(step.held)
+    if (step.shimmer.level !== shimmer.get().level || step.shimmer.phase !== shimmer.get().phase)
+      shimmer.set(step.shimmer)
+    if (step.clock !== before || path.version !== shownVersion.get()) {
+      clock.set(step.clock)
       shownVersion.set(path.version)
-      const channels = transitionAt(t, path.crossFade, shift)
-      const grid = path.crossFade ? path.to : lerpQuad(path.from, path.to, channels.flatten)
-      capture.set({ quad: path.crossFade ? path.from : grid, grid, channels, crossFade: path.crossFade })
+      captureFrame.set(frameAt(step.clock, step.shift, path))
     }
-    // onEnd finishes only with an ok result, so the latch waits for the open results gate.
-    if (open.results && t >= transitionEnd(path.crossFade, shift) && !ended.get()) {
+    if (step.done && !ended.get()) {
       ended.set(true)
       scheduleOnRN(onEnd)
     }
   }
+
+  return { clock, shimmer, resultsAt, captureFrame, stepClock }
 }

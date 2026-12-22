@@ -1,32 +1,29 @@
+import { formatClock, wholeSeconds } from '@sudoku/core'
+import type { Formatter } from '@/i18n/utils/intl.utils'
 import { NONE } from '@/stats/constants/stats.constants'
 
-/** Minutes and seconds, such as "04:32". A time of 100 minutes or more keeps its third digit. */
+/** Minutes and seconds, such as "04:32": the format of the finish card and the timer. A dash for no time. */
 export function formatTime(ms: number | null): string {
-  if (ms === null) return NONE
-  // Round first: 59.6 seconds must read 01:00, not 00:60.
-  const seconds = Math.round(ms / 1000)
-  const minutes = Math.floor(seconds / 60)
-  return `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
-}
-
-/** A count with its noun, such as "1 day" or "3 days". */
-export function countOf(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`
+  return ms === null ? NONE : formatClock(ms)
 }
 
 /** The same time as words, for an accessibility label. */
-export function timeWords(ms: number): string {
-  const seconds = Math.round(ms / 1000)
-  const minutes = Math.floor(seconds / 60)
-  const rest = seconds % 60
-  if (minutes === 0) return countOf(rest, 'second')
-  return `${countOf(minutes, 'minute')}${rest === 0 ? '' : ` ${countOf(rest, 'second')}`}`
+export function timeWords(intl: Formatter, ms: number): string {
+  const total = wholeSeconds(ms)
+  const minutes = Math.floor(total / 60)
+  const rest = total % 60
+  const seconds = intl.formatMessage({ id: 'stats.time.seconds' }, { count: rest })
+  if (minutes === 0) return seconds
+  const minuteWords = intl.formatMessage({ id: 'stats.time.minutes' }, { count: minutes })
+  return rest === 0
+    ? minuteWords
+    : intl.formatMessage({ id: 'stats.time.minutesSeconds' }, { minutes: minuteWords, seconds })
 }
 
-export function formatPercent(rate: number | null): string {
-  return rate === null ? NONE : `${Math.round(rate * 100)}%`
+export function formatPercent(intl: Formatter, rate: number | null): string {
+  return rate === null ? NONE : intl.formatNumber(rate, { style: 'percent', maximumFractionDigits: 0 })
 }
 
-export function formatAverage(value: number | null): string {
-  return value === null ? NONE : value.toFixed(1)
+export function formatAverage(intl: Formatter, value: number | null): string {
+  return value === null ? NONE : intl.formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 }

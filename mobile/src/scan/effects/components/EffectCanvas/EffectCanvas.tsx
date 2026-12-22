@@ -5,11 +5,18 @@ import { type SharedValue, useFrameCallback, useReducedMotion, useSharedValue } 
 import { useUnistyles } from 'react-native-unistyles'
 import { scheduleOnRN } from 'react-native-worklets'
 import { countFrame, EMPTY_WINDOW } from '@/scan/utils/tracking.utils'
-import type { CaptureFrame } from '@/scan/utils/transition.utils'
-import { advance, advanceCapture, type Engine } from '@/scan/effects/engine'
+import type { CaptureSession } from '@/scan/hooks/useCaptureSession'
+import {
+  advance,
+  advanceCapture,
+  type Engine,
+  formatLockReport,
+  type LockReport,
+  lockReport,
+} from '@/scan/effects/engine'
 import { DEFAULT_EFFECT, EFFECTS, effectAt } from '@/scan/effects/registry'
 import { makeDrawKit } from '@/scan/effects/kit'
-import { formatLockReport, type LockReport, lockReport } from '@/scan/effects/scene'
+import { type EffectLattice, SUDOKU_LATTICE } from '@/scan/effects/common/lattice'
 import type { Quad, ViewSize } from '@/utils/geometry.utils'
 import { devLog } from '@/utils/log.utils'
 import { LOCK_LOG_INTERVAL } from './EffectCanvas.constants'
@@ -23,34 +30,34 @@ function logLock(report: LockReport) {
 }
 
 function logLockWithoutQuad() {
-  devLog('lock', 'locked, but frameQuad is null: onLock not called')
+  devLog('lock', 'locked, but frameQuad is null: startCapture not called')
 }
 
 /**
  * outline: the smoothed grid in view points, or null. view: the size of the camera view in points.
  * effect: an index into EFFECTS. Only the JS thread writes it, and only when the developer picks an effect.
- * frameQuad: the same grid, normalised to the upright frame. onLock: called once per scene, on the JS thread, with frameQuad at lock-on.
- * capture: the transition frame (the dots follow its quad), or null in the live phase. While it is set, outline is ignored and onLock is not called.
- * beforeFrame: runs first in each UI frame, with the frame timestamp in milliseconds. The transition clock steps here, so the
- * overlay draws the grid of this frame.
+ * frameQuad: the same grid, normalised to the upright frame.
+ * session: the capture session. The overlay steps its clock first in each UI frame, so it draws the grid of this frame. It calls
+ * startCapture once per scene, on the JS thread, with frameQuad at lock-on. While the session has a captureFrame, the dots follow
+ * its quad, outline is ignored and the overlay does not lock on. lattice: the lines the effect draws on, the sudoku grid by default.
  */
 export function EffectCanvas({
   outline,
   view,
   effect,
   frameQuad,
-  onLock,
-  capture,
-  beforeFrame,
+  session,
+  lattice = SUDOKU_LATTICE,
 }: {
   outline: SharedValue<Quad | null>
   view: SharedValue<ViewSize>
   effect: SharedValue<number>
   frameQuad: SharedValue<Quad | null>
-  onLock: (quad: Quad) => void
-  capture?: SharedValue<CaptureFrame | null>
-  beforeFrame?: (timestamp: number) => void
+  session: Pick<CaptureSession, 'startCapture' | 'stepClock' | 'captureFrame'>
+  lattice?: EffectLattice
 }) {
+  // The frame worklet captures these names, as it captured the props before.
+  const { startCapture, stepClock, captureFrame } = session
   // Reanimated reads the setting once at app start, so a change takes effect after a restart.
   const reduceMotion = useReducedMotion()
   const { theme } = useUnistyles()
@@ -72,7 +79,7 @@ export function EffectCanvas({
 
   useFrameCallback((frame) => {
     'worklet'
-    if (beforeFrame != null) beforeFrame(frame.timestamp)
+    stepClock(frame.timestamp)
     const size = view.get()
     if (size.width <= 0 || size.height <= 0) return
     const t = frame.timestamp / 1000
@@ -80,26 +87,26 @@ export function EffectCanvas({
     const index = effect.get()
     const active = effectAt(index)
     const quad = outline.get()
-    const captured = capture == null ? null : capture.get()
+    const captured = captureFrame.get()
     engine.modify((current) => {
       'worklet'
       if (captured != null && current != null)
         return advanceCapture(current, active, captured.quad, t, captured.channels, captured.crossFade)
-      return advance(current, active, size, quad, t, reduceMotion)
+      return advance(current, active, size, quad, t, reduceMotion, lattice)
     }, true)
     const now = engine.get()
     if (now == null) return
-    // lockedAt equals t only in the frame of lock-on, so the quad crosses to the JS thread once.
-    if (captured == null && now.scene.lockedAt === t) {
+    // The tracker fires in the frame of lock-on only, so the quad crosses to the JS thread once.
+    if (captured == null && now.lockOn.fired) {
       const locked = frameQuad.get()
-      if (locked != null) scheduleOnRN(onLock, locked)
+      if (locked != null) scheduleOnRN(startCapture, locked, 'auto')
       else if (__DEV__) scheduleOnRN(logLockWithoutQuad)
     }
     if (__DEV__ && captured == null) {
       const last = lockLoggedAt.get()
       if (last < 0 || t - last >= LOCK_LOG_INTERVAL) {
         lockLoggedAt.set(t)
-        scheduleOnRN(logLock, lockReport(now.scene))
+        scheduleOnRN(logLock, lockReport(now))
       }
     }
     picture.set(

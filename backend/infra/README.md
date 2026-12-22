@@ -11,6 +11,7 @@ The [operations runbook](../../docs/operations/runbook.md) lists every part of t
 | `../sst.config.ts` | The app: the stages, the removal policy, the tags and the AWS provider. It imports one file per area |
 | `config.ts` | The account ID, the region, the stages and the Clerk issuer of each stage |
 | `account.ts` | The account guard checks |
+| `awsCli.ts` | The profile `sudoku` and `runAws()`. Every script that calls the AWS CLI uses it |
 | `check-account.ts` | Layer 1 of the account guard. The `just` recipes and the deploy workflows run it before SST |
 | `github-oidc-policy.ts`, `github-oidc.ts` | The GitHub OIDC provider, the two deploy roles and their trust policy. Only the account stage creates them |
 | `defaults.ts` | The function defaults: Node 24, arm64, 512 MB, 10 s, 1 month of log retention |
@@ -18,8 +19,9 @@ The [operations runbook](../../docs/operations/runbook.md) lists every part of t
 | `clerk.ts` | The Clerk secret key of each stage with a Clerk instance. `api.ts` links it to the Lambda for `DELETE /v1/account` |
 | `storage.ts` | The DynamoDB table `SyncTable`. Its layout comes from `backend/api/src/tableDesign.ts` |
 | `api.ts` | The HTTP API `SyncApi` with the routes `POST /v1/sync` and `DELETE /v1/account`, the Clerk JWT authorizer, the throttle and the Lambda `SyncApiFunction` (30 s timeout, linked to the table and `ClerkSecretKey`) |
+| `scans-bucket.ts`, `scans.ts` | The private photo bucket `ScansBucket` (encrypted, 365 days), the Lambda `ScansFunction`, the secret `ScanAppKey` and the route `POST /v1/scans` with no authorizer. The route throttle is in `api.ts` (ADR-030) |
 | `kill-switch.ts` | The SNS topic of the budget, its policy, the `kill-switch` Lambda and the alert email. Only the account stage creates them |
-| `kill-switch-settings.ts` | The flag name, the verdict of the deploy check and the arguments of `api-on`. It has no SST globals |
+| `kill-switch-settings.ts` | The flag name (from `backend/kill-switch/src/flag.ts`, with the app name and the names of the API functions), the verdict of the deploy check and the arguments of `api-on`. It has no SST globals |
 | `kill-switch-check.ts` | Refuses a deploy of a stopped stage. `just deploy-api` runs it. The workflows `deploy-api-dev.yml` and `deploy-api-production.yml` call it |
 | `kill-switch-guard.ts` | The same check inside `run()`, for a plain `sst deploy` or `sst dev` |
 | `api-on.ts` | Turns a stopped stage on again. `just api-on` runs it |
@@ -247,7 +249,7 @@ dashboard renames menu items from time to time. If a name differs, use the link.
 6. Leave **Apple** off. It needs the Apple Developer Program (ADR-027).
 7. In [JWT templates](https://dashboard.clerk.com/~/jwt-templates), make the blank template
    `sudoku-api`. Set the token lifetime to 60 seconds. Set the claims to exactly
-   `{ "aud": "sudoku-api" }`. Do not add the email. `CLERK_AUDIENCE` in `config.ts` holds the
+   `{ "aud": "sudoku-api" }`. Do not add the email. `API_AUDIENCE` in `backend-settings.ts` holds the
    same value.
 8. In [API keys](https://dashboard.clerk.com/~/api-keys), copy the publishable key and the
    **Frontend API URL**. The Frontend API URL is the issuer.
@@ -315,6 +317,16 @@ Do not run `sst secret list` in a session with an agent. It prints the values in
 - The access log keeps the request, the route, the status and the latency. It leaves out the IP
   and the user agent (ADR-027, amendment "the sync API").
 
+## Deploy the API before the app
+
+Deploy the API to a stage before an app build that uses a new field of the sync contract. An old API drops the fields that it
+does not know. The new fields `game`, `rows` and `cols` (ADR-028, amendment 2026-12-15) need this order:
+
+1. Merge the backend change to `develop`. The workflow `deploy-api-dev.yml` deploys `dev`. Or run `just deploy-api dev`.
+2. Check `dev` with `just smoke-api dev <user id>`.
+3. Ship the app build with Tectonic history.
+4. Before the production release, start `deploy-api-production`. Do this before you ship the production app.
+
 ## The kill switch
 
 At $9 actual, the kill switch stops every stage in the account (ADR-027, SUD-11, amendment "the
@@ -379,7 +391,7 @@ Do these steps once, after the first `production` deploy. They change the real a
    - `aws ssm get-parameter --name /sudoku/kill-switch/felix` shows the flag.
    - `aws lambda get-function-concurrency --function-name <SyncApiFunction name>` shows 0.
    - `just deploy-api felix` refuses and prints the kill-switch message.
-8. Run `just api-on felix`. Check that `get-stage` shows the throttle 1 and 10 again, that the function concurrency is gone and that the flag is gone.
+8. Run `just api-on felix`. Check that `get-stage` shows the throttle 1 and 10 again (0.5 and 5 on `POST /v1/scans`), that the function concurrency is gone and that the flag is gone.
 9. In the app (development variant, signed in on `felix`), finish a game while the stage is
    stopped. No error shows, and the waiting list keeps the entry.
 10. Billing check, to answer whether AWS bills a throttled request: stop `felix` again (step 5).

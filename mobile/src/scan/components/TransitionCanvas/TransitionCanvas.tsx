@@ -1,11 +1,12 @@
 import {
   Canvas,
+  ClipOp,
   FillType,
   Picture,
   Skia,
+  TileMode,
   createPicture,
   type SkCanvas,
-  type SkImage,
   type SkPath,
 } from '@shopify/react-native-skia'
 import { useMemo } from 'react'
@@ -14,9 +15,12 @@ import { type SharedValue, useDerivedValue } from 'react-native-reanimated'
 import { useUnistyles } from 'react-native-unistyles'
 import type { Theme } from '@/theme/theme.types'
 import { drawGridLines, gridLineStyle } from '@/scan/utils/correction.utils'
-import { type CaptureFrame, insetUnit, photoMatrix } from '@/scan/utils/transition.utils'
+import type { CaptureSession } from '@/scan/hooks/useCaptureSession'
+import { SHIMMER_PEAK, SHIMMER_WIDTH } from '@/scan/constants/transition.constants'
+import { insetUnit, photoMatrix } from '@/scan/utils/transition.utils'
 import type { Quad, ViewSize } from '@/utils/geometry.utils'
 import { unitToQuad } from '@/utils/homography.utils'
+import { type EffectLattice, SUDOKU_LATTICE } from '@/scan/effects/common/lattice'
 
 function addQuad(path: SkPath, quad: Quad): SkPath {
   'worklet'
@@ -26,6 +30,47 @@ function addQuad(path: SkPath, quad: Quad): SkPath {
     .lineTo(quad[2].x, quad[2].y)
     .lineTo(quad[3].x, quad[3].y)
     .close()
+}
+
+/**
+ * The shimmer: a soft band of the accent colour that crosses the grid from the top left to the bottom right. It is clipped to the
+ * grid. level: 0..1, the strength. phase: 0..1, the place of the band on its way. rgb: the accent colour, as numbers 0..1.
+ */
+function drawShimmer(
+  canvas: SkCanvas,
+  paint: ReturnType<typeof Skia.Paint>,
+  grid: Quad,
+  level: number,
+  phase: number,
+  rgb: readonly number[],
+) {
+  'worklet'
+  const xs = grid.map((point) => point.x)
+  const ys = grid.map((point) => point.y)
+  const left = Math.min(...xs)
+  const top = Math.min(...ys)
+  const width = Math.max(...xs) - left
+  const height = Math.max(...ys) - top
+  // The band starts and ends beyond the grid, so it enters and leaves without a visible edge.
+  const centre = -SHIMMER_WIDTH + phase * (1 + 2 * SHIMMER_WIDTH)
+  const at = (t: number) => ({ x: left + width * t, y: top + height * t })
+  const shader = Skia.Shader.MakeLinearGradient(
+    at(centre - SHIMMER_WIDTH / 2),
+    at(centre + SHIMMER_WIDTH / 2),
+    [
+      Float32Array.of(rgb[0]!, rgb[1]!, rgb[2]!, 0),
+      Float32Array.of(rgb[0]!, rgb[1]!, rgb[2]!, 1),
+      Float32Array.of(rgb[0]!, rgb[1]!, rgb[2]!, 0),
+    ],
+    [0, 0.5, 1],
+    TileMode.Clamp,
+  )
+  paint.setShader(shader)
+  paint.setAlphaf(level * SHIMMER_PEAK)
+  canvas.save()
+  canvas.clipPath(addQuad(Skia.Path.Make(), grid), ClipOp.Intersect, true)
+  canvas.drawRect(Skia.XYWHRect(left, top, width, height), paint)
+  canvas.restore()
 }
 
 /** Runs on the JS thread. A picture records a copy of a paint at each draw call, so one paint per layer is enough. */
@@ -38,30 +83,34 @@ function makePaints(theme: Theme) {
   const lines = Skia.Paint()
   lines.setAntiAlias(true)
   const layer = Skia.Paint()
-  return { photo, background, cells, lines, layer }
+  const shimmer = Skia.Paint()
+  const accent = Skia.Color(theme.colors.accent)
+  return { photo, background, cells, lines, layer, shimmer, accent: [accent[0]!, accent[1]!, accent[2]!] }
 }
 
 /**
  * The layers under the dots: the photo, the background and the cell area with its grid lines, in the colours of the theme.
- * image: the upright photo, or null. The owner sets it to null on the UI thread before it disposes the image. locked: the grid at lock-on, normalised to the upright frame, or null.
- * crossFade: no warp; the photo stays in place under the preview cover mapping and every layer fades (Reduce Motion).
- * side: the side of the grid square of the correction screen, in points.
+ * session: the capture session. It gives the moving grid, the upright photo (its owner sets it to null on the UI thread before it
+ * disposes the image), the grid at lock-on and the cross-fade flag. In the cross-fade the photo stays in place under the preview
+ * cover mapping and every layer fades (Reduce Motion).
+ * view: the size of the camera view in points. side: the side of the grid square of the correction screen, in points.
+ * lattice: the lines to draw. The default is the sudoku grid.
  */
 export function TransitionCanvas({
-  capture,
+  session,
   view,
-  image,
-  locked,
-  crossFade,
   side,
+  gridHeight = side,
+  lattice = SUDOKU_LATTICE,
 }: {
-  capture: SharedValue<CaptureFrame | null>
+  session: Pick<CaptureSession, 'captureFrame' | 'image' | 'quad' | 'crossFade' | 'shimmer'>
   view: SharedValue<ViewSize>
-  image: SharedValue<SkImage | null>
-  locked: Quad | null
-  crossFade: boolean
   side: number
+  /** The height of the grid in points. The Sudoku grid is square, so it leaves this out. */
+  gridHeight?: number
+  lattice?: EffectLattice
 }) {
+  const { captureFrame: capture, image, quad: locked, crossFade, shimmer } = session
   const { theme } = useUnistyles()
   // New paints and line colours on a theme change remake the derived picture (ADR-015, point 10).
   const paints = useMemo(() => makePaints(theme), [theme])
@@ -73,6 +122,7 @@ export function TransitionCanvas({
     const frame = capture.value
     const size = view.value
     const shown = image.value
+    const wait = shimmer.value
     return createPicture((canvas: SkCanvas) => {
       'worklet'
       if (frame == null) return
@@ -118,16 +168,18 @@ export function TransitionCanvas({
         canvas.drawPath(addQuad(Skia.Path.Make(), grid), paints.cells)
       }
       const m = unitToQuad(grid)
-      if (m == null || channels.lines <= 0) return
-      const lines = insetUnit(m, lineInset, side)
-      if (crossFade) {
-        paints.layer.setAlphaf(channels.lines)
-        canvas.saveLayer(paints.layer)
-        drawGridLines(canvas, paints.lines, lines, 1, gridLines)
-        canvas.restore()
-      } else {
-        drawGridLines(canvas, paints.lines, lines, channels.lines, gridLines)
+      if (m != null && channels.lines > 0) {
+        const lines = insetUnit(m, lineInset, side, gridHeight)
+        if (crossFade) {
+          paints.layer.setAlphaf(channels.lines)
+          canvas.saveLayer(paints.layer)
+          drawGridLines(canvas, paints.lines, lines, 1, gridLines, lattice)
+          canvas.restore()
+        } else {
+          drawGridLines(canvas, paints.lines, lines, channels.lines, gridLines, lattice)
+        }
       }
+      if (wait.level > 0) drawShimmer(canvas, paints.shimmer, grid, wait.level, wait.phase, paints.accent)
     })
   })
 

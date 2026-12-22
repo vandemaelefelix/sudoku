@@ -1,9 +1,9 @@
 import { place, select, toSavedGame } from '@sudoku/core'
 import { MIGRATIONS, migrate } from './migrations'
-import { openNodeDatabase, temporaryDatabaseFile, type NodeDatabase } from './nodeDatabase'
-import { newGame, testDeps } from './repositories.contract'
+import { openNodeDatabase, temporaryDatabaseFile, type NodeDatabase } from './nodeDatabase.testkit'
+import { newGame, testDeps } from './contract/fixtures.testkit'
 import { createSqliteStorage } from './sqliteStorage'
-import type { SqlDatabase } from './sql.types'
+import type { SqlDatabase, SqlValue } from './sql.types'
 
 let db: NodeDatabase
 
@@ -103,7 +103,8 @@ describe('migrate', () => {
     const first = openNodeDatabase(file.path)
     const second = openNodeDatabase(file.path)
     try {
-      const gate = Promise.withResolvers<void>()
+      let openGate!: () => void
+      const gate = { promise: new Promise<void>((resolve) => (openGate = resolve)), resolve: () => openGate() }
       const late: SqlDatabase = {
         ...second,
         withExclusiveTransactionAsync: async (task) => {
@@ -136,7 +137,7 @@ describe('migration 2', () => {
     )
 
     await migrate(db)
-    const current = await createSqliteStorage(db, testDeps()).puzzles.current()
+    const current = await createSqliteStorage(db, testDeps()).puzzles.current('sudoku')
 
     expect(current?.id).toBe('old')
     expect(current?.game).toEqual(played)
@@ -189,7 +190,7 @@ describe('migration 3', () => {
       [JSON.stringify(toSavedGame(newGame())), at, at],
     )
     await migrate(db)
-    await expect(createSqliteStorage(db, testDeps()).puzzles.current()).resolves.toMatchObject({
+    await expect(createSqliteStorage(db, testDeps()).puzzles.current('sudoku')).resolves.toMatchObject({
       id: 'old',
       seed: null,
     })
@@ -317,7 +318,7 @@ describe('migration 5: the owner and the waiting list', () => {
 
   it('keeps the game in progress', async () => {
     await migrateFromVersion4()
-    await expect(createSqliteStorage(db, testDeps()).puzzles.current()).resolves.toMatchObject({
+    await expect(createSqliteStorage(db, testDeps()).puzzles.current('sudoku')).resolves.toMatchObject({
       id: 'playing',
       level: 'medium',
       seed: 7,
@@ -326,7 +327,7 @@ describe('migration 5: the owner and the waiting list', () => {
 
   it('lets an owner adopt the old entries that are not deleted', async () => {
     await migrateFromVersion4()
-    await expect(createSqliteStorage(db, testDeps()).history.adoptUnowned('user-alice')).resolves.toBe(2)
+    await expect(createSqliteStorage(db, testDeps()).history.answerAdopt('user-alice', true)).resolves.toBe(2)
     const owners = await db.getAllAsync<{ id: string; owner_id: string | null }>(
       'SELECT id, owner_id FROM game_history ORDER BY rowid',
       [],
@@ -347,5 +348,160 @@ describe('migration 5: the owner and the waiting list', () => {
     await expect(db.runAsync('INSERT INTO sync_state (key, value) VALUES (?, ?)', [null, 'x'])).rejects.toThrow(
       'NOT NULL constraint failed',
     )
+  })
+})
+
+describe('migration 6: the game, rows and cols', () => {
+  const HISTORY_ROW = `INSERT INTO game_history
+    (id, level, source, result, played_ms, mistakes, hints_used, finished_at, created_at, updated_at, deleted_at, seed, owner_id, pushed_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  const HISTORY_COLUMNS = `id, level, source, result, played_ms, mistakes, hints_used, finished_at, created_at,
+    updated_at, deleted_at, seed, owner_id, pushed_at`
+  const PROGRESS_COLUMNS = 'id, level, source, seed, saved_game, created_at, updated_at, deleted_at'
+
+  const historyRows: SqlValue[][] = [
+    [
+      'h1',
+      'easy',
+      'generated',
+      'won',
+      60_000,
+      0,
+      0,
+      secondAt(1),
+      secondAt(1),
+      secondAt(1),
+      null,
+      412_077,
+      'user-a',
+      secondAt(1),
+    ],
+    ['h2', 'medium', 'generated', 'lost', 30_000, 3, 1, secondAt(2), secondAt(2), secondAt(2), null, 7, 'user-a', null],
+    ['h3', 'hard', 'scanned', 'won', 90_000, 1, 2, secondAt(3), secondAt(3), secondAt(3), null, null, null, null],
+    [
+      'h4',
+      'expert',
+      'scanned',
+      'abandoned',
+      5_000,
+      0,
+      0,
+      secondAt(4),
+      secondAt(4),
+      secondAt(5),
+      secondAt(5),
+      null,
+      'user-b',
+      secondAt(4),
+    ],
+    ['h5', 'expert', 'generated', 'won', 1_000, 0, 0, secondAt(6), secondAt(6), secondAt(6), null, 0, null, null],
+  ]
+
+  async function migrateFromVersion5() {
+    await migrate(db, MIGRATIONS.slice(0, 5))
+    await Promise.all(historyRows.map((row) => db.runAsync(HISTORY_ROW, row)))
+    const saved = JSON.stringify(toSavedGame(place(select(newGame(), 2), 4).game))
+    await db.runAsync(
+      `INSERT INTO game_in_progress (id, level, source, seed, saved_game, created_at, updated_at)
+        VALUES ('playing', 'medium', 'generated', 7, ?, ?, ?)`,
+      [saved, secondAt(7), secondAt(7)],
+    )
+    await db.runAsync(
+      `INSERT INTO game_in_progress (id, level, source, seed, saved_game, created_at, updated_at, deleted_at)
+        VALUES ('replaced', 'hard', 'scanned', NULL, ?, ?, ?, ?)`,
+      [saved, secondAt(1), secondAt(2), secondAt(2)],
+    )
+    const before = {
+      history: await db.getAllAsync<Record<string, unknown>>(
+        `SELECT ${HISTORY_COLUMNS} FROM game_history ORDER BY rowid`,
+        [],
+      ),
+      progress: await db.getAllAsync<Record<string, unknown>>(
+        `SELECT ${PROGRESS_COLUMNS} FROM game_in_progress ORDER BY rowid`,
+        [],
+      ),
+    }
+    await migrate(db)
+    return before
+  }
+
+  it('keeps every value of every history row and makes it a 9 by 9 sudoku', async () => {
+    const before = await migrateFromVersion5()
+    const after = await db.getAllAsync<Record<string, unknown>>(
+      `SELECT ${HISTORY_COLUMNS}, game, rows, cols FROM game_history ORDER BY rowid`,
+      [],
+    )
+    expect(after).toEqual(before.history.map((row) => ({ ...row, game: 'sudoku', rows: 9, cols: 9 })))
+    expect(after).toHaveLength(historyRows.length)
+  })
+
+  it('keeps the game in progress and gives it the game sudoku', async () => {
+    const before = await migrateFromVersion5()
+    const after = await db.getAllAsync<Record<string, unknown>>(
+      `SELECT ${PROGRESS_COLUMNS}, game FROM game_in_progress ORDER BY rowid`,
+      [],
+    )
+    expect(after).toEqual(before.progress.map((row) => ({ ...row, game: 'sudoku' })))
+    await expect(createSqliteStorage(db, testDeps()).puzzles.current('sudoku')).resolves.toMatchObject({
+      id: 'playing',
+    })
+  })
+
+  it('has the indexes with the game in the best time index', async () => {
+    await migrateFromVersion5()
+    const indexes = await db.getAllAsync<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'game_history' AND sql IS NOT NULL ORDER BY name",
+      [],
+    )
+    expect(indexes.map((index) => index.name)).toEqual(['game_history_best_time', 'game_history_owner'])
+    const bestTime = await db.getAllAsync<{ name: string }>('PRAGMA index_info(game_history_best_time)', [])
+    expect(bestTime.map((column) => column.name)).toEqual(['game', 'level', 'rows', 'cols', 'result', 'played_ms'])
+    const owner = await db.getAllAsync<{ name: string }>('PRAGMA index_info(game_history_owner)', [])
+    expect(owner.map((column) => column.name)).toEqual(['owner_id', 'updated_at'])
+    const partial = await db.getFirstAsync<{ sql: string }>(
+      "SELECT sql FROM sqlite_master WHERE name = 'game_history_best_time'",
+      [],
+    )
+    expect(partial?.sql).toContain('WHERE deleted_at IS NULL')
+  })
+
+  it('leaves the game in progress with no unique rule on live rows', async () => {
+    await migrateFromVersion5()
+    const indexes = await db.getAllAsync<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'game_in_progress' AND sql IS NOT NULL",
+      [],
+    )
+    expect(indexes).toEqual([])
+  })
+
+  it('holds a row of each game and reads both', async () => {
+    await migrate(db)
+    await db.runAsync(
+      `INSERT INTO game_history (id, game, rows, cols, level, source, result, played_ms, mistakes, hints_used, finished_at, created_at, updated_at)
+        VALUES ('t', 'tectonic', 6, 5, 'easy', 'generated', 'won', 1000, 0, 0, ?, ?, ?)`,
+      [secondAt(1), secondAt(1), secondAt(1)],
+    )
+    await db.runAsync(
+      `INSERT INTO game_history (id, level, source, result, played_ms, mistakes, hints_used, finished_at, created_at, updated_at)
+        VALUES ('s', 'easy', 'generated', 'won', 2000, 0, 0, ?, ?, ?)`,
+      [secondAt(2), secondAt(2), secondAt(2)],
+    )
+    const rows = await db.getAllAsync<Record<string, unknown>>(
+      'SELECT id, game, rows, cols FROM game_history ORDER BY id',
+      [],
+    )
+    expect(rows).toEqual([
+      { id: 's', game: 'sudoku', rows: 9, cols: 9 },
+      { id: 't', game: 'tectonic', rows: 6, cols: 5 },
+    ])
+  })
+
+  it('runs twice with no change', async () => {
+    await migrateFromVersion5()
+    const snapshot = () => db.getAllAsync('SELECT * FROM game_history ORDER BY rowid', [])
+    const first = await snapshot()
+    await expect(migrate(db)).resolves.toBe(MIGRATIONS.length)
+    expect(await snapshot()).toEqual(first)
+    expect(await version()).toBe(6)
   })
 })

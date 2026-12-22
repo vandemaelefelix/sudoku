@@ -7,18 +7,30 @@ import {
   transitionAt,
   sweepShift,
   transitionEnd,
-  photoToSkImage,
   photoMatrix,
+  resultsGateReached,
+  frameAt,
+  frameStep,
+  insetUnit,
+  NO_SHIMMER,
+  shimmerAfter,
+  tintAt,
+  wallsAt,
+  stepClockState,
+  type TransitionPlan,
 } from './transition.utils'
 import { easeOut } from '@/utils/motion.utils'
-import { AlphaType, ColorType, Skia } from '@shopify/react-native-skia'
+import { project } from '@/utils/homography.utils'
 import { toPreview } from './preview.utils'
 import type { Point, Quad } from '@/utils/geometry.utils'
 import {
   GATE_PHOTO,
   GATE_RESULTS,
+  MAX_CLOCK_STEP,
   REDUCED_END,
-  SPINNER_DELAY,
+  SHIMMER_DELAY,
+  SHIMMER_FADE,
+  SHIMMER_PERIOD,
   TRANSITION_END,
 } from '@/scan/constants/transition.constants'
 
@@ -32,7 +44,6 @@ describe('constants', () => {
     expect(REDUCED_END).toBe(0.3)
     expect(GATE_PHOTO).toBe(0.05)
     expect(GATE_RESULTS).toBe(0.7)
-    expect(SPINNER_DELAY).toBe(1)
     expect(transitionEnd(false)).toBe(1.5)
     expect(transitionEnd(true)).toBe(0.3)
   })
@@ -92,12 +103,13 @@ describe('transitionAt', () => {
     expect(c.lines).toBeCloseTo(ramp(0.5, 0.35, 0.7), 12)
   })
 
-  it('has the lines done and the photo fading at 0.7', () => {
+  it('has the lines done, the dots gone and the photo fading at 0.7', () => {
     const c = transitionAt(0.7, false)
     expect(c.lines).toBe(1)
     expect(c.photo).toBeCloseTo(1 - ramp(0.7, 0.5, 0.8), 12)
     expect(c.title).toBe(1)
-    expect(c.shrink).toBeCloseTo(ramp(0.7, 0.65, 0.95), 12)
+    // The dots fade while the lines are drawn, so none is left over the empty grid while the results gate holds.
+    expect(c.shrink).toBe(1)
   })
 
   it('has the panel and rings still at rest at 1.0', () => {
@@ -198,11 +210,11 @@ describe('digitAlpha', () => {
 
 describe('ringsAt and panelAt', () => {
   it('match the channels of transitionAt', () => {
-    for (const reduceMotion of [false, true]) {
+    for (const crossFade of [false, true]) {
       for (let t = 0; t <= 1.7; t += 0.05) {
-        const c = transitionAt(t, reduceMotion, 0.1)
-        expect(ringsAt(t, reduceMotion, 0.1)).toBe(c.rings)
-        expect(panelAt(t, reduceMotion, 0.1)).toBe(c.panel)
+        const c = transitionAt(t, crossFade, 0.1)
+        expect(ringsAt(t, crossFade, 0.1)).toBe(c.rings)
+        expect(panelAt(t, crossFade, 0.1)).toBe(c.panel)
       }
     }
   })
@@ -251,6 +263,18 @@ describe('Reduce Motion', () => {
     expect(end.photo).toBe(0)
     expect(end.panel).toBe(1)
     expect(end.cells).toBe(1)
+  })
+})
+
+describe('resultsGateReached', () => {
+  it('is false before the results gate and true from it', () => {
+    expect(resultsGateReached(GATE_RESULTS - 0.01, false)).toBe(false)
+    expect(resultsGateReached(GATE_RESULTS, false)).toBe(true)
+  })
+
+  it('is true with Reduce Motion at any clock value, and without a clock', () => {
+    expect(resultsGateReached(0, true)).toBe(true)
+    expect(resultsGateReached(undefined, false)).toBe(true)
   })
 })
 
@@ -305,106 +329,6 @@ describe('advanceClock', () => {
     expect(advanceClock(0, 0.1, { photo: true, results: false }, true)).toBe(0)
     expect(advanceClock(0, 0.1, open, true)).toBeCloseTo(0.1, 12)
   })
-})
-
-function setup(pixelFormat: string, size = { width: 2376, height: 4224 }, rowBytes = 900 * 4) {
-  const buffer = new ArrayBuffer(rowBytes * 1600)
-  const small = {
-    dispose: jest.fn(),
-    toRawPixelDataAsync: jest.fn(async () => ({ buffer, width: 900, height: 1600, pixelFormat })),
-  }
-  const full = { ...size, dispose: jest.fn(), resizeAsync: jest.fn(async () => small) }
-  const photo = { toImageAsync: jest.fn(async () => full) }
-  return { photo: photo as never, full, small }
-}
-
-beforeEach(() => jest.clearAllMocks())
-
-it('resizes to the long side before it reads the pixels, and builds a Skia image', async () => {
-  const { photo, full } = setup('BGRA')
-  const image = await photoToSkImage(photo, 1600)
-  expect(full.resizeAsync).toHaveBeenCalledWith(900, 1600)
-  expect(Skia.Image.MakeImage).toHaveBeenCalledWith(
-    { width: 900, height: 1600, colorType: ColorType.BGRA_8888, alphaType: AlphaType.Premul },
-    expect.anything(),
-    3600,
-  )
-  expect(image).toBe(jest.mocked(Skia.Image.MakeImage).mock.results[0]!.value)
-})
-
-it('reads the row bytes from the buffer, because a resize can pad the rows', async () => {
-  const { photo } = setup('BGRA', undefined, 3648)
-  await photoToSkImage(photo, 1600)
-  expect(jest.mocked(Skia.Image.MakeImage).mock.calls[0]![2]).toBe(3648)
-})
-
-it.each([
-  ['shorter than a row', 900 * 4 - 4],
-  ['not a whole number per row', 900 * 4 + 0.5],
-])('throws and disposes when the buffer is %s', async (_name, rowBytes) => {
-  const { photo, full, small } = setup('BGRA', undefined, rowBytes)
-  await expect(photoToSkImage(photo, 1600)).rejects.toThrow('row')
-  expect(full.dispose).toHaveBeenCalledTimes(1)
-  expect(small.dispose).toHaveBeenCalledTimes(1)
-})
-
-it.each([
-  ['BGRA', AlphaType.Premul],
-  ['BGRX', AlphaType.Opaque],
-  ['RGBA', AlphaType.Premul],
-  ['RGBX', AlphaType.Opaque],
-])('picks the alpha type from the pixel format %s', async (pixelFormat, alphaType) => {
-  const { photo } = setup(pixelFormat)
-  await photoToSkImage(photo, 1600)
-  expect(jest.mocked(Skia.Image.MakeImage).mock.calls[0]![0]).toMatchObject({ alphaType })
-})
-
-it('disposes the pixel data once Skia made the image, and also when it could not', async () => {
-  const { photo } = setup('BGRA')
-  await photoToSkImage(photo, 1600)
-  const data = jest.mocked(Skia.Data.fromBytes).mock.results[0]!.value
-  expect(jest.mocked(Skia.Image.MakeImage).mock.calls[0]![1]).toBe(data)
-  expect(data.dispose).toHaveBeenCalledTimes(1)
-  jest.mocked(Skia.Image.MakeImage).mockReturnValueOnce(null)
-  await expect(photoToSkImage(setup('BGRA').photo, 1600)).rejects.toThrow('Skia')
-  expect(jest.mocked(Skia.Data.fromBytes).mock.results[1]!.value.dispose).toHaveBeenCalledTimes(1)
-})
-
-it('does not enlarge a small photo', async () => {
-  const { photo, full } = setup('BGRA', { width: 800, height: 600 })
-  await photoToSkImage(photo, 1600)
-  expect(full.resizeAsync).toHaveBeenCalledWith(800, 600)
-})
-
-it.each([
-  ['BGRA', ColorType.BGRA_8888],
-  ['BGRX', ColorType.BGRA_8888],
-  ['RGBA', ColorType.RGBA_8888],
-  ['RGBX', ColorType.RGBA_8888],
-])('picks the colour type from the pixel format %s', async (pixelFormat, colorType) => {
-  const { photo } = setup(pixelFormat)
-  await photoToSkImage(photo, 1600)
-  expect(jest.mocked(Skia.Image.MakeImage).mock.calls[0]![0]).toMatchObject({ colorType })
-})
-
-it('disposes both nitro images', async () => {
-  const { photo, full, small } = setup('BGRA')
-  await photoToSkImage(photo, 1600)
-  expect(full.dispose).toHaveBeenCalledTimes(1)
-  expect(small.dispose).toHaveBeenCalledTimes(1)
-})
-
-it('throws on another pixel format and still disposes', async () => {
-  const { photo, full, small } = setup('RGB')
-  await expect(photoToSkImage(photo, 1600)).rejects.toThrow('pixel format RGB')
-  expect(full.dispose).toHaveBeenCalledTimes(1)
-  expect(small.dispose).toHaveBeenCalledTimes(1)
-})
-
-it('throws when Skia returns no image', async () => {
-  const { photo } = setup('BGRA')
-  jest.mocked(Skia.Image.MakeImage).mockReturnValueOnce(null)
-  await expect(photoToSkImage(photo, 1600)).rejects.toThrow('Skia could not make an image')
 })
 
 const square: Quad = [
@@ -482,5 +406,208 @@ describe('photoMatrix', () => {
   it('returns null for a degenerate locked quad', () => {
     const point = { x: 0.5, y: 0.5 }
     expect(photoMatrix(3000, 4000, [point, point, point, point], square)).toBeNull()
+  })
+})
+
+describe('frameStep', () => {
+  it('is 0 before the first frame, and the time between frames after it', () => {
+    expect(frameStep(5, -1)).toBe(0)
+    expect(frameStep(1 + 1 / 60, 1)).toBeCloseTo(1 / 60, 12)
+  })
+
+  it('stops a stall of the UI thread at MAX_CLOCK_STEP', () => {
+    expect(frameStep(10, 1)).toBe(MAX_CLOCK_STEP)
+  })
+
+  it('never goes back in time', () => {
+    expect(frameStep(1, 2)).toBe(0)
+  })
+})
+
+describe('insetUnit', () => {
+  it('moves each edge of a board that is not square in by the inset, on both axes', () => {
+    // The unit square onto a board of 200 x 300 points.
+    const board = [200, 0, 0, 0, 300, 0, 0, 0] as const
+    const inner = insetUnit([...board], 1, 200, 300)
+    const topLeft = project(inner, 0, 0)
+    const bottomRight = project(inner, 1, 1)
+    expect(topLeft.x).toBeCloseTo(1, 9)
+    expect(topLeft.y).toBeCloseTo(1, 9)
+    expect(bottomRight.x).toBeCloseTo(199, 9)
+    expect(bottomRight.y).toBeCloseTo(299, 9)
+  })
+})
+
+describe('the Tectonic board reveal', () => {
+  it('draws the walls first, then fades the tints in, both from the start of the sweep', () => {
+    const start = 0.55
+    expect(wallsAt(start - 0.01, false)).toBe(0)
+    expect(tintAt(start - 0.01, false)).toBe(0)
+    expect(wallsAt(start + 0.2, false)).toBeGreaterThan(0)
+    expect(wallsAt(start + 0.2, false)).toBeLessThan(0.5)
+    expect(tintAt(start + 0.2, false)).toBe(0)
+    expect(wallsAt(start + 0.6, false)).toBe(1)
+    expect(tintAt(start + 0.6, false)).toBeGreaterThan(0)
+    expect(tintAt(start + 0.6, false)).toBeLessThan(1)
+    expect(tintAt(start + 0.8, false)).toBe(1)
+  })
+
+  it('moves later by the shift', () => {
+    expect(wallsAt(0.7, false, 0.5)).toBe(0)
+    expect(tintAt(1.2, false, 0.5)).toBe(0)
+  })
+
+  it('fades both together in the cross-fade, which ignores the shift', () => {
+    expect(wallsAt(REDUCED_END / 2, true, 0.5)).toBeCloseTo(0.5, 9)
+    expect(tintAt(REDUCED_END / 2, true, 0.5)).toBeCloseTo(0.5, 9)
+    expect(wallsAt(REDUCED_END, true)).toBe(1)
+  })
+})
+
+describe('shimmerAfter', () => {
+  it('stays off until the results gate has held longer than SHIMMER_DELAY', () => {
+    expect(shimmerAfter(NO_SHIMMER, 0.02, 0, false)).toBe(NO_SHIMMER)
+    expect(shimmerAfter(NO_SHIMMER, 0.02, SHIMMER_DELAY, false)).toBe(NO_SHIMMER)
+  })
+
+  it('fades in within SHIMMER_FADE and sweeps once per SHIMMER_PERIOD', () => {
+    const first = shimmerAfter(NO_SHIMMER, SHIMMER_FADE / 2, SHIMMER_DELAY + 0.1, false)
+    expect(first.level).toBeCloseTo(0.5, 9)
+    expect(first.phase).toBeCloseTo(SHIMMER_FADE / 2 / SHIMMER_PERIOD, 9)
+    expect(shimmerAfter(first, SHIMMER_FADE, SHIMMER_DELAY + 0.5, false).level).toBe(1)
+    const wrapped = shimmerAfter({ level: 1, phase: 0.99 }, 0.05 * SHIMMER_PERIOD, 1, false)
+    expect(wrapped.phase).toBeCloseTo(0.04, 9)
+  })
+
+  it('fades out within SHIMMER_FADE when the results gate opens, and then rests at phase 0', () => {
+    const fading = shimmerAfter({ level: 1, phase: 0.4 }, SHIMMER_FADE / 2, 0, true)
+    expect(fading.level).toBeCloseTo(0.5, 9)
+    expect(fading.phase).toBeGreaterThan(0.4)
+    expect(shimmerAfter(fading, SHIMMER_FADE, 0, true)).toEqual({ level: 0, phase: 0 })
+  })
+})
+
+describe('stepClockState', () => {
+  const start = { clock: 0, resultsAt: -1, held: 0, shimmer: NO_SHIMMER }
+  const photoOnly = { photo: true, results: false }
+
+  it('moves the clock by dt', () => {
+    const step = stepClockState(start, 0.02, open, false)
+    expect(step.clock).toBeCloseTo(0.02, 12)
+    expect(step.held).toBe(0)
+    expect(step.shimmer).toBe(NO_SHIMMER)
+    expect(step.done).toBe(false)
+  })
+
+  it('fixes resultsAt at the clock value of the first step with an open results gate, and keeps it', () => {
+    const first = stepClockState({ clock: 0.4, resultsAt: -1, held: 0, shimmer: NO_SHIMMER }, 0.02, open, false)
+    expect(first.resultsAt).toBe(0.4)
+    const later = stepClockState({ ...first, clock: 0.9 }, 0.02, open, false)
+    expect(later.resultsAt).toBe(0.4)
+  })
+
+  it('leaves resultsAt open while the results gate is closed', () => {
+    expect(
+      stepClockState({ clock: 0.4, resultsAt: -1, held: 0, shimmer: NO_SHIMMER }, 0.02, photoOnly, false).resultsAt,
+    ).toBe(-1)
+  })
+
+  it('shifts the sweep by the arrival of the results', () => {
+    const step = stepClockState({ clock: 0.8, resultsAt: -1, held: 0, shimmer: NO_SHIMMER }, 0, open, false)
+    expect(step.shift).toBe(sweepShift(0.8, 0.8, false))
+    expect(step.shift).toBeGreaterThan(0)
+    expect(stepClockState({ clock: 0.8, resultsAt: -1, held: 0, shimmer: NO_SHIMMER }, 0, open, true).shift).toBe(0)
+  })
+
+  it('counts the time that the closed results gate holds the clock, and starts the shimmer after SHIMMER_DELAY', () => {
+    const held = { clock: GATE_RESULTS, resultsAt: -1, held: 0, shimmer: NO_SHIMMER }
+    const first = stepClockState(held, 0.5, photoOnly, false)
+    expect(first.clock).toBe(GATE_RESULTS)
+    expect(first.held).toBe(0.5)
+    expect(first.shimmer.level).toBe(1)
+    const second = stepClockState(first, 1, photoOnly, false)
+    expect(second.held).toBe(1.5)
+    expect(second.shimmer.level).toBe(1)
+  })
+
+  it('fades the shimmer out when the results gate opens', () => {
+    const shining = { clock: GATE_RESULTS, resultsAt: -1, held: 0.9, shimmer: { level: 1, phase: 0.3 } }
+    expect(stepClockState(shining, SHIMMER_FADE / 2, open, false).shimmer.level).toBeCloseTo(0.5, 9)
+    expect(stepClockState(shining, SHIMMER_FADE, open, false).shimmer.level).toBe(0)
+  })
+
+  it('does not count before the clock reaches the results gate', () => {
+    expect(
+      stepClockState({ clock: 0.2, resultsAt: -1, held: 0.3, shimmer: NO_SHIMMER }, 0.02, photoOnly, false).held,
+    ).toBe(0)
+  })
+
+  it('counts from the start in the cross-fade, where the gate is at 0', () => {
+    expect(
+      stepClockState(
+        { clock: 0, resultsAt: -1, held: 0, shimmer: NO_SHIMMER },
+        0.05,
+        { photo: true, results: false },
+        true,
+      ).held,
+    ).toBe(0.05)
+  })
+
+  it('is done at the end with an open results gate, and not with a closed one', () => {
+    const atEnd = { clock: TRANSITION_END, resultsAt: 0, held: 0, shimmer: NO_SHIMMER }
+    expect(stepClockState(atEnd, 0.02, open, false).done).toBe(true)
+    expect(stepClockState(atEnd, 0.02, photoOnly, false).done).toBe(false)
+  })
+
+  it('moves the end later by the shift', () => {
+    const state = { clock: TRANSITION_END, resultsAt: 1, held: 0, shimmer: NO_SHIMMER }
+    expect(stepClockState(state, 0, open, false).done).toBe(false)
+  })
+
+  it('does not change the state that it gets', () => {
+    const state = { clock: 0.4, resultsAt: -1, held: 0, shimmer: NO_SHIMMER }
+    stepClockState(state, 0.02, open, false)
+    expect(state).toEqual({ clock: 0.4, resultsAt: -1, held: 0, shimmer: NO_SHIMMER })
+  })
+})
+
+const quad = (x: number): Quad => [
+  { x, y: 0 },
+  { x: x + 1, y: 0 },
+  { x: x + 1, y: 1 },
+  { x, y: 1 },
+]
+
+describe('frameAt', () => {
+  const warp: TransitionPlan = { from: quad(10), to: quad(0), crossFade: false, version: 1 }
+  const fade: TransitionPlan = { ...warp, crossFade: true }
+
+  it('starts on the locked grid and ends on the square, with the grid and the dots on the same quad', () => {
+    const start = frameAt(0, 0, warp)
+    expect(start.grid).toEqual(warp.from)
+    expect(start.quad).toEqual(start.grid)
+    const end = frameAt(TRANSITION_END, 0, warp)
+    expect(end.grid).toEqual(warp.to)
+    expect(end.quad).toEqual(end.grid)
+  })
+
+  it('moves the grid with the flatten channel', () => {
+    const frame = frameAt(0.3, 0, warp)
+    const flatten = transitionAt(0.3, false, 0).flatten
+    expect(frame.grid[0].x).toBeCloseTo(10 - 10 * flatten, 12)
+    expect(frame.channels).toEqual(transitionAt(0.3, false, 0))
+    expect(frame.crossFade).toBe(false)
+  })
+
+  it('keeps the dots on the locked grid and the cells on the square in the cross-fade', () => {
+    const frame = frameAt(0.1, 0, fade)
+    expect(frame.quad).toEqual(fade.from)
+    expect(frame.grid).toEqual(fade.to)
+    expect(frame.crossFade).toBe(true)
+    expect(frame.channels).toEqual(transitionAt(0.1, true, 0))
+  })
+
+  it('passes the shift on to the channels', () => {
+    expect(frameAt(1.4, 0.2, warp).channels).toEqual(transitionAt(1.4, false, 0.2))
   })
 })

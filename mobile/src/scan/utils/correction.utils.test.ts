@@ -1,10 +1,21 @@
-import { correctionLayout, cellLook, cellsToCheck, drawGridLines, gridLineStyle } from './correction.utils'
+import {
+  boardLinesMatrix,
+  correctionLayout,
+  cellLook,
+  cellsToCheck,
+  drawGridLines,
+  gridLineStyle,
+} from './correction.utils'
+import type { Quad } from '@/utils/geometry.utils'
 import type { Rect } from '@/utils/geometry.utils'
 import type { CellResult } from '@/scanner'
 import type { SkCanvas, SkPaint } from '@shopify/react-native-skia'
-import type { Homography } from '@/utils/homography.utils'
+import { lineAt } from '@/gameKit/utils/boardLines.utils'
+import { project, unitToQuad, type Homography } from '@/utils/homography.utils'
+import { insetUnit } from '@/scan/utils/transition.utils'
 import { PANEL_HEIGHT, REVIEW_CONFIDENCE } from '@/scan/constants/correction.constants'
 import { cobalt } from '@/theme/themes/cobalt'
+import { plainLattice } from '@/scan/effects/common/lattice'
 
 // Three widths and three colours, so each line kind shows which token it reads.
 const STYLE = {
@@ -72,6 +83,25 @@ describe('correctionLayout', () => {
     const { bar } = correctionLayout({ width: 800, height: 400 }, { top: 0, bottom: 0, left: 20, right: 10 })
     expect(bar.x).toBe(36)
     expect(bar.width).toBe(800 - 32 - 30)
+  })
+
+  it.each([375, 402, 440])(
+    'keeps the layout of a %i point iPhone, which is narrower than the content width',
+    (width) => {
+      const view = { width, height: 874 }
+      expect(correctionLayout(view, insets, 60, 30, 560)).toEqual(correctionLayout(view, insets, 60, 30))
+      expect(correctionLayout(view, insets, 60, 30, 560).panelInset).toBe(0)
+    },
+  )
+
+  it('centres the bar and the grid at the content width on an iPad, and insets the panel content to it', () => {
+    const { bar, grid, panel, panelInset } = correctionLayout({ width: 1032, height: 1376 }, insets, 0, 0, 560)
+    expect(bar.width).toBe(560)
+    expect(bar.x).toBe((1032 - 560) / 2)
+    expect(grid.width).toBe(560)
+    expect(grid.x).toBe((1032 - 560) / 2)
+    expect(panel.width).toBe(1032)
+    expect(panelInset).toBe((1032 - 32 - 560) / 2)
   })
 })
 
@@ -214,5 +244,51 @@ describe('gridLineStyle', () => {
       boxWidth: cobalt.shape.gridLine.box,
       cellWidth: cobalt.shape.gridLine.cell,
     })
+  })
+})
+
+describe('boardLinesMatrix', () => {
+  it.each([
+    [320, 3],
+    [354.5, 2],
+  ])('equals the last transition frame for a board of side %d', (side, frameWidth) => {
+    const board: Quad = [
+      { x: 0, y: 0 },
+      { x: side, y: 0 },
+      { x: side, y: side },
+      { x: 0, y: side },
+    ]
+    const last = insetUnit(unitToQuad(board)!, frameWidth / 2, side)
+    boardLinesMatrix(side, frameWidth).forEach((value, i) => expect(value).toBeCloseTo(last[i]!, 9))
+  })
+})
+
+describe('boardLinesMatrix and lineAt', () => {
+  it('place every line of the board where the shared line positions put it', () => {
+    const side = 354.5
+    const m = boardLinesMatrix(side, 3)
+    for (let i = 0; i <= 9; i++) {
+      const at = lineAt(i, 9, side, 3)
+      expect(project(m, 0.5, i / 9).y).toBeCloseTo(at, 9)
+      expect(project(m, i / 9, 0.5).x).toBeCloseTo(at, 9)
+    }
+  })
+})
+
+describe('drawGridLines on a lattice without box lines', () => {
+  it('draws rows + 1 lines across and cols + 1 lines down, and no box line', () => {
+    const { canvas, paint, lines } = setup()
+    drawGridLines(canvas, paint, scale90, 1, STYLE, plainLattice(4, 6))
+    expect(lines).toHaveLength(5 + 7)
+    expect(lines.filter((l) => l.width === 3 && l.colour === STYLE.frame)).toHaveLength(4)
+    expect(lines.filter((l) => l.width === 2)).toHaveLength(0)
+    expect(lines.filter((l) => l.width === 1)).toHaveLength(3 + 5)
+  })
+
+  it('puts the lines at the cell borders of each direction', () => {
+    const { canvas, paint, lines } = setup()
+    drawGridLines(canvas, paint, scale90, 1, STYLE, plainLattice(3, 6))
+    expect(lines).toContainEqual(expect.objectContaining({ x0: 0, y0: 30, x1: 90, y1: 30 }))
+    expect(lines).toContainEqual(expect.objectContaining({ x0: 15, y0: 0, x1: 15, y1: 90 }))
   })
 })

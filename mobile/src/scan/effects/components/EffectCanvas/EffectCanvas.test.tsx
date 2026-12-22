@@ -1,7 +1,8 @@
 import { createPicture, Skia } from '@shopify/react-native-skia'
 import { render, screen } from '@testing-library/react-native'
 import { type SharedValue, useFrameCallback, useReducedMotion } from 'react-native-reanimated'
-import { transitionAt, type CaptureFrame } from '@/scan/utils/transition.utils'
+import type { CaptureFrame, CaptureSession } from '@/scan/hooks/useCaptureSession'
+import { transitionAt } from '@/scan/utils/transition.utils'
 import { EffectCanvas } from './EffectCanvas'
 import * as engine from '@/scan/effects/engine'
 import * as drawKit from '@/scan/effects/kit'
@@ -9,6 +10,7 @@ import { cobalt } from '@/theme/themes/cobalt'
 import { forest } from '@/theme/themes/forest'
 import { DEFAULT_INDEX, effectIndex } from '@/scan/effects/registry'
 import type { Quad, ViewSize } from '@/utils/geometry.utils'
+import { GRID, VIEW } from '@/scan/effects/effect.testkit'
 
 // Test effects stand in for the registry, so removing a real effect cannot break these tests.
 jest.mock('@/scan/effects/registry', () => {
@@ -75,15 +77,6 @@ const frameCallback = jest.mocked(useFrameCallback)
 const picture = jest.mocked(createPicture)
 const reducedMotion = jest.mocked(useReducedMotion)
 
-const VIEW = { width: 402, height: 874 }
-
-const grid: Quad = [
-  { x: 50, y: 300 },
-  { x: 350, y: 300 },
-  { x: 350, y: 600 },
-  { x: 50, y: 600 },
-]
-
 /** A shared value stand-in. get() reads value, so a test can change value between frames with Object.assign. */
 function shared<T>(value: T) {
   const holder = {
@@ -110,20 +103,29 @@ function lastFrame() {
   return canvas
 }
 
+/** The part of the capture session that the overlay reads. */
+function sessionOf(over: Partial<Pick<CaptureSession, 'startCapture' | 'stepClock' | 'captureFrame'>> = {}) {
+  return {
+    startCapture: jest.fn(),
+    stepClock: jest.fn(),
+    captureFrame: constant<CaptureFrame | null>(null),
+    ...over,
+  }
+}
+
 function renderCanvas(view: ViewSize, effect = DEFAULT_INDEX, outline: Quad | null = null) {
   const props = {
     outline: shared(outline),
     view: shared(view),
     effect: shared(effect),
     frameQuad: shared<Quad | null>(null),
-    onLock: jest.fn(),
+    session: sessionOf(),
   }
   render(<EffectCanvas {...props} />)
   return props
 }
 
 beforeEach(() => {
-  jest.clearAllMocks()
   reducedMotion.mockReturnValue(false)
 })
 
@@ -211,7 +213,7 @@ describe('EffectCanvas', () => {
   })
 
   it('switches to another effect on the next frame and draws nothing of the old one', () => {
-    const props = renderCanvas(VIEW, DEFAULT_INDEX, grid)
+    const props = renderCanvas(VIEW, DEFAULT_INDEX, GRID)
     tick(1)
     expect(lastFrame().drawAtlas).toHaveBeenCalledTimes(1)
     Object.assign(props.effect, { value: effectIndex('beta') })
@@ -222,7 +224,7 @@ describe('EffectCanvas', () => {
   })
 
   it('gives an effect with a runtime shader its compiled shader', () => {
-    renderCanvas(VIEW, effectIndex('gamma'), grid)
+    renderCanvas(VIEW, effectIndex('gamma'), GRID)
     tick(1)
     expect(lastFrame().drawRect).toHaveBeenCalledTimes(1)
   })
@@ -232,7 +234,7 @@ describe('EffectCanvas', () => {
     jest.mocked(Skia.RuntimeEffect.Make).mockImplementationOnce(() => {
       throw new Error('Error in sksl: bad')
     })
-    renderCanvas(VIEW, effectIndex('gamma'), grid)
+    renderCanvas(VIEW, effectIndex('gamma'), GRID)
     tick(1)
     tick(1 + 1 / 60)
     expect(lastFrame().drawRect).not.toHaveBeenCalled()
@@ -268,25 +270,25 @@ describe('lock-on', () => {
     { x: 0.8, y: 0.65 },
     { x: 0.2, y: 0.65 },
   ]
-  it('calls onLock once, with the normalised quad, when the scene locks on', async () => {
+  it('starts the capture once, with the normalised quad and the automatic source, when the scene locks on', async () => {
     // Three seconds of frames make the development frame-rate log fire.
     const log = jest.spyOn(console, 'log').mockImplementation(() => {})
-    const onLock = jest.fn()
+    const startCapture = jest.fn()
     render(
       <EffectCanvas
-        outline={fresh(grid)}
+        outline={fresh(GRID)}
         view={constant(VIEW)}
         effect={constant(DEFAULT_INDEX)}
         frameQuad={constant<Quad | null>(NORMALISED)}
-        onLock={onLock}
+        session={sessionOf({ startCapture })}
       />,
     )
     const callback = frameCallback.mock.calls.at(-1)![0]
     for (let ms = 0; ms <= 3000; ms += 1000 / 60) callback({ timestamp: ms } as never)
     // The worklets mock runs scheduleOnRN in a microtask.
     await new Promise((resolve) => setImmediate(resolve))
-    expect(onLock).toHaveBeenCalledTimes(1)
-    expect(onLock).toHaveBeenCalledWith(NORMALISED)
+    expect(startCapture).toHaveBeenCalledTimes(1)
+    expect(startCapture).toHaveBeenCalledWith(NORMALISED, 'auto')
     log.mockRestore()
   })
 })
@@ -299,11 +301,11 @@ describe('the lock log', () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => {})
     render(
       <EffectCanvas
-        outline={fresh(grid)}
+        outline={fresh(GRID)}
         view={constant(VIEW)}
         effect={constant(DEFAULT_INDEX)}
         frameQuad={constant<Quad | null>(null)}
-        onLock={jest.fn()}
+        session={sessionOf()}
       />,
     )
     const callback = frameCallback.mock.calls.at(-1)![0]
@@ -318,23 +320,23 @@ describe('the lock log', () => {
     log.mockRestore()
   })
 
-  it('logs that onLock is not called when the scene locks on without a frame quad', async () => {
+  it('logs that the capture does not start when the scene locks on without a frame quad', async () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => {})
-    const onLock = jest.fn()
+    const startCapture = jest.fn()
     render(
       <EffectCanvas
-        outline={fresh(grid)}
+        outline={fresh(GRID)}
         view={constant(VIEW)}
         effect={constant(DEFAULT_INDEX)}
         frameQuad={constant<Quad | null>(null)}
-        onLock={onLock}
+        session={sessionOf({ startCapture })}
       />,
     )
     const callback = frameCallback.mock.calls.at(-1)![0]
     for (let ms = 0; ms <= 3000; ms += 1000 / 60) callback({ timestamp: ms } as never)
     await new Promise((resolve) => setImmediate(resolve))
-    expect(onLock).not.toHaveBeenCalled()
-    expect(lockLines(log)).toContain('[lock] locked, but frameQuad is null: onLock not called')
+    expect(startCapture).not.toHaveBeenCalled()
+    expect(lockLines(log)).toContain('[lock] locked, but frameQuad is null: startCapture not called')
     log.mockRestore()
   })
 
@@ -343,17 +345,16 @@ describe('the lock log', () => {
     const value = shared<CaptureFrame | null>(null)
     render(
       <EffectCanvas
-        outline={fresh(grid)}
+        outline={fresh(GRID)}
         view={constant(VIEW)}
         effect={constant(DEFAULT_INDEX)}
         frameQuad={constant<Quad | null>(null)}
-        onLock={jest.fn()}
-        capture={value}
+        session={sessionOf({ captureFrame: value })}
       />,
     )
     const callback = frameCallback.mock.calls.at(-1)![0]
     callback({ timestamp: 0 } as never)
-    Object.assign(value, { value: { quad: grid, grid, channels: transitionAt(0.2, false) } })
+    Object.assign(value, { value: { quad: GRID, grid: GRID, channels: transitionAt(0.2, false) } })
     // The first frame logs in the live phase. The worklets mock delivers it in a microtask, so wait before the clear.
     await new Promise((resolve) => setImmediate(resolve))
     log.mockClear()
@@ -367,48 +368,45 @@ describe('the lock log', () => {
 // The spy comes before render: the frame worklet captures advanceCapture when it is created.
 const advanceCaptureSpy = () => jest.spyOn(engine, 'advanceCapture')
 
-describe('beforeFrame', () => {
+describe('the clock step', () => {
   it('runs first in each frame, with the timestamp in milliseconds, before the overlay reads the capture', () => {
     const order: string[] = []
-    const capture = shared<CaptureFrame | null>(null)
-    const read = capture.get
-    Object.assign(capture, {
+    const captureFrame = shared<CaptureFrame | null>(null)
+    const read = captureFrame.get
+    Object.assign(captureFrame, {
       get: () => {
         order.push('capture')
         return read()
       },
     })
-    const beforeFrame = jest.fn(() => order.push('clock'))
+    const stepClock = jest.fn(() => order.push('clock'))
     render(
       <EffectCanvas
-        outline={shared<Quad | null>(grid)}
+        outline={shared<Quad | null>(GRID)}
         view={shared(VIEW)}
         effect={shared(DEFAULT_INDEX)}
         frameQuad={shared<Quad | null>(null)}
-        onLock={jest.fn()}
-        capture={capture}
-        beforeFrame={beforeFrame}
+        session={sessionOf({ captureFrame, stepClock })}
       />,
     )
     tick(2)
-    expect(beforeFrame).toHaveBeenCalledWith(2000)
+    expect(stepClock).toHaveBeenCalledWith(2000)
     expect(order.slice(0, 2)).toEqual(['clock', 'capture'])
   })
 
   it('runs before the view has a size', () => {
-    const beforeFrame = jest.fn()
+    const stepClock = jest.fn()
     render(
       <EffectCanvas
         outline={shared<Quad | null>(null)}
         view={shared({ width: 0, height: 0 })}
         effect={shared(DEFAULT_INDEX)}
         frameQuad={shared<Quad | null>(null)}
-        onLock={jest.fn()}
-        beforeFrame={beforeFrame}
+        session={sessionOf({ stepClock })}
       />,
     )
     tick(1)
-    expect(beforeFrame).toHaveBeenCalledTimes(1)
+    expect(stepClock).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -420,20 +418,19 @@ describe('the capture phase', () => {
     { x: 16, y: 490 },
   ]
 
-  it('rides the capture quad and never calls onLock while capture is set', async () => {
+  it('rides the capture quad and never starts a capture while the session has a frame', async () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => {})
     const capture = advanceCaptureSpy()
-    const onLock = jest.fn()
+    const startCapture = jest.fn()
     const channels = transitionAt(0.2, false)
     const value = shared<CaptureFrame | null>(null)
     render(
       <EffectCanvas
-        outline={fresh(grid)}
+        outline={fresh(GRID)}
         view={constant(VIEW)}
         effect={constant(DEFAULT_INDEX)}
-        frameQuad={constant<Quad | null>(grid)}
-        onLock={onLock}
-        capture={value}
+        frameQuad={constant<Quad | null>(GRID)}
+        session={sessionOf({ startCapture, captureFrame: value })}
       />,
     )
     const callback = frameCallback.mock.calls.at(-1)![0]
@@ -441,7 +438,7 @@ describe('the capture phase', () => {
     Object.assign(value, { value: { quad: flat, grid: flat, channels } })
     for (let ms = 1000 / 60; ms <= 3000; ms += 1000 / 60) callback({ timestamp: ms } as never)
     await new Promise((resolve) => setImmediate(resolve))
-    expect(onLock).not.toHaveBeenCalled()
+    expect(startCapture).not.toHaveBeenCalled()
     expect(capture).toHaveBeenCalled()
     const [, , quad, , passed] = capture.mock.calls.at(-1)!
     expect(quad).toBe(flat)
@@ -450,16 +447,15 @@ describe('the capture phase', () => {
     log.mockRestore()
   })
 
-  it('runs the live phase while capture is null', () => {
+  it('runs the live phase while the session has no frame', () => {
     const capture = advanceCaptureSpy()
     render(
       <EffectCanvas
-        outline={constant<Quad | null>(grid)}
+        outline={constant<Quad | null>(GRID)}
         view={constant(VIEW)}
         effect={constant(DEFAULT_INDEX)}
         frameQuad={constant<Quad | null>(null)}
-        onLock={jest.fn()}
-        capture={constant<CaptureFrame | null>(null)}
+        session={sessionOf()}
       />,
     )
     tick(1)

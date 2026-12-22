@@ -1,6 +1,6 @@
 import torch
 
-from sudoku_ml.augment import augment
+from sudoku_ml.dataset.augment import augment
 
 
 def batch() -> torch.Tensor:

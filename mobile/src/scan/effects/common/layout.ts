@@ -25,6 +25,23 @@ export function noise(i: number, k: number): number {
   return s - Math.floor(s)
 }
 
+/** Dot i at a home. The index alone gives its wander, size and twinkle. */
+export function dotAt(i: number, homeX: number, homeY: number): Dot {
+  'worklet'
+  return {
+    homeX,
+    homeY,
+    ax: WANDER_MIN + (WANDER_MAX - WANDER_MIN) * noise(i, 3),
+    ay: WANDER_MIN + (WANDER_MAX - WANDER_MIN) * noise(i, 4),
+    fx: 0.5 + 0.6 * noise(i, 5),
+    fy: 0.5 + 0.6 * noise(i, 6),
+    px: noise(i, 7) * 2 * Math.PI,
+    py: noise(i, 8) * 2 * Math.PI,
+    size: 0.75 + 0.5 * noise(i, 9),
+    tw: 1.2 + 2.2 * noise(i, 10),
+  }
+}
+
 export function createDots(view: ViewSize): Dot[] {
   'worklet'
   const columns = Math.max(1, Math.round(view.width / DOT_SPACING))
@@ -35,18 +52,13 @@ export function createDots(view: ViewSize): Dot[] {
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const i = dots.length
-      dots.push({
-        homeX: (column + 0.5 + (noise(i, 1) - 0.5) * 2 * JITTER) * cellWidth,
-        homeY: (row + 0.5 + (noise(i, 2) - 0.5) * 2 * JITTER) * cellHeight,
-        ax: WANDER_MIN + (WANDER_MAX - WANDER_MIN) * noise(i, 3),
-        ay: WANDER_MIN + (WANDER_MAX - WANDER_MIN) * noise(i, 4),
-        fx: 0.5 + 0.6 * noise(i, 5),
-        fy: 0.5 + 0.6 * noise(i, 6),
-        px: noise(i, 7) * 2 * Math.PI,
-        py: noise(i, 8) * 2 * Math.PI,
-        size: 0.75 + 0.5 * noise(i, 9),
-        tw: 1.2 + 2.2 * noise(i, 10),
-      })
+      dots.push(
+        dotAt(
+          i,
+          (column + 0.5 + (noise(i, 1) - 0.5) * 2 * JITTER) * cellWidth,
+          (row + 0.5 + (noise(i, 2) - 0.5) * 2 * JITTER) * cellHeight,
+        ),
+      )
     }
   }
   return dots

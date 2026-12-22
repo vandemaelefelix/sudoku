@@ -2,8 +2,10 @@ import { createPicture, type SkImage } from '@shopify/react-native-skia'
 import { render, screen } from '@testing-library/react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import { TransitionCanvas } from './TransitionCanvas'
-import { type CaptureFrame, transitionAt } from '@/scan/utils/transition.utils'
+import type { CaptureFrame } from '@/scan/hooks/useCaptureSession'
+import { transitionAt } from '@/scan/utils/transition.utils'
 import type { Quad } from '@/utils/geometry.utils'
+import { plainLattice } from '@/scan/effects/common/lattice'
 
 const QUAD: Quad = [
   { x: 40, y: 100 },
@@ -13,7 +15,7 @@ const QUAD: Quad = [
 ]
 
 function Harness({ crossFade }: { crossFade: boolean }) {
-  const capture = useSharedValue<CaptureFrame | null>({
+  const captureFrame = useSharedValue<CaptureFrame | null>({
     quad: QUAD,
     grid: QUAD,
     channels: transitionAt(0.4, crossFade),
@@ -21,28 +23,85 @@ function Harness({ crossFade }: { crossFade: boolean }) {
   })
   const image = useSharedValue<SkImage | null>({ width: () => 900, height: () => 1600 } as unknown as SkImage)
   const view = useSharedValue({ width: 402, height: 874 })
+  const locked: Quad = [
+    { x: 0.2, y: 0.2 },
+    { x: 0.8, y: 0.2 },
+    { x: 0.8, y: 0.8 },
+    { x: 0.2, y: 0.8 },
+  ]
   return (
     <TransitionCanvas
-      capture={capture}
+      session={{ captureFrame, image, quad: locked, crossFade, shimmer: useSharedValue({ level: 0, phase: 0 }) }}
       view={view}
-      image={image}
-      locked={[
-        { x: 0.2, y: 0.2 },
-        { x: 0.8, y: 0.2 },
-        { x: 0.8, y: 0.8 },
-        { x: 0.2, y: 0.8 },
-      ]}
-      crossFade={crossFade}
       side={320}
     />
   )
 }
 
-beforeEach(() => jest.clearAllMocks())
+function Lattice() {
+  const captureFrame = useSharedValue<CaptureFrame | null>({
+    quad: QUAD,
+    grid: QUAD,
+    channels: transitionAt(1, false),
+    crossFade: false,
+  })
+  const image = useSharedValue<SkImage | null>(null)
+  const view = useSharedValue({ width: 402, height: 874 })
+  const session = { captureFrame, image, quad: null, crossFade: false, shimmer: useSharedValue({ level: 0, phase: 0 }) }
+  return <TransitionCanvas session={session} view={view} side={320} lattice={plainLattice(4, 6)} />
+}
 
 it.each([false, true])('draws one picture over the view (cross-fade %s)', (crossFade) => {
   render(<Harness crossFade={crossFade} />)
   expect(screen.getByTestId('transition-canvas').props.pointerEvents).toBe('none')
   expect(screen.getByTestId('skia-picture')).toBeTruthy()
   expect(createPicture).toHaveBeenCalled()
+})
+
+it('takes the lattice of the scan', () => {
+  render(<Lattice />)
+  expect(screen.getByTestId('skia-picture')).toBeTruthy()
+})
+
+function Shimmering() {
+  const captureFrame = useSharedValue<CaptureFrame | null>({
+    quad: QUAD,
+    grid: QUAD,
+    channels: transitionAt(0.7, false),
+    crossFade: false,
+  })
+  const image = useSharedValue<SkImage | null>(null)
+  const view = useSharedValue({ width: 402, height: 874 })
+  const shimmer = useSharedValue({ level: 1, phase: 0.5 })
+  return (
+    <TransitionCanvas
+      session={{ captureFrame, image, quad: null, crossFade: false, shimmer }}
+      view={view}
+      side={320}
+      lattice={plainLattice(4, 6)}
+    />
+  )
+}
+
+it('draws the shimmer over the grid while the results gate holds', () => {
+  const canvas = {
+    save: jest.fn(),
+    restore: jest.fn(),
+    clipPath: jest.fn(),
+    drawRect: jest.fn(),
+    drawPath: jest.fn(),
+    drawLine: jest.fn(),
+    drawImageRect: jest.fn(),
+    concat: jest.fn(),
+    drawImage: jest.fn(),
+    saveLayer: jest.fn(),
+  }
+  jest.mocked(createPicture).mockImplementation(((draw: (c: unknown) => void) => {
+    draw(canvas)
+    return {}
+  }) as never)
+  render(<Shimmering />)
+  // The shimmer clips to the grid and fills the bounds of the grid.
+  expect(canvas.clipPath).toHaveBeenCalled()
+  expect(canvas.drawRect).toHaveBeenCalled()
 })
