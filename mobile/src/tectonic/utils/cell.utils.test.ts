@@ -103,3 +103,11 @@ describe('assist shades (TF-21)', () => {
     expect(new Set(paused.map((view) => view.shade))).toEqual(new Set(['none']))
   })
 })
+
+it('shows only the hint while one is open: no selection and no shades (ADR-032)', () => {
+  const game = { ...sampleSession(), selected: 0 }
+  const plain = game.layout.regions.map(() => 0)
+  const views = cellViews(game, plain, false, undefined, { focus: [], pattern: [], target: [1] })
+  expect(views.every((view) => !view.selected && view.shade === 'none')).toBe(true)
+  expect(views[1]!.hintFill).toBe('target')
+})

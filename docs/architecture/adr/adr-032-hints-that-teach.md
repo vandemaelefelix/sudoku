@@ -230,3 +230,16 @@ keep the current look of the app. This amendment replaces decision 11 and the ro
 2. Tectonic has six techniques: naked single, hidden single, shared neighbour, naked subset, hidden subset and trial and error.
 3. Trial and error has no short why. It shows only the answer rung.
 4. A hint that shows the answer counts once, as in decision 7. The ids are `tectonic.technique.*`, apart from the Sudoku ids (ADR-033).
+
+## Amendment 2026-12-22: the Tectonic card names no place
+
+The developer played large Tectonic boards. "Row 14, column 9" made the player count cells.
+
+1. The Tectonic card names no row, column or region number. It says "the marked cell", "the darkest cell" or "the
+   shaded area". The grid shows which.
+2. A cell that the text talks about alone takes the strongest fill.
+3. On a Tectonic board the target takes the fill of the selection and a ring. The hint fills are too close to the
+   region tints. The ring is the one exception to "fills only": a fill alone is easy to miss on a large board.
+4. A large board brings the cells of the hint to the centre.
+
+The Sudoku card does not change. A screen reader does not read the highlights, so it gets less from the Tectonic card.

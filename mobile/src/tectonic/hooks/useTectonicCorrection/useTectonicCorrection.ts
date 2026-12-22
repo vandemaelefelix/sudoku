@@ -128,7 +128,9 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
     fix: null,
   }))
   const { draft, checks, focusFromTap, solutionOf, startBlock, checking, fix: fixIndex } = state
-  const layout = useMemo(() => layoutOfDraft(draft), [draft])
+  // A digit edit keeps the walls, so it must keep the layout: the board rebuilds everything that hangs on it.
+  const { rows, cols, edges, thick: walls } = draft
+  const layout = useMemo(() => layoutOfDraft({ rows, cols, edges, thick: walls }), [rows, cols, edges, walls])
   const issues = useMemo(() => checkDraft(draft), [draft])
   const clean = issues.bigRegions.length + issues.looseWalls.length + issues.badDigits.length === 0
   const flow = useMemo(() => checkItems(draftFromScan(scan)), [scan])
@@ -193,12 +195,21 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
     }
   }, [])
 
+  // The board keeps these through every edit: a new one renders hundreds of cells or wall targets again.
+  const selectCell = useCallback(
+    (cell: number) =>
+      setState((old) => ({ ...old, fix: null, focusFromTap: true, checks: focusCell(old.draft, old.checks, cell) })),
+    [],
+  )
+  const selectEdge = useCallback(
+    (edge: number) =>
+      setState((old) => ({ ...old, fix: null, focusFromTap: true, checks: focusEdge(old.draft, old.checks, edge) })),
+    [],
+  )
   const actions = useMemo<TectonicCorrection['actions']>(
     () => ({
-      selectCell: (cell) =>
-        setState((old) => ({ ...old, fix: null, focusFromTap: true, checks: focusCell(old.draft, old.checks, cell) })),
-      selectEdge: (edge) =>
-        setState((old) => ({ ...old, fix: null, focusFromTap: true, checks: focusEdge(old.draft, old.checks, edge) })),
+      selectCell,
+      selectEdge,
       setWall: (thick) =>
         edit((old) => {
           const item = old.checks.focus
@@ -250,7 +261,7 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
           .finally(() => setState((old) => ({ ...old, checking: false })))
       },
     }),
-    [edit, answered, draft, clean, checking, onDone, fix],
+    [selectCell, selectEdge, edit, answered, draft, clean, checking, onDone, fix],
   )
 
   return {

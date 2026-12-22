@@ -22,9 +22,6 @@ export const styles = StyleSheet.create((theme) => ({
   bottomRight: {
     right: theme.space.sm,
   },
-  bottomLeft: {
-    left: theme.space.sm,
-  },
   viewport: {
     position: 'absolute',
     borderWidth: theme.shape.stroke.dot,

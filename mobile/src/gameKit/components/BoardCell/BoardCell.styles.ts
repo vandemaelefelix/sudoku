@@ -27,6 +27,14 @@ export const styles = StyleSheet.create((theme) => {
       borderRadius: theme.components.checkRing.round ? theme.shape.radius.pill : (radius ?? theme.shape.radius.sm),
       borderColor: theme.components.checkRing.color,
     }),
+    // The ring of a strong hint target. Its sizes follow the cell, because a zoomed board scales them.
+    spot: (size: number) => ({
+      position: 'absolute' as const,
+      inset: size * 0.06,
+      borderRadius: theme.shape.radius.pill,
+      borderWidth: size * 0.1,
+      borderColor: theme.components.cell.hintSupport,
+    }),
     ringOpen: { borderWidth: theme.shape.stroke.ring, borderStyle: 'solid' as const },
     warn: { backgroundColor: theme.colors.warningSurface },
     overlay: { position: 'absolute' as const, inset: 0, pointerEvents: 'none' as const },

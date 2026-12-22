@@ -43,7 +43,7 @@ export function Dock({ layout, onLearn }: DockProps) {
         <Tools />
         <Keypad layout={layout} />
       </Animated.View>
-      {hint !== null && <HintCard hint={hint} cols={layout.cols} onLearn={onLearn} />}
+      {hint !== null && <HintCard hint={hint} onLearn={onLearn} />}
     </View>
   )
 }

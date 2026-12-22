@@ -192,6 +192,7 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
               rows={draft.rows}
               cols={draft.cols}
               outer={theme.shape.gridLine.outer}
+              bleed={grid.x}
               selectedCell={selected}
               selectionFromTap={correction.focusFromTap}
               onTapCell={actions.selectCell}

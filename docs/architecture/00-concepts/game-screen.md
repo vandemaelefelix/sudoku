@@ -46,6 +46,9 @@ The grid marks the selected cell with a **selection tile**: a fill clearly stron
 tile lies above the cell fills and under the digits and the grid lines, so a line never doubles. It slides to a new cell.
 With Reduce Motion it jumps (ADR-026).
 
+A board with more than 100 cells has no entrance, no tile slide and no pulse in its cells.
+The animations are too slow there. The tile then jumps to the selected cell.
+
 A wrong entry keeps its conflict fill, whatever the assists are.
 
 ### States
@@ -177,8 +180,9 @@ The Tectonic game board and the Tectonic correction grid use `ZoomableBoard` fro
 | Maximum scale | Cell size of 56 pt, hard cap `4` |
 | Pinch snap | A pinch that ends below scale `1.1` snaps back to fit |
 | Minimap | Shown above scale `1.15`, about 64 pt |
-| Control fade | The Fit icon and the minimap fade out after 1.5 s without a finger down or camera movement |
-| Pan slack | A board that overflows pans up to 20 pt past its frame |
+| Control fade | The Fit icon and the minimap fade out after 1.5 s without a pan, a pinch or camera movement. A tap does not bring them back |
+| Pan slack | A board that overflows pans up to 20 pt past its frame. A drag follows up to 24 pt more and springs back. A fling stops softly |
+| Hint zoom | A hint centres the cells that it names and zooms until a cell reaches 32 pt |
 | Camera move from code | 350 ms, slow at the start and at the end |
 
 The camera stores `{ scale, tx, ty }` and applies a Reanimated transform around the board centre. Cell `Pressable` views stay inside the transform, so native hit testing and the selection tile stay aligned.
@@ -188,12 +192,15 @@ The camera stores `{ scale, tx, ty }` and applies a Reanimated transform around 
 - **Gestures and moves:** a finger on the board stops a camera move. A touch that stops the momentum of a pan is no tap. The board holds still while only one finger of a pinch stays down.
 - **Clamping:** the board covers the viewport on an axis where it is larger, except for the pan slack. It centres on an axis where it is smaller.
 - **Edge fade:** each side of the viewport with hidden board fades softly to the page colour. The fade takes no touch.
+- **Screen edges:** a zoomable board reaches the left and right edges of the screen. It has no fade on those sides.
 - **Covered bottom:** the panel of the correction screen grows over the board. The camera then uses the part above the panel.
 - **Auto-pan:** a selection change from a hint or check pans the minimum to bring the cell inside the viewport inset by one cell. Scale does not change. A direct tap on a visible cell does not pan. A tapped cell under the panel does.
 - **Highlight focus:** a hint or suggested fix with cells outside the view moves the camera to show them.
+- **Hint zoom:** a hint brings the cells that it names to the centre. It zooms in a little while its cells are small. It zooms out only when the cells do not fit.
+- **Tap mark:** the game board marks a tapped cell at once, before the selection renders. The old selection hides at once. The mark lies under the grid lines and has the colour of the selection.
 - **Fit icon:** a small icon button in the top-right corner of the board. It shows only while zoomed and resets the camera to scale `1`. It is see-through. A faded control takes no touch. With a screen reader on, the Fit icon stays.
 - **Accessibility:** Reduce Motion makes camera moves instant and gives a pan no momentum. A one-time "Tap an area to zoom in" hint persists in settings storage once dismissed or used.
-- **Minimap:** shows the board outline and the viewport rectangle. It moves to the bottom-left corner if the selected cell sits under the bottom-right corner. A tap or drag moves the viewport. It is see-through and fades with the Fit icon.
+- **Minimap:** shows the board outline and the viewport rectangle in the bottom-right corner. It takes no touch. A tap on or near it hides it until the next pan or pinch, so the board behind it is clear. It is see-through and fades with the Fit icon.
 
 ### Game session
 

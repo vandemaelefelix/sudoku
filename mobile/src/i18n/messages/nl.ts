@@ -413,7 +413,10 @@ export const nl: Record<MessageId, string> = {
   'tectonic.size.option': '{name}, {rows} bij {cols}',
   'tectonic.cell.place':
     'Rij {row}, kolom {column}, gebied {region} van {regions}, {size, plural, one {# vakje} other {# vakjes}}',
-  'tectonic.hint.part.region': 'gebied {region}',
+  'tectonic.hint.part.region': 'het gekleurde gebied',
+  'tectonic.hint.part.cell': 'het gemarkeerde vakje',
+  'tectonic.hint.part.cells': '{count, plural, one {het gemarkeerde vakje} other {de gemarkeerde vakjes}}',
+  'tectonic.hint.part.targets': '{count, plural, one {het donkerste vakje} other {de donkerste vakjes}}',
   'tectonic.hint.mistake': '{cell} bevat een fout cijfer. Wis het eerst.',
   'tectonic.hint.fallback':
     'Geen techniek past op dit bord. Zet {digit} in {cell}, het vakje met de minste mogelijke cijfers.',

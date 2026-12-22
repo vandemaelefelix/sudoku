@@ -116,6 +116,12 @@ const SHAPE_PAIRS: Pair[] = [
     (t) => mixHex(t.components.cell.hintTargetFill, t.components.cell.hintGhost, t.components.cell.hintGhostOpacity),
     (t) => t.components.cell.hintTargetFill,
   ],
+  // The Tectonic board fills its hint target as a selection.
+  [
+    'ghost digit on the selection tile',
+    (t) => mixHex(t.components.cell.selectedTile, t.components.cell.hintGhost, t.components.cell.hintGhostOpacity),
+    (t) => t.components.cell.selectedTile,
+  ],
 ]
 
 /**

@@ -1,4 +1,4 @@
-import { type BoardEdges, boardSegments, lineAt, lineRects } from './boardLines.utils'
+import { type BoardEdges, boardSegments, lineAt, insideFrame, lineRects } from './boardLines.utils'
 
 // Two rows, three columns: the edge 0 is right of the cell 0, the edge 1 is below the cell 0, the edge 2 is right of the cell 4.
 const draft: BoardEdges = {
@@ -86,5 +86,15 @@ describe('lineRects', () => {
       expect(left * 2.625).toBeCloseTo(Math.round(left * 2.625))
       expect(width * 2.625).toBeCloseTo(3)
     }
+  })
+})
+
+describe('insideFrame', () => {
+  it('trims a line at the frame and drops one that lies on it', () => {
+    const rects = [
+      { left: 1, top: 10, width: 98, height: 2 },
+      { left: 0, top: 0, width: 1, height: 1 },
+    ]
+    expect(insideFrame(rects, 100, 100, 2, 1)).toEqual([{ left: 2, top: 10, width: 96, height: 2 }])
   })
 })

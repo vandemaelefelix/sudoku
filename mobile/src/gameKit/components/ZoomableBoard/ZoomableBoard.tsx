@@ -7,16 +7,23 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withDecay,
+  withSpring,
   withTiming,
   type SharedValue,
+  ReduceMotion,
+  withDelay,
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { Icon } from '@/components/Icon'
 import { BoardEdgeFade } from '@/gameKit/components/BoardEdgeFade'
 import { BoardMinimap } from '@/gameKit/components/BoardMinimap'
+import { TapMarkContext } from '@/gameKit/components/TapMark'
 import {
   CAMERA_ANIM_MS,
+  PRESS_HOLD_MS,
   MINIMAP_SHOW_SCALE,
+  PAN_RETURN_MS,
+  PAN_SPRING_RATE,
   TOUCH_PAN,
   TOUCH_PINCH,
   TOUCH_TAP,
@@ -34,14 +41,17 @@ import {
   focusRegionCamera,
   isCellCovered,
   isZoomEnabled,
-  minimapCorner,
+  isPointOnMinimap,
   panToShowCells,
   showCellsCamera,
+  hintCellsCamera,
+  stretchPan,
+  flingIntoLimit,
+  unstretchPan,
   visibleHeight,
   zoomAroundPoint,
   type BoardGeometry,
   type Camera,
-  type MinimapCorner,
 } from '@/gameKit/utils/boardCamera.utils'
 import { zoomHintStore } from '@/gameKit/zoomHintStore'
 import { useIntl } from '@/i18n/hooks/useIntl'
@@ -56,12 +66,16 @@ export type ZoomableBoardProps = {
   cols: number
   /** Outer grid frame width in points on each side of the board. */
   outer: number
+  /** Points that the screen pads the board on each side. The zoomable board reaches over them, to the screen edges. */
+  bleed?: number | undefined
   /** Selected cell index, or null when no cell is selected. */
   selectedCell?: number | null | undefined
   /** True when the latest selection came from a direct tap on the board. Direct taps do not auto-pan. */
   selectionFromTap?: boolean | undefined
   /** A tap on a cell that is too small to select it directly. It does not run for the selected cell: a second tap deselects. */
   onTapCell?: ((cell: number) => void) | undefined
+  /** A tap marks its cell at once, before the board renders the selection. Only for a board where each tap selects a cell. */
+  marksTaps?: boolean | undefined
   /**
    * Points at the bottom of the viewport that another view covers. With a number, the board can pan also when it is
    * not zoomable, so that nothing stays under that view.
@@ -71,6 +85,8 @@ export type ZoomableBoardProps = {
   areaOf?: ((cell: number) => readonly number[] | null) | undefined
   /** Cells highlighted by a hint or check. When outside the view, the camera moves to show them. */
   focusCells?: readonly number[] | null | undefined
+  /** The highlighted cells also get a little zoom while they are too small to read well. */
+  zoomsToFocus?: boolean | undefined
   /** Optional key that forces re-focus when the same cells are highlighted again. */
   focusKey?: string | number | null | undefined
   /** Covers the whole viewport and takes touches at any zoom, for example the pause layer. It does not move with the camera. */
@@ -92,11 +108,15 @@ type GestureParams = {
   panStartTx: SharedValue<number>
   panStartTy: SharedValue<number>
   minimapOn: SharedValue<boolean>
+  /** True from a tap behind the minimap until the next pan or pinch. */
+  mapDucked: SharedValue<boolean>
   lastScale: SharedValue<number>
   lastFocalX: SharedValue<number>
   lastFocalY: SharedValue<number>
   lastPointers: SharedValue<number>
   held: SharedValue<number>
+  /** The gestures of the touch that is down, also those that show no controls. */
+  down: SharedValue<number>
   touches: SharedValue<number>
   /** The momentum animations that still run, one per axis. */
   flings: SharedValue<number>
@@ -104,9 +124,11 @@ type GestureParams = {
   swallowTap: SharedValue<boolean>
   onFlingChange(flinging: boolean): void
   onScaleChange(scaleValue: number): void
-  onMinimapUpdate(scaleValue: number, txValue: number, tyValue: number): void
+  onMinimapUpdate(scaleValue: number): void
   onUserCameraChange(): void
   onTapAt(x: number, y: number): void
+  /** Marks the tapped cell on the UI thread. */
+  onPressCell(x: number, y: number): void
 }
 
 function buildBoardGestures({
@@ -121,11 +143,13 @@ function buildBoardGestures({
   panStartTx,
   panStartTy,
   minimapOn,
+  mapDucked,
   lastScale,
   lastFocalX,
   lastFocalY,
   lastPointers,
   held,
+  down,
   touches,
   flings,
   swallowTap,
@@ -134,11 +158,12 @@ function buildBoardGestures({
   onMinimapUpdate,
   onUserCameraChange,
   onTapAt,
+  onPressCell,
 }: GestureParams) {
   const report = () => {
     'worklet'
     scheduleOnRN(onScaleChange, scale.get())
-    scheduleOnRN(onMinimapUpdate, scale.get(), tx.get(), ty.get())
+    scheduleOnRN(onMinimapUpdate, scale.get())
   }
 
   // A finger takes over from a running move, so the board never fights it.
@@ -155,8 +180,8 @@ function buildBoardGestures({
   const touchDown = (bit: number) => {
     'worklet'
     // The first gesture of a touch reads this, before the pan or the pinch stops the fling.
-    if (held.get() === 0) swallowTap.set(flings.get() > 0)
-    holdControls(held, touches, bit)
+    if (down.get() === 0) swallowTap.set(flings.get() > 0)
+    down.set(down.get() | bit)
   }
 
   // One axis of a fling ended: it came to rest, or something stopped it.
@@ -181,7 +206,7 @@ function buildBoardGestures({
       ty.set(target.ty)
     }
     scheduleOnRN(onScaleChange, target.scale)
-    scheduleOnRN(onMinimapUpdate, target.scale, target.tx, target.ty)
+    scheduleOnRN(onMinimapUpdate, target.scale)
   }
 
   // The minimap shows while the fingers move, not only when they lift. One call per change of visibility keeps the JS thread free.
@@ -190,21 +215,60 @@ function buildBoardGestures({
     const show = scale.get() > MINIMAP_SHOW_SCALE
     if (show === minimapOn.get()) return
     minimapOn.set(show)
-    scheduleOnRN(onMinimapUpdate, scale.get(), tx.get(), ty.get())
+    scheduleOnRN(onMinimapUpdate, scale.get())
+  }
+
+  // One axis after a finger lets go: back from past the limit, a glide, or a soft stop at the limit.
+  const settleAxis = (offset: SharedValue<number>, velocity: number, min: number, max: number): number => {
+    'worklet'
+    const value = offset.get()
+    const bound = Math.min(max, Math.max(min, value))
+    if (value !== bound) {
+      if (reduceMotion.get()) {
+        offset.set(bound)
+        return 0
+      }
+      offset.set(withTiming(bound, { duration: PAN_RETURN_MS, easing: easeInOut }, endFling))
+      return 1
+    }
+    if (reduceMotion.get() || velocity === 0 || max <= min) return 0
+    const stop = flingIntoLimit(value, velocity, min, max)
+    if (stop === null) {
+      offset.set(withDecay({ velocity, clamp: [min, max] }, endFling))
+      return 1
+    }
+    const spring = { stiffness: PAN_SPRING_RATE ** 2, damping: 2 * PAN_SPRING_RATE, mass: 1 }
+    offset.set(withSpring(stop.limit, { ...spring, velocity: stop.velocity }, endFling))
+    return 1
+  }
+
+  const settle = (velocityX: number, velocityY: number) => {
+    'worklet'
+    const range = cameraRange(scale.get(), geometry)
+    // The count comes first: an axis that ends at once must not end the fling of the other one.
+    flings.set(2)
+    const started =
+      settleAxis(tx, velocityX, range.minTx, range.maxTx) + settleAxis(ty, velocityY, range.minTy, range.maxTy)
+    flings.set(Math.max(0, flings.get() - (2 - started)))
+    if (started > 0) scheduleOnRN(onFlingChange, true)
+    else report()
   }
 
   // While the cells are too small, the board takes no touch itself (see pointerEvents), so a tap reaches only this gesture.
   const tap = Gesture.Tap()
     .maxDistance(ZOOM_PAN_MIN_DISTANCE_PT)
-    .onBegin(() => {
+    .onBegin((event) => {
       touchDown(TOUCH_TAP)
+      // The minimap gets out of the way as soon as a finger comes down behind it.
+      if (minimapOn.get() && isPointOnMinimap(event.x, event.y, geometry)) mapDucked.set(true)
     })
     .onFinalize(() => {
-      releaseControls(held, TOUCH_TAP)
+      down.set(down.get() & ~TOUCH_TAP)
     })
     .onEnd((event, success) => {
-      if (!success || !tapFocus || swallowTap.get()) return
-      scheduleOnRN(onTapAt, event.x, event.y)
+      if (!success || swallowTap.get()) return
+      onPressCell(event.x, event.y)
+      if (tapFocus) scheduleOnRN(onTapAt, event.x, event.y)
     })
 
   // The anchors come from onStart: on Android, onBegin reports the first finger as the focal point.
@@ -215,9 +279,12 @@ function buildBoardGestures({
       stopMoving()
     })
     .onFinalize(() => {
+      down.set(down.get() & ~TOUCH_PINCH)
       releaseControls(held, TOUCH_PINCH)
     })
     .onStart((event) => {
+      holdControls(held, touches, TOUCH_PINCH)
+      mapDucked.set(false)
       lastScale.set(event.scale)
       lastFocalX.set(event.focalX)
       lastFocalY.set(event.focalY)
@@ -267,36 +334,30 @@ function buildBoardGestures({
       touchDown(TOUCH_PAN)
       stopMoving()
     })
-    .onFinalize(() => {
+    .onFinalize((_event, success) => {
+      down.set(down.get() & ~TOUCH_PAN)
       releaseControls(held, TOUCH_PAN)
+      // A touch can stop the return before it becomes a pan. The board must not stay past its limit.
+      if (success === false) settle(0, 0)
     })
     .onStart(() => {
-      panStartTx.set(tx.get())
-      panStartTy.set(ty.get())
+      holdControls(held, touches, TOUCH_PAN)
+      mapDucked.set(false)
+      const range = cameraRange(scale.get(), geometry)
+      panStartTx.set(unstretchPan(tx.get(), range.minTx, range.maxTx))
+      panStartTy.set(unstretchPan(ty.get(), range.minTy, range.maxTy))
     })
     .onUpdate((event) => {
       if (geometry.viewportWidth <= 0 || geometry.viewportHeight <= 0) return
-      const next = clampCamera(
-        { scale: scale.get(), tx: panStartTx.get() + event.translationX, ty: panStartTy.get() + event.translationY },
-        geometry,
-      )
-      tx.set(next.tx)
-      ty.set(next.ty)
+      const range = cameraRange(scale.get(), geometry)
+      tx.set(stretchPan(panStartTx.get() + event.translationX, range.minTx, range.maxTx))
+      ty.set(stretchPan(panStartTy.get() + event.translationY, range.minTy, range.maxTy))
     })
     .onEnd((event, success) => {
       scheduleOnRN(onUserCameraChange)
-      const velocityX = event?.velocityX ?? 0
-      const velocityY = event?.velocityY ?? 0
-      // A second finger cancels the pan: the pinch has the camera then, and there is no momentum.
-      if (success === false || reduceMotion.get() || (velocityX === 0 && velocityY === 0)) {
-        applyCamera(clampCamera({ scale: scale.get(), tx: tx.get(), ty: ty.get() }, geometry), false)
-        return
-      }
-      const range = cameraRange(scale.get(), geometry)
-      flings.set(2)
-      scheduleOnRN(onFlingChange, true)
-      tx.set(withDecay({ velocity: velocityX, clamp: [range.minTx, range.maxTx] }, endFling))
-      ty.set(withDecay({ velocity: velocityY, clamp: [range.minTy, range.maxTy] }, endFling))
+      // A second finger cancels the pan: the pinch has the camera then, and onFinalize settles the board.
+      if (success === false) return
+      settle(event?.velocityX ?? 0, event?.velocityY ?? 0)
     })
 
   // The pinch also follows the fingers, so a two-finger drag needs no pan of its own.
@@ -314,12 +375,15 @@ export function ZoomableBoard({
   rows,
   cols,
   outer,
+  bleed = 0,
   selectedCell = null,
   selectionFromTap = false,
   onTapCell,
+  marksTaps = false,
   bottomInset,
   areaOf,
   focusCells = null,
+  zoomsToFocus = false,
   focusKey = null,
   overlay,
   children,
@@ -334,7 +398,6 @@ export function ZoomableBoard({
   const [scaleNow, setScaleNow] = useState(1)
   const [minimapVisible, setMinimapVisible] = useState(false)
   const [screenReader, setScreenReader] = useState(false)
-  const [syncedCamera, setSyncedCamera] = useState<Camera>(FIT_CAMERA)
   const zoomed = scaleNow > ZOOM_ACTIVE_THRESHOLD
   const tapFocus = zoomable && cellsTooSmall(fitCell, scaleNow)
 
@@ -346,6 +409,7 @@ export function ZoomableBoard({
   const panStartTx = useSharedValue(0)
   const panStartTy = useSharedValue(0)
   const minimapOn = useSharedValue(false)
+  const mapDucked = useSharedValue(false)
   const lastScale = useSharedValue(1)
   const lastFocalX = useSharedValue(0)
   const lastFocalY = useSharedValue(0)
@@ -353,6 +417,21 @@ export function ZoomableBoard({
   const controls = useFadingControls(scale, tx, ty, reduceMotion)
   const flings = useSharedValue(0)
   const swallowTap = useSharedValue(false)
+  const down = useSharedValue(0)
+  // The mark of a tap. The selection needs a render of the board, which takes long on a large one.
+  const pressedCell = useSharedValue(0)
+  const pressAlpha = useSharedValue(0)
+  const selectedNow = useSharedValue(selectedCell)
+  const staleCell = useSharedValue(-1)
+  const tapMark = useMemo(
+    () => ({ pressed: pressedCell, alpha: pressAlpha, stale: staleCell }),
+    [pressAlpha, pressedCell, staleCell],
+  )
+  useEffect(() => {
+    selectedNow.set(selectedCell)
+    pressAlpha.set(0)
+    staleCell.set(-1)
+  }, [pressAlpha, selectedCell, selectedNow, staleCell])
   // While a fling runs, the touch that stops it must not press a cell.
   const [flinging, setFlinging] = useState(false)
 
@@ -418,22 +497,10 @@ export function ZoomableBoard({
     setScaleNow((current) => (current === scaleValue ? current : scaleValue))
   }, [])
 
-  const syncMinimap = useCallback((scaleValue: number, txValue: number, tyValue: number) => {
+  const syncMinimap = useCallback((scaleValue: number) => {
     const show = scaleValue > MINIMAP_SHOW_SCALE
     setMinimapVisible((current) => (current === show ? current : show))
-    if (show) {
-      setSyncedCamera((current) =>
-        current.scale === scaleValue && current.tx === txValue && current.ty === tyValue
-          ? current
-          : { scale: scaleValue, tx: txValue, ty: tyValue },
-      )
-    }
   }, [])
-  // It follows the selection too, so the minimap leaves a cell that moves under it.
-  const minimapCornerValue = useMemo<MinimapCorner>(
-    () => minimapCorner(selectedCell, syncedCamera, geometry),
-    [geometry, selectedCell, syncedCamera],
-  )
 
   const dismissHint = useCallback(() => {
     if (!zoomHintStore.get()) {
@@ -463,20 +530,10 @@ export function ZoomableBoard({
       }
       // The effects below call this. A direct state update there is a render cascade, so the update goes through the worklet runtime.
       scheduleOnRN(syncScale, target.scale)
-      scheduleOnRN(syncMinimap, target.scale, target.tx, target.ty)
+      scheduleOnRN(syncMinimap, target.scale)
     },
     [goal, reduceMotion, scale, syncMinimap, syncScale, tx, ty],
   )
-
-  const onDragStart = useCallback(() => {
-    goal.set(null)
-    dismissHint()
-  }, [dismissHint, goal])
-
-  const onDragEnd = useCallback(() => {
-    syncScale(scale.get())
-    syncMinimap(scale.get(), tx.get(), ty.get())
-  }, [scale, syncMinimap, syncScale, tx, ty])
 
   const onFit = useCallback(() => {
     dismissHint()
@@ -495,6 +552,28 @@ export function ZoomableBoard({
       moveCamera(focusRegionCamera(area, geometry), true)
     },
     [areaOf, dismissHint, geometry, moveCamera, onTapCell, scale, selectedCell, tx, ty],
+  )
+
+  const onPressCell = useCallback(
+    (x: number, y: number) => {
+      'worklet'
+      if (!marksTaps) return
+      const cell = cellAtPoint({ scale: scale.get(), tx: tx.get(), ty: ty.get() }, geometry, x, y)
+      // A tap on the selected cell removes the selection, so it gets no mark.
+      if (cell === null || cell === selectedNow.get()) return
+      pressedCell.set(cell)
+      pressAlpha.set(1)
+      staleCell.set(selectedNow.get() ?? -1)
+      // The old selection comes back together with the end of the mark, when no selection follows.
+      staleCell.set(
+        withDelay(PRESS_HOLD_MS, withTiming(-1, { duration: 0, reduceMotion: ReduceMotion.Never }), ReduceMotion.Never),
+      )
+      // It goes by itself when no selection follows, for example on a finished game. It is no motion, so Reduce Motion keeps it.
+      pressAlpha.set(
+        withDelay(PRESS_HOLD_MS, withTiming(0, { duration: 0, reduceMotion: ReduceMotion.Never }), ReduceMotion.Never),
+      )
+    },
+    [geometry, marksTaps, pressAlpha, pressedCell, scale, selectedNow, staleCell, tx, ty],
   )
 
   useEffect(() => {
@@ -529,11 +608,12 @@ export function ZoomableBoard({
     if (lastFocusSignature.current === signature) return
     lastFocusSignature.current = signature
     const current = cameraNow()
-    const next = showCellsCamera(current, focusCells, geometry)
+    const show = zoomsToFocus && zoomable ? hintCellsCamera : showCellsCamera
+    const next = show(current, focusCells, geometry)
     if (next.scale !== current.scale || next.tx !== current.tx || next.ty !== current.ty) {
       moveCamera(next, true)
     }
-  }, [cameraNow, enabled, focusCells, focusKey, geometry, moveCamera])
+  }, [cameraNow, enabled, focusCells, focusKey, geometry, moveCamera, zoomable, zoomsToFocus])
 
   const gesture = useMemo(
     () =>
@@ -549,11 +629,13 @@ export function ZoomableBoard({
         panStartTx,
         panStartTy,
         minimapOn,
+        mapDucked,
         lastScale,
         lastFocalX,
         lastFocalY,
         lastPointers,
         held: controls.held,
+        down,
         touches: controls.touches,
         flings,
         swallowTap,
@@ -562,9 +644,11 @@ export function ZoomableBoard({
         onMinimapUpdate: syncMinimap,
         onUserCameraChange: dismissHint,
         onTapAt,
+        onPressCell,
       }),
     [
       controls.held,
+      down,
       controls.touches,
       covered,
       flings,
@@ -577,7 +661,9 @@ export function ZoomableBoard({
       lastPointers,
       lastScale,
       minimapOn,
+      mapDucked,
       onTapAt,
+      onPressCell,
       panStartTx,
       panStartTy,
       reduceMotion,
@@ -607,7 +693,10 @@ export function ZoomableBoard({
     )
 
   return (
-    <View testID={testID} style={styles.root}>
+    <View
+      testID={testID}
+      style={[styles.root, bleed > 0 && { width: 'auto', alignSelf: 'stretch', marginHorizontal: -bleed }]}
+    >
       <View style={styles.viewportWrap}>
         <GestureDetector gesture={gesture}>
           <View ref={viewportRef} testID={`${testID}-viewport`} style={styles.viewport} onLayout={onViewportLayout}>
@@ -616,9 +705,9 @@ export function ZoomableBoard({
               pointerEvents={tapFocus || flinging ? 'none' : 'auto'}
               style={[styles.content, boardStyle]}
             >
-              {children}
+              <TapMarkContext value={marksTaps ? tapMark : null}>{children}</TapMarkContext>
             </Animated.View>
-            <BoardEdgeFade geometry={geometry} scale={scale} tx={tx} ty={ty} />
+            <BoardEdgeFade geometry={geometry} scale={scale} tx={tx} ty={ty} sides={bleed === 0} />
             {zoomable && !hintSeen && (
               <Pressable
                 testID={`${testID}-hint`}
@@ -661,13 +750,8 @@ export function ZoomableBoard({
           tx={tx}
           ty={ty}
           opacity={controls.opacity}
-          shown={controls.shown}
-          held={controls.held}
-          touches={controls.touches}
+          ducked={mapDucked}
           visible={minimapVisible}
-          corner={minimapCornerValue}
-          onDragStart={onDragStart}
-          onDragEnd={onDragEnd}
           testID={`${testID}-minimap`}
         />
       </View>

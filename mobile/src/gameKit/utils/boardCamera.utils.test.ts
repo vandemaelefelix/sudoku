@@ -8,14 +8,16 @@ import {
   focusRegionCamera,
   hiddenEdges,
   isCellCovered,
-  isPointInCorner,
+  isPointOnMinimap,
   isZoomEnabled,
   maxScale,
-  minimapCorner,
   minimapSize,
-  panToMinimapPoint,
   panToShowCells,
   showCellsCamera,
+  flingIntoLimit,
+  stretchPan,
+  unstretchPan,
+  hintCellsCamera,
   viewportRectInBoard,
   zoomAroundPoint,
   type BoardGeometry,
@@ -251,27 +253,56 @@ describe('minimap helpers', () => {
     expect(rect.right).toBe(BOARD_20.boardWidth)
     expect(rect.bottom).toBe(BOARD_20.boardHeight)
   })
+})
 
-  it('pans camera to centre the tapped minimap board coordinate', () => {
-    const cam: Camera = { scale: 2, tx: 0, ty: 0 }
-    const next = panToMinimapPoint(cam, 0, 0, BOARD_20)
-    expect(next.scale).toBe(2)
-    expect(next.tx).toBeGreaterThan(0)
-    expect(next.ty).toBeGreaterThan(0)
+describe('hintCellsCamera', () => {
+  const fit: Camera = { scale: 1, tx: 0, ty: 0 }
+  const cell = BOARD_20.cellSize
+
+  it('zooms from fit until the hinted cell reaches the tap size, and shows it', () => {
+    const next = hintCellsCamera(fit, [0], BOARD_20)
+    expect(next.scale * cell).toBeCloseTo(32)
+    const view = viewportRectInBoard(next, BOARD_20)
+    expect(view.left).toBeLessThanOrEqual(BOARD_20.outer)
+    expect(view.top).toBeLessThanOrEqual(BOARD_20.outer)
   })
 
-  it('moves the minimap to the opposite corner when the selected cell is under it', () => {
-    const cam: Camera = { scale: 2, tx: 0, ty: 0 }
-    // Bottom-right corner of viewport at scale 2 is around cell (14, 14).
-    expect(minimapCorner(14 * 20 + 14, cam, BOARD_20)).toBe('bottomLeft')
-    // A cell in top-left does not sit under the bottom-right corner.
-    expect(minimapCorner(5 * 20 + 5, cam, BOARD_20)).toBe('bottomRight')
-    expect(minimapCorner(null, cam, BOARD_20)).toBe('bottomRight')
+  it('does not zoom for cells that are spread over the board, or zoom out a closer camera', () => {
+    expect(hintCellsCamera(fit, [0, 399], BOARD_20).scale).toBe(1)
+    expect(hintCellsCamera({ scale: 3, tx: 0, ty: 0 }, [0], BOARD_20).scale).toBe(3)
+  })
+})
+
+describe('the edges of a pan', () => {
+  it('follows a drag past a limit a little, never past the maximum, and finds the finger again', () => {
+    expect(stretchPan(110, 0, 100)).toBeGreaterThan(102)
+    expect(stretchPan(110, 0, 100)).toBeLessThan(104)
+    expect(stretchPan(5000, 0, 100)).toBeLessThan(124)
+    expect(stretchPan(-5000, 0, 100)).toBeGreaterThan(-24)
+    expect(unstretchPan(stretchPan(150, 0, 100), 0, 100)).toBeCloseTo(150)
   })
 
-  it('detects whether a screen point falls inside a corner box', () => {
-    expect(isPointInCorner(340, 340, 358, 358, 'bottomRight', 80, 80)).toBe(true)
-    expect(isPointInCorner(10, 340, 358, 358, 'bottomRight', 80, 80)).toBe(false)
-    expect(isPointInCorner(10, 340, 358, 358, 'bottomLeft', 80, 80)).toBe(true)
+  it('ends a fling with a spring only when it would pass a limit, and cuts its speed there', () => {
+    expect(flingIntoLimit(50, 40, 0, 100)).toBeNull()
+    const stop = flingIntoLimit(95, 4000, 0, 100)!
+    expect(stop.limit).toBe(100)
+    expect(stop.velocity).toBeLessThan(500)
+    expect(flingIntoLimit(5, -4000, 0, 100)!.limit).toBe(0)
   })
+})
+
+describe('isPointOnMinimap', () => {
+  it('knows a point on or near the minimap in the bottom-right corner', () => {
+    expect(isPointOnMinimap(340, 340, BOARD_20)).toBe(true)
+    expect(isPointOnMinimap(10, 340, BOARD_20)).toBe(false)
+    expect(isPointOnMinimap(340, 100, BOARD_20)).toBe(false)
+  })
+})
+
+it('brings a hinted cell to the centre, also when it is in view already', () => {
+  // Cell 210 is one right of and one below the middle of the board.
+  const next = hintCellsCamera({ scale: 3, tx: 0, ty: 0 }, [210], BOARD_20)
+  const view = viewportRectInBoard(next, BOARD_20)
+  expect((view.left + view.right) / 2).toBeCloseTo(BOARD_20.outer + 10.5 * BOARD_20.cellSize)
+  expect((view.top + view.bottom) / 2).toBeCloseTo(BOARD_20.outer + 10.5 * BOARD_20.cellSize)
 })

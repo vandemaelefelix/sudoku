@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
-import { AccessibilityInfo, Pressable, Text } from 'react-native'
+import { AccessibilityInfo, Pressable, StyleSheet, Text } from 'react-native'
 import * as Reanimated from 'react-native-reanimated'
 import { BOARD_PAN_SLACK_PT, CONTROLS_FADE_DELAY_MS } from '@/gameKit/constants/boardCamera.constants'
 import { comfortScale } from '@/gameKit/utils/boardCamera.utils'
+import { SelectionFill, TapMark } from '@/gameKit/components/TapMark'
 import { zoomHintStore } from '@/gameKit/zoomHintStore'
 import { I18nProvider } from '@/i18n/components/I18nProvider'
 import { ZoomableBoard, type ZoomableBoardProps } from './ZoomableBoard'
@@ -326,7 +327,8 @@ describe('ZoomableBoard', () => {
   })
 
   it('moves the board with the fingers, and holds it still when one of them lifts', async () => {
-    renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2 })
+    const props = { fitCell: 17, rows: 20, cols: 20, outer: 2 }
+    const { rerender } = renderBoard(props)
     layoutViewport(358, 358)
     await pinchTo(2)
     const pinch = getGestures().find((g) => g.kind === 'pinch')!
@@ -340,6 +342,8 @@ describe('ZoomableBoard', () => {
       pinch.onEnd?.()
     })
     await act(async () => {})
+    // The mock reads the animated style in a render.
+    rerenderBoard(rerender, props)
     expect(transformOf().translateX).toBeCloseTo(20)
     expect(transformOf().scale).toBeCloseTo(2)
   })
@@ -394,7 +398,7 @@ describe('ZoomableBoard', () => {
     expect(screen.getByTestId('zoomable-board-fit-place').props.pointerEvents).toBe('auto')
   })
 
-  it('shows the controls on any touch and does not fade them while the finger is down', async () => {
+  it('shows the controls for a pan but not for a tap, and does not fade them while the pan lasts', async () => {
     // The spy comes before render: the worklet captures withDelay when it is created.
     const delaySpy = jest.spyOn(Reanimated, 'withDelay')
     renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2 })
@@ -407,9 +411,16 @@ describe('ZoomableBoard', () => {
     const before = prepare()
     delaySpy.mockClear()
     const pan = getGestures().find((g) => g.kind === 'pan')!
-    // The camera does not move: only the touch changes the state.
+    const tap = findGesture('tap')
     await act(async () => {
+      tap.onBegin?.({})
       pan.onBegin?.({})
+      react(prepare(), before)
+    })
+    // A touch that is no pan yet leaves the controls as they are.
+    expect(prepare()).toBe(before)
+    await act(async () => {
+      pan.onStart?.({})
       react(prepare(), before)
     })
     expect(prepare()).not.toBe(before)
@@ -425,8 +436,9 @@ describe('ZoomableBoard', () => {
     ['below the tap size', 1.5],
     ['at the tap size', comfortScale(17)],
   ])('takes the touch that stops a fling as no tap, %s', async (_name, factor) => {
-    // A decay that does not end by itself. The spy comes before render, as the worklet captures it.
+    // A glide that does not end by itself. The spies come before render, as the worklet captures them.
     const decaySpy = jest.spyOn(Reanimated, 'withDecay').mockImplementation(() => 0)
+    const springSpy = jest.spyOn(Reanimated, 'withSpring').mockImplementation(() => 0)
     const onTapCell = jest.fn()
     renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2, onTapCell })
     layoutViewport(358, 358)
@@ -445,8 +457,9 @@ describe('ZoomableBoard', () => {
     await act(async () => {
       findGesture('tap').onBegin?.({})
       findGesture('pan').onBegin?.({})
-      // The touch stops the decay, so both axes report their end.
+      // The touch stops the glide, so both axes report their end.
       decaySpy.mock.calls.forEach(([, done]) => done?.(false))
+      springSpy.mock.calls.forEach(([, , done]) => done?.(false))
       findGesture('tap').onEnd?.({ x: 179, y: 179 }, true)
       findGesture('tap').onFinalize?.()
       findGesture('pan').onFinalize?.()
@@ -462,5 +475,65 @@ describe('ZoomableBoard', () => {
     })
     expect(onTapCell).toHaveBeenCalledTimes(atRest === 'none' ? 1 : 0)
     decaySpy.mockRestore()
+    springSpy.mockRestore()
   })
+})
+
+it('reaches over the side padding of the screen, without side fades', () => {
+  renderBoard({ fitCell: 17, rows: 20, cols: 20, outer: 2, bleed: 20 })
+  expect(StyleSheet.flatten(screen.getByTestId('zoomable-board').props.style).marginHorizontal).toBe(-20)
+  expect(screen.queryByTestId('board-edge-fade-left')).toBeNull()
+  expect(screen.getByTestId('board-edge-fade-top')).toBeTruthy()
+})
+
+const tapMark = () => <TapMark cols={20} cellSize={17} outer={2} />
+const oldSelection = () => <SelectionFill cell={210} testID="old-selection" style={null} />
+const markPlace = () => StyleSheet.flatten(screen.getByTestId('board-tap-mark').props.style).transform
+
+it('moves the mark to a tapped cell at once, but not to the selected cell', () => {
+  const props = { fitCell: 17, rows: 20, cols: 20, outer: 2, selectedCell: 210, marksTaps: true }
+  const { rerender } = renderBoard({ ...props, children: tapMark() })
+  layoutViewport()
+  const tapAt = (x: number, y: number) => {
+    act(() => findGesture('tap').onEnd?.({ x, y }, true))
+    rerenderBoard(rerender, { ...props, children: tapMark() })
+  }
+  // The centre of the viewport is cell 210, which is selected.
+  tapAt(179, 179)
+  expect(markPlace()).toEqual([{ translateX: 2 }, { translateY: 2 }])
+  // One cell to the right of it.
+  tapAt(196, 179)
+  expect(markPlace()).toEqual([{ translateX: 2 + 11 * 17 }, { translateY: 2 + 10 * 17 }])
+})
+
+it('hides the minimap for a tap behind it, until the next pan', async () => {
+  const props = { fitCell: 17, rows: 20, cols: 20, outer: 2 }
+  const { rerender } = renderBoard(props)
+  layoutViewport(358, 358)
+  await pinchTo(2)
+  const opacity = () => {
+    rerenderBoard(rerender, props)
+    return StyleSheet.flatten(screen.getByTestId('zoomable-board-minimap', { includeHiddenElements: true }).props.style)
+      .opacity
+  }
+  act(() => findGesture('tap').onBegin?.({ x: 340, y: 340 }))
+  expect(opacity()).toBe(0)
+  act(() => findGesture('pan').onStart?.({}))
+  expect(opacity()).not.toBe(0)
+})
+
+const opacityOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).opacity
+
+it('hides the old selection as soon as a tap marks another cell', () => {
+  const props = { fitCell: 17, rows: 20, cols: 20, outer: 2, selectedCell: 210, marksTaps: true }
+  // A new element for each render: the Jest stand-in of Reanimated reads a shared value when a component renders.
+  const { rerender } = renderBoard({ ...props, children: oldSelection() })
+  layoutViewport()
+  expect(opacityOf('old-selection')).toBe(1)
+  // The stand-in of Reanimated ends a delay at once. This one keeps the value from before the delay.
+  const delay = jest.spyOn(Reanimated, 'withDelay').mockReturnValue(210)
+  act(() => findGesture('tap').onEnd?.({ x: 196, y: 179 }, true))
+  rerenderBoard(rerender, { ...props, children: oldSelection() })
+  expect(opacityOf('old-selection')).toBe(0)
+  delay.mockRestore()
 })

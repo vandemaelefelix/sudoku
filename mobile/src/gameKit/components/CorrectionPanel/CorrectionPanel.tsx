@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { View } from 'react-native'
+import { Platform, View } from 'react-native'
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CorrectionSummary, type CorrectionSummaryProps } from '@/gameKit/components/CorrectionSummary'
@@ -15,6 +15,7 @@ import { styles } from './CorrectionPanel.styles'
 
 // The old content fades out while the new content rises in, so a change of state reads as one motion.
 const SWAP_OUT = FadeOut.duration(SWAP_OUT_MS).easing(easeOut)
+
 const PANEL_RESIZE = LinearTransition.duration(PANEL_RESIZE_MS).easing(easeOut)
 
 type CorrectionPanelProps = {
@@ -53,8 +54,9 @@ export function CorrectionPanel({
     <Animated.View
       testID="correction-panel"
       onLayout={onTop && (({ nativeEvent }) => onTop(nativeEvent.layout.y))}
-      // The keypad makes the panel taller. The panel grows to it instead of jumping.
-      {...(motion ? { layout: PANEL_RESIZE } : {})}
+      // The keypad makes the panel taller. The panel grows to it instead of jumping. Not on Android: there the
+      // animation left a panel that shrank and grew again below the screen edge.
+      {...(motion && Platform.OS !== 'android' ? { layout: PANEL_RESIZE } : {})}
       style={[styles.panel, { left: panel.x, width: panel.width, minHeight: panel.height }, style]}
     >
       {state !== 'pick' && <ThemeDecoration slot="panelEdge" />}

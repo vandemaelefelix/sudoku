@@ -10,6 +10,7 @@ import { cellTestIDs, type CellReveal, type CellView, type PartIDs } from '@/gam
 import type { MarkKind } from '@/gameKit/utils/mark.utils'
 import type { Pulse } from '@/hooks/usePulse'
 import { SHARED_TYPE } from '@/theme/shared.tokens'
+import { SelectionFill } from '@/gameKit/components/TapMark'
 import { cellDigitMetrics, cellNoteMetrics, fittedDigitSize, fittedNoteSize } from '@/theme/typography'
 import {
   BADGE_INSET,
@@ -49,6 +50,8 @@ type BoardCellProps = CellView & {
   digitFade?: boolean
   /** The board draws the tile of the open cell: the cell draws none. */
   outerTile?: boolean
+  /** See BoardLook. */
+  strongTarget?: boolean
   /** The cell shows, but takes no tap and no VoiceOver stop. */
   disabled?: boolean
   /** The check ring: see BoardLook. */
@@ -101,6 +104,7 @@ export const BoardCell = memo(function BoardCell({
   digitFit = 'fit',
   digitFade = false,
   outerTile = false,
+  strongTarget = false,
   disabled = false,
   ring = DEFAULT_RING,
   reveal,
@@ -176,7 +180,7 @@ export const BoardCell = memo(function BoardCell({
       {outerTile ? null : tile ? (
         <TileLayer cell={cell} cols={cols} tile={tile} testID={`${id}-tile`} />
       ) : (
-        selected && <View testID={`${id}-tile`} style={[styles.overlay, styles.selected]} />
+        selected && <SelectionFill cell={cell} testID={`${id}-tile`} style={[styles.overlay, styles.selected]} />
       )}
       {hintFill !== 'none' && (
         <Animated.View
@@ -184,8 +188,13 @@ export const BoardCell = memo(function BoardCell({
           testID={`${id}-hint-${hintFill}`}
           entering={ROLE_IN}
           exiting={ROLE_OUT}
-          style={[styles.overlay, styles[HINT_FILL_STYLE[hintFill]]]}
-        />
+          style={[
+            styles.overlay,
+            strongTarget && hintFill === 'target' ? styles.selected : styles[HINT_FILL_STYLE[hintFill]],
+          ]}
+        >
+          {strongTarget && hintFill === 'target' && <View testID={`${id}-hint-ring`} style={styles.spot(size)} />}
+        </Animated.View>
       )}
       {fill === 'conflict' && <ConflictHatch testID={hatchID} />}
       {pulse && <WaveLayer pulse={pulse} cell={cell} testID={part('wave', `${id}-wave`)} />}

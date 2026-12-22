@@ -145,3 +145,12 @@ it('reports the cell size to the selection tile when it changes', () => {
   const first = StyleSheet.flatten(screen.getByTestId('cell-0').props.style)
   expect(onCellSize).toHaveBeenLastCalledWith(first.width)
 })
+
+it('animates no cell of a large board', () => {
+  const wave = { delays: { get: () => [] }, elapsed: { get: () => 0 }, look: { get: () => ({}) } } as never
+  const large = sudokuBoard(3, 4)
+  const views12 = Array.from({ length: 144 }, (_, cell): CellView => ({ ...plain, digit: 1, selected: cell === 4 }))
+  render(<BoardGrid {...props} model={large} views={views12} width={400} pulse={wave} />)
+  expect(screen.queryAllByTestId(/-wave$/)).toHaveLength(0)
+  expect(screen.getAllByTestId(/-tile$/)).toHaveLength(1)
+})

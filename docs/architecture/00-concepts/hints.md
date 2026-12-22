@@ -64,7 +64,8 @@ Each step has four **rungs**. The player moves down one rung with each tap on "M
 | Why | One or two sentences | "In row 2, only one cell can hold a 9." |
 | Answer | The cell and the digit | "Put 9 in row 2, column 1." |
 
-"Show answer" jumps to the answer of the last step. Cell names are plain words, such as "row 4,
+"Show answer" jumps to the answer of the last step. The Tectonic card names no row, column or region number: it says
+"the marked cell" or "the shaded area", and the grid shows which. Cell names are plain words, such as "row 4,
 column 9". A box has the name of its place, such as "the top-left box".
 
 ### The card

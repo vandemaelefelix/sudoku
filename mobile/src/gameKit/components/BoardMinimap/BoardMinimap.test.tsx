@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native'
+import { render, screen } from '@testing-library/react-native'
 import type { SharedValue } from 'react-native-reanimated'
 import type { BoardGeometry } from '@/gameKit/utils/boardCamera.utils'
 import { I18nProvider } from '@/i18n/components/I18nProvider'
@@ -39,13 +39,8 @@ function renderMinimap(props: Partial<BoardMinimapProps> = {}) {
         tx={makeShared(0)}
         ty={makeShared(0)}
         opacity={makeShared(1)}
-        shown
-        held={makeShared(0)}
-        touches={makeShared(0)}
+        ducked={makeShared(false)}
         visible
-        corner="bottomRight"
-        onDragStart={jest.fn()}
-        onDragEnd={jest.fn()}
         {...props}
       />
     </I18nProvider>,
@@ -63,60 +58,16 @@ describe('BoardMinimap', () => {
     expect(screen.queryByTestId('board-minimap', HIDDEN)).toBeNull()
   })
 
-  it('draws a 64 pt overview and moves the camera with a tap or drag', async () => {
-    const tx = makeShared(0)
-    const ty = makeShared(0)
-    const onDragStart = jest.fn()
-    const onDragEnd = jest.fn()
-    renderMinimap({ tx, ty, onDragStart, onDragEnd })
-    expect(styleOf('board-minimap')).toMatchObject({ width: 64, height: 64 })
+  it('draws a 64 pt overview in the bottom-right corner that takes no touch', () => {
+    renderMinimap()
+    expect(styleOf('board-minimap')).toMatchObject({ width: 64, height: 64, opacity: 1 })
     expect(styleOf('board-minimap').right).toBeDefined()
-
-    const gesture = screen.getByTestId('gesture-detector').props.gesture.config as {
-      onBegin(event: { x: number; y: number }): void
-      onUpdate(event: { x: number; y: number }): void
-      onFinalize(): void
-    }
-    await act(async () => {
-      gesture.onBegin({ x: 32, y: 32 })
-    })
-    expect(tx.get()).toBeCloseTo(0)
-    expect(ty.get()).toBeCloseTo(0)
-    await act(async () => {
-      gesture.onUpdate({ x: 64, y: 64 })
-      gesture.onFinalize()
-    })
-    // The bottom-right corner of the board, and the slack past it.
-    const max = (344 * 2 - 358) / 2 + 20
-    expect([tx.get(), ty.get()]).toEqual([-max, -max])
-    expect(onDragStart).toHaveBeenCalledTimes(1)
-    expect(onDragEnd).toHaveBeenCalledTimes(1)
-  })
-
-  it('holds the controls while a finger is on it', async () => {
-    const held = makeShared(0)
-    renderMinimap({ held })
-    const gesture = screen.getByTestId('gesture-detector').props.gesture.config as {
-      onBegin(event: { x: number; y: number }): void
-      onFinalize(): void
-    }
-    await act(async () => {
-      gesture.onBegin({ x: 32, y: 32 })
-    })
-    expect(held.get()).not.toBe(0)
-    await act(async () => {
-      gesture.onFinalize()
-    })
-    expect(held.get()).toBe(0)
-  })
-
-  it('takes no touch once it has faded out', () => {
-    renderMinimap({ shown: false })
     expect(screen.getByTestId('board-minimap', HIDDEN).props.pointerEvents).toBe('none')
+    expect(screen.queryByTestId('gesture-detector')).toBeNull()
   })
 
-  it('places the minimap on the bottom-left when asked to avoid the selection', () => {
-    renderMinimap({ corner: 'bottomLeft' })
-    expect(styleOf('board-minimap').left).toBeDefined()
+  it('does not show while it is out of the way of a tap', () => {
+    renderMinimap({ ducked: makeShared(true) })
+    expect(styleOf('board-minimap').opacity).toBe(0)
   })
 })

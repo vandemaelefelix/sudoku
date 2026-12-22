@@ -7,6 +7,7 @@ import {
   type BoardEdges,
   type BoardReveal,
   boardSegments,
+  insideFrame,
   lineRects,
   type Segment,
 } from '@/gameKit/utils/boardLines.utils'
@@ -95,7 +96,10 @@ function SettledLines({
   drawFrame,
 }: LinesProps) {
   const ratio = PixelRatio.get()
-  const thin = useMemo(() => lineRects(segments.thin, lineWidth, ratio), [segments, lineWidth, ratio])
+  const thin = useMemo(
+    () => insideFrame(lineRects(segments.thin, lineWidth, ratio), width, height, frame, ratio),
+    [segments, lineWidth, width, height, frame, ratio],
+  )
   const walls = useMemo(() => lineRects(segments.walls, wallWidth, ratio), [segments, wallWidth, ratio])
   return (
     <View

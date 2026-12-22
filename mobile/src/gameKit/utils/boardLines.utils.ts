@@ -103,6 +103,24 @@ export function lineRects(segments: readonly Segment[], lineWidth: number, ratio
   }))
 }
 
+/** The part of each rectangle that lies inside the frame. A cap of a line would otherwise show on the frame. */
+export function insideFrame(
+  rects: readonly LineRect[],
+  width: number,
+  height: number,
+  frame: number,
+  ratio: number,
+): LineRect[] {
+  const edge = Math.round(frame * ratio) / ratio
+  return rects.flatMap((rect) => {
+    const left = Math.max(rect.left, edge)
+    const top = Math.max(rect.top, edge)
+    const right = Math.min(rect.left + rect.width, width - edge)
+    const bottom = Math.min(rect.top + rect.height, height - edge)
+    return right > left && bottom > top ? [{ left, top, width: right - left, height: bottom - top }] : []
+  })
+}
+
 /**
  * What the lines canvas reads of a reveal: the walls draw from the top left corner as `wallsAt()` grows. With still, they fade in
  * instead. clock and resultsAt are the shared values that `wallsAt` reads: Reanimated follows them in a plain object, not in a

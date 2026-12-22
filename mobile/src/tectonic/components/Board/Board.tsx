@@ -9,6 +9,7 @@ import { PauseLayer } from '@/tectonic/components/PauseLayer'
 import { useGameActions, useGameState } from '@/tectonic/hooks/useTectonicGame'
 import { hintHighlight } from '@/tectonic/utils/hint.utils'
 import { cellSizeIn } from '@/utils/tectonicBoardSize.utils'
+import { contentInset } from '@/theme/content'
 import { styles } from './Board.styles'
 
 function ZoomedGameBoard({
@@ -46,12 +47,15 @@ function ZoomedGameBoard({
       rows={layout.rows}
       cols={layout.cols}
       outer={outer}
+      bleed={contentInset(UnistylesRuntime.getTheme(), UnistylesRuntime.screen.width)}
       selectedCell={selected}
       selectionFromTap={selectedByTap}
       onTapCell={select}
+      marksTaps
       areaOf={areaOf}
       focusCells={focusCells}
       focusKey={focusKey}
+      zoomsToFocus
       testID="tectonic-board-zoom"
     >
       {children}

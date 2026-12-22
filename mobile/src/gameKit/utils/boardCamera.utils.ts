@@ -7,6 +7,12 @@ import {
   ZOOM_ENABLE_CELL_PT,
   ZOOM_MAX_CELL_PT,
   ZOOM_MAX_SCALE_CAP,
+  PAN_ELASTIC_FACTOR,
+  MINIMAP_REACH_PT,
+  PAN_STRETCH_MAX_PT,
+  PAN_BOUNCE_MAX_PT,
+  PAN_SPRING_RATE,
+  PAN_GLIDE_S,
 } from '@/gameKit/constants/boardCamera.constants'
 
 /** Camera transform centred on the board: scale 1 is fit; tx and ty shift the board in viewport points. */
@@ -37,8 +43,6 @@ export type BoardRect = {
   right: number
   bottom: number
 }
-
-export type MinimapCorner = 'bottomRight' | 'bottomLeft'
 
 export const FIT_CAMERA: Camera = { scale: 1, tx: 0, ty: 0 }
 
@@ -110,6 +114,48 @@ export function clampCamera(camera: Camera, geometry: BoardGeometry): Camera {
     tx: clampNumber(camera.tx, range.minTx, range.maxTx),
     ty: clampNumber(camera.ty, range.minTy, range.maxTy),
   }
+}
+
+/** How far the board shows past a limit for a finger that is this far past it. It levels off at the stretch maximum. */
+function stretched(over: number): number {
+  'worklet'
+  return (PAN_STRETCH_MAX_PT * PAN_ELASTIC_FACTOR * over) / (PAN_STRETCH_MAX_PT + PAN_ELASTIC_FACTOR * over)
+}
+
+function unstretched(shown: number): number {
+  'worklet'
+  const near = Math.min(shown, PAN_STRETCH_MAX_PT * 0.99)
+  return (near * PAN_STRETCH_MAX_PT) / (PAN_ELASTIC_FACTOR * (PAN_STRETCH_MAX_PT - near))
+}
+
+/** A pan offset with resistance past its limits. An axis with no travel does not stretch. */
+export function stretchPan(value: number, min: number, max: number): number {
+  'worklet'
+  if (max <= min) return min
+  if (value > max) return max + stretched(value - max)
+  if (value < min) return min - stretched(min - value)
+  return value
+}
+
+/** The inverse of stretchPan, so that a drag that starts past a limit does not jump. */
+export function unstretchPan(value: number, min: number, max: number): number {
+  'worklet'
+  if (value > max) return max + unstretched(value - max)
+  if (value < min) return min - unstretched(min - value)
+  return value
+}
+
+/**
+ * The limit that a fling runs into, and the speed to hand to the spring that ends it there. Null when the fling rests
+ * before a limit. The speed is cut so that the spring goes at most the bounce maximum past the limit.
+ */
+export function flingIntoLimit(value: number, velocity: number, min: number, max: number) {
+  'worklet'
+  const rest = value + velocity * PAN_GLIDE_S
+  if (rest >= min && rest <= max) return null
+  const limit = velocity > 0 ? max : min
+  const most = PAN_SPRING_RATE * (Math.abs(limit - value) + Math.E * PAN_BOUNCE_MAX_PT)
+  return { limit, velocity: clampNumber(velocity, -most, most) }
 }
 
 /** The points of the board that are out of view past each side. 0 or less: that side of the board is in view. */
@@ -292,6 +338,31 @@ export function showCellsCamera(
   )
 }
 
+/**
+ * The camera of a hint: the cells that the hint names come to the centre. It zooms in until a cell reaches the tap size.
+ * It stops earlier, or zooms out, when the cells would not fit. It never zooms out for any other reason.
+ */
+export function hintCellsCamera(camera: Camera, cells: readonly number[], geometry: BoardGeometry): Camera {
+  'worklet'
+  const box = cellsBoundingBox(cells, geometry)
+  if (box === null) return camera
+  const margin = FOCUS_REGION_MARGIN_CELLS * geometry.cellSize
+  const fit = Math.min(
+    geometry.viewportWidth / (box.right - box.left + 2 * margin),
+    visibleHeight(geometry) / (box.bottom - box.top + 2 * margin),
+  )
+  const wanted = Math.max(camera.scale, ZOOM_ENABLE_CELL_PT / geometry.cellSize)
+  const scale = clampNumber(Math.min(wanted, fit), 1, maxScale(geometry.cellSize))
+  return clampCamera(
+    {
+      scale,
+      tx: -((box.left + box.right) / 2 - geometry.boardWidth / 2) * scale,
+      ty: -((box.top + box.bottom) / 2 - geometry.boardHeight / 2) * scale - (geometry.bottomInset ?? 0) / 2,
+    },
+    geometry,
+  )
+}
+
 /** Fits the bounding box of a region plus one cell margin. The scale stays between the comfort scale and maxScale. */
 export function focusRegionCamera(
   cells: readonly number[],
@@ -326,64 +397,24 @@ export function focusRegionCamera(
 }
 
 /** Aspect-preserving minimap size whose longest side equals maxSide points. */
-export function minimapSize(boardWidth: number, boardHeight: number, maxSide = MINIMAP_SIZE_PT) {
+export function minimapSize(boardWidth: number, boardHeight: number, given?: number) {
   'worklet'
+  // Not a default parameter: the worklet does not capture a constant that only a default uses, and it throws.
+  const maxSide = given ?? MINIMAP_SIZE_PT
   if (boardWidth <= 0 || boardHeight <= 0 || maxSide <= 0) return { width: 0, height: 0 }
   const ratio = boardWidth / boardHeight
   if (ratio >= 1) return { width: maxSide, height: Math.round(maxSide / ratio) }
   return { width: Math.round(maxSide * ratio), height: maxSide }
 }
 
-/** Returns the camera after centring the viewport on board point (boardX, boardY). */
-export function panToMinimapPoint(camera: Camera, boardX: number, boardY: number, geometry: BoardGeometry): Camera {
+/** True when viewport point (x, y) lies on the minimap in the bottom-right corner, or close to it. */
+export function isPointOnMinimap(x: number, y: number, geometry: BoardGeometry): boolean {
   'worklet'
-  return clampCamera(
-    {
-      scale: camera.scale,
-      tx: -(boardX - geometry.boardWidth / 2) * camera.scale,
-      ty: -(boardY - geometry.boardHeight / 2) * camera.scale - (geometry.bottomInset ?? 0) / 2,
-    },
-    geometry,
-  )
-}
-
-/** True when viewport point (x, y) lies inside the corner region of size (boxW, boxH). */
-export function isPointInCorner(
-  x: number,
-  y: number,
-  viewportWidth: number,
-  viewportHeight: number,
-  corner: MinimapCorner,
-  boxW: number,
-  boxH: number,
-): boolean {
-  'worklet'
-  if (y < viewportHeight - boxH) return false
-  return corner === 'bottomRight' ? x >= viewportWidth - boxW : x <= boxW
-}
-
-/** Places the minimap in the bottom-right corner, or bottom-left when the selected cell lies under it. */
-export function minimapCorner(selectedCell: number | null, camera: Camera, geometry: BoardGeometry): MinimapCorner {
-  'worklet'
-  if (selectedCell === null || geometry.cols <= 0 || geometry.cellSize <= 0) return 'bottomRight'
-  const row = Math.floor(selectedCell / geometry.cols)
-  const col = selectedCell % geometry.cols
-  const bx = geometry.outer + (col + 0.5) * geometry.cellSize
-  const by = geometry.outer + (row + 0.5) * geometry.cellSize
-  const sx = geometry.viewportWidth / 2 + (bx - geometry.boardWidth / 2) * camera.scale + camera.tx
-  const sy = geometry.viewportHeight / 2 + (by - geometry.boardHeight / 2) * camera.scale + camera.ty
   const map = minimapSize(geometry.boardWidth, geometry.boardHeight)
-  // Add a small padding around the minimap footprint when checking overlap.
-  const pad = 16
-  return isPointInCorner(
-    sx,
-    sy,
-    geometry.viewportWidth,
-    visibleHeight(geometry),
-    'bottomRight',
-    map.width + pad,
-    map.height + pad,
+  const bottom = visibleHeight(geometry)
+  return (
+    x >= geometry.viewportWidth - map.width - MINIMAP_REACH_PT &&
+    y >= bottom - map.height - MINIMAP_REACH_PT &&
+    y <= bottom
   )
-    ? 'bottomLeft'
-    : 'bottomRight'
 }

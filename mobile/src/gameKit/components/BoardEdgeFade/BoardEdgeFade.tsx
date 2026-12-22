@@ -24,13 +24,16 @@ function Fade({ side, geometry, scale, tx, ty }: FadeProps & { side: keyof Board
   )
 }
 
-/** A soft edge to the page on each side of the viewport that has board out of view. It takes no touch. */
-export function BoardEdgeFade(props: FadeProps) {
+/**
+ * A soft edge to the page on each side of the viewport that has board out of view. It takes no touch. sides: false when
+ * the viewport ends at the screen edges, where the board runs out of view without a fade.
+ */
+export function BoardEdgeFade({ sides = true, ...props }: FadeProps & { sides?: boolean }) {
   return (
     <>
-      <Fade side="left" {...props} />
+      {sides && <Fade side="left" {...props} />}
       <Fade side="top" {...props} />
-      <Fade side="right" {...props} />
+      {sides && <Fade side="right" {...props} />}
       <Fade side="bottom" {...props} />
     </>
   )
