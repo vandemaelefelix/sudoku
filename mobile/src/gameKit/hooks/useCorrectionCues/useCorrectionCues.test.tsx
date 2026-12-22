@@ -1,7 +1,8 @@
 import { renderHook, waitFor } from '@testing-library/react-native'
 import { type SharedValue, useAnimatedReaction } from 'react-native-reanimated'
+import type { SweepTiming } from '@/gameKit/utils/sweepTiming.types'
 import { GATE_RESULTS } from '@/scan/constants/transition.constants'
-import type { SweepTiming } from '@/scan/utils/transition.utils'
+import { resultsGateReached } from '@/scan/utils/transition.utils'
 import { useCorrectionCues } from './useCorrectionCues'
 
 const mockPlay = jest.fn()
@@ -21,6 +22,7 @@ const cues = (over: Props = {}) => ({
   selected: null,
   ready: false,
   celebrated: false,
+  resultsGateReached,
   ...over,
 })
 const successes = () => mockPlay.mock.calls.filter(([name]) => name === 'success')

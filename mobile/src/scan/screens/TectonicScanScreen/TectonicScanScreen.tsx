@@ -78,9 +78,16 @@ export function TectonicScanScreen() {
   const [attempt, setAttempt] = useState(0)
 
   const home = useCallback(() => router.dismissTo('/'), [router])
+  const scanAnother = useCallback(() => {
+    setManual(null)
+    setFailed(null)
+    setAttempt((count) => count + 1)
+  }, [])
   const play = useScanPlay()
 
-  if (manual !== null) return <CorrectionScreen scan={manual} onBack={home} onDone={play} />
+  if (manual !== null) {
+    return <CorrectionScreen scan={manual} onBack={home} onDone={play} onScanAnother={scanAnother} onHome={home} />
+  }
   if (failed !== null) {
     const reasonId = {
       noGrid: 'tectonic.scan.failure.noGrid',
@@ -111,16 +118,18 @@ export function TectonicScanScreen() {
       </View>
     )
   }
-  return <TectonicCamera key={attempt} onDone={play} onFailed={setFailed} onHome={home} />
+  return <TectonicCamera key={attempt} onDone={play} onFailed={setFailed} onScanAnother={scanAnother} onHome={home} />
 }
 
 function TectonicCamera({
   onDone,
   onFailed,
+  onScanAnother,
   onHome,
 }: {
   onDone: OnDone
   onFailed: (failed: Failed) => void
+  onScanAnother: () => void
   onHome: () => void
 }) {
   const intl = useIntl()
@@ -316,6 +325,8 @@ function TectonicCamera({
               onBoardReady={onBoardReady}
               onBack={onHome}
               onDone={onDone}
+              onScanAnother={onScanAnother}
+              onHome={onHome}
             />
           ) : (
             reveal !== undefined && <CorrectionShell reveal={reveal} onBack={onHome} />

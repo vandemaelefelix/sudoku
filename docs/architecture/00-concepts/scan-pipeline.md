@@ -369,11 +369,16 @@ item shows its own cell. An edge item shows a window of 2 × 2 cells, centred on
 edge joins, so the paper line stays free. The image stays in memory and never leaves the device (SUD-02, ADR-036). A board that the player
 fixes by hand has no paper and no crop.
 
+A full Tectonic grid works like a full Sudoku grid. The panel shows "Grid is full" and the button "Check the grid". `verifyTectonic` in
+`@sudoku/core` trusts the printed digits and judges the handwritten digits. The button stays off while two printed digits conflict, or
+while the walls or a digit break a layout rule. After the first tap, the result follows each edit. An edit that empties a cell brings back
+Play and Solve. A solved grid shows the title "Solved", the solved pulse from the centre cell, the success haptic, and the buttons Scan
+another and Home. The shared hooks (`useVerify`, `useSolvedPulse` and `useCorrectionCues`) and `markedCells` live in `gameKit/`.
+
 | Difference from Sudoku | Reason |
 | --- | --- |
 | The crop shows the straightened lattice, not the 576 px flat grid. A hand-fixed board has no crop | The grid has other sizes. A board with no scan has no paper |
 | An edge item has a crop of 2 × 2 cells with 2 dots | An edge sits between 2 cells |
 | The dev menu has no threshold slider, no cell tags, no kind labels and no Save | The scan keeps no confidence per cell and no flat image to inspect. The menu shows the read, the timings, the warnings, the weakest edges and a switch for the confidence of each edge |
-| A full grid shows the reason of the play gate. It has no Verify | Tectonic has no verify |
 | A failed scan keeps its own screen (Retry, Fix by hand) | The failure screen is outside this change |
 

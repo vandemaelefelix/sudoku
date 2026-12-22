@@ -13,6 +13,8 @@ import { styles } from './CorrectionSummary.styles'
 export type FullGridPanel = {
   phase: 'ready' | 'wrong' | 'clash' | 'solved'
   count: number
+  /** Off while an extra check blocks verify, such as an invalid layout. Given conflicts always turn it off. */
+  disabled?: boolean | undefined
   onVerify(): void
   onScanAnother(): void
   /** Without it, the solved panel has no Home button. */
@@ -138,11 +140,15 @@ export function CorrectionSummary({
                 testID="verify"
                 label={intl.formatMessage({ id: 'scan.summary.verify' })}
                 accessibilityHint={
-                  conflictCount > 0 ? intl.formatMessage({ id: 'scan.summary.verifyClashHint' }) : undefined
+                  conflictCount > 0
+                    ? intl.formatMessage({ id: 'scan.summary.verifyClashHint' })
+                    : full.disabled
+                      ? (blockText ?? undefined)
+                      : undefined
                 }
                 kind="primary"
                 grow
-                disabled={conflictCount > 0}
+                disabled={conflictCount > 0 || full.disabled === true}
                 onPress={full.onVerify}
               />
             ) : (

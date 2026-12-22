@@ -73,6 +73,18 @@ it('hints why Check is off while two given digits clash', () => {
   expect(screen.getByTestId('verify').props.accessibilityHint).toBe('Two given digits clash')
 })
 
+it('keeps Check off and hints why when the game disables it', () => {
+  render(
+    <CorrectionSummary
+      {...base}
+      blockText="A wall splits nothing."
+      full={{ phase: 'ready', count: 0, disabled: true, ...handlers() }}
+    />,
+  )
+  expect(screen.getByTestId('verify').props.accessibilityState).toMatchObject({ disabled: true })
+  expect(screen.getByTestId('verify').props.accessibilityHint).toBe('A wall splits nothing.')
+})
+
 it('shows the text of the game for the items to check', () => {
   render(<CorrectionSummary {...base} toCheck={2} toCheckLabel="2 items to check" />)
   expect(screen.getByText('2 items to check')).toBeTruthy()

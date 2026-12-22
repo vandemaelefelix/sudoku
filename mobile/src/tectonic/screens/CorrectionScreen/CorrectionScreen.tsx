@@ -35,6 +35,10 @@ type CorrectionScreenProps = {
    * It resolves to the reason when the puzzle cannot start. The panel shows the reason until the next edit.
    */
   onDone(result: { puzzle: TectonicPuzzle; entries: number[] }): Promise<TectonicPlayBlock | null> | void
+  /** A new scan after the player accepted this one. Without it, Scan another calls onBack. */
+  onScanAnother?: (() => void) | undefined
+  /** Without it, the solved panel has no Home button. */
+  onHome?: (() => void) | undefined
 }
 
 /** What the bar and the panel follow: the clock of the scan transition, or nothing in the review. */
@@ -84,7 +88,16 @@ function edgeCells(edge: { r: number; c: number; down: boolean }, cols: number):
  * The player fixes a Tectonic scan before play: the digits, given or mine, and the walls (TF-49, TF-50), with the bar and the
  * panel of the Sudoku scan. The screen reads the scan only. Nothing leaves the device (SUD-02).
  */
-export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardReady }: CorrectionScreenProps) {
+export function CorrectionScreen({
+  scan,
+  onBack,
+  onDone,
+  onScanAnother,
+  onHome,
+  reveal,
+  dev,
+  onBoardReady,
+}: CorrectionScreenProps) {
   const intl = useIntl()
   const { theme } = useUnistyles()
   const layout = useBoardSpaceLayout()
@@ -148,6 +161,9 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
       draft={correction.shown}
       layout={correction.layout}
       issues={correction.issues}
+      conflicts={correction.conflictCells}
+      hints={correction.hints}
+      pulse={correction.celebrated ? correction.pulse : undefined}
       selected={selected}
       focusEdge={focusEdge}
       suggested={correction.fix?.edges}
@@ -175,7 +191,7 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
         <CorrectionBar
           bar={layout.bar}
           title={layout.title}
-          heading={intl.formatMessage({ id: 'tectonic.correct.title' })}
+          heading={intl.formatMessage({ id: correction.solved ? 'scan.correction.solved' : 'tectonic.correct.title' })}
           titleStyle={titleStyle}
           interactive
           onRetake={onBack}
@@ -214,6 +230,8 @@ export function CorrectionScreen({ scan, onBack, onDone, reveal, dev, onBoardRea
           motion={motion}
           transitioning={transitioning}
           onTop={setPanelTop}
+          onScanAnother={onScanAnother ?? onBack}
+          onHome={onHome}
         />
         {devTools && (
           <TectonicDevMenu

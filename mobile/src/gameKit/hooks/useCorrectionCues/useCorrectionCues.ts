@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useAnimatedReaction } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { resultsGateReached, type SweepTiming } from '@/scan/utils/transition.utils'
+import type { MotionCurves, SweepTiming } from '@/gameKit/utils/sweepTiming.types'
 import { useHaptics } from '@/preferences/hooks/useHaptics'
 
 type Cues = {
@@ -10,18 +10,29 @@ type Cues = {
   recognised: boolean
   failed: boolean
   editable: boolean
-  /** The cell in the panel, or null for the summary. */
+  /** The item in the panel, or null for the summary. */
   selected: number | null
   /** The play gate is open. */
   ready: boolean
   celebrated: boolean
+  /** Required when `failed` can be true: tells when the failure panel may slide in. */
+  resultsGateReached?: MotionCurves['resultsGateReached'] | undefined
 }
 
 /**
  * The haptic cues that the state of the correction session triggers, not an action of the player: success for the celebration,
  * success when the last check makes the puzzle playable, success when the results gate opens, and a warning for a failed scan.
  */
-export function useCorrectionCues({ timing, recognised, failed, editable, selected, ready, celebrated }: Cues): void {
+export function useCorrectionCues({
+  timing,
+  recognised,
+  failed,
+  editable,
+  selected,
+  ready,
+  celebrated,
+  resultsGateReached,
+}: Cues): void {
   const { play } = useHaptics()
   const { clock, resultsAt, crossFade } = timing
 
@@ -31,7 +42,7 @@ export function useCorrectionCues({ timing, recognised, failed, editable, select
     solvedBefore.current = celebrated
   }, [celebrated, play])
 
-  // The first summary of a review only sets the state: a scan that needs no check already had its success haptic. While a cell is
+  // The first summary of a review only sets the state: a scan that needs no check already had its success haptic. While an item is
   // open, the summary has no check, so the state waits.
   const readyBefore = useRef<boolean | null>(null)
   useEffect(() => {
@@ -49,7 +60,7 @@ export function useCorrectionCues({ timing, recognised, failed, editable, select
   )
   // A failure keeps the results gate closed. Its warning plays when the failure panel starts to slide in.
   useAnimatedReaction(
-    () => failed && resultsGateReached(clock?.value, crossFade),
+    () => failed && resultsGateReached !== undefined && resultsGateReached(clock?.value, crossFade),
     (go, previous) => {
       if (go && go !== previous) scheduleOnRN(play, 'warning')
     },

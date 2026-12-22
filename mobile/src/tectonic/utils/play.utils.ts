@@ -20,8 +20,9 @@ export type TectonicPlayCheck = { ok: true; start: TectonicScannedStart } | { ok
  */
 export function checkTectonicPlay(puzzle: TectonicPuzzle, entries: readonly number[]): TectonicPlayCheck {
   const board = puzzle.givens.map((digit, cell) => digit || entries[cell] || 0)
-  if (findTectonicConflicts(puzzle.layout, board).length > 0) return { ok: false, block: 'conflict' }
+  if (findTectonicConflicts(puzzle.layout, puzzle.givens).length > 0) return { ok: false, block: 'conflict' }
   if (board.every((digit) => digit !== 0)) return { ok: false, block: 'full' }
+  if (findTectonicConflicts(puzzle.layout, board).length > 0) return { ok: false, block: 'conflict' }
   const solved = solveTectonic(puzzle)
   if (solved.count === 0) return { ok: false, block: 'none' }
   if (solved.count > 1) return { ok: false, block: 'several' }

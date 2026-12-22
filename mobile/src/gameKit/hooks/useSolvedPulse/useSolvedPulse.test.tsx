@@ -2,9 +2,9 @@ import { renderHook } from '@testing-library/react-native'
 import { AccessibilityInfo } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 import { NO_PULSE } from '@/constants/pulse.constants'
-import { pulseLook } from '@/utils/pulse.utils'
+import { solvedDelays } from '@/gameKit/utils/solvedPulse.utils'
 import { cobalt } from '@/theme/themes/cobalt'
-import { solvedDelays } from '@/scan/utils/solvedPulse.utils'
+import { pulseLook } from '@/utils/pulse.utils'
 import { useSolvedPulse } from './useSolvedPulse'
 
 const STEP = pulseLook(cobalt).stepMs
@@ -33,7 +33,15 @@ it('pulses out from the centre when it becomes active', () => {
     initialProps: { active: false },
   })
   rerender({ active: true })
-  expect(result.current.delays.get()).toEqual(solvedDelays(STEP))
+  expect(result.current.delays.get()).toEqual(solvedDelays(9, 9, STEP))
+})
+
+it('pulses out from the centre of a custom grid size', () => {
+  const { result, rerender } = renderHook(({ active }: { active: boolean }) => useSolvedPulse(active, 2, 3), {
+    initialProps: { active: false },
+  })
+  rerender({ active: true })
+  expect(result.current.delays.get()).toEqual(solvedDelays(2, 3, STEP))
 })
 
 it('does not pulse with Reduce Motion', () => {

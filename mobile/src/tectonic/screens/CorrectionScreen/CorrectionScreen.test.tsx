@@ -496,3 +496,80 @@ describe('board zoom rule', () => {
     expect(await screen.findByTestId('tectonic-correct-zoom')).toBeTruthy()
   })
 })
+
+const fullScan = (over: Partial<ScanData> = {}): ScanData => ({
+  ...scan(),
+  uncertain: [],
+  check: [],
+  givens: [1, 3, 1, 2, 0, 0],
+  entries: [0, 0, 0, 0, 4, 2],
+  ...over,
+})
+
+describe('full grid check', () => {
+  it('shows Grid is full and Check the grid, then Solved with Scan another and Home', async () => {
+    const onScanAnother = jest.fn()
+    const onHome = jest.fn()
+    render(
+      <CorrectionScreen
+        scan={fullScan()}
+        onBack={jest.fn()}
+        onDone={jest.fn()}
+        onScanAnother={onScanAnother}
+        onHome={onHome}
+      />,
+    )
+    await screen.findByTestId('tectonic-correct-edge-0')
+    expect(screen.getByText('Grid is full')).toBeTruthy()
+    expect(screen.queryByTestId('play')).toBeNull()
+    expect(screen.queryByTestId('solve')).toBeNull()
+    press('verify')
+    expect(screen.getByText('Solved')).toBeTruthy()
+    press('scan-another')
+    press('home')
+    expect(onScanAnother).toHaveBeenCalledTimes(1)
+    expect(onHome).toHaveBeenCalledTimes(1)
+  })
+
+  it('marks wrong entries with conflict fill and the solution digit in the corner', async () => {
+    await open(jest.fn(), jest.fn(), fullScan({ entries: [0, 0, 0, 0, 1, 2] }))
+    expect(screen.getByText('Grid is full')).toBeTruthy()
+    press('verify')
+    expect(screen.getByText('1 cell differs')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-cell-4-conflict')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-cell-4-hint').props.children).toBe('4')
+    press('tectonic-cell-4')
+    press('tectonic-correct-key-4')
+    expect(screen.getByText('Solved')).toBeTruthy()
+  })
+
+  it('marks clash cells and counts them when the givens have no unique solution', async () => {
+    await open(jest.fn(), jest.fn(), fullScan({ givens: [0, 0, 0, 0, 0, 0], entries: [1, 3, 1, 2, 1, 2] }))
+    press('verify')
+    expect(screen.getByText(/cells? clash/)).toBeTruthy()
+    expect(screen.getByTestId('tectonic-cell-4-conflict')).toBeTruthy()
+  })
+
+  it('disables Check the grid while two printed digits conflict', async () => {
+    await open(jest.fn(), jest.fn(), fullScan({ givens: [1, 3, 1, 2, 1, 2], entries: [0, 0, 0, 0, 0, 0] }))
+    expect(screen.getByText(/givens clash/)).toBeTruthy()
+    expect(screen.getByTestId('verify').props.accessibilityState).toMatchObject({ disabled: true })
+  })
+
+  it('disables Check the grid while the walls make an invalid layout', async () => {
+    await open(jest.fn(), jest.fn(), fullScan())
+    setEdge(6, false)
+    expect(screen.getByText(/same region on both sides/)).toBeTruthy()
+    expect(screen.getByTestId('verify').props.accessibilityState).toMatchObject({ disabled: true })
+  })
+
+  it('brings Play and Solve back when an edit empties a cell', async () => {
+    await open(jest.fn(), jest.fn(), fullScan())
+    press('verify')
+    expect(screen.getByText('Solved')).toBeTruthy()
+    press('tectonic-cell-4')
+    press('tectonic-correct-clear')
+    expect(screen.getByTestId('play')).toBeTruthy()
+    expect(screen.getByTestId('solve')).toBeTruthy()
+  })
+})

@@ -15,6 +15,7 @@ import { edgeTarget } from '@/tectonic/utils/edgeTarget.utils'
 import type { CellView } from '@/tectonic/utils/cell.utils'
 import type { Draft, DraftIssues } from '@/tectonic/utils/correction.utils'
 import type { Reveal } from '@/tectonic/utils/reveal.utils'
+import type { Pulse } from '@/hooks/usePulse'
 import { styles } from './CorrectionGrid.styles'
 
 // The check rings keep the IDs of the correction screen.
@@ -24,6 +25,9 @@ type CorrectionGridProps = {
   draft: Draft
   layout: TectonicLayout
   issues: DraftIssues
+  conflicts?: ReadonlySet<number> | undefined
+  hints?: Readonly<Record<number, number>> | undefined
+  pulse?: Pulse | undefined
   selected: number | null
   /** The edge in the panel, which the grid highlights. */
   focusEdge?: number | null | undefined
@@ -153,6 +157,9 @@ export function CorrectionGrid({
   draft,
   layout,
   issues,
+  conflicts,
+  hints,
+  pulse,
   selected,
   focusEdge = null,
   suggested,
@@ -168,22 +175,24 @@ export function CorrectionGrid({
   const { theme } = useUnistyles()
   const outer = theme.shape.gridLine.outer
   const tints = useMemo(() => colourTectonicRegions(layout, TECTONIC_TINT_COUNT), [layout])
-  const wrong = useMemo(() => new Set(issues.badDigits), [issues.badDigits])
+  const bad = useMemo(() => new Set([...issues.badDigits, ...(conflicts ?? [])]), [issues.badDigits, conflicts])
   const unsure = useMemo(() => new Set(draft.unsureCells), [draft.unsureCells])
   const views = useMemo(
     () =>
       draft.digits.map((digit, cell): CellView => ({
         digit,
-        digitStyle: draft.given[cell] ? 'given' : wrong.has(cell) ? 'wrong' : 'entry',
+        digitStyle: draft.given[cell] ? 'given' : 'entry',
         notes: '',
-        fill: wrong.has(cell) ? 'conflict' : 'plain',
+        fill: bad.has(cell) && selected !== cell ? 'conflict' : 'plain',
+        badDigit: bad.has(cell),
+        cornerNote: hints === undefined ? '' : String(hints[cell] ?? ''),
         selected: selected === cell,
         shade: 'none',
         hintFill: 'none',
         tint: NO_TINT,
         check: unsure.has(cell) ? 'unsure' : 'none',
       })),
-    [draft, wrong, unsure, selected],
+    [draft, bad, hints, unsure, selected],
   )
   const model = useMemo(() => tectonicBoard(layout), [layout])
   const edges = useMemo(() => boardEdges(model), [model])
@@ -202,18 +211,34 @@ export function CorrectionGrid({
     () =>
       draft.digits.map((digit, cell): CellView => ({
         digit,
-        digitStyle: draft.given[cell] ? 'given' : wrong.has(cell) ? 'wrong' : 'entry',
+        digitStyle: draft.given[cell] ? 'given' : 'entry',
         notes: '',
         fill: 'plain',
+        badDigit: bad.has(cell),
         selected: false,
         shade: 'none',
         hintFill: 'none',
         tint: NO_TINT,
       })),
-    [draft.digits, draft.given, wrong],
+    [draft.digits, draft.given, bad],
   )
   // The label names the digit, which the cells themselves do not draw.
-  const label = useCallback((cell: number) => cellLabel(intl, layout, cell, digits[cell]!), [intl, layout, digits])
+  const label = useCallback(
+    (cell: number) => {
+      const view = digits[cell]!
+      const parts = [cellLabel(intl, layout, cell, view)]
+      const hint = hints?.[cell]
+      if (hint !== undefined) {
+        parts.push(intl.formatMessage({ id: 'scan.cell.differs' }, { digit: String(hint) }))
+      } else if (bad.has(cell)) {
+        parts.push(
+          intl.formatMessage({ id: view.digitStyle === 'entry' ? 'scan.cell.sameAsCell' : 'scan.cell.sameAsGiven' }),
+        )
+      }
+      return parts.join(', ')
+    },
+    [intl, layout, digits, hints, bad],
+  )
   const { rows, cols, edges: draftEdges, thick: draftThick } = draft
   // The lines follow the walls only.
   const lines = useMemo(
@@ -245,6 +270,7 @@ export function CorrectionGrid({
         look={TECTONIC_LOOK}
         label={label}
         onSelect={onSelect}
+        pulse={pulse}
         testIDPrefix="tectonic-cell"
         ids={RING_IDS}
         reveal={reveal}
@@ -252,7 +278,14 @@ export function CorrectionGrid({
         bare
       />
       <BoardLines board={lines} width={width} height={height} reveal={reveal} />
-      <CorrectionDigits views={digits} cols={draft.cols} cellSize={cellSize} outer={outer} reveal={reveal} />
+      <CorrectionDigits
+        views={digits}
+        cols={draft.cols}
+        cellSize={cellSize}
+        outer={outer}
+        reveal={reveal}
+        pulse={pulse}
+      />
       <TintFade reveal={reveal} fill>
         {edgesReady &&
           draft.edges.map(({ r, c, down }, k) => (

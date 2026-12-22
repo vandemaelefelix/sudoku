@@ -1,11 +1,23 @@
 import { useCallback, useMemo, useState } from 'react'
-import type { Level, TectonicLayout, TectonicPuzzle } from '@sudoku/core'
+import {
+  findTectonicConflicts,
+  verifyTectonic,
+  type Level,
+  type TectonicLayout,
+  type TectonicPuzzle,
+} from '@sudoku/core'
+import { useCorrectionCues } from '@/gameKit/hooks/useCorrectionCues'
+import { useSolvedPulse } from '@/gameKit/hooks/useSolvedPulse'
+import { useVerify } from '@/gameKit/hooks/useVerify'
+import { markedCells } from '@/gameKit/utils/verdict.utils'
+import type { Pulse } from '@/hooks/usePulse'
 import {
   checkDraft,
   type Draft,
   type DraftIssues,
   draftFromScan,
   layoutOfDraft,
+  type PuzzleResult,
   puzzleFromDraft,
   setDigit,
   setGiven,
@@ -74,6 +86,16 @@ export type TectonicCorrection = {
   /** The items that still need a check. */
   remaining: readonly CheckItem[]
   toCheck: number
+  conflictCount: number
+  /** Conflicting printed digits plus the cells marked by the full-grid verdict. */
+  conflictCells: ReadonlySet<number>
+  /** The solution digit of each wrong entry, after Check. */
+  hints: Readonly<Record<number, number>>
+  /** Set when no cell is empty in review. phase ready: the player has not tapped Check. */
+  fullGrid: { phase: 'ready' | 'wrong' | 'clash' | 'solved'; count: number } | null
+  solved: boolean
+  celebrated: boolean
+  pulse: Pulse
   play: TectonicPlay
   /** The suggested fix that the panel shows, with the number of the suggestion and how many there are. Null while none shows. */
   fix: { edges: Fix; index: number; total: number } | null
@@ -92,6 +114,7 @@ export type TectonicCorrection = {
     /** given: the kind of the digit. Without it, the cell keeps its kind. */
     setDigit(digit: number, given?: boolean): void
     setGiven(given: boolean): void
+    verify(): void
     toggleSolution(): void
     startFix(): void
     nextFix(): void
@@ -100,6 +123,11 @@ export type TectonicCorrection = {
     play(): void
   }
 }
+
+const NO_HINTS: Readonly<Record<number, number>> = {}
+const NO_CONFLICTS: ReadonlySet<number> = new Set()
+const judgeTectonic = (result: PuzzleResult | null) =>
+  result?.ok === true ? verifyTectonic(result.puzzle, result.entries) : null
 
 type State = {
   draft: Draft
@@ -146,11 +174,25 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
 
   // The solver runs when the panel shows the summary, never per key and never while the transition clock runs.
   const summary = checks.focus === null
+  const givens = useMemo(
+    () => draft.digits.map((digit, cell) => (draft.given[cell] ? digit : 0)),
+    [draft.digits, draft.given],
+  )
+  const givenConflicts = useMemo<ReadonlySet<number>>(() => {
+    if (!gate) return NO_CONFLICTS
+    const marked = new Set<number>()
+    for (const conflict of findTectonicConflicts(layout, givens)) {
+      if (conflict.kind !== 'outOfRange') {
+        for (const cell of conflict.cells) marked.add(cell)
+      }
+    }
+    return marked
+  }, [gate, layout, givens])
+  const puzzleResult = useMemo(() => (gate && clean ? puzzleFromDraft(draft) : null), [gate, clean, draft])
   const check = useMemo(() => {
-    if (!gate || !summary || !clean) return null
-    const result = puzzleFromDraft(draft)
-    return result.ok ? checkTectonicPlay(result.puzzle, result.entries) : null
-  }, [gate, summary, clean, draft])
+    if (!gate || !summary || puzzleResult === null || !puzzleResult.ok) return null
+    return checkTectonicPlay(puzzleResult.puzzle, puzzleResult.entries)
+  }, [gate, summary, puzzleResult])
   const start = check?.ok ? check.start : null
   const play: TectonicPlay = {
     block: check !== null && !check.ok ? check.block : null,
@@ -161,6 +203,35 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
     checking,
     startBlock,
   }
+
+  // The grid is full with or without a conflict. It does not depend on the open item: the marks stay while the player fixes a wrong
+  // cell in the check sheet.
+  const full = gate && draft.digits.every((digit) => digit !== 0)
+  const { verdict, verify } = useVerify(puzzleResult, full, judgeTectonic)
+  const solved = verdict?.status === 'solved'
+  const marked = useMemo(() => markedCells(verdict), [verdict])
+  const conflictCells = useMemo<ReadonlySet<number>>(
+    () => (!gate ? marked : new Set([...marked, ...givenConflicts])),
+    [gate, marked, givenConflicts],
+  )
+  const hints = verdict?.status === 'wrong' ? verdict.hints : NO_HINTS
+
+  // The celebration (pulse and haptic) starts once the sheet is closed, so the player sees it. It then stays on until the verdict
+  // changes: opening and closing a cell of a solved grid must not replay it.
+  const [celebrated, setCelebrated] = useState(false)
+  const celebrate = solved && (celebrated || summary)
+  if (celebrate !== celebrated) setCelebrated(celebrate)
+  const pulse = useSolvedPulse(celebrated, draft.rows, draft.cols)
+
+  useCorrectionCues({
+    timing: { crossFade: false },
+    recognised: false,
+    failed: false,
+    editable: gate,
+    selected: checks.focus === null ? null : checks.focus.index,
+    ready: start !== null,
+    celebrated,
+  })
 
   // The search runs on the summary only, and only for a draft with an issue. It takes a few milliseconds.
   const suggestions = useMemo(
@@ -244,6 +315,7 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
           const item = old.checks.focus
           return item?.kind === 'cell' ? { ...old, draft: setGiven(old.draft, item.index, given) } : old
         }),
+      verify,
       toggleSolution: () =>
         setState((old) => ({ ...old, solutionOf: old.solutionOf === old.draft ? null : old.draft })),
       startFix: () => setState((old) => ({ ...old, fix: 0 })),
@@ -261,7 +333,7 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
           .finally(() => setState((old) => ({ ...old, checking: false })))
       },
     }),
-    [selectCell, selectEdge, edit, answered, draft, clean, checking, onDone, fix],
+    [selectCell, selectEdge, edit, answered, verify, draft, clean, checking, onDone, fix],
   )
 
   return {
@@ -275,6 +347,13 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
     flow,
     remaining,
     toCheck: remaining.length,
+    conflictCount: gate ? givenConflicts.size : 0,
+    conflictCells,
+    hints,
+    fullGrid: full ? { phase: verdict === null ? 'ready' : verdict.status, count: marked.size } : null,
+    solved,
+    celebrated,
+    pulse,
     play,
     fix,
     canSuggest: suggestions.length > 0,

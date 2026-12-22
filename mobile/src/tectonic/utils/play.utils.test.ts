@@ -41,6 +41,21 @@ it('blocks a puzzle with no empty cell', () => {
   expect(checkTectonicPlay(puzzle, noEntries)).toEqual({ ok: false, block: 'full' })
 })
 
+it('reports full for a full grid with a wrong entry so it reaches the check', () => {
+  const entries = noEntries.map((_x, cell) => (made.givens[cell] === 0 ? made.solution[cell]! : 0))
+  const cell = empties[0]!
+  const size = made.layout.regions[made.layout.regionOf[cell]!]!.length
+  entries[cell] = (made.solution[cell]! % size) + 1
+  expect(checkTectonicPlay(unique, entries)).toEqual({ ok: false, block: 'full' })
+})
+
+it('blocks a full grid when two printed digits conflict', () => {
+  const [a, b] = made.layout.regions.find((region) => region.length > 1)!
+  const givens = made.solution.map((digit, cell) => (cell === a || cell === b ? 1 : digit))
+  const puzzle = makeTectonicPuzzle(made.layout, givens)
+  expect(checkTectonicPlay(puzzle, noEntries)).toEqual({ ok: false, block: 'conflict' })
+})
+
 it('blocks a puzzle with no solution', () => {
   expect(checkTectonicPlay(unsolvable(), noEntries)).toEqual({ ok: false, block: 'none' })
 })

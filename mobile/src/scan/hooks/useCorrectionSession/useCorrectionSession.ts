@@ -1,22 +1,24 @@
 import type { SkImage } from '@shopify/react-native-skia'
 import { useMemo, useState } from 'react'
-import type { Digit, Level } from '@sudoku/core'
+import { verifyGrid, type Digit, type Level } from '@sudoku/core'
 import type { Pulse } from '@/hooks/usePulse'
 import { scannedLevel } from '@/sudoku/utils/newGame.utils'
 import type { SaveState } from '@/gameKit/components/DevMenuSheet'
 import { REVIEW_CONFIDENCE } from '@/scan/constants/correction.constants'
 import type { CaptureSession } from '@/scan/hooks/useCaptureSession'
-import { useCorrectionCues } from '@/scan/hooks/useCorrectionCues'
+import { useCorrectionCues } from '@/gameKit/hooks/useCorrectionCues'
+import { useSolvedPulse } from '@/gameKit/hooks/useSolvedPulse'
+import { useVerify } from '@/gameKit/hooks/useVerify'
+import { markedCells } from '@/gameKit/utils/verdict.utils'
 import { useCorrectionEdits, type CorrectionEditActions } from '@/scan/hooks/useCorrectionEdits'
 import { useExitReport } from '@/scan/hooks/useExitReport'
 import { useSaveState } from '@/scan/hooks/useSaveState'
-import { useSolvedPulse } from '@/scan/hooks/useSolvedPulse'
-import { useVerify } from '@/scan/hooks/useVerify'
 import type { CaptureOk } from '@/scan/utils/captureResult.utils'
 import type { CellLook } from '@/scan/utils/correction.utils'
-import { isFull, markedCells, panelState, type PanelState } from '@/scan/utils/correctionSession.utils'
+import type { CorrectedGrid } from '@/scan/utils/correctionEdit.utils'
+import { isFull, panelState, type PanelState } from '@/scan/utils/correctionSession.utils'
 import { checkPlay, type PlayBlock, type ScannedStart } from '@/scan/utils/play.utils'
-import type { SweepTiming } from '@/scan/utils/transition.utils'
+import { resultsGateReached, type SweepTiming } from '@/scan/utils/transition.utils'
 import { useHaptics } from '@/preferences/hooks/useHaptics'
 import type { FinalGrid } from '@/utils/finalGrid.utils'
 
@@ -123,6 +125,7 @@ export type CorrectionSession = {
 }
 
 const NO_HINTS: Readonly<Record<number, number>> = {}
+const judgeSudoku = (grid: CorrectedGrid) => verifyGrid(grid.givens, grid.entries)
 
 /**
  * The correction session: the edits, the given conflicts, the play gate, the verdict, the celebration, the panel state and the haptic
@@ -174,7 +177,7 @@ export function useCorrectionSession(
   // The grid is full with or without a conflict. It does not depend on the open cell: the marks stay while the player fixes a wrong
   // cell in the check sheet.
   const full = editable && isFull(grid)
-  const { verdict, verify } = useVerify(grid, full)
+  const { verdict, verify } = useVerify(grid, full, judgeSudoku)
   const solved = verdict?.status === 'solved'
   const marked = useMemo(() => markedCells(verdict), [verdict])
   const conflictCells = useMemo<ReadonlySet<number>>(() => {
@@ -198,6 +201,7 @@ export function useCorrectionSession(
     selected,
     ready: start !== null,
     celebrated,
+    resultsGateReached,
   })
 
   // The solution shows until the next edit: it belongs to the looks it was shown for.
