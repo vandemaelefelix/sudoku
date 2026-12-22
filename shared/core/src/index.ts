@@ -108,6 +108,7 @@ export type {
 } from './tectonic/hint'
 export { solve as solveTectonic } from './tectonic/solver'
 export type { SolveResult as TectonicSolveResult } from './tectonic/solver'
+export { verifyTectonic } from './tectonic/verify'
 export {
   createGame as createTectonicGame,
   createGameFromPuzzle as createTectonicGameFromPuzzle,

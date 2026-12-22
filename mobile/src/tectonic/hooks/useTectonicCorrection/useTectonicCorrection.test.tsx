@@ -2,6 +2,11 @@ import { act, renderHook } from '@testing-library/react-native'
 import type { ScanData } from '@/tectonic/utils/correction.utils'
 import { useTectonicCorrection } from './useTectonicCorrection'
 
+const mockPlay = jest.fn()
+jest.mock('@/preferences/hooks/useHaptics', () => ({
+  useHaptics: () => ({ on: true, setOn: jest.fn(), play: mockPlay }),
+}))
+
 const edge = (r: number, c: number, down: boolean, thick: boolean, confidence = 1) => ({
   r,
   c,
@@ -226,5 +231,82 @@ describe('the play gate', () => {
     act(() => result.current.actions.selectCell(0))
     act(() => result.current.actions.setDigit(3))
     expect(result.current.play.startBlock).toBeNull()
+  })
+})
+
+// Same 2 x 3 layout as `scan`. Solution: 1 3 1 / 2 4 2.
+const fullScan = (over: Partial<ScanData> = {}): ScanData => ({
+  ...scan,
+  uncertain: [],
+  check: [],
+  givens: [1, 3, 1, 2, 0, 0],
+  entries: [0, 0, 0, 0, 4, 2],
+  ...over,
+})
+const openFull = (over: Partial<ScanData> = {}, gate = true, onDone?: jest.Mock) =>
+  renderHook(() => useTectonicCorrection(fullScan(over), { gate, onDone }))
+
+describe('the full grid check and celebration', () => {
+  beforeEach(() => mockPlay.mockClear())
+
+  it('offers Check for a full grid and keeps it off during the transition', () => {
+    expect(openFull({}, false).result.current.fullGrid).toBeNull()
+    const { result } = openFull({}, true, jest.fn())
+    expect(result.current.fullGrid).toEqual({ phase: 'ready', count: 0 })
+    expect(result.current.play.canPlay).toBe(false)
+    expect(result.current.play.block).toBe('full')
+    expect(result.current.conflictCells.size).toBe(0)
+  })
+
+  it('solves, pulses and plays the success haptic once, even when opening and closing a cell', () => {
+    const { result } = openFull()
+    act(() => result.current.actions.verify())
+    expect(result.current.fullGrid).toEqual({ phase: 'solved', count: 0 })
+    expect(result.current.solved).toBe(true)
+    expect(result.current.celebrated).toBe(true)
+    expect(mockPlay.mock.calls.filter(([name]) => name === 'success')).toHaveLength(1)
+    act(() => result.current.actions.selectCell(4))
+    act(() => result.current.actions.selectCell(4))
+    expect(result.current.celebrated).toBe(true)
+    expect(mockPlay.mock.calls.filter(([name]) => name === 'success')).toHaveLength(1)
+  })
+
+  it('marks wrong entries after Check, shows hints, and solves when fixed', () => {
+    const { result } = openFull({ entries: [0, 0, 0, 0, 1, 2] })
+    expect(result.current.conflictCells.size).toBe(0)
+    expect(result.current.hints).toEqual({})
+    act(() => result.current.actions.verify())
+    expect(result.current.fullGrid).toEqual({ phase: 'wrong', count: 1 })
+    expect(result.current.hints).toEqual({ 4: 4 })
+    expect([...result.current.conflictCells]).toEqual([4])
+    act(() => result.current.actions.selectCell(4))
+    act(() => result.current.actions.setDigit(4))
+    expect(result.current.solved).toBe(true)
+    expect(result.current.celebrated).toBe(true)
+    expect(result.current.hints).toEqual({})
+  })
+
+  it('marks conflicting cells as clash when the printed digits have no unique solution', () => {
+    const { result } = openFull({ givens: [0, 0, 0, 0, 0, 0], entries: [1, 3, 1, 2, 1, 2] })
+    act(() => result.current.actions.verify())
+    expect(result.current.fullGrid?.phase).toBe('clash')
+    expect(result.current.fullGrid!.count).toBeGreaterThan(0)
+    expect(result.current.conflictCells.has(4)).toBe(true)
+    expect(result.current.hints).toEqual({})
+  })
+
+  it('counts conflicting printed digits before Check', () => {
+    const { result } = openFull({ givens: [1, 3, 1, 2, 1, 2], entries: [0, 0, 0, 0, 0, 0] })
+    expect(result.current.conflictCount).toBeGreaterThan(0)
+    expect(result.current.conflictCells.has(4)).toBe(true)
+  })
+
+  it('brings Play back when an edit empties a cell', () => {
+    const { result } = openFull({}, true, jest.fn())
+    act(() => result.current.actions.verify())
+    act(() => result.current.actions.selectCell(4))
+    act(() => result.current.actions.setDigit(0))
+    expect(result.current.fullGrid).toBeNull()
+    expect(result.current.play.canPlay).toBe(true)
   })
 })

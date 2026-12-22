@@ -1,15 +1,9 @@
+import type { GridVerdict } from '../common/verify'
 import { GRID_CELLS } from './grid'
 import { solve } from './solver'
 import { BOXES, COLUMNS, ROWS } from './units'
 
-/**
- * wrong: the givens have one solution, and these entries differ from it. hints: cell index to solution digit.
- * clash: the givens cannot judge the grid, so these cells share a digit in a unit.
- */
-export type GridVerdict =
-  | { status: 'solved' }
-  | { status: 'wrong'; hints: Readonly<Record<number, number>> }
-  | { status: 'clash'; cells: readonly number[] }
+export type { GridVerdict }
 
 const UNITS = [...ROWS, ...COLUMNS, ...BOXES]
 

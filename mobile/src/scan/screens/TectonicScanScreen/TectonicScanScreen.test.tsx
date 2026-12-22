@@ -81,8 +81,13 @@ beforeEach(() => {
   jest.mocked(createTectonicScanner).mockResolvedValue({ scanPhoto, scanStill })
 })
 
+// Plain error: Jest formats a mounted HostComponent's React 19 _fiber tree for >1 s, blocking the event loop past waitFor's timeout.
 async function reviewReached() {
-  await waitFor(() => expect(screen.queryByTestId('transition-canvas')).toBeNull())
+  await waitFor(() => {
+    if (screen.queryByTestId('transition-canvas') !== null) {
+      throw new Error('transition-canvas is still mounted')
+    }
+  })
 }
 
 it('shows the correction on the grid in place, in memory, and never touches the upload', async () => {

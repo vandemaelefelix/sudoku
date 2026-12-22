@@ -19,4 +19,5 @@ export const styles = StyleSheet.create((theme) => ({
     ...cellDigitMetrics(theme.type.entry.scale),
     color: theme.components.cell.conflict,
   },
+  badDigit: { color: theme.components.cell.conflict },
 }))

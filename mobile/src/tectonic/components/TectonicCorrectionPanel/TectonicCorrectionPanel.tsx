@@ -22,6 +22,9 @@ type TectonicCorrectionPanelProps = {
   transitioning: boolean
   /** The top of the panel in the screen, in points. */
   onTop(y: number): void
+  onScanAnother(): void
+  /** Without it, the solved panel has no Home button. */
+  onHome?: (() => void) | undefined
 }
 
 /** The bottom panel of the Tectonic scan: it gives the shared panel the summary or the check of one cell or edge. */
@@ -33,6 +36,8 @@ export function TectonicCorrectionPanel({
   motion,
   transitioning,
   onTop,
+  onScanAnother,
+  onHome,
 }: TectonicCorrectionPanelProps) {
   const intl = useIntl()
   const { actions, checks, draft, issues, play } = correction
@@ -48,14 +53,23 @@ export function TectonicCorrectionPanel({
         : issues.badDigits.length > 0
           ? 'digit'
           : null
+  const full = correction.fullGrid && {
+    ...correction.fullGrid,
+    disabled: !correction.clean,
+    onVerify: actions.verify,
+    onScanAnother,
+    onHome,
+  }
   const blockId =
     issue !== null
       ? ISSUE_TEXT[issue]
-      : play.block !== null
-        ? BLOCK_TEXT[play.block]
-        : play.startBlock !== null
-          ? BLOCK_TEXT[play.startBlock]
-          : null
+      : full !== null
+        ? null
+        : play.block !== null
+          ? BLOCK_TEXT[play.block]
+          : play.startBlock !== null
+            ? BLOCK_TEXT[play.startBlock]
+            : null
   // The image waits for the first check, so the scan transition does not pay for it.
   const image = usePaperImage(paper, checks.focus !== null || fix !== null)
   return (
@@ -100,12 +114,13 @@ export function TectonicCorrectionPanel({
       summary={{
         toCheck: correction.toCheck,
         toCheckLabel: intl.formatMessage({ id: 'tectonic.summary.toCheck' }, { count: correction.toCheck }),
-        conflictCount: 0,
+        conflictCount: correction.conflictCount,
         level: play.level === null ? '' : intl.formatMessage({ id: LEVEL_LABELS[play.level] }),
         blockText: blockId === null ? null : intl.formatMessage({ id: blockId }),
         canPlay: play.canPlay,
         canSolve: play.canSolve,
         solutionShown: play.solution !== null,
+        full,
         onStartCheck: actions.startCheck,
         onPlay: play.canPlay ? actions.play : undefined,
         onToggleSolve: actions.toggleSolution,
