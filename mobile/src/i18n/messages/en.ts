@@ -396,7 +396,6 @@ export const en = {
   'home.title': 'Sudoku',
   'home.continue': 'Continue',
   'home.continueLabel': 'Continue, {level}',
-  'home.continueSized': '{level} · {rows} by {cols}',
   'home.continueSizedLabel': 'Continue, {level}, {rows} by {cols}',
   'home.newGame': 'New game',
   'home.noStats': 'No finished games yet. Your stats show up here.',

@@ -93,7 +93,7 @@ export function HomeMenu({
               <Text style={styles.continueCaption}>
                 {continueSize
                   ? intl.formatMessage(
-                      { id: 'home.continueSized' },
+                      { id: 'tectonic.game.caption' },
                       { level: levelName(continueLevel), ...continueSize },
                     )
                   : levelName(continueLevel)}

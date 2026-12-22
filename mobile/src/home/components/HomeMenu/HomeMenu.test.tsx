@@ -55,6 +55,28 @@ it('shows Continue and the levels together when a game is in progress', () => {
   expect(screen.getByRole('button', { name: 'Easy' })).toBeTruthy()
 })
 
+it('adds the grid size to Continue when it has one', () => {
+  render(
+    <IntlProvider locale="nl-BE" messages={CATALOGUES.nl}>
+      <HomeMenu
+        game="tectonic"
+        continueLevel="medium"
+        continueSize={{ rows: 9, cols: 7 }}
+        stats={null}
+        onGameChange={jest.fn()}
+        onNewGame={jest.fn()}
+        onTectonicLevel={jest.fn()}
+        onContinue={jest.fn()}
+        onScan={jest.fn()}
+        onSettings={jest.fn()}
+        onStats={jest.fn()}
+      />
+    </IntlProvider>,
+  )
+  expect(screen.getByRole('button', { name: 'Verdergaan, Gemiddeld, 9 bij 7' })).toBeTruthy()
+  expect(screen.getByText('Gemiddeld · 9 bij 7')).toBeTruthy()
+})
+
 it('links to Scan and to Settings', () => {
   const { onScan, onSettings } = renderMenu()
   fireEvent.press(screen.getByRole('button', { name: 'Scan a puzzle' }))
