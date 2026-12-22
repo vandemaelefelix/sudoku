@@ -201,6 +201,8 @@ describe('the game slider', () => {
     })
     renderHome(storage)
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
+    expect(await screen.findByRole('button', { name: 'Continue, Easy, 5 by 4' })).toBeTruthy()
+    expect(screen.getByText('Easy · 5 by 4')).toBeTruthy()
     await act(async () => fireEvent.press(await screen.findByTestId('continue')))
     await waitFor(() => expect(screen).toHavePathname('/tectonic'))
   })

@@ -27,10 +27,7 @@ export function HomeScreen() {
     const known = puzzles.peek('sudoku')
     return known === undefined ? undefined : (known?.level ?? null)
   })
-  const [tectonicLevel, setTectonicLevel] = useState<Level | null | undefined>(() => {
-    const known = puzzles.peek('tectonic')
-    return known === undefined ? undefined : (known?.level ?? null)
-  })
+  const [tectonic, setTectonic] = useState(() => puzzles.peek('tectonic'))
   const [starting, setStarting] = useState(false)
   const [pickedLevel, setPickedLevel] = useState<Level | null>(null)
   // One entry per game, so a switch of the slider shows the numbers of its side at once.
@@ -55,11 +52,11 @@ export function HomeScreen() {
       puzzles
         .current('tectonic')
         .then((progress) => {
-          if (live) setTectonicLevel(progress?.level ?? null)
+          if (live) setTectonic(progress)
         })
         .catch((error: unknown) => {
           devWarn('storage', `The Tectonic game in progress does not load: ${errorMessage(error)}`)
-          if (live) setTectonicLevel(null)
+          if (live) setTectonic(null)
         })
       for (const side of ['sudoku', 'tectonic'] as const) {
         loadHomeStats(stats, { includeScanned, owner }, side)
@@ -103,13 +100,16 @@ export function HomeScreen() {
     }
   }
 
+  const tectonicLevel = tectonic === undefined ? undefined : (tectonic?.level ?? null)
   const shownContinue = game === 'sudoku' ? continueLevel : tectonicLevel
+  const layout = game === 'tectonic' ? tectonic?.game.layout : undefined
 
   return (
     <>
       <HomeMenu
         game={game}
         continueLevel={shownContinue}
+        continueSize={layout && { rows: layout.rows, cols: layout.cols }}
         stats={homeStats[game]}
         onGameChange={setGame}
         onNewGame={newGame}
