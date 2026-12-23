@@ -127,6 +127,8 @@ export function LoadingGrid({ target }: LoadingGridProps) {
           )}
           style={styles.screen}
         >
+          {/* Android can lay out the Modal without the navigation area, and generation blocks the correction. */}
+          <View testID="tectonic-loading-underlay" style={styles.underlay} />
           <Text style={styles.caption}>
             {intl.formatMessage(
               { id: 'tectonic.game.caption' },
