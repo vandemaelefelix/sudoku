@@ -61,11 +61,11 @@ status: DRAFT
 | VisionCamera | `react-native-vision-camera`, the camera library with frame processors |
 | Frame resizer | `react-native-vision-camera-resizer`. It turns a camera frame and scales it on the GPU before fast-opencv sees it. Version 5.2.3 turns a sideways frame upside down |
 | One Euro filter | A smoothing filter whose cutoff rises with speed. It keeps a still outline steady and lets a moving outline follow with little lag. Used for corner smoothing |
-| Outline | The smoothed quad in view points. The camera screen gives it to the effect engine |
+| Outline | The smoothed quad in view points. The camera screen gives it to the overlay engine |
 | Dot field | The live overlay on the camera screen, also called Gathering dots. Faint dots float, and gather on the grid intersections when a grid is found. It lives in `src/scan/effects/` (ADR-014) |
 | Free dot | A dot of the dot field that floats. It stays out of the grid and its margin |
 | Gathered dot | A dot of the dot field that sits on one grid intersection and follows it |
-| Scene | The facts about the grid that the engine gives to every effect in each frame: the grid, its matrices, found and lost, presence, motion and the steady state |
+| Scene | The facts about the grid that the engine gives to the dot field in each frame: the grid, its matrices, found and lost, motion and the steady state |
 | Steady state | The grid corners move slower than the steady threshold. The overlay shows it. Lock-on does not read it (ADR-019) |
 | Draw kit | The paints and the star sprite that the overlay makes once and gives to the dot field |
 | Lock-on progress | 0 to 1: how long the grid has been in view without a clear move, divided by `LOCK_DWELL`. It resets when the grid is lost, found again, jumps or clearly moves, and when the player changes the zoom. At 1 the scan locks on. The gathered dots show it. The lock-on tracker gives it to the scene, and the dot field reads it there |
@@ -239,7 +239,7 @@ status: DRAFT
 | Cell source | The sudoku photo, row and column (0-8) that a cut cell comes from: the columns `photo_id`, `row` and `col` of `cells.csv` (ADR-018) |
 | App variant | One of two builds of the app with its own bundle ID: the development variant and the production variant. `APP_VARIANT` selects it (ADR-022) |
 | Development variant | The app variant for daily work: "Sudoku Dev", bundle ID `com.vandemaelefelix.sudoku.dev`, an icon with a DEV ribbon. The default (ADR-022) |
-| UIScene life cycle | The iOS start-up in which a UIKit scene delegate creates the window. The scene delegate also gets the URL and life cycle events. The iOS 27 SDK requires it. The app uses Expo's `EXExpoAppSceneDelegate` as its scene delegate. Not the same as a Scene of the effect engine (ADR-002) |
+| UIScene life cycle | The iOS start-up in which a UIKit scene delegate creates the window. The scene delegate also gets the URL and life cycle events. The iOS 27 SDK requires it. The app uses Expo's `EXExpoAppSceneDelegate` as its scene delegate. Not the same as a Scene of the overlay engine (ADR-002) |
 | Production variant | The app variant for real use and release: "Sudoku", bundle ID `com.vandemaelefelix.sudoku`, the clean icon (ADR-022) |
 | DEV ribbon | The white band with "DEV" cut out of it on the development variant icon: across the bottom-left corner on iOS, a plate over the empty top-centre cell on Android |
 | Abandoned game | A game that a new game replaces before it ends. It has the history result `abandoned`. It is not in the win rate. See ADR-023 |

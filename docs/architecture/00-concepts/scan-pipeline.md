@@ -30,7 +30,7 @@ flowchart LR
         f["Camera frame"] --> d["Downscale, grayscale,<br>adaptive threshold"]
         d --> q["Largest 4-corner contour"]
         q --> s["Smooth corners<br>over frames"]
-        s --> o["Active effect in Skia"]
+        s --> o["Dot field in Skia"]
     end
     subgraph cap["On capture, once"]
         p["Full-res photo"] --> w["Rough flatten<br>from 4 corners"]
@@ -110,7 +110,7 @@ Both scan screens use one camera component, `ScanCamera`. Only the scan logic be
 | Concern | Rule |
 | --- | --- |
 | Frame to OpenCV | `react-native-vision-camera-resizer` turns each frame and scales the whole frame to 360 × 640 RGB on the GPU. It applies the frame orientation and mirroring. Version 5.2.3 turns a `left` or `right` frame the wrong way, so the image is upside down. `useGridDetector` turns the quad back by 180°. It does not make grayscale, so fast-opencv does that |
-| Frame processor to UI thread | Detected corners are written to a Reanimated shared value from the frame processor (`react-native-worklets`). The UI thread reads it, smooths it, steps the scene and Skia draws the active effect. No live corner passes through the JS thread. At lock-on, one normalised quad goes to the JS thread once, to start the capture |
+| Frame processor to UI thread | Detected corners are written to a Reanimated shared value from the frame processor (`react-native-worklets`). The UI thread reads it, smooths it, steps the scene and Skia draws the dot field. No live corner passes through the JS thread. At lock-on, one normalised quad goes to the JS thread once, to start the capture |
 | Coordinates | The live stage reports the quad in **normalised, upright coordinates**: `x` and `y` in `[0, 1]` of the frame after applying its orientation. This survives the different resolution, aspect ratio and orientation of the capture |
 | Capture source | On lock-on, VisionCamera takes a full-resolution photo (`capturePhoto()`). On the scanner runtime, `photo.toImage()` gives an upright image. `resize()` scales it to 640 px for the re-detection. `resize()` to the full size gives the upright pixels, because `toRawPixelData()` gives the sensor buffer. `recognise()` maps the normalised quad onto the photo. It then **re-detects the corners** in the photo, because the phone can move between lock-on and the photo. The corners always come from the photo. The locked quad only chooses the grid: the grid in the photo nearest the locked quad, first in a window around the quad, then in the whole photo. A grid farther than `MATCH_TOLERANCE` = 0.5 of the grid side is another grid. If the photo has no grid near the locked quad, the scan fails, and the user retakes the photo. The photo and the video frames have the same field of view at 16:9, so no crop mapping is needed. If the upright aspects of the photo and the frame differ by more than 1 %, the app drops the locked quad. `recognise()` then searches the whole photo, and the transition cross-fades. The app computes the homography in TypeScript. `warpPerspective` flattens the grid |
 | Capture thread | `recognise()` runs on the scanner runtime, a worklet runtime made with `createWorkletRuntime`, so the transition animation keeps running while it works |

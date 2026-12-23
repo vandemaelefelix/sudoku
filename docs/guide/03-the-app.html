@@ -1787,11 +1787,10 @@
           With Reduce Motion on, the card does not read the sensor at all. <code>tilt.utils.ts</code> holds the math as a pure function, so a test checks it without a phone.
         </p>
 
-        <h3>The scan effects (ADR-014)</h3>
+        <h3>The dot field (ADR-014)</h3>
         <p>
-          The camera screen has its own animation engine. Each <strong>effect</strong> is a module with three worklets (<code>create</code>, <code>step</code>, <code>draw</code>). One engine, <code>EffectCanvas</code>, runs one frame callback and records one Skia picture per frame.
-          A shader effect is a Skia runtime shader written in SkSL. In a development build, a pill on the camera screen switches effects at once. A release build runs only the default one.
-          <a href="04-scan-pipeline.html">Chapter 4</a> shows where the effects sit in the scan.
+          The camera screen has its own animation engine for one overlay, the <strong>dot field</strong>. <code>EffectCanvas</code> runs one frame callback and records one Skia picture per frame.
+          <a href="04-scan-pipeline.html">Chapter 4</a> shows where the dot field sits in the scan.
         </p>
         <div class="callout warn">
           <span class="callout-title">Pitfall: worklets capture early</span>
@@ -2018,7 +2017,7 @@
               <li>Bundle id with <code>.dev</code> at the end</li>
               <li>URL scheme <code>sudoku-dev</code></li>
               <li>Icons with a DEV ribbon</li>
-              <li>Effect lab pill, reset stats, measure logs</li>
+              <li>Reset stats, measure logs</li>
               <li><code>just ios-dev &lt;UDID&gt;</code></li>
             </ul>
           </div>

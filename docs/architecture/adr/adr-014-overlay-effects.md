@@ -95,7 +95,10 @@ The developer keeps Gathering dots. No other effect goes to players, so the plug
 - The effects grid lattice, ripples and spotlight brackets are removed.
 - The effect registry, the effect interface and the runtime shaders are removed. The engine calls the dot field directly.
 - The effect lab, its dev pill and the saved setting `lab.effect` are removed. An old saved value stays in the store, and no code reads it.
-- Decisions 1 and 3 to 7 no longer apply. Decision 2 stays: `stepScene` computes the grid facts once per frame.
+- Decisions 1 and 5 to 7 no longer apply.
+- Decision 2 stays, without presence: `stepScene` computes the grid facts once per frame.
+- Decision 3 stays, without the effect index: one engine runs one frame callback and records one Skia picture.
+- Decision 4 stays, without the runtime shaders: the engine makes the paints and the star sprite once.
 - The lock-on amendment stays. The dot field reads `lockProgress` and `lockedAt` from the scene.
 - The consequences about new effects and shaders, and the reassessment triggers about effects, no longer apply.
 - The scene and the dot field stay within 4 ms per frame on the UI thread.
