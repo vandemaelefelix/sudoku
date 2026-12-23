@@ -1,5 +1,4 @@
 import { StyleSheet } from 'react-native-unistyles'
-import { FIXED_COLORS } from '@/theme/fixed.colors'
 import { roleText } from '@/theme/typography'
 
 export const styles = StyleSheet.create((theme) => ({
@@ -13,15 +12,8 @@ export const styles = StyleSheet.create((theme) => ({
     justifyContent: 'center',
     gap: theme.space.sm,
   },
-  preset: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: FIXED_COLORS.closeFill,
-  },
-  selected: { backgroundColor: FIXED_COLORS.labList },
-  value: { ...roleText(theme.type.caption), color: FIXED_COLORS.closeIcon },
-  selectedValue: { color: FIXED_COLORS.labActive },
+  // The touch target keeps its size. Only the circle inside it scales.
+  preset: { width: 44, height: 44 },
+  circle: { flex: 1, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  value: roleText(theme.type.caption),
 }))

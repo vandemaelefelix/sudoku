@@ -223,6 +223,7 @@ export function CameraScreen({
               <ZoomBar
                 presets={camera.presets}
                 zoom={camera.zoom}
+                target={camera.target}
                 multiplier={camera.multiplier}
                 onSelect={camera.selectPreset}
               />

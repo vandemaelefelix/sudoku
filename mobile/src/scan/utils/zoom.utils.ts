@@ -36,5 +36,6 @@ export function zoomPresets(range: ZoomRange, multiplier: number, stops: readonl
 
 /** The preset to highlight: the last one that the zoom has reached, or the first one below all. */
 export function activePresetIndex(presets: readonly ZoomPreset[], raw: number): number {
+  'worklet'
   return Math.max(0, presets.filter((preset) => preset.raw <= raw + ZOOM_EPSILON).length - 1)
 }

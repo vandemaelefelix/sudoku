@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native'
+import { useReducedMotion } from 'react-native-reanimated'
 import { useCameraDevice } from 'react-native-vision-camera'
 import { getCameraZoomInfo } from '@modules/camera-zoom-info'
 import { useScanCamera } from './useScanCamera'
@@ -62,7 +63,7 @@ afterEach(() => {
 it('opens at display 1x: the wide lens of a camera with an ultra-wide lens', () => {
   const { result } = renderHook(() => useScanCamera())
   expect(result.current.initialZoom).toBe(2)
-  expect(result.current.zoom * result.current.multiplier).toBe(1)
+  expect(result.current.zoom.get() * result.current.multiplier).toBe(1)
 })
 
 it('gives the Camera no zoom when raw 1 is 1x', () => {
@@ -92,8 +93,19 @@ it('animates to a preset and counts the change', async () => {
   const { result, camera } = await started()
   act(() => result.current.selectPreset(4))
   expect(camera.controller.startZoomAnimation).toHaveBeenCalledWith(4, expect.any(Number))
-  expect(result.current.zoom).toBe(4)
+  expect(result.current.zoom.get()).toBe(4)
+  expect(result.current.target.get()).toBe(4)
   expect(result.current.zoomChanges.get()).toBe(1)
+})
+
+it('jumps to a preset with Reduce Motion', async () => {
+  jest.mocked(useReducedMotion).mockReturnValue(true)
+  const { result, camera } = await started()
+  act(() => result.current.selectPreset(4))
+  expect(camera.controller.startZoomAnimation).not.toHaveBeenCalled()
+  expect(camera.controller.setZoom).toHaveBeenCalledWith(4)
+  expect(result.current.zoom.get()).toBe(4)
+  jest.mocked(useReducedMotion).mockReturnValue(false)
 })
 
 it('counts no change for the preset of the zoom of this moment', async () => {
@@ -110,7 +122,7 @@ it('zooms with a pinch from the zoom at its start, inside the range', async () =
   expect(camera.controller.setZoom).toHaveBeenLastCalledWith(3)
   act(() => pinch().onUpdate({ scale: 100 }))
   expect(camera.controller.setZoom).toHaveBeenLastCalledWith(20)
-  expect(result.current.zoom).toBe(20)
+  expect(result.current.zoom.get()).toBe(20)
   expect(camera.controller.cancelZoomAnimation).toHaveBeenCalled()
   expect(result.current.zoomChanges.get()).toBe(2)
 })

@@ -101,6 +101,7 @@ Both scan cameras have zoom presets, pinch-to-zoom and tap-to-focus. A player ca
 | Start | The camera opens at display 1× |
 | Stops | The local module `mobile/modules/camera-zoom-info/` reads the lens switch points. On iOS it also reads the native sensor crops of the active format. On Android it estimates the optical ratios from focal length and sensor width |
 | Presets | `zoomPresets` in `src/scan/utils/zoom.utils.ts` adds 1×, the widest zoom below 1× and 2×. It merges near stops. With fewer than two presets, the app shows no preset bar. There is no table of phone models |
+| Preset bar | A tap moves the highlight at once. The text follows the zoom of the preview, also during a pinch and during the zoom animation. It reads the zoom on the UI thread, so a pinch renders no screen. With Reduce Motion the zoom jumps and the highlight does not grow |
 | Gestures | The app has its own pinch and tap handlers. The native zoom gesture of VisionCamera reports no zoom change. A tap focuses on the point and shows a ring, when the camera supports focus metering |
 | Lock-on | A zoom change starts the dwell again. The zoom controls hide from lock-on |
 
