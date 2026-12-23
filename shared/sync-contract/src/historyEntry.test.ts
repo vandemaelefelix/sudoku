@@ -124,9 +124,30 @@ describe('historyEntrySchema', () => {
       expect(stripped).not.toHaveProperty('game')
       expect(stripped).not.toHaveProperty('rows')
       expect(stripped).not.toHaveProperty('cols')
-      const { game: _game, rows: _rows, cols: _cols, ...kept } = tectonic()
+      const { game: _game, rows: _rows, cols: _cols, maxRegionSize: _max, ...kept } = tectonic()
       expect(stripped).toEqual(kept)
       expect(historyEntrySchema.parse(stripped)).toEqual(validEntry())
+    })
+  })
+
+  describe('maxRegionSize', () => {
+    it('accepts a Tectonic entry with a maxRegionSize from 4 to 9', () => {
+      for (const maxRegionSize of [4, 5, 6, 9]) {
+        const entry = { ...tectonic(), maxRegionSize }
+        expect(historyEntrySchema.parse(entry)).toEqual(entry)
+      }
+    })
+
+    it('defaults an entry without maxRegionSize to null', () => {
+      const { maxRegionSize: _max, ...old } = tectonic()
+      expect(historyEntrySchema.parse(old)).toMatchObject({ maxRegionSize: null })
+    })
+
+    it('refuses a maxRegionSize outside 4 to 9 or on Sudoku', () => {
+      expect(accepts({ ...tectonic(), maxRegionSize: 3 })).toBe(false)
+      expect(accepts({ ...tectonic(), maxRegionSize: 10 })).toBe(false)
+      expect(accepts({ ...tectonic(), maxRegionSize: 5.5 })).toBe(false)
+      expect(accepts({ ...validEntry(), maxRegionSize: 5 })).toBe(false)
     })
   })
 })

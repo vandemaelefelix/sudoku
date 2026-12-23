@@ -5,7 +5,7 @@ import { Screen } from '@/components/Screen'
 import { ScreenHeader } from '@/components/ScreenHeader'
 import { SectionHeading } from '@/components/SectionHeading'
 import { useAssists } from '@/sudoku/hooks/useAssists'
-import { FeatureGate } from '@/components/FeatureGate'
+import { GameSwitch } from '@/components/GameSwitch'
 import { AssistPreview as TectonicAssistPreview } from '@/tectonic/components/AssistPreview'
 import { useTectonicAssists } from '@/tectonic/hooks/useTectonicAssists'
 import { AssistPreview } from '@/settings/components/AssistPreview'
@@ -18,6 +18,7 @@ import { ThemePicker } from '@/settings/components/ThemePicker'
 import { useHaptics } from '@/preferences/hooks/useHaptics'
 import { useThemePreference } from '@/settings/hooks/useThemePreference'
 import { useIntl } from '@/i18n/hooks/useIntl'
+import { useShownGame } from '@/preferences/hooks/useShownGame'
 import { useLanguage } from '@/i18n/hooks/useLanguage'
 import { ASSIST_ROWS, TECTONIC_ASSIST_ROWS } from './SettingsScreen.constants'
 
@@ -32,6 +33,7 @@ export function SettingsScreen({ onBack, onSignIn, onTechniques }: SettingsScree
   const tectonic = useTectonicAssists()
   const { preference, appearance, choose, chooseAppearance } = useThemePreference()
   const haptics = useHaptics()
+  const { game, setGame } = useShownGame()
   const language = useLanguage()
   const intl = useIntl()
   // play runs after the change, so turning haptics on ticks and turning them off is silent.
@@ -44,28 +46,13 @@ export function SettingsScreen({ onBack, onSignIn, onTechniques }: SettingsScree
       <ScreenHeader title={intl.formatMessage({ id: 'settings.title' })} onBack={onBack} />
       <SectionHeading
         title={intl.formatMessage({ id: 'settings.assists.title' })}
-        hint={intl.formatMessage({ id: 'settings.assists.hint' })}
-      />
-      <FramedCard testID="assist-card">
-        <AssistPreview />
-        {ASSIST_ROWS.map(({ name, label, description }) => (
-          <AssistRow
-            key={name}
-            label={intl.formatMessage({ id: label })}
-            description={intl.formatMessage({ id: description })}
-            value={assists[name]}
-            onChange={(on) => {
-              haptics.play('tick')
-              setAssist(name, on)
-            }}
-          />
-        ))}
-      </FramedCard>
-      <FeatureGate flag="tectonic">
-        <SectionHeading
-          title={intl.formatMessage({ id: 'settings.tectonicAssists.title' })}
-          hint={intl.formatMessage({ id: 'settings.tectonicAssists.hint' })}
-        />
+        hint={intl.formatMessage({
+          id: game === 'tectonic' ? 'settings.tectonicAssists.hint' : 'settings.assists.hint',
+        })}
+      >
+        <GameSwitch testID="assist-game" value={game} onChange={setGame} />
+      </SectionHeading>
+      {game === 'tectonic' ? (
         <FramedCard testID="tectonic-assist-card">
           <TectonicAssistPreview />
           {TECTONIC_ASSIST_ROWS.map(({ name, label, description }) => (
@@ -83,7 +70,23 @@ export function SettingsScreen({ onBack, onSignIn, onTechniques }: SettingsScree
             />
           ))}
         </FramedCard>
-      </FeatureGate>
+      ) : (
+        <FramedCard testID="assist-card">
+          <AssistPreview />
+          {ASSIST_ROWS.map(({ name, label, description }) => (
+            <AssistRow
+              key={name}
+              label={intl.formatMessage({ id: label })}
+              description={intl.formatMessage({ id: description })}
+              value={assists[name]}
+              onChange={(on) => {
+                haptics.play('tick')
+                setAssist(name, on)
+              }}
+            />
+          ))}
+        </FramedCard>
+      )}
       <SectionHeading title={intl.formatMessage({ id: 'settings.theme.title' })}>
         <ThemePicker
           value={preference}

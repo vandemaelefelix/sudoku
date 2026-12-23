@@ -39,7 +39,8 @@ The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 
 2. **Level rule.** The level of a puzzle is the level of the hardest technique that a human-style solver needs. The
    levels are Easy, Medium, Hard and Expert. Tectonic has six techniques: naked single, hidden single, shared
    neighbour, naked subset, hidden subset and trial and error. Trial and error goes one step deep and is Expert.
-   The identity of a puzzle is seed, rows, cols and level. There is no generator version.
+   The identity of a puzzle is seed, rows, cols, level and maximum region size. There is no generator version.
+   The default maximum region size is 5, or 6 when a side is over 12.
 3. **Sizes and pairs.** The sizes (rows × columns) are Small 5 × 4, Medium 8 × 7 and Large 11 × 9. A scan keeps the size
    that it finds. The largest region has at most 9 cells. The pairs of size and level start as follows:
 
@@ -51,6 +52,16 @@ The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 
 
    Hard is on only where the improved generator hits Hard in at least 10 of 12 puzzles, inside QR-12, where the cold start includes generation until the pool of ADR-011 exists, measured on the Android reference device.
    The bar of 10 of 12 is a proposal of the plan.
+
+   Home shows four Tectonic buttons: Small (5 × 4), Medium (8 × 7), Large (11 × 9) and Custom. A size button opens a
+   sheet with the allowed levels of that size. One tap starts the game. Custom lets the player choose rows and columns
+   from 2 to 25, a maximum region size from 4 to 9, and any of the four levels. A grid over 64 cells starts at a maximum
+   region size of 5. With size 4, the generator can block the app for minutes on such a grid. A saved game or a history
+   entry with size 4 on a large grid still loads and counts. New puzzle then uses 5. A generated game is a **preset game**
+   when its rows, columns and maximum region size match Small, Medium or Large (maximum 5) and its real level is
+   offered for that size. The settings decide, not the button. Every other generated game is a **custom game**.
+   Custom games show in History and count for the day streak. They do not count for best times, win rate or games
+   played. The sync contract adds an optional `maxRegionSize` field so another device classifies them correctly.
 
    Result of issue 311. Every number is from a desktop with Node, not from the phone. The plain carve uses 30
    attempts. On seeds 1 to 12, Hard hits 5 of 12 at 8 × 7 and 7 of 12 at 11 × 9. On seeds 1 to 50, it hits 22 of 50 at
@@ -96,7 +107,7 @@ The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 
 - The Sudoku files do not change in their behaviour. The scanner of Sudoku keeps working.
 - Hard is missing at some sizes until the generator improves. The app offers only the proven pairs.
 - The generator port needs a timing task on a device. The Python numbers do not count for Hermes.
-- The history, the stats and the sync contract get a `game` field. Other issues of the epic decide the details.
+- The history, the stats and the sync contract get a `game` field and an optional `maxRegionSize` field. Other issues of the epic decide the details.
 - Android is the device for the build. iOS is verified only in CI.
 - QR-12 needs a named Android reference device.
 

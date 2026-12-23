@@ -21,6 +21,7 @@ const RECORD: HistoryRecord = {
   game: 'sudoku',
   rows: 9,
   cols: 9,
+  maxRegionSize: null,
   level: 'easy',
   source: 'generated',
   seed: 7,
@@ -50,10 +51,10 @@ describe('toWireEntry', () => {
 })
 
 describe('a Tectonic record', () => {
-  const tectonic: HistoryRecord = { ...RECORD, game: 'tectonic', rows: 8, cols: 7 }
+  const tectonic: HistoryRecord = { ...RECORD, game: 'tectonic', rows: 8, cols: 7, maxRegionSize: 6 }
 
-  it('travels to the wire and back with its game and size', () => {
-    expect(toWireEntry(tectonic)).toMatchObject({ game: 'tectonic', rows: 8, cols: 7 })
+  it('travels to the wire and back with its game, size and maxRegionSize', () => {
+    expect(toWireEntry(tectonic)).toMatchObject({ game: 'tectonic', rows: 8, cols: 7, maxRegionSize: 6 })
     expect(parseChanges([toWireEntry(tectonic)])).toEqual({ records: [tectonic], dropped: 0 })
   })
 
@@ -77,7 +78,7 @@ describe('parseChanges', () => {
   })
 
   it('reads a change from an old server as a 9 by 9 Sudoku', () => {
-    const { game: _game, rows: _rows, cols: _cols, ...old } = toWireEntry(RECORD)
+    const { game: _game, rows: _rows, cols: _cols, maxRegionSize: _max, ...old } = toWireEntry(RECORD)
     expect(parseChanges([old])).toEqual({ records: [RECORD], dropped: 0 })
   })
 

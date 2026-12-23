@@ -1,7 +1,7 @@
 import { GAME_TYPES, type Game, type TectonicSession } from '@sudoku/core'
 import { devWarn, errorMessage } from '@/utils/log.utils'
 import { insertHistoryEntry } from './historySql'
-import { decodeGame, encodeGame, gameTypeOf, gridOf, hasPlayed } from './savedGameCodec'
+import { decodeGame, encodeGame, gameTypeOf, gridOf, hasPlayed, maxRegionSizeOf } from './savedGameCodec'
 import type { SqlDatabase, SqlExecutor } from './sql.types'
 import type {
   GameOf,
@@ -165,7 +165,7 @@ async function recordAbandoned(txn: SqlExecutor, row: ProgressRow, now: string, 
       finishedAt: now,
     },
     owner,
-    { game: row.gameType, ...gridOf(game) },
+    { game: row.gameType, ...gridOf(game), maxRegionSize: maxRegionSizeOf(game) },
   )
 }
 
@@ -249,7 +249,7 @@ export function createSqlitePuzzleRepository(
                   finishedAt: now,
                 },
                 owner,
-                { game: row.gameType, ...gridOf(game) },
+                { game: row.gameType, ...gridOf(game), maxRegionSize: maxRegionSizeOf(game) },
               )
             }
           }),

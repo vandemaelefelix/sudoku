@@ -37,7 +37,6 @@ import { CorrectionScreen } from '@/tectonic/screens/CorrectionScreen'
 import TechniqueRoute from '@/app/techniques/[technique]'
 import TechniquesRoute from '@/app/techniques/index'
 import TectonicTechniqueRoute from '@/app/tectonic/techniques/[id]'
-import TectonicTechniquesRoute from '@/app/tectonic/techniques/index'
 import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
 import { OwnerContext } from '@/storage/hooks/useOwner'
@@ -70,7 +69,6 @@ function renderApp(storage: GameStorage = createMemoryStorage(), owner: string |
     'techniques/[technique]': TechniqueRoute,
     tectonic: TectonicRoute,
     'tectonic/correct': TectonicCorrectRoute,
-    'tectonic/techniques/index': TectonicTechniquesRoute,
     'tectonic/techniques/[id]': TectonicTechniqueRoute,
   })
   return storage
@@ -584,8 +582,10 @@ describe('the techniques screen', () => {
     renderApp()
     fireEvent.press(await screen.findByTestId('home-game-tectonic'))
     fireEvent.press(await screen.findByRole('button', { name: 'Settings' }))
+    // Settings opens on the home game too.
+    expect(await screen.findByTestId('tectonic-assist-card')).toBeTruthy()
     fireEvent.press(await screen.findByRole('button', { name: 'Techniques' }))
-    await waitFor(() => expect(screen).toHavePathname('/tectonic/techniques'))
+    await waitFor(() => expect(screen).toHavePathname('/techniques'))
     expect(screen.getByTestId('tectonic-learn-list')).toBeTruthy()
     fireEvent.press(screen.getByRole('button', { name: 'Hidden subset' }))
     await waitFor(() => expect(screen).toHavePathname('/tectonic/techniques/tectonic.technique.hiddenSubset'))

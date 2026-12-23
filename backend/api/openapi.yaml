@@ -242,6 +242,12 @@ components:
           maximum: 32
           default: 9
           description: A Sudoku entry has 9 columns. See rows.
+        maxRegionSize:
+          type: [integer, 'null']
+          minimum: 4
+          maximum: 9
+          default: null
+          description: Optional maximum region size of a generated Tectonic game. OpenAPI cannot refuse it on Sudoku.
         level:
           $ref: '#/components/schemas/Level'
         source:

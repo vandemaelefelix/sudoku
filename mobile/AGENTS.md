@@ -26,9 +26,9 @@ React Native API:
 | Run the end-to-end flows | `just ios-simulator`, then `just e2e`. One flow: `just e2e mobile/e2e/resume.yaml`. On Android: `just android-release <device> development`, then `just android-e2e`. In CI: add the label `run: e2e` to the pull request, or run `gh workflow run e2e.yml --ref <branch>`. See "End-to-end flows" below |
 | Render the app icons | `just icons`. Change the design in `tools/icons/geometry.mjs`, not in the PNGs |
 | Check the Expo setup | `pnpm dlx expo-doctor` |
-| Lint, typecheck, test | `just lint`, `just typecheck`, `just test-ts` from the repository root |
+| Lint, typecheck, test | `just lint`, `just typecheck`, `just test-changed` from the repository root |
 
-Run lint, typecheck and tests before you say a task is done.
+Run `just lint`, `just typecheck` and `just test-changed` before you say a task is done (see the root `AGENTS.md`).
 
 ## Rules
 

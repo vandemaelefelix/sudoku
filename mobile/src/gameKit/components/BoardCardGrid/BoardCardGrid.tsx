@@ -15,8 +15,6 @@ type BoardCardGridProps = {
   edges?: BoardEdges
   /** One digit per cell, row by row. */
   digits: readonly CardDigit[]
-  /** The tint index of each region. Without it, the cells draw no fill and the finish card colours apply. */
-  tints?: readonly number[]
   /** The font size of the digits, in points. */
   digitSize: number
   /** The test ID prefix: `<prefix>-grid`, `<prefix>-row-N` and `<prefix>-cell-N`. */
@@ -24,32 +22,28 @@ type BoardCardGridProps = {
 }
 
 /**
- * The solved board at card size: equal square cells that fit the card grid, with the lines in one canvas over them (ADR-037).
+ * The solved board at card size: equal square cells that fit the card grid, with the walls and lines over them (ADR-037).
  * The lines lie exactly on the cell boundaries. VoiceOver skips it: the card label says the result.
  */
 export const BoardCardGrid = memo(function BoardCardGrid({
   model,
   edges,
   digits,
-  tints,
   digitSize,
   testIDPrefix,
 }: BoardCardGridProps) {
   const { theme } = useUnistyles()
   const { rows, cols } = model
   const lines = useMemo(() => edges ?? boardEdges(model), [edges, model])
-  const card = tints === undefined
   const room = theme.size.card.grid - 2 * CARD_FRAME
   const cell = Math.min(room / cols, room / rows)
   const width = cols * cell + 2 * CARD_FRAME
   const height = rows * cell + 2 * CARD_FRAME
-  const colours = card
-    ? { line: theme.components.finishCard.line, wall: theme.components.finishCard.boxLine }
-    : { line: theme.components.grid.cellLine, wall: theme.components.grid.frame }
+  const { line, boxLine } = theme.components.finishCard
   return (
     <View
       testID={`${testIDPrefix}-grid`}
-      style={styles.grid(width, height, CARD_FRAME, card)}
+      style={styles.grid(width, height, CARD_FRAME)}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -59,10 +53,10 @@ export const BoardCardGrid = memo(function BoardCardGrid({
             const index = row * cols + col
             const { digit, given } = digits[index]!
             return (
-              <View key={index} style={styles.cell(cell, tints?.[model.regionOf[index]!])}>
+              <View key={index} style={styles.cell(cell)}>
                 <Text
                   testID={`${testIDPrefix}-cell-${index}`}
-                  style={given ? styles.given(digitSize, card) : styles.entry(digitSize, card)}
+                  style={given ? styles.given(digitSize) : styles.entry(digitSize)}
                 >
                   {digit}
                 </Text>
@@ -76,9 +70,9 @@ export const BoardCardGrid = memo(function BoardCardGrid({
         width={width}
         height={height}
         cell={cell}
-        drawFrame={card}
+        drawFrame
         widths={{ frame: CARD_FRAME, wall: CARD_WALL, line: CARD_LINE }}
-        colours={colours}
+        colours={{ line, wall: boxLine }}
       />
     </View>
   )

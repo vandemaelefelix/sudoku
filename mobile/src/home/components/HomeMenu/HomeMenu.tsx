@@ -1,12 +1,13 @@
 import { Pressable, Text, View } from 'react-native'
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion, useAnimatedStyle } from 'react-native-reanimated'
-import { GAME_TYPES, LEVELS, TECTONIC_SIZES, type GameType, type Level } from '@sudoku/core'
+import { GAME_TYPES, LEVELS, TECTONIC_SIZES, type GameType, type Level, type TectonicSize } from '@sudoku/core'
 import { FeatureGate } from '@/components/FeatureGate'
 import { SegmentedControl } from '@/components/SegmentedControl'
 import { ThemeStatusBar } from '@/components/ThemeStatusBar'
 import { useEased } from '@/hooks/useEased'
 import { LEVEL_LABELS } from '@/constants/level.constants'
 import { useIntl } from '@/i18n/hooks/useIntl'
+import { SIZE_IDS, SIZE_NAMES } from '@/home/components/LevelPicker'
 import type { HomeStats } from '@/home/utils/homeStats.utils'
 import { StatsCard } from '@/stats/components/StatsCard'
 import { useSplashReady } from '@/splash/hooks/useSplash'
@@ -14,9 +15,6 @@ import { pressedStyles } from '@/theme/pressed.styles'
 import { easeOut } from '@/utils/motion.utils'
 import { MENU_FADE_MS } from './HomeMenu.constants'
 import { styles } from './HomeMenu.styles'
-
-// Hard has no size yet, so the Tectonic side lists only the levels that some size allows.
-const TECTONIC_LEVELS = LEVELS.filter((level) => TECTONIC_SIZES.some((size) => size.levels.includes(level)))
 
 // The fades stay with Reduce Motion. The glide moves the list, so Reduce Motion drops it.
 const CONTINUE_IN = FadeIn.duration(MENU_FADE_MS).easing(easeOut).reduceMotion(ReduceMotion.Never)
@@ -34,8 +32,10 @@ type HomeMenuProps = {
   stats: HomeStats | null | undefined
   onGameChange(game: GameType): void
   onNewGame(level: Level): void
-  /** A level tap on the Tectonic side. The caller opens the size picker. */
-  onTectonicLevel(level: Level): void
+  /** A preset size tap on the Tectonic side. The caller opens the level picker. */
+  onTectonicSize(size: TectonicSize): void
+  /** A tap on Custom on the Tectonic side. The caller opens the custom sheet. */
+  onTectonicCustom(): void
   onContinue(): void
   onScan(): void
   onSettings(): void
@@ -54,7 +54,8 @@ export function HomeMenu({
   stats,
   onGameChange,
   onNewGame,
-  onTectonicLevel,
+  onTectonicSize,
+  onTectonicCustom,
   onContinue,
   onScan,
   onSettings,
@@ -124,17 +125,38 @@ export function HomeMenu({
               <Text accessibilityRole="header" style={styles.section}>
                 {intl.formatMessage({ id: 'home.newGame' })}
               </Text>
-              {TECTONIC_LEVELS.map((level) => (
-                <Pressable
-                  key={level}
-                  testID={`tectonic-level-${level}`}
-                  accessibilityRole="button"
-                  onPress={() => onTectonicLevel(level)}
-                  style={({ pressed }) => [styles.button, pressed && pressedStyles.pressed]}
-                >
-                  <Text style={styles.label}>{levelName(level)}</Text>
-                </Pressable>
-              ))}
+              {TECTONIC_SIZES.map((size) => {
+                const key = size.rows as keyof typeof SIZE_NAMES
+                const name = intl.formatMessage({ id: SIZE_NAMES[key] })
+                const dims = intl.formatMessage(
+                  { id: 'tectonic.size.dimensions' },
+                  { rows: size.rows, cols: size.cols },
+                )
+                return (
+                  <Pressable
+                    key={size.rows}
+                    testID={`tectonic-size-${SIZE_IDS[key]}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={intl.formatMessage(
+                      { id: 'tectonic.size.option' },
+                      { name, rows: size.rows, cols: size.cols },
+                    )}
+                    onPress={() => onTectonicSize(size)}
+                    style={({ pressed }) => [styles.button, styles.sizeButton, pressed && pressedStyles.pressed]}
+                  >
+                    <Text style={styles.label}>{name}</Text>
+                    <Text style={styles.sizeCaption}>{dims}</Text>
+                  </Pressable>
+                )
+              })}
+              <Pressable
+                testID="tectonic-size-custom"
+                accessibilityRole="button"
+                onPress={onTectonicCustom}
+                style={({ pressed }) => [styles.button, pressed && pressedStyles.pressed]}
+              >
+                <Text style={styles.label}>{intl.formatMessage({ id: 'tectonic.size.custom' })}</Text>
+              </Pressable>
             </>
           )}
           {stats != null && (

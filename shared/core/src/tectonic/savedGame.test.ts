@@ -11,9 +11,16 @@ const roundTrip = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
 const valid = () => roundTrip(toTectonicSavedGame(fresh)) as Record<string, unknown>
 
 describe('the Tectonic saved game', () => {
-  it('converts a game with its time and hints to a plain object and back', () => {
-    const played = { ...select(start, 1), mistakes: 1, playedMs: 4_000, hintsUsed: 1 }
+  it('converts a game with its time, hints and maxRegionSize to a plain object and back', () => {
+    const played = { ...select(start, 1), mistakes: 1, playedMs: 4_000, hintsUsed: 1, maxRegionSize: 6 }
     expect(fromTectonicSavedGame(roundTrip(toTectonicSavedGame(played)))).toEqual(played)
+  })
+
+  it('loads old saved data without maxRegionSize', () => {
+    const saved = valid()
+    delete saved.maxRegionSize
+    const loaded = fromTectonicSavedGame(saved)
+    expect(loaded.maxRegionSize).toBeUndefined()
   })
 
   it('names the game and the version', () => {
@@ -42,6 +49,9 @@ describe('the Tectonic saved game', () => {
     ['a lost status without three mistakes', { status: 'lost' }],
     ['a time that is not a number', { playedMs: 'x' }],
     ['an undo step with a wrong digit', { undoSteps: [{ entries: [0, 7], notes: [[], []] }] }],
+    ['a maxRegionSize below 4', { maxRegionSize: 3 }],
+    ['a maxRegionSize above 9', { maxRegionSize: 10 }],
+    ['a maxRegionSize that is not a number', { maxRegionSize: '6' }],
   ])('rejects %s', (_name, change) => {
     expect(() => fromTectonicSavedGame({ ...valid(), ...change })).toThrow(RangeError)
   })
