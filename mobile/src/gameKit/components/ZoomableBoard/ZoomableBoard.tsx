@@ -764,6 +764,8 @@ export function ZoomableBoard({
                 { top: -cover.top, bottom: -cover.bottom, paddingTop: cover.top, paddingBottom: cover.bottom },
               ]}
             >
+              {/* A view of React Native, because Unistyles does not update the style of a third-party view. */}
+              <View pointerEvents="none" style={styles.blurBackground} />
               {board}
             </BlurTargetView>
             <BoardBlur cover={cover} geometry={geometry} scale={scale} tx={tx} ty={ty} target={blurTargetRef} />

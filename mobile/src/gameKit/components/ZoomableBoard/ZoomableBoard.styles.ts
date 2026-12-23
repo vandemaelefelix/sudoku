@@ -23,6 +23,13 @@ export const styles = StyleSheet.create((theme) => ({
     position: 'absolute',
     right: 0,
     left: 0,
+  },
+  blurBackground: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     backgroundColor: theme.colors.background,
   },
   unclipped: {
