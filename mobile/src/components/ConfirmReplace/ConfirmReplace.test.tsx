@@ -59,16 +59,17 @@ it('names the game that the new game replaces', async () => {
   expect(screen.getByRole('header', { name: 'Start a new Tectonic game?' })).toBeTruthy()
 })
 
+function Sheet() {
+  const [open, setOpen] = useState(true)
+  return (
+    <BottomSheet visible={open} title="Pick" testID="pick" onClose={() => setOpen(false)}>
+      <ReplaceQuestionHost />
+      <Text>levels</Text>
+    </BottomSheet>
+  )
+}
+
 it('shows one question, inside the open sheet, because iOS shows no second modal beside it', async () => {
-  function Sheet() {
-    const [open, setOpen] = useState(true)
-    return (
-      <BottomSheet visible={open} title="Pick" testID="pick" onClose={() => setOpen(false)}>
-        <ReplaceQuestionHost />
-        <Text>levels</Text>
-      </BottomSheet>
-    )
-  }
   render(
     <ConfirmReplaceProvider>
       <Ask game="sudoku" />
