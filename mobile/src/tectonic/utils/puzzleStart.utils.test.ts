@@ -72,13 +72,25 @@ it('gives null while another start runs', async () => {
   expect(second).toBeNull()
 })
 
-it('starts the same puzzle again from its first state', async () => {
+it('starts the same puzzle again from its first state, keeping maxRegionSize', async () => {
   const { start } = setup()
-  const first = await start.newGame(size, 'easy')
+  const first = await start.newGame(size, 'easy', undefined, { maxRegionSize: 4 })
+  expect(first?.game.maxRegionSize).toBe(4)
   const again = await start.retry({ ...first!, game: { ...first!.game, mistakes: 2, playedMs: 9000 } })
   expect(again?.id).not.toBe(first?.id)
   expect(again?.seed).toBe(first?.seed)
-  expect(again?.game).toMatchObject({ mistakes: 0, playedMs: 0, givens: first?.game.givens })
+  expect(again?.game).toMatchObject({ mistakes: 0, playedMs: 0, maxRegionSize: 4, givens: first?.game.givens })
+})
+
+it('calls onFailed and skips opened when generation throws', async () => {
+  const { start, puzzles } = setup()
+  const opened = jest.fn()
+  const onFailed = jest.fn()
+  const result = await start.newGame(size, 'easy', opened, { maxRegionSize: 3, onFailed })
+  expect(result).toBeNull()
+  expect(opened).not.toHaveBeenCalled()
+  expect(onFailed).toHaveBeenCalledTimes(1)
+  expect(await puzzles.current('tectonic')).toBeNull()
 })
 
 it('starts a new puzzle of the same size', async () => {

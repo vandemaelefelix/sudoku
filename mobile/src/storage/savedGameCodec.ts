@@ -33,6 +33,11 @@ export function gridOf(game: Game | TectonicSession): { rows: number; cols: numb
   return isTectonic(game) ? { rows: game.layout.rows, cols: game.layout.cols } : { rows: 9, cols: 9 }
 }
 
+/** The maximum region size of a generated Tectonic game, or null for Sudoku and scanned games (ADR-036). */
+export function maxRegionSizeOf(game: Game | TectonicSession): number | null {
+  return isTectonic(game) ? (game.maxRegionSize ?? null) : null
+}
+
 /** True when the player changed the game after the start (ADR-023). */
 export function hasPlayed(game: Game | TectonicSession): boolean {
   return game.undoSteps.length > 0 || game.mistakes > 0 || game.hintsUsed > 0

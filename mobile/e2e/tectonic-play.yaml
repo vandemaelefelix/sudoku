@@ -6,15 +6,15 @@ appId: com.vandemaelefelix.sudoku.dev
 - tapOn:
     id: home-game-tectonic
 - assertVisible:
-    id: tectonic-level-easy
+    id: tectonic-size-small
 - assertVisible:
     id: tectonic-stats-empty
 - tapOn:
-    id: tectonic-level-easy
-- assertVisible:
-    id: tectonic-size-picker
-- tapOn:
     id: tectonic-size-small
+- assertVisible:
+    id: tectonic-level-picker
+- tapOn:
+    id: tectonic-level-easy
 - extendedWaitUntil:
     visible:
       id: tectonic-board-grid

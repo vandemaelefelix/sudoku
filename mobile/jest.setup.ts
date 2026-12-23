@@ -264,6 +264,7 @@ function mockMakeGesture(kind: string) {
     minPointers: (value: number) => ((config.minPointers = value), builder),
     maxPointers: (value: number) => ((config.maxPointers = value), builder),
     minDistance: (value: number) => ((config.minDistance = value), builder),
+    runOnJS: (value: boolean) => ((config.runOnJS = value), builder),
     enabled: (value: boolean) => ((config.enabled = value), builder),
     onBegin: (fn: unknown) => ((config.onBegin = fn), builder),
     onStart: (fn: unknown) => ((config.onStart = fn), builder),

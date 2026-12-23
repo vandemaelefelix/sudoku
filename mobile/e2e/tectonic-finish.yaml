@@ -6,9 +6,9 @@ appId: com.vandemaelefelix.sudoku.dev
 - tapOn:
     id: home-game-tectonic
 - tapOn:
-    id: tectonic-level-easy
-- tapOn:
     id: tectonic-size-small
+- tapOn:
+    id: tectonic-level-easy
 - extendedWaitUntil:
     visible:
       id: tectonic-board-grid

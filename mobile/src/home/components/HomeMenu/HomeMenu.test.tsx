@@ -24,7 +24,8 @@ function renderMenu(
     game,
     onGameChange: jest.fn(),
     onNewGame: jest.fn(),
-    onTectonicLevel: jest.fn(),
+    onTectonicSize: jest.fn(),
+    onTectonicCustom: jest.fn(),
     onContinue: jest.fn(),
     onScan: jest.fn(),
     onSettings: jest.fn(),
@@ -65,7 +66,8 @@ it('adds the grid size to Continue when it has one', () => {
         stats={null}
         onGameChange={jest.fn()}
         onNewGame={jest.fn()}
-        onTectonicLevel={jest.fn()}
+        onTectonicSize={jest.fn()}
+        onTectonicCustom={jest.fn()}
         onContinue={jest.fn()}
         onScan={jest.fn()}
         onSettings={jest.fn()}
@@ -110,7 +112,8 @@ it('tells the splash that it is ready when the store has answered, and not befor
     game: 'sudoku' as const,
     onGameChange: jest.fn(),
     onNewGame: jest.fn(),
-    onTectonicLevel: jest.fn(),
+    onTectonicSize: jest.fn(),
+    onTectonicCustom: jest.fn(),
     onContinue: jest.fn(),
     onScan: jest.fn(),
     onSettings: jest.fn(),
@@ -153,7 +156,8 @@ it('shows the menu in Dutch', () => {
         onGameChange={jest.fn()}
         stats={{ played: 4, winRate: 0.75, streak: 2 }}
         onNewGame={jest.fn()}
-        onTectonicLevel={jest.fn()}
+        onTectonicSize={jest.fn()}
+        onTectonicCustom={jest.fn()}
         onContinue={jest.fn()}
         onScan={jest.fn()}
         onSettings={jest.fn()}
@@ -195,23 +199,28 @@ describe('the game slider', () => {
     expect(screen.getByTestId('home-scan')).toBeTruthy()
     expect(screen.getByTestId('tectonic-stats-card')).toBeTruthy()
     expect(screen.getByLabelText('50% won, 1 day streak. Open stats')).toBeTruthy()
-    expect(screen.getByTestId('tectonic-level-easy')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-size-small')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-size-custom')).toBeTruthy()
     expect(screen.getByTestId('home-settings')).toBeTruthy()
   })
 
-  it('lists the Tectonic levels that a size allows, and a tap asks for that level', () => {
-    const { onTectonicLevel } = renderMenu(null, null, 'tectonic')
-    expect(screen.queryByTestId('tectonic-level-hard')).toBeNull()
-    for (const level of ['easy', 'medium', 'expert']) {
-      fireEvent.press(screen.getByTestId(`tectonic-level-${level}`))
-      expect(onTectonicLevel).toHaveBeenLastCalledWith(level)
-    }
+  it('lists Small, Medium, Large and Custom on the Tectonic side', () => {
+    const { onTectonicSize, onTectonicCustom } = renderMenu(null, null, 'tectonic')
+    expect(screen.queryByTestId('tectonic-level-easy')).toBeNull()
+    fireEvent.press(screen.getByTestId('tectonic-size-small'))
+    expect(onTectonicSize).toHaveBeenLastCalledWith({ rows: 5, cols: 4, levels: ['easy', 'medium'] })
+    fireEvent.press(screen.getByTestId('tectonic-size-medium'))
+    expect(onTectonicSize).toHaveBeenLastCalledWith({ rows: 8, cols: 7, levels: ['easy', 'medium', 'expert'] })
+    fireEvent.press(screen.getByTestId('tectonic-size-large'))
+    expect(onTectonicSize).toHaveBeenLastCalledWith({ rows: 11, cols: 9, levels: ['easy', 'medium', 'expert'] })
+    fireEvent.press(screen.getByTestId('tectonic-size-custom'))
+    expect(onTectonicCustom).toHaveBeenCalledTimes(1)
   })
 
-  it('shows the Tectonic levels with Continue while a Tectonic game is in progress', () => {
+  it('shows the Tectonic sizes with Continue while a Tectonic game is in progress', () => {
     renderMenu('medium', null, 'tectonic')
     expect(screen.getByTestId('continue')).toBeTruthy()
-    expect(screen.getByTestId('tectonic-level-easy')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-size-small')).toBeTruthy()
   })
 
   it('shows the Continue of the selected side', () => {
@@ -229,7 +238,8 @@ it('hides the game slider while the Tectonic flag is off', () => {
       game="sudoku"
       onGameChange={jest.fn()}
       onNewGame={jest.fn()}
-      onTectonicLevel={jest.fn()}
+      onTectonicSize={jest.fn()}
+      onTectonicCustom={jest.fn()}
       onContinue={jest.fn()}
       onScan={jest.fn()}
       onSettings={jest.fn()}

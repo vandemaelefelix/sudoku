@@ -1,7 +1,8 @@
 import { fallbackRank, LEVELS, type Level } from '../common/level'
 import { createRandom, shuffled, type Random } from '../common/random'
 import { gradePuzzle, solvableUpTo } from './grade'
-import { makeLayout, touching, type Layout } from './layout'
+import { makeLayout, MAX_REGION_SIZE, touching, type Layout } from './layout'
+import { defaultMaxRegionSize } from './sizes'
 
 /**
  * The attempts for the requested level before the generator takes the nearest level. Python tried 30. The numbers of
@@ -14,14 +15,18 @@ const LAYOUT_TRIES = 20
 
 const MIN_REGION_SIZE = 2
 
+/** The smallest maximum region size that the generator and Custom sheet offer. */
+export const MIN_MAX_REGION_SIZE = 4
+
 /**
- * Identity of a puzzle is the seed, the size and the requested level. `level` is the real grade, which
- * differs from `requested` after a miss (ADR-036).
+ * Identity of a puzzle is the seed, the size, the requested level and the maximum region size. `level` is the real
+ * grade, which differs from `requested` after a miss (ADR-036).
  */
 export type GeneratedPuzzle = {
   readonly seed: number
   readonly rows: number
   readonly cols: number
+  readonly maxRegionSize: number
   readonly requested: Level
   readonly level: Level
   readonly layout: Layout
@@ -32,6 +37,8 @@ export type GeneratedPuzzle = {
 export type GenerateOptions = {
   /** The attempts for the requested level. The default is MAX_ATTEMPTS. At least 1. */
   readonly maxAttempts?: number
+  /** The most cells in one region, from 4 to 9. Defaults to 5, or 6 when a side is over 12. */
+  readonly maxRegionSize?: number
 }
 
 type CarveOption = {
@@ -51,7 +58,7 @@ export function randomFilledLayout(
   rows: number,
   cols: number,
   random: Random,
-  maxSize = rows > 12 || cols > 12 ? 6 : 5,
+  maxSize = defaultMaxRegionSize(rows, cols),
 ): { layout: Layout; solution: number[] } | null {
   const total = rows * cols
   const around = touching(rows, cols)
@@ -281,18 +288,34 @@ export function generateAtLevel(
   rows: number,
   cols: number,
   requested: Level,
-  { maxAttempts = MAX_ATTEMPTS, carveLevel = requested }: GenerateOptions & CarveOption = {},
+  {
+    maxAttempts = MAX_ATTEMPTS,
+    maxRegionSize = defaultMaxRegionSize(rows, cols),
+    carveLevel = requested,
+  }: GenerateOptions & CarveOption = {},
 ): GeneratedPuzzle {
   const random = createRandom(seed)
   let best: Attempt | undefined
   for (let attempt = 0; attempt < Math.max(1, maxAttempts); attempt++) {
     let built: ReturnType<typeof randomFilledLayout> = null
-    for (let tries = 0; built === null && tries < LAYOUT_TRIES; tries++) built = randomFilledLayout(rows, cols, random)
+    for (let tries = 0; built === null && tries < LAYOUT_TRIES; tries++) {
+      built = randomFilledLayout(rows, cols, random, maxRegionSize)
+    }
     if (built === null) continue
     const givens = carveGivens(built.layout, built.solution, carveLevel, random)
     const graded = gradePuzzle({ layout: built.layout, givens }).level
     if (graded === requested)
-      return { seed, rows, cols, requested, level: graded, layout: built.layout, givens, solution: built.solution }
+      return {
+        seed,
+        rows,
+        cols,
+        maxRegionSize,
+        requested,
+        level: graded,
+        layout: built.layout,
+        givens,
+        solution: built.solution,
+      }
     if (best === undefined || fallbackRank(graded, requested) < fallbackRank(best.graded, requested)) {
       best = { layout: built.layout, givens, solution: built.solution, graded }
     }
@@ -303,14 +326,14 @@ export function generateAtLevel(
       ? reveal(best.layout, best.givens, best.solution, requested, random)
       : best.givens
   const level = gradePuzzle({ layout: best.layout, givens }).level
-  return { seed, rows, cols, requested, level, layout: best.layout, givens, solution: best.solution }
+  return { seed, rows, cols, maxRegionSize, requested, level, layout: best.layout, givens, solution: best.solution }
 }
 
 /**
- * The puzzle for a seed, a size and a level. The same input gives the same puzzle on every device. It gives a puzzle
- * with one solution, but `level` can differ from the request. Throws a RangeError for an unknown level, a seed that is
- * not an integer from 0 to 0xffffffff, or a size that is not a whole number of 1 or more. It also throws when no
- * layout is found after 20 tries in every attempt. That did not happen at the offered sizes (ADR-036).
+ * The puzzle for a seed, a size, a level and a maximum region size. The same input gives the same puzzle on every
+ * device. It gives a puzzle with one solution, but `level` can differ from the request. Throws a RangeError for an
+ * unknown level, a seed that is not an integer from 0 to 0xffffffff, a size that is not a whole number of 1 or more,
+ * or a maximum region size outside 4 to 9. It also throws when no layout is found after 20 tries in every attempt.
  */
 export function generate(
   seed: number,
@@ -326,11 +349,17 @@ export function generate(
   if (!Number.isInteger(rows) || !Number.isInteger(cols) || rows < 1 || cols < 1) {
     throw new RangeError(`A grid of ${rows} x ${cols} cells is not possible`)
   }
-  return generateAtLevel(
-    seed,
-    rows,
-    cols,
-    level,
-    options?.maxAttempts === undefined ? {} : { maxAttempts: options.maxAttempts },
-  )
+  const maxRegionSize = options?.maxRegionSize
+  if (
+    maxRegionSize !== undefined &&
+    (!Number.isInteger(maxRegionSize) || maxRegionSize < MIN_MAX_REGION_SIZE || maxRegionSize > MAX_REGION_SIZE)
+  ) {
+    throw new RangeError(
+      `A maximum region size is an integer from ${MIN_MAX_REGION_SIZE} to ${MAX_REGION_SIZE}, not ${String(maxRegionSize)}`,
+    )
+  }
+  return generateAtLevel(seed, rows, cols, level, {
+    ...(options?.maxAttempts === undefined ? {} : { maxAttempts: options.maxAttempts }),
+    ...(maxRegionSize === undefined ? {} : { maxRegionSize }),
+  })
 }

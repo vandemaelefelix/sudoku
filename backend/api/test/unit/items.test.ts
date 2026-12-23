@@ -23,15 +23,21 @@ describe('fromGameItem', () => {
     expect(fromGameItem(toGameItem('u-1', entry, SYNCED_AT))).toEqual(entry)
   })
 
-  it('keeps game, rows and cols of a Tectonic entry', () => {
-    const entry = validEntry({ game: 'tectonic', rows: 5, cols: 7, seed: null })
+  it('keeps game, rows, cols and maxRegionSize of a Tectonic entry', () => {
+    const entry = validEntry({ game: 'tectonic', rows: 5, cols: 7, maxRegionSize: 6, seed: 42 })
     const item = toGameItem('u-1', entry, SYNCED_AT)
-    expect(item).toMatchObject({ game: 'tectonic', rows: 5, cols: 7 })
+    expect(item).toMatchObject({ game: 'tectonic', rows: 5, cols: 7, maxRegionSize: 6 })
     expect(fromGameItem(item)).toEqual(entry)
   })
 
-  it('reads an old row without game, rows and cols as a 9 by 9 Sudoku', () => {
-    const { game: _game, rows: _rows, cols: _cols, ...old } = toGameItem('u-1', validEntry(), SYNCED_AT)
+  it('reads an old row without game, rows, cols and maxRegionSize as a 9 by 9 Sudoku', () => {
+    const {
+      game: _game,
+      rows: _rows,
+      cols: _cols,
+      maxRegionSize: _max,
+      ...old
+    } = toGameItem('u-1', validEntry(), SYNCED_AT)
     expect(fromGameItem(old)).toEqual(validEntry())
   })
 

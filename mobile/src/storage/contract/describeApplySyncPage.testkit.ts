@@ -89,6 +89,7 @@ export function describeApplySyncPage(open: StorageOpener): void {
           game: _game,
           rows: _rows,
           cols: _cols,
+          maxRegionSize: _max,
           ...entry
         } = remote(1, { seed: 412_077 })
         await expect(storage.history.list(ALICE)).resolves.toEqual([entry])
@@ -96,12 +97,12 @@ export function describeApplySyncPage(open: StorageOpener): void {
         await expect(storage.history.list(null)).resolves.toEqual([])
       })
 
-      it('stores the game and the size of a Tectonic entry, so a later push sends them', async () => {
-        const tectonic = remote(1, { game: 'tectonic', rows: 8, cols: 7 })
+      it('stores the game, size and maxRegionSize of a Tectonic entry, so a later push sends them', async () => {
+        const tectonic = remote(1, { game: 'tectonic', rows: 8, cols: 7, maxRegionSize: 6 })
         await storage.history.applySyncPage(sending(ALICE, [tectonic]))
         await storage.history.clear(ALICE, 'all')
         const waiting = single(await storage.history.nextBatch(ALICE))
-        expect([waiting.game, waiting.rows, waiting.cols]).toEqual(['tectonic', 8, 7])
+        expect([waiting.game, waiting.rows, waiting.cols, waiting.maxRegionSize]).toEqual(['tectonic', 8, 7, 6])
       })
 
       it('replaces the game and the size when a newer change has other ones', async () => {

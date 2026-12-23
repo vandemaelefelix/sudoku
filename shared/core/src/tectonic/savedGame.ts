@@ -1,21 +1,27 @@
 import { MAX_MISTAKES, UNDO_LIMIT } from '../common/constants'
 import { createGame, isSolved, type Game, type GameStatus } from './game'
-import { makeLayout, regionSizeOf } from './layout'
+import { makeLayout, MAX_REGION_SIZE, regionSizeOf } from './layout'
+import { MIN_MAX_REGION_SIZE } from './generator'
 
 export const TECTONIC_SAVED_GAME_VERSION = 1
 
-/** A Tectonic game with the time and the hints that the history needs. */
-export type TectonicSession = Game & { readonly playedMs: number; readonly hintsUsed: number }
+/** A Tectonic game with the time, hints and optional maximum region size that history and retry need. */
+export type TectonicSession = Game & {
+  readonly playedMs: number
+  readonly hintsUsed: number
+  readonly maxRegionSize?: number
+}
 
 /**
  * A Tectonic game as plain JSON data. The `game` field keeps a Sudoku decoder from loading it (TF-62).
- * Change TECTONIC_SAVED_GAME_VERSION when this shape changes.
+ * `maxRegionSize` stays optional so version 1 saves without it still load (ADR-036).
  */
 export type TectonicSavedGame = {
   game: 'tectonic'
   version: typeof TECTONIC_SAVED_GAME_VERSION
   rows: number
   cols: number
+  maxRegionSize?: number
   regionOf: number[]
   givens: number[]
   solution: number[]
@@ -37,6 +43,7 @@ export function toTectonicSavedGame(session: TectonicSession): TectonicSavedGame
     version: TECTONIC_SAVED_GAME_VERSION,
     rows: session.layout.rows,
     cols: session.layout.cols,
+    ...(session.maxRegionSize === undefined ? {} : { maxRegionSize: session.maxRegionSize }),
     regionOf: [...session.layout.regionOf],
     givens: [...session.givens],
     solution: [...session.solution],
@@ -89,6 +96,10 @@ export function fromTectonicSavedGame(value: unknown): TectonicSession {
     throw new RangeError(`The time played ${String(playedMs)} is not a duration`)
   }
   const mistakes = whole(saved.mistakes, 'mistakes', 0, MAX_MISTAKES)
+  const maxRegionSize =
+    saved.maxRegionSize === undefined
+      ? undefined
+      : whole(saved.maxRegionSize, 'maxRegionSize', MIN_MAX_REGION_SIZE, MAX_REGION_SIZE)
   const game: TectonicSession = {
     ...base,
     entries,
@@ -98,6 +109,7 @@ export function fromTectonicSavedGame(value: unknown): TectonicSession {
     hintsUsed: whole(saved.hintsUsed, 'hintsUsed', 0, Number.MAX_SAFE_INTEGER),
     playedMs,
     status,
+    ...(maxRegionSize === undefined ? {} : { maxRegionSize }),
     undoSteps: steps.map((item, index) => {
       const step = record(item, `Undo step ${index}`)
       const stepEntries = entriesOf(`undo step ${index} entries`, step.entries)

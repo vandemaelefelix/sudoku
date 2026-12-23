@@ -134,6 +134,7 @@ export function remote(n: number, changes: Partial<HistoryRecord> = {}): History
     game: 'sudoku',
     rows: 9,
     cols: 9,
+    maxRegionSize: null,
     level: 'easy',
     source: 'generated',
     seed: null,

@@ -3,7 +3,13 @@ import { LEVELS, type Level } from '../common/level'
 import { generate, generateAtLevel } from './generator'
 import { gradePuzzle } from './grade'
 import { isComplete } from './rules'
-import { isAllowedPair, TECTONIC_SIZES } from './sizes'
+import {
+  defaultMaxRegionSize,
+  isAllowedPair,
+  isPresetGame,
+  TECTONIC_PRESET_MAX_REGION_SIZE,
+  TECTONIC_SIZES,
+} from './sizes'
 import { solve } from './solver'
 
 const check = (puzzle: ReturnType<typeof generate>) => {
@@ -61,6 +67,30 @@ describe('generate', () => {
     expect(() => generate(-1, 5, 4, 'easy')).toThrow(RangeError)
     expect(() => generate(1.5, 5, 4, 'easy')).toThrow(RangeError)
     expect(() => generate(1, 0, 4, 'easy')).toThrow(RangeError)
+    expect(() => generate(1, 5, 4, 'easy', { maxRegionSize: 3 })).toThrow(RangeError)
+    expect(() => generate(1, 5, 4, 'easy', { maxRegionSize: 10 })).toThrow(RangeError)
+    expect(() => generate(1, 5, 4, 'easy', { maxRegionSize: 5.5 })).toThrow(RangeError)
+  })
+
+  it('uses the requested maxRegionSize and reports it on the puzzle', () => {
+    const four = generate(7, 5, 4, 'easy', { maxRegionSize: 4 })
+    const six = generate(7, 5, 4, 'easy', { maxRegionSize: 6 })
+    check(four)
+    check(six)
+    expect(four.maxRegionSize).toBe(4)
+    expect(Math.max(...four.layout.regions.map((r) => r.length))).toBeLessThanOrEqual(4)
+    expect(six.maxRegionSize).toBe(6)
+    expect(six.layout).not.toEqual(four.layout)
+    expect(generate(7, 5, 4, 'easy').maxRegionSize).toBe(5)
+    expect(generate(7, 5, 4, 'easy', { maxRegionSize: 5 })).toEqual(generate(7, 5, 4, 'easy'))
+  })
+
+  it('defaults maxRegionSize to 5, or 6 when a side is over 12', () => {
+    expect(defaultMaxRegionSize(5, 4)).toBe(5)
+    expect(defaultMaxRegionSize(12, 12)).toBe(5)
+    expect(defaultMaxRegionSize(13, 5)).toBe(6)
+    expect(defaultMaxRegionSize(5, 13)).toBe(6)
+    expect(TECTONIC_PRESET_MAX_REGION_SIZE).toBe(5)
   })
 })
 
@@ -76,5 +106,17 @@ describe('the allowed pairs', () => {
   it('offers no Hard anywhere and nothing at an unknown size', () => {
     expect(TECTONIC_SIZES.some((size) => size.levels.includes('hard'))).toBe(false)
     expect(offered(7, 8)).toEqual([])
+  })
+
+  it('classifies preset games by rows, cols, real level and maximum region size', () => {
+    expect(isPresetGame(5, 4, 'easy', 5)).toBe(true)
+    expect(isPresetGame(5, 4, 'easy')).toBe(true)
+    expect(isPresetGame(8, 7, 'expert', 5)).toBe(true)
+    expect(isPresetGame(11, 9, 'medium', 5)).toBe(true)
+    expect(isPresetGame(5, 4, 'easy', 6)).toBe(false)
+    expect(isPresetGame(5, 4, 'easy', 4)).toBe(false)
+    expect(isPresetGame(5, 4, 'expert', 5)).toBe(false)
+    expect(isPresetGame(8, 7, 'hard', 5)).toBe(false)
+    expect(isPresetGame(6, 5, 'easy', 5)).toBe(false)
   })
 })
