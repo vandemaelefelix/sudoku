@@ -191,8 +191,9 @@ The camera stores `{ scale, tx, ty }` and applies a Reanimated transform around 
 - **Pinch and pan:** a pinch zooms around the fingers and follows them, so a two-finger drag pans. One finger pans only when zoomed, or when another view covers a part of the board. A pan keeps some speed after the finger lifts.
 - **Gestures and moves:** a finger on the board stops a camera move. A touch that stops the momentum of a pan is no tap. The board holds still while only one finger of a pinch stays down.
 - **Clamping:** the board covers the viewport on an axis where it is larger, except for the pan slack. It centres on an axis where it is smaller.
-- **Edge fade:** each side of the viewport with hidden board fades softly to the page colour. The fade takes no touch.
-- **Screen edges:** a zoomable board reaches the left and right edges of the screen. It has no fade on those sides.
+- **Blur behind the bars:** on the game screen, the board runs on behind the header, the caption and the dock. A blur and a light wash of the page colour cover it. The blur shows only past a side with hidden board. The covers lie outside the viewport, so every point inside it takes touches as before. A board behind a cover takes no touch.
+- **Edge fade:** the correction screen has no blur. Each side of its viewport with hidden board fades softly to the page colour. The fade takes no touch.
+- **Screen edges:** a zoomable board reaches the left and right edges of the screen. It has no fade or blur on those sides.
 - **Covered bottom:** the panel of the correction screen grows over the board. The camera then uses the part above the panel.
 - **Auto-pan:** a selection change from a hint or check pans the minimum to bring the cell inside the viewport inset by one cell. Scale does not change. A direct tap on a visible cell does not pan. A tapped cell under the panel does.
 - **Highlight focus:** a hint or suggested fix with cells outside the view moves the camera to show them.

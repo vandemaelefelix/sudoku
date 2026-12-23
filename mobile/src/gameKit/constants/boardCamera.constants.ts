@@ -58,6 +58,11 @@ export const PAN_RETURN_MS = 260
 /** Width in points of the fade on a side of the viewport that has hidden board. */
 export const EDGE_FADE_PT = 24
 
+/** The intensity of the blur over a hidden part of the board, from 1 to 100. */
+export const BLUR_INTENSITY = 30
+/** The opacity of the page colour over that blur. */
+export const BLUR_WASH_OPACITY = 0.45
+
 /** Duration in milliseconds of animated camera moves when Reduce Motion is off. */
 export const CAMERA_ANIM_MS = 350
 

@@ -537,3 +537,24 @@ it('hides the old selection as soon as a tap marks another cell', () => {
   expect(opacityOf('old-selection')).toBe(0)
   delay.mockRestore()
 })
+
+describe('ZoomableBoard with a blur', () => {
+  const board = { fitCell: 17, rows: 20, cols: 20, outer: 2 }
+
+  it('replaces the edge fade with a cover above and below the viewport', () => {
+    renderBoard({ ...board, blurred: true })
+    layoutViewport()
+    expect(screen.getByTestId('board-blur-top')).toBeTruthy()
+    expect(screen.getByTestId('board-blur-bottom')).toBeTruthy()
+    expect(screen.queryByTestId('board-edge-fade-top')).toBeNull()
+    expect(StyleSheet.flatten(screen.getByTestId('zoomable-board-viewport').props.style).overflow).toBe('visible')
+  })
+
+  it('keeps the fade and clips the board without a blur', () => {
+    renderBoard(board)
+    layoutViewport()
+    expect(screen.queryByTestId('board-blur-top')).toBeNull()
+    expect(screen.getByTestId('board-edge-fade-top')).toBeTruthy()
+    expect(StyleSheet.flatten(screen.getByTestId('zoomable-board-viewport').props.style).overflow).toBe('hidden')
+  })
+})

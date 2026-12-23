@@ -52,6 +52,7 @@ function ZoomedGameBoard({
       selectionFromTap={selectedByTap}
       onTapCell={select}
       marksTaps
+      blurred
       areaOf={areaOf}
       focusCells={focusCells}
       focusKey={focusKey}
@@ -84,7 +85,12 @@ export function Board({ layout }: { layout: TectonicLayout }) {
     </View>
   )
   return (
-    <View ref={board} testID="tectonic-board" style={styles.board} onLayout={measure}>
+    <View
+      ref={board}
+      testID="tectonic-board"
+      style={[styles.board, isZoomEnabled(cellSize) && styles.underChrome]}
+      onLayout={measure}
+    >
       {cellSize > 0 &&
         (isZoomEnabled(cellSize) ? (
           <ZoomedGameBoard layout={layout} cellSize={cellSize} outer={outer}>

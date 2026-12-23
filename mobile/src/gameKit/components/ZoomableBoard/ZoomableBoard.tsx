@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AccessibilityInfo, Pressable, Text, View, type LayoutChangeEvent } from 'react-native'
+import { AccessibilityInfo, Pressable, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native'
+import { BlurTargetView } from 'expo-blur'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   cancelAnimation,
@@ -15,6 +16,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { Icon } from '@/components/Icon'
+import { BoardBlur, type BlurCover } from '@/gameKit/components/BoardBlur'
 import { BoardEdgeFade } from '@/gameKit/components/BoardEdgeFade'
 import { BoardMinimap } from '@/gameKit/components/BoardMinimap'
 import { TapMarkContext } from '@/gameKit/components/TapMark'
@@ -68,6 +70,11 @@ export type ZoomableBoardProps = {
   outer: number
   /** Points that the screen pads the board on each side. The zoomable board reaches over them, to the screen edges. */
   bleed?: number | undefined
+  /**
+   * The board runs on above and below the viewport to the screen edges, behind a blur. The parent draws this view under
+   * the views above and below it. Without it, the board ends at the viewport with a fade.
+   */
+  blurred?: boolean | undefined
   /** Selected cell index, or null when no cell is selected. */
   selectedCell?: number | null | undefined
   /** True when the latest selection came from a direct tap on the board. Direct taps do not auto-pan. */
@@ -376,6 +383,7 @@ export function ZoomableBoard({
   cols,
   outer,
   bleed = 0,
+  blurred = false,
   selectedCell = null,
   selectionFromTap = false,
   onTapCell,
@@ -395,6 +403,9 @@ export function ZoomableBoard({
   const hintSeen = useSettingValue(zoomHintStore)
   const viewportRef = useRef<View>(null)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
+  const blurTargetRef = useRef<View>(null)
+  const windowHeight = useWindowDimensions().height
+  const [cover, setCover] = useState<BlurCover>({ top: 0, bottom: 0 })
   const [scaleNow, setScaleNow] = useState(1)
   const [minimapVisible, setMinimapVisible] = useState(false)
   const [screenReader, setScreenReader] = useState(false)
@@ -461,17 +472,30 @@ export function ZoomableBoard({
   const boardWidth = cols * fitCell + 2 * outer
   const boardHeight = rows * fitCell + 2 * outer
 
+  const measureCover = useCallback(() => {
+    const box = viewportRef.current?.getBoundingClientRect?.()
+    if (box === undefined || box.height <= 0) return
+    const top = Math.max(0, box.y)
+    const bottom = Math.max(0, windowHeight - box.y - box.height)
+    setCover((current) => (current.top === top && current.bottom === bottom ? current : { top, bottom }))
+  }, [windowHeight])
+
   useLayoutEffect(() => {
     if (!enabled) return
     const box = viewportRef.current?.getBoundingClientRect?.()
     if (box !== undefined && (box.width > 0 || box.height > 0)) {
       setViewport({ width: box.width, height: box.height })
     }
-  }, [enabled])
+    if (blurred) measureCover()
+  }, [blurred, enabled, measureCover])
 
-  const onViewportLayout = useCallback(({ nativeEvent }: LayoutChangeEvent) => {
-    setViewport({ width: nativeEvent.layout.width, height: nativeEvent.layout.height })
-  }, [])
+  const onViewportLayout = useCallback(
+    ({ nativeEvent }: LayoutChangeEvent) => {
+      setViewport({ width: nativeEvent.layout.width, height: nativeEvent.layout.height })
+      if (blurred) measureCover()
+    },
+    [blurred, measureCover],
+  )
 
   const geometry = useMemo<BoardGeometry>(
     () => ({
@@ -684,6 +708,37 @@ export function ZoomableBoard({
     transform: [{ translateX: tx.get() }, { translateY: ty.get() }, { scale: scale.get() }],
   }))
 
+  const board = (
+    <GestureDetector gesture={gesture}>
+      <View
+        ref={viewportRef}
+        testID={`${testID}-viewport`}
+        style={[styles.viewport, blurred && styles.unclipped]}
+        onLayout={onViewportLayout}
+      >
+        <Animated.View
+          testID={`${testID}-transform`}
+          pointerEvents={tapFocus || flinging ? 'none' : 'auto'}
+          style={[styles.content, boardStyle]}
+        >
+          <TapMarkContext value={marksTaps ? tapMark : null}>{children}</TapMarkContext>
+        </Animated.View>
+        {!blurred && <BoardEdgeFade geometry={geometry} scale={scale} tx={tx} ty={ty} sides={bleed === 0} />}
+        {zoomable && !hintSeen && (
+          <Pressable
+            testID={`${testID}-hint`}
+            accessibilityRole="button"
+            accessibilityLabel={intl.formatMessage({ id: 'board.zoom.hintDismiss' })}
+            onPress={dismissHint}
+            style={styles.hint}
+          >
+            <Text style={styles.hintText}>{intl.formatMessage({ id: 'board.zoom.hint' })}</Text>
+          </Pressable>
+        )}
+      </View>
+    </GestureDetector>
+  )
+
   if (!enabled)
     return (
       <>
@@ -698,29 +753,24 @@ export function ZoomableBoard({
       style={[styles.root, bleed > 0 && { width: 'auto', alignSelf: 'stretch', marginHorizontal: -bleed }]}
     >
       <View style={styles.viewportWrap}>
-        <GestureDetector gesture={gesture}>
-          <View ref={viewportRef} testID={`${testID}-viewport`} style={styles.viewport} onLayout={onViewportLayout}>
-            <Animated.View
-              testID={`${testID}-transform`}
-              pointerEvents={tapFocus || flinging ? 'none' : 'auto'}
-              style={[styles.content, boardStyle]}
+        {blurred ? (
+          <>
+            {/* The padding keeps the viewport where it is. The target itself reaches the screen edges. */}
+            <BlurTargetView
+              ref={blurTargetRef}
+              pointerEvents="box-none"
+              style={[
+                styles.blurTarget,
+                { top: -cover.top, bottom: -cover.bottom, paddingTop: cover.top, paddingBottom: cover.bottom },
+              ]}
             >
-              <TapMarkContext value={marksTaps ? tapMark : null}>{children}</TapMarkContext>
-            </Animated.View>
-            <BoardEdgeFade geometry={geometry} scale={scale} tx={tx} ty={ty} sides={bleed === 0} />
-            {zoomable && !hintSeen && (
-              <Pressable
-                testID={`${testID}-hint`}
-                accessibilityRole="button"
-                accessibilityLabel={intl.formatMessage({ id: 'board.zoom.hintDismiss' })}
-                onPress={dismissHint}
-                style={styles.hint}
-              >
-                <Text style={styles.hintText}>{intl.formatMessage({ id: 'board.zoom.hint' })}</Text>
-              </Pressable>
-            )}
-          </View>
-        </GestureDetector>
+              {board}
+            </BlurTargetView>
+            <BoardBlur cover={cover} geometry={geometry} scale={scale} tx={tx} ty={ty} target={blurTargetRef} />
+          </>
+        ) : (
+          board
+        )}
         {overlay !== undefined && (
           <View pointerEvents="box-none" style={styles.overlay}>
             {overlay}
