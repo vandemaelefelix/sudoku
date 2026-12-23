@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
-execFileSync('cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown'], { cwd: root, stdio: 'inherit' })
+execFileSync('cargo', ['build', '--release', '--locked', '--target', 'wasm32-unknown-unknown'], { cwd: root, stdio: 'inherit' })
 mkdirSync(`${root}dist`, { recursive: true })
 copyFileSync(
   `${root}target/wasm32-unknown-unknown/release/tectonic_generator.wasm`,

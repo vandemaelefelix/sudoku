@@ -34,11 +34,11 @@ app:
 test: test-ts test-api test-ml
 
 # Run only the tests that the changes since a base can break. CI runs every test
-test-changed base="origin/develop":
+test-changed base="origin/develop": build-generator
     node tools/affected/test-changed.mjs "{{base}}"
 
 # Vitest (core, sync contract, the sync-api unit tests), Jest (app) and the tool tests
-test-ts: && test-tools
+test-ts: build-generator && test-tools
     pnpm -r test
 
 # The node --test files of tools/ and backend/infra/

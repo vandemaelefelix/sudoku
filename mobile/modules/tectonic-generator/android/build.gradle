@@ -32,7 +32,7 @@ abis.each { abi ->
       "${android.ndkDirectory}/toolchains/llvm/prebuilt/${host}/bin/${clang}${windows ? '.cmd' : ''}"
     // Google Play needs 16 KB pages. NDK 27 does not link for them by default.
     environment 'RUSTFLAGS', '-C link-arg=-Wl,-z,max-page-size=16384'
-    commandLine 'cargo', 'build', '--release', '--target', target
+    commandLine 'cargo', 'build', '--release', '--locked', '--target', target
   }
   def copy = tasks.register("cargoCopy_${abi}", Copy) {
     dependsOn cargo

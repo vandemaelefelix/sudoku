@@ -99,7 +99,10 @@ flowchart LR
 
 - Node 24 and pnpm
 - [uv](https://docs.astral.sh/uv/) for Python
-- [Rust](https://rustup.rs/) with the target `wasm32-unknown-unknown`, for the Tectonic generator
+- [Rust](https://rustup.rs/) for the Tectonic generator, with these targets:
+  - `wasm32-unknown-unknown`, for the tests on a computer
+  - `aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android` and `x86_64-linux-android`, for Android
+  - `aarch64-apple-ios`, `aarch64-apple-ios-sim` and `x86_64-apple-ios`, for iOS
 - [just](https://just.systems) as the command runner
 - Xcode, for a build on an iPhone or the simulator
 - Docker, for the backend tests against DynamoDB Local
