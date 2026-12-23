@@ -92,7 +92,7 @@ A still image and a shutter press without a grid have no aim. They use only the 
 
 ## Zoom and focus
 
-Both scan cameras have zoom presets, pinch-to-zoom and tap-to-focus. A player can then hold the phone farther from the page.
+Both scan screens use one camera component, `ScanCamera`. Only the scan logic behind it differs. The camera has zoom presets, pinch-to-zoom and tap-to-focus. A player can then hold the phone farther from the page.
 
 | Concern | Rule |
 | --- | --- |

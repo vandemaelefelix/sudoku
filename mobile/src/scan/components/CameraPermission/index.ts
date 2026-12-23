@@ -1,1 +1,1 @@
-export { type CameraBlock, CameraPermission } from './CameraPermission'
+export { type CameraBlock, type DeniedMessage, CameraPermission } from './CameraPermission'

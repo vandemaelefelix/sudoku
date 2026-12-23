@@ -207,6 +207,13 @@ describe('CameraScreen', () => {
     expect(screen.getByTestId('zoom-preset-1')).toBeTruthy()
   })
 
+  it('keeps the default exposure and shows no hint', () => {
+    givenPermission('authorized')
+    render(<CameraScreen {...props()} />)
+    expect(screen.getByTestId('camera').props).not.toHaveProperty('exposure')
+    expect(screen.queryByTestId('tectonic-scan-hint')).toBeNull()
+  })
+
   it('adds the photo output to the camera', () => {
     givenPermission('authorized')
     render(<CameraScreen {...props()} />)

@@ -1,25 +1,17 @@
 import { useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Alert, AppState, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
-import { useSharedValue } from 'react-native-reanimated'
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useUnistyles } from 'react-native-unistyles'
-import { Camera, CommonResolutions, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera'
 import { PanelButton } from '@/components/PanelButton'
 import { useBoardSpaceLayout } from '@/gameKit/hooks/useBoardSpaceLayout'
 import { useIntl } from '@/i18n/hooks/useIntl'
-import { type CameraBlock, CameraPermission } from '@/scan/components/CameraPermission'
-import { CameraTouchLayer } from '@/scan/components/CameraTouchLayer'
 import { CloseButton } from '@/scan/components/CloseButton'
-import { LibraryButton } from '@/scan/components/LibraryButton'
+import { ScanCamera } from '@/scan/components/ScanCamera'
 import { TransitionCanvas } from '@/scan/components/TransitionCanvas'
-import { ZoomBar } from '@/scan/components/ZoomBar'
 import { BLANK_COLS, BLANK_ROWS } from '@/scan/constants/tectonicRead.constants'
-import { EffectCanvas } from '@/scan/effects/components/EffectCanvas'
-import { useFrameTracking } from '@/scan/hooks/useFrameTracking'
-import { useImageImport } from '@/scan/hooks/useImageImport'
-import { useScanCamera } from '@/scan/hooks/useScanCamera'
 import { useLiveLattice } from '@/scan/hooks/useLiveLattice'
+import { useScanCameraSetup } from '@/scan/hooks/useScanCameraSetup'
 import { READ_TIMED_OUT_REASON, useTectonicCapture } from '@/scan/hooks/useTectonicCapture'
 import { tectonicBoardRect } from '@/scan/utils/tectonicTarget.utils'
 import { TECTONIC_DIGIT_DELAY } from '@/scan/constants/transition.constants'
@@ -35,9 +27,9 @@ import { useScanPlay } from '@/tectonic/hooks/useScanPlay'
 import { CorrectionScreen, CorrectionShell } from '@/tectonic/screens/CorrectionScreen'
 import { blankScan, type ScanData } from '@/tectonic/utils/correction.utils'
 import type { Reveal } from '@/tectonic/utils/reveal.utils'
-import { pressedStyles } from '@/theme/pressed.styles'
 import type { ViewSize } from '@/utils/geometry.utils'
 import { devLog, devWarn, errorMessage } from '@/utils/log.utils'
+import { ANDROID_EXPOSURE_BIAS } from './TectonicScanScreen.constants'
 import { styles } from './TectonicScanScreen.styles'
 
 type Failure = 'noGrid' | 'timeout' | 'other'
@@ -130,29 +122,11 @@ function TectonicCamera({
 }) {
   const intl = useIntl()
   const { theme } = useUnistyles()
-  const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission()
-  const { device, cameraRef, ...camera } = useScanCamera()
   const window = useWindowDimensions()
-  const [isActive, setIsActive] = useState(AppState.currentState === 'active')
   const [view, setView] = useState<ViewSize>({ width: window.width, height: window.height })
   const [boardReady, setBoardReady] = useState(false)
-  const photoOutput = usePhotoOutput({
-    targetResolution: CommonResolutions.UHD_16_9,
-    // Android stills came out overexposed: the thin grid lines vanished and the lattice read as 1x1. A lower exposure and the
-    // 'quality' priority fixed it on a OnePlus 6T. Which of the two does it is not measured.
-    qualityPrioritization:
-      Platform.OS === 'android'
-        ? 'quality'
-        : device?.supportsSpeedQualityPrioritization === true
-          ? 'speed'
-          : 'balanced',
-  })
-  const library = useImageImport()
-  const viewSize = useSharedValue<ViewSize>({ width: 0, height: 0 })
-  const { frameOutput, detection, outline, frameQuad } = useFrameTracking(
-    viewSize,
-    useTectonicGridDetector(tectonicFastOpencv),
-  )
+  const setup = useScanCameraSetup({ detector: useTectonicGridDetector(tectonicFastOpencv), fastIosPhoto: true })
+  const { viewSize, photoOutput, detection } = setup
   const lattice = useLiveLattice(detection)
   // The transition ends on the board of the correction screen. Both read the same layout, so the last frame is the screen.
   const layout = useBoardSpaceLayout()
@@ -164,20 +138,12 @@ function TectonicCamera({
   const onBoardReady = useCallback(() => setBoardReady(true), [])
 
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (next) => setIsActive(next === 'active'))
-    return () => subscription.remove()
-  }, [])
-  useEffect(() => {
     // Loads the model while the player aims, so the read does not wait for it.
     createTectonicScanner().catch((error: unknown) =>
       devWarn('scan', `the Tectonic model did not load: ${errorMessage(error)}`),
     )
   }, [])
-  useEffect(() => {
-    if (canRequestPermission) void requestPermission()
-  }, [canRequestPermission, requestPermission])
-
-  const { result, phase: capture, origin, clock, resultsAt, crossFade } = session
+  const { result, phase: capture, clock, resultsAt, crossFade } = session
   // A failed read ends the capture. An ok read waits for the board and the end of the transition.
   useEffect(() => {
     if (result !== null && !result.ok) onFailed(failureOf(result))
@@ -237,84 +203,32 @@ function TectonicCamera({
         : undefined,
     [result],
   )
-  const { startImport } = session
-  const chooseImage = useCallback(async () => {
-    const pick = await library.choose()
-    if (pick.kind === 'failed') {
-      Alert.alert(
-        intl.formatMessage({ id: 'scan.camera.pickFailedTitle' }),
-        intl.formatMessage({ id: 'scan.camera.pickFailedMessage' }),
-      )
-      return
-    }
-    if (pick.kind === 'picked') startImport(pick.uri)
-  }, [library, startImport, intl])
-
-  let block: CameraBlock | null = null
-  if (!hasPermission) block = canRequestPermission ? 'waiting' : 'denied'
-  else if (device == null) block = 'missing'
   const live = capture === 'live'
-  const review = capture === 'review'
-  // An import needs no camera, so a player without the permission still sees the transition.
-  if (block !== null && live) {
-    return (
-      <>
-        <CameraPermission block={block} deniedMessage="tectonic.scan.denied" onChooseImage={() => void chooseImage()} />
-        <CloseButton onPress={onHome} overCamera={false} />
-      </>
-    )
-  }
-
   return (
-    <View
+    <ScanCamera
+      setup={setup}
+      session={session}
       testID="tectonic-scan-screen"
-      style={StyleSheet.absoluteFill}
-      onLayout={({ nativeEvent }) => {
-        viewSize.set(nativeEvent.layout)
-        setView({ width: nativeEvent.layout.width, height: nativeEvent.layout.height })
-      }}
-    >
-      {live && <StatusBar style="light" />}
-      {device != null && block === null && !review && (
-        <Camera
-          ref={cameraRef}
-          style={StyleSheet.absoluteFill}
-          device={device}
-          onStarted={camera.onStarted}
-          {...(camera.initialZoom === undefined ? {} : { zoom: camera.initialZoom })}
-          // The camera stays on until the photo is an image: a closed camera takes no photo. An import has no use for it.
-          isActive={isActive && !session.photoShown && !library.picking && origin === 'camera'}
-          outputs={[frameOutput, photoOutput]}
-          orientationSource="interface"
-          exposure={Platform.OS === 'android' ? Math.max(device.minExposureBias, -1.5) : 0}
-        />
-      )}
-      {live && block === null && <CameraTouchLayer gesture={camera.gesture} focus={camera.focus} />}
-      {live && (
-        <Text testID="tectonic-scan-hint" style={styles.hint}>
-          {intl.formatMessage({ id: 'tectonic.scan.hint' })}
-        </Text>
-      )}
-      {!live && !review && grid.width > 0 && (
-        <TransitionCanvas
-          session={session}
-          view={viewSize}
-          side={grid.width}
-          gridHeight={grid.height}
-          lattice={lattice}
-        />
-      )}
-      {!review && (
-        <EffectCanvas
-          outline={outline}
-          view={viewSize}
-          frameQuad={frameQuad}
-          session={session}
-          lattice={lattice}
-          zoomChanges={camera.zoomChanges}
-        />
-      )}
-      {!live && (
+      shutterTestID="tectonic-scan-shutter"
+      onClose={onHome}
+      statusBar={live ? 'light' : null}
+      androidExposureBias={ANDROID_EXPOSURE_BIAS}
+      hint={{ testID: 'tectonic-scan-hint', text: intl.formatMessage({ id: 'tectonic.scan.hint' }) }}
+      deniedMessage="tectonic.scan.denied"
+      lattice={lattice}
+      onViewSize={setView}
+      transition={
+        grid.width > 0 && (
+          <TransitionCanvas
+            session={session}
+            view={viewSize}
+            side={grid.width}
+            gridHeight={grid.height}
+            lattice={lattice}
+          />
+        )
+      }
+      correction={
         <View testID="tectonic-scan-correction" style={StyleSheet.absoluteFill} pointerEvents="box-none">
           {scanData !== null ? (
             <CorrectionScreen
@@ -331,35 +245,7 @@ function TectonicCamera({
             reveal !== undefined && <CorrectionShell reveal={reveal} onBack={onHome} />
           )}
         </View>
-      )}
-      {live && (
-        <>
-          <View style={styles.bottom} pointerEvents="box-none">
-            <View style={styles.library}>
-              <LibraryButton onPress={() => void chooseImage()} disabled={library.picking} />
-            </View>
-            <Pressable
-              testID="tectonic-scan-shutter"
-              accessibilityRole="button"
-              accessibilityLabel={intl.formatMessage({ id: 'scan.camera.shutter' })}
-              style={({ pressed }) => [styles.shutter, pressed && pressedStyles.pressed]}
-              onPress={() => session.startCapture(frameQuad.get(), 'shutter')}
-            />
-          </View>
-          <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-            {block === null && (
-              <ZoomBar
-                presets={camera.presets}
-                zoom={camera.zoom}
-                target={camera.target}
-                multiplier={camera.multiplier}
-                onSelect={camera.selectPreset}
-              />
-            )}
-            <CloseButton onPress={onHome} overCamera />
-          </View>
-        </>
-      )}
-    </View>
+      }
+    />
   )
 }
