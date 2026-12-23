@@ -53,6 +53,36 @@ fn check_layout_refuses_a_broken_layout() {
     assert_eq!(check(&[0, 1, 0, 1, 1, 1], &[1, 3, 2, 2, 4, 1]), None, "not connected");
 }
 
+#[test]
+fn no_size_4_layout_is_common() {
+    let mut count = std::collections::HashMap::new();
+    for seed in 0..200 {
+        *count.entry(build_layout(8, 8, 4, seed).expect("a layout").region_of).or_insert(0) += 1;
+    }
+    let most = count.values().max().unwrap();
+    assert!(*most <= 20, "one layout came {most} times in 200 seeds");
+}
+
+// A new value here means that each seed now gives another puzzle, or that a target differs from the others.
+#[test]
+fn fixed_seeds_give_fixed_layouts() {
+    let settings = [(5, 4, 4, 1), (8, 8, 4, 2), (9, 9, 5, 3), (11, 9, 7, 4), (16, 16, 9, 5)];
+    let hashes = settings.map(|(rows, cols, max, seed)| {
+        let filled = build_layout(rows, cols, max, seed).expect("a layout");
+        let bytes = filled.region_of.iter().flat_map(|id| id.to_le_bytes()).chain(filled.solution);
+        // FNV-1a. The hasher of the standard library can change between releases.
+        bytes.fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3))
+    });
+    let pinned = [
+        17524723452571138833,
+        7704344974007802389,
+        14398508486951531652,
+        2535536352160265809,
+        18120724626903623401,
+    ];
+    assert_eq!(hashes, pinned);
+}
+
 // Run with `cargo test --release --test layout -- --ignored --nocapture`. The times depend on the PC.
 #[test]
 #[ignore = "prints times"]

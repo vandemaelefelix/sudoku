@@ -49,10 +49,11 @@ pub fn check_layout(rows: u32, cols: u32, filled: &Filled) -> Option<Vec<usize>>
     if region_of.len() != grid.cells() || solution.len() != grid.cells() {
         return None;
     }
-    let count = region_of.iter().max().map_or(0, |&id| id as usize + 1);
-    if count > grid.cells() {
+    // Before `id + 1`, which overflows on a 32-bit target.
+    if region_of.iter().any(|&id| id as usize >= grid.cells()) {
         return None;
     }
+    let count = region_of.iter().max().map_or(0, |&id| id as usize + 1);
     let mut regions = vec![Vec::new(); count];
     for (cell, &id) in region_of.iter().enumerate() {
         regions[id as usize].push(cell);
@@ -82,8 +83,8 @@ pub fn check_layout(rows: u32, cols: u32, filled: &Filled) -> Option<Vec<usize>>
     (!touching_equals).then(|| regions.iter().map(Vec::len).collect())
 }
 
-/// One layout from the random stream. `None` when the try fails. Each cell that enters a candidate region adds
-/// one unit to `work`.
+/// One layout from the random stream. `None` when the try fails. `work` grows by one for each cell that enters a
+/// candidate region, each digit that a cell tries and each cell that a return to a saved state scans again.
 pub(crate) fn build(grid: &Grid, max: usize, rng: &mut Rng, work: &mut u64) -> Option<Filled> {
     let (owner, solution) = if max == 4 { cut_colouring(grid, rng, work)? } else { Fill::new(grid, max, rng, work).run()? };
 
@@ -233,6 +234,7 @@ impl<'a> Fill<'a> {
         for cell in 0..self.grid.cells() {
             self.update(cell);
         }
+        *self.work += self.grid.cells() as u64;
     }
 
     fn usable(&self, cell: usize) -> u16 {
@@ -333,6 +335,7 @@ impl<'a> Fill<'a> {
         self.rng.shuffle(&mut options[..count]);
         for &bit in &options[..count] {
             self.value[cell] = bit;
+            *self.work += 1;
             if self.assign(rest, left & !bit) {
                 return true;
             }
@@ -479,11 +482,14 @@ impl<'a> Fill<'a> {
 fn cut_colouring(grid: &Grid, rng: &mut Rng, work: &mut u64) -> Option<(Vec<usize>, Vec<u8>)> {
     const COLOURINGS: u32 = 200;
     const CUTS_PER_CELL: usize = 40;
+    // Many colourings cut into plain 2 x 2 blocks only, so without redraws most seeds give that one layout.
+    const BLOCK_REDRAWS: u32 = 20;
     let Grid { rows, cols, .. } = *grid;
     let total = grid.cells();
     // The cells in order along the short side, so that a dead end shows early.
     let order: Vec<usize> =
         (0..total).map(|k| if cols <= rows { k } else { (k % rows) * cols + k / rows }).collect();
+    let (mut redraws, mut blocks) = (0, None);
     for _ in 0..COLOURINGS {
         let by_row = rng.below(2) == 0;
         let mut digits = [1, 2, 3, 4];
@@ -514,10 +520,25 @@ fn cut_colouring(grid: &Grid, rng: &mut Rng, work: &mut u64) -> Option<(Vec<usiz
             work,
         };
         if cut.from(0, 0) {
-            return Some((cut.owner, solution));
+            let owner = cut.owner;
+            // A 2 x 2 grid has no other layout.
+            if total > 4 && redraws < BLOCK_REDRAWS && is_blocks(grid, &owner) {
+                redraws += 1;
+                blocks = Some((owner, solution));
+                continue;
+            }
+            return Some((owner, solution));
         }
     }
-    None
+    blocks
+}
+
+/// True when each region is one 2 x 2 block.
+fn is_blocks(grid: &Grid, owner: &[usize]) -> bool {
+    let Grid { rows, cols, .. } = *grid;
+    rows % 2 == 0
+        && cols % 2 == 0
+        && (0..grid.cells()).all(|cell| owner[cell] == owner[(cell / cols & !1) * cols + (cell % cols & !1)])
 }
 
 /// The search that cuts a solved grid into regions.
@@ -595,5 +616,22 @@ impl Cut<'_> {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Fill, Grid, Rng, Saved};
+
+    #[test]
+    fn work_counts_the_digit_tries_and_the_rescan() {
+        let grid = Grid::new(2, 2);
+        let (mut rng, mut work) = (Rng::new(1), 0);
+        let mut fill = Fill::new(&grid, 4, &mut rng, &mut work);
+        assert!(fill.assign(&[0, 1], 0b11));
+        assert_eq!(*fill.work, 2);
+        let state = Saved { owner: fill.owner.clone(), value: fill.value.clone(), regions: Vec::new(), spot: 0 };
+        fill.return_to(&state, 4);
+        assert_eq!(*fill.work, 6);
     }
 }
