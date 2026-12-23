@@ -23,7 +23,17 @@ export function createStartRunner<TGame extends GameType>({
 
   return async function run<TProgress>(
     start: () => Promise<TProgress>,
-    { ask, opened }: { ask: boolean; opened?: (() => void) | undefined },
+    {
+      ask,
+      opened,
+      beforeStart,
+      onFailed,
+    }: {
+      ask: boolean
+      opened?: (() => void) | undefined
+      beforeStart?: (() => Promise<void>) | undefined
+      onFailed?: ((error: unknown) => void) | undefined
+    },
   ): Promise<TProgress | null> {
     if (busy) return null
     busy = true
@@ -37,6 +47,7 @@ export function createStartRunner<TGame extends GameType>({
           onReplaceConfirmed?.()
         }
       }
+      if (beforeStart !== undefined) await beforeStart()
       const starting = start()
       try {
         opened?.()
@@ -47,6 +58,7 @@ export function createStartRunner<TGame extends GameType>({
       return await starting
     } catch (error) {
       devWarn('storage', `The game does not start: ${errorMessage(error)}`)
+      onFailed?.(error)
       return null
     } finally {
       busy = false

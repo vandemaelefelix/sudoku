@@ -1,10 +1,38 @@
+import {
+  defaultTectonicMaxRegionSize,
+  isTectonicPresetGame,
+  TECTONIC_PRESET_MAX_REGION_SIZE,
+  TECTONIC_SIZES,
+} from '@sudoku/core'
 import type { SqlExecutor } from './sql.types'
 import type { GameType, HistoryEntry, HistoryRecord } from './storage.types'
 
 export const ENTRY_COLUMNS = 'id, level, source, seed, result, played_ms, mistakes, hints_used, finished_at'
 
-/** The columns `game`, `rows` and `cols` of a history row (migration 6). */
-export type HistoryShape = { game: GameType; rows: number; cols: number }
+/** The columns `game`, `rows`, `cols` and `max_region_size` of a history row (migrations 6 and 7). */
+export type HistoryShape = { game: GameType; rows: number; cols: number; maxRegionSize: number | null }
+
+// Derived from @sudoku/core so SQL never drifts from TECTONIC_SIZES (ADR-036).
+const PRESET_PAIRS_SQL = TECTONIC_SIZES.flatMap(({ rows, cols, levels }) =>
+  levels.map((level) => `(rows = ${rows} AND cols = ${cols} AND level = '${level}')`),
+).join(' OR ')
+
+/**
+ * Excludes custom generated Tectonic games from best times, win rate and games played (ADR-036).
+ * Old rows without max_region_size fall back to TECTONIC_PRESET_MAX_REGION_SIZE (5).
+ */
+export const COUNTED_GAME_SQL = `(game = 'sudoku' OR source = 'scanned' OR (COALESCE(max_region_size, ${TECTONIC_PRESET_MAX_REGION_SIZE}) = ${TECTONIC_PRESET_MAX_REGION_SIZE} AND (${PRESET_PAIRS_SQL})))`
+
+/** The in-memory equivalent of COUNTED_GAME_SQL. The contract suite keeps both equal (ADR-036). */
+export function isCountedHistoryRecord(record: HistoryRecord): boolean {
+  if (record.game === 'sudoku' || record.source === 'scanned') return true
+  return isTectonicPresetGame(
+    record.rows,
+    record.cols,
+    record.level,
+    record.maxRegionSize ?? defaultTectonicMaxRegionSize(record.rows, record.cols),
+  )
+}
 
 /** Call inside the transaction of the last save, so the game and its history entry change together. */
 export async function insertHistoryEntry(
@@ -16,8 +44,8 @@ export async function insertHistoryEntry(
   await txn.runAsync(
     `INSERT INTO game_history
       (id, level, source, seed, result, played_ms, mistakes, hints_used, finished_at, created_at, updated_at, owner_id,
-        game, rows, cols)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        game, rows, cols, max_region_size)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       entry.id,
       entry.level,
@@ -34,6 +62,7 @@ export async function insertHistoryEntry(
       shape.game,
       shape.rows,
       shape.cols,
+      shape.maxRegionSize,
     ],
   )
 }
@@ -48,8 +77,8 @@ export const CLEAR_SQL = `UPDATE game_history
 // A row of another owner never changes: the WHERE of the DO UPDATE also compares the owner.
 export const UPSERT_SQL = `INSERT INTO game_history
     (id, level, source, seed, result, played_ms, mistakes, hints_used, finished_at,
-      created_at, updated_at, deleted_at, owner_id, pushed_at, game, rows, cols)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      created_at, updated_at, deleted_at, owner_id, pushed_at, game, rows, cols, max_region_size)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   ON CONFLICT (id) DO UPDATE SET
     level = excluded.level,
     source = excluded.source,
@@ -65,7 +94,8 @@ export const UPSERT_SQL = `INSERT INTO game_history
     pushed_at = excluded.pushed_at,
     game = excluded.game,
     rows = excluded.rows,
-    cols = excluded.cols
+    cols = excluded.cols,
+    max_region_size = excluded.max_region_size
   WHERE excluded.updated_at > game_history.updated_at
     AND game_history.owner_id IS excluded.owner_id`
 
@@ -84,7 +114,7 @@ export const SAME_CHANGE_SQL = `UPDATE game_history SET pushed_at = updated_at
 export const WAITING_WHERE = 'owner_id = ? AND (pushed_at IS NULL OR pushed_at <> updated_at)'
 
 /**
- * The 17 values of UPSERT_SQL for one downloaded entry, in the order of its columns. The server has this change, so
+ * The 18 values of UPSERT_SQL for one downloaded entry, in the order of its columns. The server has this change, so
  * pushed_at is the updatedAt: the entry is off the waiting list (ADR-028).
  */
 export function recordParams(record: HistoryRecord, owner: string): (string | number | null)[] {
@@ -106,6 +136,7 @@ export function recordParams(record: HistoryRecord, owner: string): (string | nu
     record.game,
     record.rows,
     record.cols,
+    record.maxRegionSize,
   ]
 }
 

@@ -40,6 +40,7 @@ const record = (n: number, playedMs: number): HistoryRecord => ({
   game: 'sudoku',
   rows: 9,
   cols: 9,
+  maxRegionSize: null,
   level: 'easy',
   source: 'generated',
   seed: null,

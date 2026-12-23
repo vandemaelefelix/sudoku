@@ -26,7 +26,7 @@ const mixed = () => [
   remote(1, { playedMs: 90_000 }),
   remote(2, { game: 'tectonic', rows: 8, cols: 7, playedMs: 60_000 }),
   remote(3, { game: 'tectonic', rows: 5, cols: 4, playedMs: 30_000 }),
-  remote(4, { game: 'tectonic', rows: 8, cols: 7, level: 'hard', result: 'lost', playedMs: 5_000 }),
+  remote(4, { game: 'tectonic', rows: 8, cols: 7, level: 'expert', result: 'lost', playedMs: 5_000 }),
 ]
 
 export function describeStats(open: StorageOpener): void {
@@ -166,7 +166,7 @@ export function describeStats(open: StorageOpener): void {
         await seed(storage, ...mixed())
         await expect(storage.stats.summary(SUDOKU, null, alice)).resolves.toMatchObject({ played: 1, bestMs: 90_000 })
         await expect(storage.stats.summary(BIGKEY, null, alice)).resolves.toMatchObject({ played: 2, lost: 1 })
-        await expect(storage.stats.summary(BIGKEY, 'hard', alice)).resolves.toMatchObject({ played: 1, won: 0 })
+        await expect(storage.stats.summary(BIGKEY, 'expert', alice)).resolves.toMatchObject({ played: 1, won: 0 })
         await expect(storage.stats.summary(SMALLKEY, null, alice)).resolves.toMatchObject({ played: 1, lost: 0 })
         const byLevel = await storage.stats.byLevel(SUDOKU, alice)
         expect(byLevel.easy).toMatchObject({ played: 1 })
@@ -219,6 +219,54 @@ export function describeStats(open: StorageOpener): void {
             remote(3, { game: 'tectonic', finishedAt: '2026-10-12T09:00:00.000Z' }),
           ]),
         )
+        await expect(clockedStorage.stats.streak('UTC', alice)).resolves.toMatchObject({ current: 3, longest: 3 })
+      })
+
+      it('excludes custom Tectonic games from stats and best times, and counts them for the streak', async () => {
+        const { storage: clockedStorage, setNow } = await clocked(open)
+        setNow('2026-10-12T20:00:00.000Z')
+        await clockedStorage.history.applySyncPage(
+          sending(ALICE, [
+            // Preset: 5x4 Easy, maxRegionSize 5 (and null fallback).
+            remote(1, {
+              game: 'tectonic',
+              rows: 5,
+              cols: 4,
+              maxRegionSize: 5,
+              level: 'easy',
+              playedMs: 60_000,
+              finishedAt: '2026-10-10T09:00:00.000Z',
+            }),
+            // Custom: same size and level, but maxRegionSize 6.
+            remote(2, {
+              game: 'tectonic',
+              rows: 5,
+              cols: 4,
+              maxRegionSize: 6,
+              level: 'easy',
+              playedMs: 10_000,
+              finishedAt: '2026-10-11T09:00:00.000Z',
+            }),
+            // Custom: 5x4 Expert is not an offered pair.
+            remote(3, {
+              game: 'tectonic',
+              rows: 5,
+              cols: 4,
+              maxRegionSize: 5,
+              level: 'expert',
+              playedMs: 5_000,
+              finishedAt: '2026-10-12T09:00:00.000Z',
+            }),
+          ]),
+        )
+        await expect(clockedStorage.stats.summary(SMALLKEY, null, alice)).resolves.toMatchObject({
+          played: 1,
+          won: 1,
+          bestMs: 60_000,
+        })
+        await expect(clockedStorage.stats.summary(SMALLKEY, 'expert', alice)).resolves.toEqual(NOTHING)
+        await expect(clockedStorage.stats.recentTimes(SMALLKEY, 'easy', 5, alice)).resolves.toEqual([60_000])
+        await expect(clockedStorage.history.bestTimes(SMALLKEY, ALICE)).resolves.toEqual({ easy: 60_000 })
         await expect(clockedStorage.stats.streak('UTC', alice)).resolves.toMatchObject({ current: 3, longest: 3 })
       })
     })

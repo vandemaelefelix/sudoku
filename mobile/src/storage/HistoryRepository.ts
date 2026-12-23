@@ -1,6 +1,7 @@
 import { devWarn, errorMessage } from '@/utils/log.utils'
 import {
   CLEAR_SQL,
+  COUNTED_GAME_SQL,
   countUnowned,
   ENTRY_COLUMNS,
   hasWaiting,
@@ -127,6 +128,7 @@ type RecordRow = HistoryRow & {
   game: GameType
   rows: number
   cols: number
+  max_region_size: number | null
 }
 
 function entryOf(row: HistoryRow): HistoryEntry {
@@ -174,7 +176,7 @@ export function createSqliteHistoryRepository(
 ): HistoryRepository {
   const readWaiting = async (owner: string, limit: number) => {
     const rows = await db.getAllAsync<RecordRow>(
-      `SELECT ${ENTRY_COLUMNS}, created_at, updated_at, deleted_at, game, rows, cols FROM game_history
+      `SELECT ${ENTRY_COLUMNS}, created_at, updated_at, deleted_at, game, rows, cols, max_region_size FROM game_history
         WHERE ${WAITING_WHERE} ORDER BY updated_at ASC, rowid ASC LIMIT ?`,
       [owner, limit],
     )
@@ -186,6 +188,7 @@ export function createSqliteHistoryRepository(
       game: row.game,
       rows: row.rows,
       cols: row.cols,
+      maxRegionSize: row.max_region_size,
     }))
   }
   return {
@@ -208,7 +211,7 @@ export function createSqliteHistoryRepository(
       const rows = await db.getAllAsync<{ level: Level; best: number }>(
         `SELECT level, MIN(played_ms) AS best FROM game_history
           WHERE result = 'won' AND hints_used = 0 AND source = 'generated' AND deleted_at IS NULL AND owner_id IS ?
-            AND game = ? AND rows = ? AND cols = ?
+            AND game = ? AND rows = ? AND cols = ? AND ${COUNTED_GAME_SQL}
           GROUP BY level`,
         [owner, key.game, rowCount, cols],
       )

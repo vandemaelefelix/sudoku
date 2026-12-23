@@ -36,6 +36,8 @@ export const styles = StyleSheet.create((theme, rt) => ({
   },
   continue: { backgroundColor: theme.colors.accent, borderWidth: 0 },
   label: { ...roleSized(theme.type.button), color: theme.colors.text },
+  sizeButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sizeCaption: { ...roleSized(theme.type.caption), color: theme.colors.textMuted },
   continueLabel: { ...roleSized(theme.type.button), color: theme.colors.onAccent },
   continueCaption: {
     ...roleSized(theme.type.caption),

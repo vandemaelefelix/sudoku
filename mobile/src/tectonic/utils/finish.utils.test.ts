@@ -27,6 +27,13 @@ it('is never a new best for a scanned game (TF-53)', () => {
   })
 })
 
+it('is never a new best for a custom game (ADR-036)', () => {
+  expect(finishResult({ hintsUsed: 0 }, 10_000, { source: 'generated', bestBeforeMs: null, isPreset: false })).toEqual({
+    newBest: false,
+    bestMs: null,
+  })
+})
+
 describe('finishView', () => {
   const intl = createAppIntl('en')
   const board = sampleSession()

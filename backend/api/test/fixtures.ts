@@ -7,6 +7,7 @@ export function validEntry(overrides: Partial<HistoryEntry> = {}): HistoryEntry 
     game: 'sudoku',
     rows: 9,
     cols: 9,
+    maxRegionSize: null,
     level: 'medium',
     source: 'generated',
     result: 'won',

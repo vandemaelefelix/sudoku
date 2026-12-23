@@ -21,7 +21,7 @@ The app keeps one live game for each **game type**. The home screen has a Sudoku
 
 ```mermaid
 flowchart LR
-    Home["Home slider<br>Sudoku | Tectonic"] --> Pick["Level and size picker"]
+    Home["Home slider<br>Sudoku | Tectonic"] --> Pick["Size, level and<br>Custom picker"]
     Home --> Scan["Tectonic scanner"]
     Pick --> Gen["Generator<br>(core)"]
     Gen --> Play["Play screen<br>notes, assists, hints"]
@@ -49,7 +49,7 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | TF-05 | Continue opens the live game of the selected side | With both live, select each side. Continue opens that side | #320 |
 | TF-06 | A new game asks for confirmation only when it replaces the live game of the same type | Start a Tectonic game over a live Tectonic game. The prompt names Tectonic. The live Sudoku game stays | #320, #323 |
 | TF-07 | The level buttons, the stats card and the scan link act on the selected side | Switch the side. The levels, the card and the scan target change | #320, #330, #338 |
-| TF-08 | After a level tap on the Tectonic side, a size picker shows Small, Medium and Large. It lists only sizes that have a proven pair with that level | Tap Hard. Only sizes with proven Hard show. Tap Easy. All three show | #323 |
+| TF-08 | The Tectonic side shows Small, Medium, Large and Custom. A size button opens a sheet with only the proven levels of that size; one tap starts the game. Custom opens a sheet for rows (2 to 25), cols (2 to 25), maximum region size (4 to 9, from 5 on a grid over 64 cells) and level | Tap Small. Only Easy and Medium show. Tap Custom. The drag grid, region shape, level bars and Start show | #323 |
 | TF-09 | The Tectonic play route is `/tectonic` (A: name). `/game` stays Sudoku. The scan route reads the selected side and starts the matching scan flow | Open the scan link on each side. The matching camera opens. The Sudoku scan test passes unchanged | #322, #338 |
 
 #### Play screen
@@ -94,14 +94,14 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | --- | --- | --- | --- |
 | TF-31 | The level of a puzzle is the hardest technique that the solver needs: Easy, Medium, Hard or Expert | The grader returns the expected level on fixtures | #308 |
 | TF-32 | Trial and error makes a puzzle Expert | A fixture that needs it grades Expert | #308 |
-| TF-33 | The app offers only the proven (size, level) pairs. Start: Easy and Medium at every size, Expert at 8 × 7 and 11 × 9. Hard is off at every size until TF-38 passes. No Hard at 5 × 4 | The size picker (TF-08) shows no unproven pair | #323 |
+| TF-33 | The preset level sheets offer only the proven (size, level) pairs. Start: Easy and Medium at every size, Expert at 8 × 7 and 11 × 9. Hard is off at every preset size until TF-38 passes. No Hard at 5 × 4. Custom accepts any pair and uses the generator miss rule (TF-35) | The level sheet (TF-08) shows no unproven pair. Custom can ask for Hard or 5 × 4 Expert | #323 |
 | TF-34 | Each generated puzzle has one solution | Spike 2: 144 of 144 sampled puzzles were unique. A TypeScript test repeats this | #310 |
 | TF-35 | If the generator misses the level, it follows the Sudoku rule (ADR-011). Too hard: reveal givens. Too easy: take the nearest lower level and show the real level. It does not fail | Force a hard miss and an easy miss. A puzzle starts each time. The finish card shows the real level | #310 |
 | TF-36 | A generated board is playable in 2 s or less (QR-12) on the reference device, for every offered pair. Until the pool exists, the time includes generation | Measure p95 for every offered pair on the device | #312 |
 | TF-37 | The generator does not block the UI | The UI thread stays within the frame budget during generation | #310 |
 | TF-38 | The generator is improved for Hard. Spike 2 hit rate for Hard: 0 of 12 at 5 × 4, 4 of 12 at 8 × 7, 6 of 12 at 11 × 9. Pass bar: at least 10 of 12 at each size that offers Hard, inside TF-36 (A: bar proposed). Result of #311: not met on a desktop with Node. Hard stays off | Run the spike again on the TypeScript generator. The table meets the bar | #311 |
 | TF-39 | The TypeScript generator is timed on a device (Hermes). The Python numbers do not count | A timing table per (size, level) from a real device | #312 |
-| TF-40 | (Should) The same seed, rows, cols and level give the same puzzle. No generator version exists | Two runs match | #310 |
+| TF-40 | (Should) The same seed, rows, cols, level and maximum region size give the same puzzle. No generator version exists | Two runs match | #310 |
 | TF-41 | (Should) The Python and TypeScript graders agree on the parity fixtures | The parity test passes | #308, #310 |
 
 #### Scan
@@ -146,15 +146,15 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | ID | Requirement | Acceptance check | Slice |
 | --- | --- | --- | --- |
 | TF-69 | One `game_history` table holds both games, with `game`, `rows` and `cols` | Insert a row of each game. Read both | #313 |
-| TF-70 | The sync contract carries `game` (default `sudoku`), `rows` and `cols`. `schemaVersion` stays 1 | A Sudoku entry without `game` parses as Sudoku | #315 |
+| TF-70 | The sync contract carries `game` (default `sudoku`), `rows`, `cols` and optional `maxRegionSize` (nullable, default `null`). `schemaVersion` stays 1 | A Sudoku entry without `game` parses as Sudoku. An old entry without `maxRegionSize` parses with `null` | #315 |
 | TF-71 | A round-trip test proves that `game`, `rows` and `cols` survive push and pull | The test passes against the API | #316 |
 | TF-72 | A test parses a Tectonic entry with the old contract, so the stripping risk is explicit | The test shows which fields the old parser drops | #315 |
 | TF-73 | The API deploys before the app | The release checklist orders it | #316 |
 | TF-74 | One test compares the level list in all eight places: core `level.ts`, both SQL CHECKs, `historyEntry.ts`, `storage.types.ts`, `openapi.yaml` with `api.zod.ts`, the best-time source union, and `mobile/e2e/levels.yaml` with `describeStats.testkit.ts` | The test fails when one place changes alone | #317 |
 | TF-75 | Every stats query takes a `game` argument | The type does not compile without it. A mixed-row test passes | #318 |
-| TF-76 | The best time is per (game, level, size) | Win two sizes. Two best times show | #318 |
+| TF-76 | The best time is per (game, level, size) for preset games. Custom games do not count for best times, win rate or games played | Win two sizes. Two best times show. Win a custom game. Neither best times nor played count change | #318 |
 | TF-77 | A game with hints never counts for best time (`countsForBestTime`). The SQL rule matches | Win with one hint. No best time changes | #318 |
-| TF-78 | The streak counts a day with a win in either game | Win one game each day. The streak grows | #318 |
+| TF-78 | The streak counts a day with a win in either game, including custom games | Win one game each day. The streak grows | #318 |
 | TF-79 | (Should) The finish card shows the best time for the same level and size | Beat a time. The card says so | #329 |
 | TF-80 | The stats screen shows the selected game | Switch the side. The numbers change | #330 |
 | TF-81 | (Should) History seeding for tests holds `rows` and `cols` for Tectonic. It holds no generator version | The seed helper sets them | #315 |

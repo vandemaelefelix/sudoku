@@ -502,6 +502,46 @@ describe('migration 6: the game, rows and cols', () => {
     const first = await snapshot()
     await expect(migrate(db)).resolves.toBe(MIGRATIONS.length)
     expect(await snapshot()).toEqual(first)
-    expect(await version()).toBe(6)
+    expect(await version()).toBe(MIGRATIONS.length)
+  })
+})
+
+describe('migration 7: max_region_size', () => {
+  it('keeps existing rows with NULL max_region_size', async () => {
+    await migrate(db, MIGRATIONS.slice(0, 6))
+    await db.runAsync(
+      `INSERT INTO game_history (id, game, rows, cols, level, source, result, played_ms, mistakes, hints_used, finished_at, created_at, updated_at)
+        VALUES ('t1', 'tectonic', 5, 4, 'easy', 'generated', 'won', 1000, 0, 0, ?, ?, ?)`,
+      [secondAt(1), secondAt(1), secondAt(1)],
+    )
+    await migrate(db)
+    const row = await db.getFirstAsync<{ max_region_size: number | null }>(
+      "SELECT max_region_size FROM game_history WHERE id = 't1'",
+      [],
+    )
+    expect(row).toEqual({ max_region_size: null })
+  })
+
+  it('accepts 4 to 9 and refuses values outside that range', async () => {
+    await migrate(db)
+    await db.runAsync(
+      `INSERT INTO game_history (id, game, rows, cols, max_region_size, level, source, result, played_ms, mistakes, hints_used, finished_at, created_at, updated_at)
+        VALUES ('ok', 'tectonic', 5, 4, 6, 'easy', 'generated', 'won', 1000, 0, 0, ?, ?, ?)`,
+      [secondAt(1), secondAt(1), secondAt(1)],
+    )
+    await expect(
+      db.runAsync(
+        `INSERT INTO game_history (id, game, rows, cols, max_region_size, level, source, result, played_ms, mistakes, hints_used, finished_at, created_at, updated_at)
+          VALUES ('low', 'tectonic', 5, 4, 3, 'easy', 'generated', 'won', 1000, 0, 0, ?, ?, ?)`,
+        [secondAt(2), secondAt(2), secondAt(2)],
+      ),
+    ).rejects.toThrow('CHECK constraint failed')
+    await expect(
+      db.runAsync(
+        `INSERT INTO game_history (id, game, rows, cols, max_region_size, level, source, result, played_ms, mistakes, hints_used, finished_at, created_at, updated_at)
+          VALUES ('high', 'tectonic', 5, 4, 10, 'easy', 'generated', 'won', 1000, 0, 0, ?, ?, ?)`,
+        [secondAt(3), secondAt(3), secondAt(3)],
+      ),
+    ).rejects.toThrow('CHECK constraint failed')
   })
 })
