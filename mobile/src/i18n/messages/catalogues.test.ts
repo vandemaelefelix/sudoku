@@ -87,6 +87,7 @@ describe('the Tectonic texts (TF-86, TF-87)', () => {
     'level.expert',
     'cell.entry',
     'finish.hints',
+    'tectonic.size.dimensions',
   ])
 
   it('have a text in en and nl', () => {

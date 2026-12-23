@@ -16,6 +16,7 @@ const entry = {
   game: 'sudoku',
   rows: 9,
   cols: 9,
+  maxRegionSize: null,
   level: 'medium',
   source: 'generated',
   result: 'won',
@@ -29,7 +30,7 @@ const entry = {
   deletedAt: null,
 }
 
-const { game: _game, rows: _rows, cols: _cols, ...withoutGrid } = entry
+const { game: _game, rows: _rows, cols: _cols, maxRegionSize: _max, ...withoutGrid } = entry
 
 interface Parser {
   safeParse: (value: unknown) => { success: boolean }
@@ -63,6 +64,21 @@ describe('openapi.yaml against the zod contracts', () => {
     ['id is not a uuid', { entries: [{ ...entry, id: 'x' }], cursor: null }, false],
     ['negative hintsUsed', { entries: [{ ...entry, hintsUsed: -1 }], cursor: null }, false],
     ['Tectonic entry of 5 by 7', { entries: [{ ...entry, game: 'tectonic', rows: 5, cols: 7 }], cursor: null }, true],
+    [
+      'Tectonic entry with maxRegionSize 6',
+      { entries: [{ ...entry, game: 'tectonic', rows: 5, cols: 4, maxRegionSize: 6 }], cursor: null },
+      true,
+    ],
+    [
+      'Tectonic entry with maxRegionSize 3',
+      { entries: [{ ...entry, game: 'tectonic', rows: 5, cols: 4, maxRegionSize: 3 }], cursor: null },
+      false,
+    ],
+    [
+      'Tectonic entry with maxRegionSize 10',
+      { entries: [{ ...entry, game: 'tectonic', rows: 5, cols: 4, maxRegionSize: 10 }], cursor: null },
+      false,
+    ],
     ['entry without game, rows and cols', { entries: [withoutGrid], cursor: null }, true],
     ['unknown game', { entries: [{ ...entry, game: 'kakuro' }], cursor: null }, false],
     ['zero rows', { entries: [{ ...entry, game: 'tectonic', rows: 0 }], cursor: null }, false],
@@ -111,9 +127,15 @@ describe('openapi.yaml against the zod contracts', () => {
     expect(SyncBody.parse(body)).toEqual(syncRequestSchema.parse(body))
   })
 
-  // OpenAPI cannot state that a Sudoku entry is 9 by 9. Only the zod contract refuses it.
+  // OpenAPI cannot state that a Sudoku entry is 9 by 9 or has no maxRegionSize. Only the zod contract refuses them.
   it('POST /v1/sync request: a Sudoku entry of 5 by 5 is a known gap', () => {
     const body = { entries: [{ ...entry, rows: 5, cols: 5 }], cursor: null }
+    expect(syncRequestSchema.safeParse(body).success).toBe(false)
+    expect(SyncBody.safeParse(body).success).toBe(true)
+  })
+
+  it('POST /v1/sync request: a Sudoku entry with maxRegionSize is a known gap', () => {
+    const body = { entries: [{ ...entry, maxRegionSize: 5 }], cursor: null }
     expect(syncRequestSchema.safeParse(body).success).toBe(false)
     expect(SyncBody.safeParse(body).success).toBe(true)
   })

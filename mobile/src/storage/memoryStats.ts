@@ -1,4 +1,5 @@
 import { computeStreak, countsForBestTime, LEVELS } from '@sudoku/core'
+import { isCountedHistoryRecord } from './historySql'
 import type { LevelSummary, StatsFilter, StatsRepository } from './StatsRepository'
 import { sizeOf, type GameKey, type HistoryRecord, type Level, type StorageDeps } from './storage.types'
 
@@ -13,7 +14,8 @@ function counted(entries: readonly HistoryRecord[], key: GameKey, { includeScann
       entry.game === key.game &&
       entry.rows === rows &&
       entry.cols === cols &&
-      (includeScanned || entry.source === 'generated'),
+      (includeScanned || entry.source === 'generated') &&
+      isCountedHistoryRecord(entry),
   )
 }
 

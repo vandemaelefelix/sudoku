@@ -21,6 +21,8 @@ export const historyEntrySchema = z
     game: gameTypeSchema.default('sudoku'),
     rows: gridSide.default(9),
     cols: gridSide.default(9),
+    // An entry from before custom Tectonic games has no maxRegionSize. Null falls back to the preset check (ADR-036).
+    maxRegionSize: z.int().min(4).max(9).nullable().default(null),
     level: levelSchema,
     source: puzzleSourceSchema,
     result: gameResultSchema,
@@ -37,6 +39,10 @@ export const historyEntrySchema = z
   .refine((entry) => entry.game !== 'sudoku' || (entry.rows === 9 && entry.cols === 9), {
     message: 'A Sudoku entry is 9 by 9',
     path: ['rows'],
+  })
+  .refine((entry) => entry.game !== 'sudoku' || entry.maxRegionSize === null, {
+    message: 'A Sudoku entry has no maximum region size',
+    path: ['maxRegionSize'],
   })
 
 export type Level = z.infer<typeof levelSchema>

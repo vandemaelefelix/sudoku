@@ -53,8 +53,8 @@ describe('POST /v1/sync', () => {
     })
   })
 
-  it('pushes a Tectonic entry and pulls it back with game, rows and cols', async () => {
-    const entry = validEntry({ game: 'tectonic', rows: 5, cols: 7, seed: null })
+  it('pushes a Tectonic entry and pulls it back with game, rows, cols and maxRegionSize', async () => {
+    const entry = validEntry({ game: 'tectonic', rows: 5, cols: 7, maxRegionSize: 6, seed: 42 })
     const sub = newSub()
     const pushed = await call({ entries: [entry], cursor: null }, { sub })
     expect(syncResponseSchema.parse(pushed.body).changes).toEqual([entry])
@@ -62,8 +62,8 @@ describe('POST /v1/sync', () => {
     expect(syncResponseSchema.parse(pulled.body).changes).toEqual([entry])
   })
 
-  it('pulls a stored row without game, rows and cols as a 9 by 9 Sudoku', async () => {
-    const { game: _game, rows: _rows, cols: _cols, id, ...old } = validEntry()
+  it('pulls a stored row without game, rows, cols and maxRegionSize as a 9 by 9 Sudoku', async () => {
+    const { game: _game, rows: _rows, cols: _cols, maxRegionSize: _max, id, ...old } = validEntry()
     const sub = newSub()
     const userId = await findOrCreateUserId(deps(), sub)
     await table.db.send(
@@ -76,8 +76,8 @@ describe('POST /v1/sync', () => {
     expect(syncResponseSchema.parse(pulled.body).changes).toEqual([validEntry()])
   })
 
-  it('stores a pushed entry without game, rows and cols as a 9 by 9 Sudoku', async () => {
-    const { game: _game, rows: _rows, cols: _cols, ...old } = validEntry()
+  it('stores a pushed entry without game, rows, cols and maxRegionSize as a 9 by 9 Sudoku', async () => {
+    const { game: _game, rows: _rows, cols: _cols, maxRegionSize: _max, ...old } = validEntry()
     const sub = newSub()
     const { status, body } = await call({ entries: [old], cursor: null }, { sub })
     expect(status).toBe(200)

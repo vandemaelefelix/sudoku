@@ -1,4 +1,5 @@
 import { computeStreak, LEVELS, type Streak } from '@sudoku/core'
+import { COUNTED_GAME_SQL } from './historySql'
 import type { SqlExecutor } from './sql.types'
 import { sizeOf, type GameKey, type Level, type StorageDeps } from './storage.types'
 
@@ -67,12 +68,12 @@ const SUMMARY_SQL = `SELECT
     AVG(CASE WHEN result IN ('won', 'lost') THEN hints_used END) AS average_hints
   FROM game_history
   WHERE deleted_at IS NULL AND game = ? AND owner_id IS ? AND (? IS NULL OR level = ?)
-    AND rows = ? AND cols = ? AND (? = 1 OR source = 'generated')`
+    AND rows = ? AND cols = ? AND (? = 1 OR source = 'generated') AND ${COUNTED_GAME_SQL}`
 
 const RECENT_SQL = `SELECT played_ms FROM (
     SELECT played_ms, finished_at, rowid AS row_id FROM game_history
     WHERE result = 'won' AND game = ? AND level = ? AND deleted_at IS NULL AND owner_id IS ?
-      AND rows = ? AND cols = ? AND (? = 1 OR source = 'generated')
+      AND rows = ? AND cols = ? AND (? = 1 OR source = 'generated') AND ${COUNTED_GAME_SQL}
     ORDER BY finished_at DESC, rowid DESC LIMIT ?
   ) ORDER BY finished_at ASC, row_id ASC`
 

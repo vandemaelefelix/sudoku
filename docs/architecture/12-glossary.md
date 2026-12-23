@@ -160,8 +160,8 @@ status: DRAFT
 | Struck candidate | A candidate that the technique removes. It shows only on a note that the player wrote |
 | Target cell | The cell where the hint ends. It gets the digit |
 | Hint highlight | The cells that an open hint marks on the grid: the focus units, the pattern cells, the support cells, the struck candidates and the target cells. A `Step` is a hint highlight as it is. `HintHighlight` in `src/sudoku/utils/cell.utils.ts` |
-| Techniques screen | The screen that lists every technique that a hint teaches, easiest first. Settings and "Learn more" on the hint card open it |
-| Tectonic Learn list | The screen that lists the six Tectonic techniques, easiest first. Settings opens it when home shows Tectonic. "Learn more" on the Tectonic hint card opens the page of one technique |
+| Techniques screen | The screen that lists every technique that a hint of one game teaches, easiest first. A switch picks Sudoku or Tectonic and opens on the home game. Settings opens it. "Learn more" on a hint card opens one technique page |
+| Tectonic Learn list | The list of the six Tectonic techniques, easiest first. It is the Tectonic side of the Techniques screen. "Learn more" on the Tectonic hint card opens the page of one technique |
 | Technique page | The page of one technique: its definition, an explanation of at most four sentences, the first level where it appears and an example board. `TECHNIQUE_PAGES` in `@sudoku/core` holds the example. The catalogues hold the text (ADR-033) |
 | Catalogue | The messages of one language: `mobile/src/i18n/messages/en.ts` or `nl.ts`. English is the source. Each message has an id and ICU syntax (ADR-033) |
 | Message id | The name of a message in the catalogues: `<feature>.<part>.<name>`, for example `settings.language.title`. The typecheck refuses an id that `en.ts` does not have (ADR-033) |
@@ -335,6 +335,9 @@ status: DRAFT
 | Game type | Sudoku or Tectonic. Each has one live game, its own best times and its own sizes |
 | Size | The rows × columns of a Tectonic grid: Small 5 × 4, Medium 8 × 7, Large 11 × 9. ADR-036 |
 | Pair | A size and a level that the Tectonic generator offers together, such as 8 × 7 and Expert. ADR-036 |
+| Maximum region size | The most cells that one region of a generated Tectonic game may have, from 4 to 9 (from 5 on a grid over 64 cells). Default: 5, or 6 when a side is over 12 |
+| Preset game | A generated Tectonic game with the rows, columns and maximum region size of Small, Medium or Large (maximum 5), at a real level offered for that size. The settings decide, not the button. It counts for best times and stats |
+| Custom game | A generated Tectonic game that is not a preset game. It shows in History and counts for the streak. It does not count for best times, win rate or games played |
 | Tectonic techniques | The six techniques of Tectonic: naked single, hidden single, shared neighbour, naked subset, hidden subset and trial and error. Trial and error is Expert. ADR-036 |
 | Tectonic hint | The hint of a Tectonic game. It has the four rungs of the Sudoku hint: look, technique, why and answer. Trial and error has the answer rung only. The core gives message ids with region parts, the app writes the text (ADR-032, ADR-033, TF-24, TF-25) |
 | Tectonic assists | The three shades of a Tectonic game: region, neighbours and same numbers. They have their own setting key `tectonic.assists`. The Sudoku key `game.assists` does not change (TF-22) |

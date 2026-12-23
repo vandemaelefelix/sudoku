@@ -1,1 +1,0 @@
-export { TechniquesScreen } from './TechniquesScreen'

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { defaultTectonicMaxRegionSize, isTectonicPresetGame } from '@sudoku/core'
 import { useIncludeScanned } from '@/stats/hooks/useIncludeScanned'
 import type { BestTimes, GameKey, TectonicProgress } from '@/storage'
 import { useGameStorage } from '@/storage/hooks/useGameStorage'
@@ -68,18 +69,18 @@ export function useFinishInfo(progress: TectonicProgress | null) {
     }
   }, [stats, subscribe, includeScanned, owner])
 
-  const finish = useMemo<FinishInfo | undefined>(
-    () =>
-      progress === null || best === null
-        ? undefined
-        : {
-            level: progress.level,
-            source: progress.source,
-            seed: progress.seed,
-            bestBeforeMs: best[progress.level] ?? null,
-            streak,
-          },
-    [progress, best, streak],
-  )
+  const finish = useMemo<FinishInfo | undefined>(() => {
+    if (progress === null || best === null || rows === undefined || cols === undefined) return undefined
+    const maxRegionSize = progress.game.maxRegionSize ?? defaultTectonicMaxRegionSize(rows, cols)
+    const isPreset = progress.source === 'generated' && isTectonicPresetGame(rows, cols, progress.level, maxRegionSize)
+    return {
+      level: progress.level,
+      source: progress.source,
+      seed: progress.seed,
+      bestBeforeMs: isPreset ? (best[progress.level] ?? null) : null,
+      isPreset,
+      streak,
+    }
+  }, [progress, best, streak, rows, cols])
   return { finish, reload }
 }

@@ -63,6 +63,8 @@ export type HistoryRecord = HistoryEntry & {
   readonly game: GameType
   readonly rows: number
   readonly cols: number
+  /** Optional maximum region size of a generated Tectonic game. Null for Sudoku and old entries (ADR-036). */
+  readonly maxRegionSize: number | null
   readonly createdAt: string
   readonly updatedAt: string
   /** Null for a live entry. A deleted entry still syncs, so other devices delete it too. */

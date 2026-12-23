@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Text, View } from 'react-native'
-import { colourTectonicRegions, TECTONIC_TINT_COUNT, type TectonicSession } from '@sudoku/core'
+import type { TectonicSession } from '@sudoku/core'
 import { BoardCardGrid } from '@/gameKit/components/BoardCardGrid'
 import { FinishCardPanel, finishCardStyles } from '@/gameKit/components/FinishCard'
 import type { LeaveCallback } from '@/gameKit/hooks/useLeave'
@@ -35,7 +35,6 @@ function Finish({ board, info, onNewPuzzle, onHome, now = currentDate }: FinishC
   const { layout, givens, entries } = board
   const model = useMemo(() => tectonicBoard(layout), [layout])
   const edges = useMemo(() => boardEdges(model), [model])
-  const tints = useMemo(() => colourTectonicRegions(layout, TECTONIC_TINT_COUNT), [layout])
   const digits = useMemo(
     () => givens.map((given, cell) => ({ digit: given !== 0 ? given : entries[cell]!, given: given !== 0 })),
     [givens, entries],
@@ -56,16 +55,7 @@ function Finish({ board, info, onNewPuzzle, onHome, now = currentDate }: FinishC
   return (
     <FinishCardPanel
       view={view}
-      grid={
-        <BoardCardGrid
-          model={model}
-          edges={edges}
-          digits={digits}
-          tints={tints}
-          digitSize={12}
-          testIDPrefix="tectonic-card"
-        />
-      }
+      grid={<BoardCardGrid model={model} edges={edges} digits={digits} digitSize={12} testIDPrefix="tectonic-card" />}
       extra={extra}
       onNewPuzzle={onNewPuzzle}
       onHome={onHome}

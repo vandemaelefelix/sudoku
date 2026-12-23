@@ -84,6 +84,9 @@ export const MIGRATIONS: readonly string[] = [
   DROP INDEX game_history_best_time;
   CREATE INDEX game_history_owner ON game_history (owner_id, updated_at);
   CREATE INDEX game_history_best_time ON game_history (game, level, rows, cols, result, played_ms) WHERE deleted_at IS NULL;`,
+  // Maximum region size of a generated Tectonic game (ADR-036). Null for Sudoku, scanned games and old rows.
+  `ALTER TABLE game_history ADD COLUMN max_region_size INTEGER
+    CHECK (max_region_size IS NULL OR (max_region_size >= 4 AND max_region_size <= 9));`,
 ]
 
 /**

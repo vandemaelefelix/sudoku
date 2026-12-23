@@ -33,6 +33,7 @@ export function describeWaitingList(open: StorageOpener): void {
           game: 'sudoku',
           rows: 9,
           cols: 9,
+          maxRegionSize: null,
           createdAt: entry.finishedAt,
           updatedAt: entry.finishedAt,
           deletedAt: null,

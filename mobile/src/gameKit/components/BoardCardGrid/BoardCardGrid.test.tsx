@@ -1,9 +1,7 @@
 import { StyleSheet } from 'react-native'
 import { render, screen } from '@testing-library/react-native'
-import { colourTectonicRegions, TECTONIC_TINT_COUNT } from '@sudoku/core'
 import { sampleSession } from '@/tectonic/sample.testkit'
 import { boardEdges, sudokuBoard, tectonicBoard } from '@/gameKit/utils/boardModel.utils'
-import { contrastRatio } from '@/theme/contrast.utils'
 import { cobalt } from '@/theme/themes/cobalt'
 import { BoardCardGrid } from './BoardCardGrid'
 
@@ -18,8 +16,7 @@ function tectonic() {
   const { layout, givens, solution } = sampleSession()
   const model = tectonicBoard(layout)
   const digits = solution.map((digit, cell) => ({ digit, given: givens[cell] !== 0 }))
-  const tints = colourTectonicRegions(layout, TECTONIC_TINT_COUNT)
-  return { model, digits, tints }
+  return { model, digits }
 }
 
 function renderSudoku() {
@@ -27,9 +24,9 @@ function renderSudoku() {
 }
 
 function renderTectonic() {
-  const { model, digits, tints } = tectonic()
-  render(<BoardCardGrid model={model} digits={digits} tints={tints} digitSize={12} testIDPrefix="tectonic-card" />)
-  return { model, digits, tints }
+  const { model, digits } = tectonic()
+  render(<BoardCardGrid model={model} digits={digits} digitSize={12} testIDPrefix="tectonic-card" />)
+  return { model, digits }
 }
 
 it('draws every cell with its digit', () => {
@@ -65,7 +62,7 @@ it('centres a non-square grid inside the finish card', () => {
   expect(grid.alignSelf).toBe('center')
 })
 
-it('draws the walls and lines in one canvas over the cells', () => {
+it('draws the walls and lines in one layer over the cells', () => {
   renderSudoku()
   expect(screen.getAllByTestId('tectonic-board-lines', { includeHiddenElements: true })).toHaveLength(1)
 })
@@ -76,21 +73,16 @@ it('draws the 3 x 3 box walls of a Sudoku board through the model', () => {
   expect(walls).toHaveLength(2 * 2 * 9)
 })
 
-it('uses cell digit colours that keep 4.5 : 1 contrast on every region tint', () => {
-  renderTectonic()
-  const { digits } = tectonic()
-  const givenStyle = style(`tectonic-card-cell-${digits.findIndex((entry) => entry.given)}`)
-  const entryStyle = style(`tectonic-card-cell-${digits.findIndex((entry) => !entry.given)}`)
-  expect(givenStyle.color).toBe(cobalt.components.cell.given)
-  expect(entryStyle.color).toBe(cobalt.components.cell.entry)
-  for (const tint of cobalt.components.cell.regionTints) {
-    expect(contrastRatio(String(givenStyle.color), tint)).toBeGreaterThanOrEqual(4.5)
-    expect(contrastRatio(String(entryStyle.color), tint)).toBeGreaterThanOrEqual(4.5)
-  }
+it('gives a Tectonic board the finish card colours and no cell fill', () => {
+  const { digits } = renderTectonic()
+  const given = digits.findIndex((digit) => digit.given)
+  const entry = digits.findIndex((digit) => !digit.given)
+  expect(style(`tectonic-card-cell-${given}`).color).toBe(cobalt.components.finishCard.given)
+  expect(style(`tectonic-card-cell-${entry}`).color).toBe(cobalt.components.finishCard.entry)
+  expect(style('tectonic-card-grid').backgroundColor).toBeUndefined()
 })
 
-it('uses the finish card colours when the cells have no tint', () => {
+it('uses the finish card colours for a Sudoku board', () => {
   renderSudoku()
-  const given = StyleSheet.flatten(screen.getByTestId('card-cell-0', { includeHiddenElements: true }).props.style)
-  expect(given.color).toBe(cobalt.components.finishCard.given)
+  expect(style('card-cell-0').color).toBe(cobalt.components.finishCard.given)
 })

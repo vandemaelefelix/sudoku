@@ -323,6 +323,7 @@ async function remoteRecord(n: number) {
     game: 'sudoku' as const,
     rows: 9,
     cols: 9,
+    maxRegionSize: null,
     level: 'easy' as const,
     source: 'generated' as const,
     seed: null,

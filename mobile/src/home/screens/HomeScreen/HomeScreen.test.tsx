@@ -130,42 +130,69 @@ describe('the game slider', () => {
     await act(async () => fireEvent.press(screen.getByTestId('home-game-sudoku')))
     expect(screen.getByTestId('continue')).toBeTruthy()
   })
-  it('opens the size picker on a level tap, starts the chosen size and opens the game', async () => {
+  it('opens the level picker on a size tap, starts the chosen level and opens the game', async () => {
     const storage = renderHome()
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
-    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-level-medium')))
-    fireEvent.press(await screen.findByTestId('tectonic-size-small'))
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-small')))
+    fireEvent.press(await screen.findByTestId('tectonic-level-medium'))
     await waitFor(() => expect(screen).toHavePathname('/tectonic'))
     const progress = await storage.puzzles.current('tectonic')
-    expect(progress).toMatchObject({ level: 'medium', source: 'generated', game: { layout: { rows: 5, cols: 4 } } })
+    expect(progress).toMatchObject({
+      level: 'medium',
+      source: 'generated',
+      game: { maxRegionSize: 5, layout: { rows: 5, cols: 4 } },
+    })
     expect(await storage.puzzles.current('sudoku')).toBeNull()
   })
 
-  it('shows the busy state before it generates the puzzle', async () => {
+  it('shows the empty shimmer loading grid before it generates the puzzle', async () => {
     const storage = renderHome()
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
-    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-level-easy')))
-    fireEvent.press(await screen.findByTestId('tectonic-size-small'))
-    expect(screen.getByText('Making your puzzle')).toBeTruthy()
-    expect(await storage.puzzles.current('tectonic')).toBeNull()
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-small')))
+    fireEvent.press(await screen.findByTestId('tectonic-level-easy'))
+    expect(await screen.findByTestId('tectonic-loading-grid')).toBeTruthy()
     await waitFor(() => expect(screen).toHavePathname('/tectonic'))
+    expect(await storage.puzzles.current('tectonic')).toMatchObject({ game: { layout: { rows: 5, cols: 4 } } })
   })
 
-  it('offers only the sizes that allow Expert', async () => {
+  it('hides unavailable levels for Small', async () => {
     renderHome()
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
-    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-level-expert')))
-    expect(await screen.findByTestId('tectonic-size-large')).toBeTruthy()
-    expect(screen.queryByTestId('tectonic-size-small')).toBeNull()
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-small')))
+    expect(await screen.findByTestId('tectonic-level-easy')).toBeTruthy()
+    expect(screen.queryByTestId('tectonic-level-expert')).toBeNull()
+    expect(screen.queryByTestId('tectonic-level-hard')).toBeNull()
   })
 
   it('closes the picker on Cancel and starts nothing', async () => {
     const storage = renderHome()
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
-    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-level-easy')))
-    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-cancel')))
-    expect(screen.queryByTestId('tectonic-size-small')).toBeNull()
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-small')))
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-level-cancel')))
+    expect(screen.queryByTestId('tectonic-level-easy')).toBeNull()
     expect(await storage.puzzles.current('tectonic')).toBeNull()
+  })
+
+  it('opens Custom, starts with chosen settings, and remembers the asked level', async () => {
+    const storage = renderHome()
+    await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-custom')))
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-custom-size-label')))
+    await act(async () => fireEvent.changeText(screen.getByTestId('tectonic-custom-rows'), '5'))
+    await act(async () => fireEvent.changeText(screen.getByTestId('tectonic-custom-cols'), '4'))
+    await act(async () => fireEvent.press(screen.getByTestId('tectonic-custom-region-6')))
+    await act(async () => fireEvent.press(screen.getByTestId('tectonic-custom-level-hard')))
+    fireEvent.press(screen.getByTestId('tectonic-custom-start'))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
+    const progress = await storage.puzzles.current('tectonic')
+    expect(progress?.game.layout).toMatchObject({ rows: 5, cols: 4 })
+    expect(progress?.game.maxRegionSize).toBe(6)
+    // Remembered settings keep asked level 'hard', not the real level returned by the generator.
+    renderHome()
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-custom')))
+    expect(screen.getByTestId('tectonic-custom-size-label')).toHaveTextContent('5 × 4')
+    expect(screen.getByTestId('tectonic-custom-region-label')).toHaveTextContent('up to 6')
+    expect(screen.getByTestId('tectonic-custom-level-hard')).toHaveProp('accessibilityState', { selected: true })
   })
 
   it('asks before a new size replaces the live Tectonic game', async () => {
@@ -180,8 +207,8 @@ describe('the game slider', () => {
     const alert = answerAlert('Cancel')
     renderHome(storage)
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
-    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-level-easy')))
-    fireEvent.press(await screen.findByTestId('tectonic-size-medium'))
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-medium')))
+    fireEvent.press(await screen.findByTestId('tectonic-level-easy'))
     await waitFor(() =>
       expect(alert).toHaveBeenCalledWith('Start a new Tectonic game?', expect.any(String), expect.any(Array)),
     )

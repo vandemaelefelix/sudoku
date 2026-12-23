@@ -1,11 +1,16 @@
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
-import type { GameType, Level } from '@sudoku/core'
+import { defaultTectonicMaxRegionSize, type GameType, type Level, type TectonicSize } from '@sudoku/core'
 import { useHomeGame } from '@/preferences/hooks/useHomeGame'
+import { useIntl } from '@/i18n/hooks/useIntl'
 import { usePuzzleStart } from '@/sudoku/hooks/usePuzzleStart'
 import { useTectonicStart } from '@/tectonic/hooks/useTectonicStart'
+import { CustomSheet, type CustomDraft } from '@/home/components/CustomSheet'
 import { HomeMenu } from '@/home/components/HomeMenu'
-import { SizePicker } from '@/home/components/SizePicker'
+import { LevelPicker } from '@/home/components/LevelPicker'
+import { LoadingGrid } from '@/home/components/LoadingGrid'
+import { useCustomTectonicSettings } from '@/home/hooks/useCustomTectonicSettings'
+import type { CustomTectonicSettings } from '@/home/utils/customTectonicSetting.utils'
 import { loadHomeStats, type HomeStats } from '@/home/utils/homeStats.utils'
 import { useIncludeScanned } from '@/stats/hooks/useIncludeScanned'
 import { useGameStorage } from '@/storage/hooks/useGameStorage'
@@ -14,22 +19,39 @@ import { afterPaint } from '@/utils/frame.utils'
 import { devWarn, errorMessage } from '@/utils/log.utils'
 import { startMeasures } from '@/utils/measure.utils'
 
+function draftOf(settings: CustomTectonicSettings): CustomDraft {
+  return {
+    rows: settings.rows,
+    cols: settings.cols,
+    maxRegionChoice:
+      settings.maxRegionSize === defaultTectonicMaxRegionSize(settings.rows, settings.cols)
+        ? null
+        : settings.maxRegionSize,
+    level: settings.level,
+  }
+}
+
 export function HomeScreen() {
   const router = useRouter()
+  const intl = useIntl()
   const { puzzles, stats } = useGameStorage()
   const { includeScanned } = useIncludeScanned()
   const owner = useOwner()
   const puzzleStart = usePuzzleStart()
   const tectonicStart = useTectonicStart()
   const { game, setGame } = useHomeGame()
+  const { settings: customSettings, setSettings: setCustomSettings } = useCustomTectonicSettings()
   // peek() knows the game when a screen before read or started it. Else the menu waits for the focus read.
   const [continueLevel, setContinueLevel] = useState<Level | null | undefined>(() => {
     const known = puzzles.peek('sudoku')
     return known === undefined ? undefined : (known?.level ?? null)
   })
   const [tectonic, setTectonic] = useState(() => puzzles.peek('tectonic'))
-  const [starting, setStarting] = useState(false)
-  const [pickedLevel, setPickedLevel] = useState<Level | null>(null)
+  const [pickedSize, setPickedSize] = useState<TectonicSize | null>(null)
+  const [customOpen, setCustomOpen] = useState(false)
+  const [customDraft, setCustomDraft] = useState<CustomDraft>(() => draftOf(customSettings))
+  const [customError, setCustomError] = useState<string | null>(null)
+  const [loading, setLoading] = useState<{ rows: number; cols: number; level: Level } | null>(null)
   // One entry per game, so a switch of the slider shows the numbers of its side at once.
   const [homeStats, setHomeStats] = useState<Record<GameType, HomeStats | null | undefined>>({
     sudoku: undefined,
@@ -83,21 +105,61 @@ export function HomeScreen() {
   // The game screen opens on peek() while the write runs, so the push follows the tap at once.
   const newGame = (level: Level) => puzzleStart.newGame(level, () => router.push('/game'))
 
-  // The sheet shows its busy state first. The generator blocks the JS thread, so it starts after the next paint (issue #359: 11x9 Expert takes 1 to 2 s).
-  const newTectonic = async (size: { rows: number; cols: number }) => {
-    const level = pickedLevel
-    if (level === null || starting) return
-    setStarting(true)
-    await afterPaint()
-    try {
-      await tectonicStart.newGame(size, level, () => {
-        setPickedLevel(null)
+  const openCustom = () => {
+    setCustomError(null)
+    setCustomDraft(draftOf(customSettings))
+    setCustomOpen(true)
+  }
+
+  const startPreset = async (level: Level) => {
+    const size = pickedSize
+    if (size === null || loading !== null) return
+    await tectonicStart.newGame(
+      { rows: size.rows, cols: size.cols },
+      level,
+      () => {
+        setPickedSize(null)
+        setLoading(null)
         router.push('/tectonic')
-      })
-    } finally {
-      setPickedLevel(null)
-      setStarting(false)
-    }
+      },
+      {
+        beforeGenerate: async () => {
+          setLoading({ rows: size.rows, cols: size.cols, level })
+          await afterPaint()
+        },
+        onFailed: () => {
+          setLoading(null)
+        },
+      },
+    )
+  }
+
+  const startCustom = async (chosen: CustomTectonicSettings) => {
+    if (loading !== null) return
+    await tectonicStart.newGame(
+      { rows: chosen.rows, cols: chosen.cols },
+      chosen.level,
+      () => {
+        // Remember the asked settings, not the real level after a generator miss (ADR-036).
+        setCustomSettings(chosen)
+        setCustomOpen(false)
+        setCustomError(null)
+        setLoading(null)
+        router.push('/tectonic')
+      },
+      {
+        maxRegionSize: chosen.maxRegionSize,
+        beforeGenerate: async () => {
+          setCustomError(null)
+          setLoading({ rows: chosen.rows, cols: chosen.cols, level: chosen.level })
+          await afterPaint()
+        },
+        onFailed: () => {
+          setLoading(null)
+          setCustomError(intl.formatMessage({ id: 'tectonic.custom.noGrid' }))
+        },
+      },
+    )
   }
 
   const tectonicLevel = tectonic === undefined ? undefined : (tectonic?.level ?? null)
@@ -113,7 +175,8 @@ export function HomeScreen() {
         stats={homeStats[game]}
         onGameChange={setGame}
         onNewGame={newGame}
-        onTectonicLevel={setPickedLevel}
+        onTectonicSize={setPickedSize}
+        onTectonicCustom={openCustom}
         // navigate, not push: a second tap finds the open screen on top and pushes no second copy.
         // Two game screens for one game each save, so the older one can overwrite newer moves.
         onContinue={() => router.navigate(game === 'sudoku' ? '/game' : '/tectonic')}
@@ -122,7 +185,20 @@ export function HomeScreen() {
         // navigate, like Continue: a second tap finds the open screen and pushes no second copy.
         onStats={() => router.navigate('/stats')}
       />
-      <SizePicker level={pickedLevel} busy={starting} onPick={newTectonic} onClose={() => setPickedLevel(null)} />
+      <LevelPicker
+        size={loading === null ? pickedSize : null}
+        onPick={startPreset}
+        onClose={() => setPickedSize(null)}
+      />
+      <CustomSheet
+        visible={customOpen && loading === null}
+        draft={customDraft}
+        error={customError}
+        onChange={setCustomDraft}
+        onStart={startCustom}
+        onClose={() => setCustomOpen(false)}
+      />
+      <LoadingGrid target={loading} />
     </>
   )
 }

@@ -94,6 +94,7 @@ it('resets only Tectonic from its own button, and names the game in the question
   await answer('Reset', 'Reset Tectonic stats')
   await expect(storage.history.bestTimes(SUDOKU, null)).resolves.toEqual({ easy: 60_000 })
   await expect(storage.history.bestTimes(TECTONIC, null)).resolves.toEqual({})
+  await expect(storage.history.list(null)).resolves.toHaveLength(1)
   expect(onReset).toHaveBeenCalledTimes(1)
 })
 
@@ -103,7 +104,8 @@ it('resets only Sudoku from its own button', async () => {
   await finishIn(storage, 'tectonic')
   await answer('Reset', 'Reset Sudoku stats')
   await expect(storage.history.bestTimes(SUDOKU, null)).resolves.toEqual({})
-  await expect(storage.history.bestTimes(TECTONIC, null)).resolves.toEqual({ easy: 9_000 })
+  // tectonicGame() is 1 x 2 (not a preset size), so check history instead of bestTimes (ADR-036).
+  await expect(storage.history.list(null)).resolves.toMatchObject([{ result: 'won', playedMs: 9_000 }])
 })
 
 it('has a testID on each of the three buttons', () => {

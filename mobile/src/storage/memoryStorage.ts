@@ -9,8 +9,8 @@ import { withChangeNotice } from './changeNotice'
 import { resultOf, type PuzzleRepository } from './PuzzleRepository'
 import type { AnyProgress, StartInput } from './PuzzleRepository'
 import type { GameStorage } from './gameStorage.types'
-import type { HistoryShape } from './historySql'
-import { decodeGame, encodeGame, gameTypeOf, gridOf, hasPlayed } from './savedGameCodec'
+import { isCountedHistoryRecord, type HistoryShape } from './historySql'
+import { decodeGame, encodeGame, gameTypeOf, gridOf, hasPlayed, maxRegionSizeOf } from './savedGameCodec'
 import type {
   GameType,
   HistoryEntry,
@@ -40,6 +40,7 @@ function entryOf({
   game: _game,
   rows: _rows,
   cols: _cols,
+  maxRegionSize: _maxRegionSize,
   ...entry
 }: HistoryRecord) {
   return entry
@@ -81,6 +82,7 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
         game: shape.game,
         rows: shape.rows,
         cols: shape.cols,
+        maxRegionSize: shape.maxRegionSize,
       },
       owner,
       pushedAt: null,
@@ -134,7 +136,7 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
             finishedAt: deps.now(),
           },
           owner,
-          { game: gameType, ...gridOf(replaced.game) },
+          { game: gameType, ...gridOf(replaced.game), maxRegionSize: maxRegionSizeOf(replaced.game) },
         )
       }
       const id = deps.newId()
@@ -169,7 +171,7 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
           finishedAt: deps.now(),
         },
         owner,
-        { game: gameType, ...gridOf(game) },
+        { game: gameType, ...gridOf(game), maxRegionSize: maxRegionSizeOf(game) },
       )
       progress[gameType] = null
     },
@@ -255,6 +257,7 @@ export function createMemoryStorage(deps: StorageDeps = countingDeps()): GameSto
         if (
           bestTimeKey(record) === wanted &&
           countsForBestTime(record) &&
+          isCountedHistoryRecord(record) &&
           (time === undefined || record.playedMs < time)
         ) {
           best[record.level] = record.playedMs
