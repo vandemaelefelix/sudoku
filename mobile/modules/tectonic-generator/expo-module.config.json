@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["TectonicGeneratorModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.tectonicgenerator.TectonicGeneratorModule"]
+  }
+}

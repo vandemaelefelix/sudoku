@@ -4,6 +4,11 @@ runs:
   using: composite
   steps:
     - uses: ./.github/actions/setup-ts
+    # The tests load the Tectonic generator as WebAssembly.
+    - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+      with:
+        toolchain: stable
+        targets: wasm32-unknown-unknown
     - run: just typecheck
       shell: bash
     - run: just lint-ts
@@ -11,6 +16,8 @@ runs:
     - run: just boundaries
       shell: bash
     - run: just check-layout
+      shell: bash
+    - run: just build-generator
       shell: bash
     - run: just test-ts
       shell: bash

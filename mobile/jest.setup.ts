@@ -250,6 +250,11 @@ jest.mock('expo-network', () => ({
   getNetworkStateAsync: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })),
 }))
 
+// The Tectonic generator is native. A test that needs the Rust code loads it as WebAssembly (wasm.testkit).
+jest.mock('@modules/tectonic-generator/native', () => ({
+  native: { ping: jest.fn(async (n: number) => n + 1) },
+}))
+
 // expo-crypto is native. Tests get a real v4 UUID from Node.
 jest.mock('expo-crypto', () => ({ randomUUID: () => require('node:crypto').randomUUID() }))
 
