@@ -57,21 +57,18 @@ status: DRAFT
 | Review rate | The share of cells that the correction screen marks as uncertain. Reports give the accuracy at a review rate, for example 99.7 % at 5 % |
 | Suspect | A training cell whose label is probably wrong, found by `just suspects` |
 | Quad | The four outer corners of the detected grid |
-| Skia | `react-native-skia`, a 2D drawing library used for the overlay effects and the transition |
+| Skia | `react-native-skia`, a 2D drawing library used for the dot overlay and the transition |
 | VisionCamera | `react-native-vision-camera`, the camera library with frame processors |
 | Frame resizer | `react-native-vision-camera-resizer`. It turns a camera frame and scales it on the GPU before fast-opencv sees it. Version 5.2.3 turns a sideways frame upside down |
 | One Euro filter | A smoothing filter whose cutoff rises with speed. It keeps a still outline steady and lets a moving outline follow with little lag. Used for corner smoothing |
-| Outline | The smoothed quad in view points. The camera screen gives it to the effect engine |
-| Dot field | The simulation of the Gathering dots effect, the default effect: faint dots that float, and gather on the grid intersections when a grid is found |
+| Outline | The smoothed quad in view points. The camera screen gives it to the overlay engine |
+| Dot field | The live overlay on the camera screen, also called Gathering dots. Faint dots float, and gather on the grid intersections when a grid is found. It lives in `src/scan/effects/` (ADR-014) |
 | Free dot | A dot of the dot field that floats. It stays out of the grid and its margin |
 | Gathered dot | A dot of the dot field that sits on one grid intersection and follows it |
-| Effect | One way to draw the live overlay on the camera screen. A module with `create`, `step` and `draw` in `src/scan/effects/` (ADR-014) |
-| Scene | The facts about the grid that the engine gives to every effect in each frame: the grid, its matrices, found and lost, presence, motion and the steady state |
+| Scene | The facts about the grid that the engine gives to the dot field in each frame: the grid, its matrices, found and lost, motion and the steady state |
 | Steady state | The grid corners move slower than the steady threshold. The overlay shows it. Lock-on does not read it (ADR-019) |
-| Effect lab | The switch between effects in a development build: the dev pill and its list. A release build does not have it |
-| Dev pill | The button at the top of the camera screen in a development build. It shows the active effect and opens the list of effects |
-| Draw kit | The paints, the star sprite and the compiled runtime shaders that the engine makes once and gives to every effect |
-| Lock-on progress | 0 to 1: how long the grid has been in view without a clear move, divided by `LOCK_DWELL`. It resets when the grid is lost, found again, jumps or clearly moves, and when the player changes the zoom. At 1 the scan locks on. The gathered dots show it. The lock-on tracker gives it to the scene, and the effects read it there |
+| Draw kit | The paints and the star sprite that the overlay makes once and gives to the dot field |
+| Lock-on progress | 0 to 1: how long the grid has been in view without a clear move, divided by `LOCK_DWELL`. It resets when the grid is lost, found again, jumps or clearly moves, and when the player changes the zoom. At 1 the scan locks on. The gathered dots show it. The lock-on tracker gives it to the scene, and the dot field reads it there |
 | Shutter | The button on the camera screen that captures at any time, also without lock-on |
 | Library button | The button at the left of the shutter that opens the photo picker, for an import |
 | Photo picker | The system screen of iOS (`PHPickerViewController`) where the player picks an image. It runs outside the app, so the app sees only the picked image and needs no photo library permission. `useImageImport` opens it through `expo-image-picker` |
@@ -93,7 +90,6 @@ status: DRAFT
 | Reference outputs | `reference-outputs.json`: the PyTorch probabilities for the 81 reference cells. The phone's outputs must match them (ADR-005) |
 | Domain utils file | `<domain>.utils.ts`: the plain functions and types of one domain, such as tracking or transition. No React, no UI. See `mobile/AGENTS.md` |
 | Folder entry | The `index.ts` of a screen, component or hook folder. It re-exports the public items of that folder and nothing else |
-| Effect registry | `src/scan/effects/registry.ts`: the list of overlay effects and the default effect (ADR-014) |
 | Journal | `ml/dataset/work/journal.jsonl`: one line per change of the unfinished work, append-only: kinds, digits and the sources of cut cells. Undo and rollback work on it. Finish folds it into `cells.csv` and deletes it (ADR-018). It replaces the kind log of ADR-009 |
 | Labelling app | The local app of `just label-cells` in `tools/label-app/`, served by the label server on 127.0.0.1 only. A start page and one flow: Fetch new scans, Outlines, Digits, Kind, Finish (ADR-034). It replaces the old labelling page |
 | Loose cell | A cell in `unlabeled/` that no scan with an accepted outline holds. It has no photo. It is an open digit cell |
@@ -243,7 +239,7 @@ status: DRAFT
 | Cell source | The sudoku photo, row and column (0-8) that a cut cell comes from: the columns `photo_id`, `row` and `col` of `cells.csv` (ADR-018) |
 | App variant | One of two builds of the app with its own bundle ID: the development variant and the production variant. `APP_VARIANT` selects it (ADR-022) |
 | Development variant | The app variant for daily work: "Sudoku Dev", bundle ID `com.vandemaelefelix.sudoku.dev`, an icon with a DEV ribbon. The default (ADR-022) |
-| UIScene life cycle | The iOS start-up in which a UIKit scene delegate creates the window. The scene delegate also gets the URL and life cycle events. The iOS 27 SDK requires it. The app uses Expo's `EXExpoAppSceneDelegate` as its scene delegate. Not the same as a Scene of the effect engine (ADR-002) |
+| UIScene life cycle | The iOS start-up in which a UIKit scene delegate creates the window. The scene delegate also gets the URL and life cycle events. The iOS 27 SDK requires it. The app uses Expo's `EXExpoAppSceneDelegate` as its scene delegate. Not the same as a Scene of the overlay engine (ADR-002) |
 | Production variant | The app variant for real use and release: "Sudoku", bundle ID `com.vandemaelefelix.sudoku`, the clean icon (ADR-022) |
 | DEV ribbon | The white band with "DEV" cut out of it on the development variant icon: across the bottom-left corner on iOS, a plate over the empty top-centre cell on Android |
 | Abandoned game | A game that a new game replaces before it ends. It has the history result `abandoned`. It is not in the win rate. See ADR-023 |

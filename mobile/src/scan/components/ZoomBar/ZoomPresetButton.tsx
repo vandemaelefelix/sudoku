@@ -41,12 +41,12 @@ export function ZoomPresetButton({
   const circleStyle = useAnimatedStyle(() => {
     const size = reduceMotion ? Number(selected) : progress.value
     return {
-      backgroundColor: interpolateColor(progress.value, [0, 1], [FIXED_COLORS.closeFill, FIXED_COLORS.labList]),
+      backgroundColor: interpolateColor(progress.value, [0, 1], [FIXED_COLORS.closeFill, FIXED_COLORS.zoomFill]),
       transform: [{ scale: REST_SCALE + (1 - REST_SCALE) * size }],
     }
   })
   const textStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(progress.value, [0, 1], [FIXED_COLORS.closeIcon, FIXED_COLORS.labActive]),
+    color: interpolateColor(progress.value, [0, 1], [FIXED_COLORS.closeIcon, FIXED_COLORS.cameraAccent]),
   }))
   return (
     <Pressable

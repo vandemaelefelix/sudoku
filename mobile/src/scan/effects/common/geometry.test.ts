@@ -1,5 +1,5 @@
 import { intersections, isBoxCorner, pushOutside } from './geometry'
-import { crossingCount, plainLattice, SUDOKU_LATTICE } from './lattice'
+import { plainLattice } from './lattice'
 import type { Point, Quad } from '@/utils/geometry.utils'
 import { invert, unitToQuad } from '@/utils/homography.utils'
 
@@ -64,10 +64,5 @@ describe('a lattice that is not 9 × 9', () => {
 
   it('has no box corner when the lattice has no box lines', () => {
     expect(Array.from({ length: 35 }, (_, i) => i).filter((i) => isBoxCorner(i, tectonic))).toHaveLength(0)
-  })
-
-  it('counts the crossings of a lattice', () => {
-    expect(crossingCount(SUDOKU_LATTICE)).toBe(100)
-    expect(crossingCount(tectonic)).toBe(35)
   })
 })

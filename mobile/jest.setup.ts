@@ -187,8 +187,6 @@ jest.mock('@shopify/react-native-skia', () => {
     matchFont: jest.fn(() => ({ measureText: () => ({ width: 10 }) })),
     FillType: { Winding: 0, EvenOdd: 1 },
     PaintStyle: { Fill: 0, Stroke: 1 },
-    StrokeCap: { Butt: 0, Round: 1, Square: 2 },
-    StrokeJoin: { Miter: 0, Round: 1, Bevel: 2 },
     BlendMode: { Modulate: 13, DstOut: 7 },
     makeImageFromView: jest.fn(() => Promise.resolve({ width: () => 780, height: () => 1688, dispose: jest.fn() })),
     TileMode: { Clamp: 0 },
@@ -207,14 +205,11 @@ jest.mock('@shopify/react-native-skia', () => {
         setBlendMode: jest.fn(),
         setStyle: jest.fn(),
         setStrokeWidth: jest.fn(),
-        setStrokeCap: jest.fn(),
-        setStrokeJoin: jest.fn(),
       }),
       Path: { Make: mockPath },
       RSXform: (scos: number, ssin: number, tx: number, ty: number) => ({ scos, ssin, tx, ty }),
       XYWHRect: (x: number, y: number, width: number, height: number) => ({ x, y, width, height }),
       Shader: { MakeRadialGradient: jest.fn(() => ({})), MakeLinearGradient: jest.fn(() => ({})) },
-      RuntimeEffect: { Make: jest.fn(() => ({ makeShader: jest.fn(() => ({})) })) },
       Surface: {
         Make: jest.fn(() => ({
           getCanvas: () => ({ drawPaint: jest.fn() }),

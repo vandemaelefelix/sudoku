@@ -4,13 +4,10 @@ import { launchImageLibraryAsync, type ImagePickerResult } from 'expo-image-pick
 import { useCameraDevice, useCameraPermission, useFrameOutput, usePhotoOutput } from 'react-native-vision-camera'
 import { useAnimatedReaction, useReducedMotion } from 'react-native-reanimated'
 import type { SkImage } from '@shopify/react-native-skia'
-import { kvSettings } from '@/preferences/SettingsRepository'
 import { createScanner, type RecogniseResult } from '@/scanner'
 import { CameraScreen } from './CameraScreen'
 import { correctionLayout } from '@/scan/utils/correction.utils'
-import { DEFAULT_INDEX } from '@/scan/effects/registry'
 import { EffectCanvas } from '@/scan/effects/components/EffectCanvas'
-import { EffectPicker } from '@/scan/effects/components/EffectPicker'
 import { photoToSkImage } from '@/scan/utils/photoImage.utils'
 import type { Quad } from '@/utils/geometry.utils'
 
@@ -30,7 +27,6 @@ jest.mock('@/scan/photoFile', () => ({
 }))
 
 jest.mock('@/scan/effects/components/EffectCanvas', () => ({ EffectCanvas: jest.fn(() => null) }))
-jest.mock('@/scan/effects/components/EffectPicker', () => ({ EffectPicker: jest.fn(() => null) }))
 jest.mock('expo-status-bar', () => {
   const { View } = jest.requireActual('react-native')
   return {
@@ -85,7 +81,6 @@ function frameAt(timestamp: number, dispose: () => void = jest.fn()): FakeFrame 
 
 const reaction = jest.mocked(useAnimatedReaction)
 const effectCanvas = jest.mocked(EffectCanvas)
-const effectPicker = jest.mocked(EffectPicker)
 
 const quad: Quad = [
   { x: 0.2, y: 0.2 },
@@ -212,37 +207,17 @@ describe('CameraScreen', () => {
     expect(screen.getByTestId('zoom-preset-1')).toBeTruthy()
   })
 
+  it('keeps the default exposure and shows no hint', () => {
+    givenPermission('authorized')
+    render(<CameraScreen {...props()} />)
+    expect(screen.getByTestId('camera').props).not.toHaveProperty('exposure')
+    expect(screen.queryByTestId('tectonic-scan-hint')).toBeNull()
+  })
+
   it('adds the photo output to the camera', () => {
     givenPermission('authorized')
     render(<CameraScreen {...props()} />)
     expect(screen.getByTestId('camera').props.outputs).toHaveLength(2)
-  })
-
-  it('starts the overlay on the default effect', () => {
-    givenPermission('authorized')
-    render(<CameraScreen {...props()} />)
-    expect(effectCanvas.mock.calls.at(-1)![0].effect.value).toBe(DEFAULT_INDEX)
-  })
-
-  it('shows the effect lab in a development build, on the same effect index as the canvas', () => {
-    givenPermission('authorized')
-    render(<CameraScreen {...props()} />)
-    const picker = effectPicker.mock.calls.at(-1)![0]
-    expect(picker.effect).toBe(effectCanvas.mock.calls.at(-1)![0].effect)
-    expect(picker.settings).toBe(kvSettings)
-  })
-
-  describe('in a release build', () => {
-    const dev = __DEV__
-    beforeEach(() => Object.assign(globalThis, { __DEV__: false }))
-    afterEach(() => Object.assign(globalThis, { __DEV__: dev }))
-
-    it('shows no effect lab and runs the default effect', () => {
-      givenPermission('authorized')
-      render(<CameraScreen {...props()} />)
-      expect(effectPicker).not.toHaveBeenCalled()
-      expect(effectCanvas.mock.calls.at(-1)![0].effect.value).toBe(DEFAULT_INDEX)
-    })
   })
 })
 
@@ -306,7 +281,7 @@ describe('capture', () => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined)
   })
 
-  it('locks on through the overlay and shows the transition layers, without the shutter, the close button and the effect lab', async () => {
+  it('locks on through the overlay and shows the transition layers, without the shutter and the close button', async () => {
     givenScanner()
     renderLive()
     expect(screen.getByTestId('shutter')).toBeTruthy()

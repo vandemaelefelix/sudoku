@@ -10,8 +10,5 @@ export const STEADY_MOTION = 0.5
 /** A corner step in one frame larger than this share of the grid diagonal means another grid. */
 export const JUMP = 0.25
 
-/** The longest step the scene takes, so a pause does not make an effect jump. */
+/** The longest step the scene takes, so a pause does not make the dots jump. */
 export const MAX_STEP = 0.1
-
-/** Seconds for presence to go from 0 to 1, or back. */
-export const PRESENCE_TIME = 0.4

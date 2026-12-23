@@ -440,8 +440,8 @@
             <p>VisionCamera calls the <code>onFrame</code> worklet for each frame, on its own thread. <code>useFrameTracking</code> (<span class="file">mobile/src/scan/hooks/useFrameTracking/useFrameTracking.ts</span>) calls the detector from <code>useGridDetector</code>. The detector resizes the frame, runs <code>findGrids</code>, then runs <code>chooseGrid</code>.</p>
             <p>The state of <code>chooseGrid</code> (which grid is tracked) stays on this thread, in a <code>createSynchronizable</code> box. So no corner goes through the JS thread. The worklet then writes the answer into a shared value called <code>detection</code>.</p></div>
           <div class="panel" data-panel="ui"><h4>UI thread: smoothing, scene, drawing</h4>
-            <p>The UI thread draws the screen, 60 times a second. A <code>useAnimatedReaction</code> watches <code>detection</code>. When it changes, <code>smoothQuad</code> smooths the corners. Then <code>advance</code> (<span class="file">mobile/src/scan/effects/engine.ts</span>) steps the scene and the lock-on tracker, and the active effect draws with Skia.</p>
-            <p>Everything here is a worklet, so it needs no trip to the JS thread. The budget is 4 ms per frame for the scene and one effect (ADR-014).</p></div>
+            <p>The UI thread draws the screen, 60 times a second. A <code>useAnimatedReaction</code> watches <code>detection</code>. When it changes, <code>smoothQuad</code> smooths the corners. Then <code>advance</code> (<span class="file">mobile/src/scan/effects/engine.ts</span>) steps the scene and the lock-on tracker, and the dot field draws with Skia.</p>
+            <p>Everything here is a worklet, so it needs no trip to the JS thread. The budget is 4 ms per frame for the scene and the dot field (ADR-014).</p></div>
           <div class="panel" data-panel="js"><h4>JS thread: the story of the scan</h4>
             <p>The JS thread holds the slow-moving state: the capture session (<code>useCaptureSession</code>), the correction session, and the React screens. It only hears about the live stage once, when the lock-on fires. It then asks the scanner to do the heavy work and waits for the answer.</p>
             <p>Because it does not do the heavy work itself, the JS thread stays free for taps.</p></div>
@@ -1273,10 +1273,10 @@ Scanner.recognise(photo: Photo, quad: Quad | null): Promise&lt;RecogniseResult&g
         </details>
 
         <!-- ============================================================ -->
-        <h2 id="transition">The transition and the overlay effects</h2>
+        <h2 id="transition">The transition and the dot field</h2>
         <p>
           <strong>The problem.</strong> Between lock-on and the correction screen, a recognition takes around half a second. A frozen screen would feel broken. A smooth animation hides the wait and tells the story: "I saw your grid, I flattened it, I read the numbers."
-          This is the most polished part of the app. The design is in the <a href="../architecture/00-concepts/scan-pipeline.md">scan-pipeline concept</a> (section "The transition") and the effects in
+          This is the most polished part of the app. The design is in the <a href="../architecture/00-concepts/scan-pipeline.md">scan-pipeline concept</a> (section "The transition") and the dot field in
           <a href="../architecture/adr/adr-014-overlay-effects.md">ADR-014</a>.
         </p>
         <h3>A clock with two gates</h3>
@@ -1359,31 +1359,29 @@ Scanner.recognise(photo: Photo, quad: Quad | null): Promise&lt;RecogniseResult&g
           <code>captureRun.ts</code> (the capture and import pipelines), <code>useTransitionClock</code> (the clock on the UI thread) and <code>transition.utils.ts</code> (frame maths). A stale attempt, for example after the screen unmounted, writes no state and disposes any image that arrives late.
         </div>
 
-        <h3>The overlay effects (ADR-014)</h3>
+        <h3>The dot field (ADR-014)</h3>
         <p>
-          While the player aims, the screen shows an effect: the outline, dots, or ripples. The default is <strong>Gathering dots</strong>. The prototype had 21 effects, and the developer judges them on a real camera.
-          So the code makes an effect a <em>plug-in module</em>. Click a box to see how the pieces fit.
+          While the player aims, the screen shows one overlay: the dot field, also called <strong>Gathering dots</strong>. Click a box to see how the pieces fit.
         </p>
         <div class="figure explorer" data-explorer="scene">
-          <svg viewBox="0 0 720 200" role="img" aria-label="Pipeline of one UI frame: smoothed quad into stepScene, then the lock-on tracker, then the effect step and draw.">
+          <svg viewBox="0 0 720 200" role="img" aria-label="Pipeline of one UI frame: smoothed quad into stepScene, then the lock-on tracker, then the dot field step and draw.">
             <defs><marker id="e-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arrowhead" /></marker></defs>
             <g data-node="quad"><rect class="box violet" x="8" y="60" width="120" height="70" rx="10" /><text class="label" x="68" y="90" text-anchor="middle">Smoothed</text><text class="label" x="68" y="108" text-anchor="middle">quad</text></g>
             <g data-node="scene"><rect class="box blue" x="164" y="60" width="130" height="70" rx="10" /><text class="label" x="229" y="90" text-anchor="middle">stepScene</text><text class="sublabel" x="229" y="108" text-anchor="middle">grid facts, once</text></g>
             <g data-node="lock"><rect class="box amber" x="330" y="60" width="130" height="70" rx="10" /><text class="label" x="395" y="90" text-anchor="middle">trackLock</text><text class="sublabel" x="395" y="108" text-anchor="middle">lock-on tracker</text></g>
-            <g data-node="effect"><rect class="box green" x="496" y="60" width="130" height="70" rx="10" /><text class="label" x="561" y="90" text-anchor="middle">effect.step</text><text class="sublabel" x="561" y="108" text-anchor="middle">then draw</text></g>
+            <g data-node="field"><rect class="box green" x="496" y="60" width="130" height="70" rx="10" /><text class="label" x="561" y="90" text-anchor="middle">stepField</text><text class="sublabel" x="561" y="108" text-anchor="middle">then drawField</text></g>
             <path class="edge" d="M128,95 L162,95" marker-end="url(#e-arrow)" /><path class="edge" d="M294,95 L328,95" marker-end="url(#e-arrow)" /><path class="edge" d="M460,95 L494,95" marker-end="url(#e-arrow)" />
             <path class="edge dashed" d="M395,130 C395,170 300,170 260,132" marker-end="url(#e-arrow)" /><text class="sublabel" x="330" y="182" text-anchor="middle">lockProgress, lockedAt</text>
             <rect class="box muted" x="652" y="60" width="60" height="70" rx="10" /><text class="label" x="682" y="100" text-anchor="middle">Skia</text><path class="edge" d="M626,95 L650,95" marker-end="url(#e-arrow)" />
           </svg>
           <p class="hint">Click a box to read about it.</p>
           <div class="panel" data-panel="quad"><h4>The smoothed quad</h4><p>The engine receives the outline in view points, from <code>smoothQuad</code> and <code>toPreview</code>. The preview crops the frame to fill the screen ('cover' mapping), so <code>toPreview</code> converts 0..1 frame coordinates into view points.</p></div>
-          <div class="panel" data-panel="scene"><h4>stepScene: the facts, once</h4><p><span class="file">mobile/src/scan/effects/scene.ts</span>. It computes for every frame: the grid and its matrices <code>m</code> and <code>inverse</code> (from <code>unitToQuad</code>), the events <code>found</code> and <code>lost</code>, how present and how much in motion the grid is. Every effect reads the same <code>Scene</code>. No effect repeats this work, and no effect may change the scene.</p></div>
-          <div class="panel" data-panel="lock"><h4>trackLock: the rule lives elsewhere</h4><p>The lock-on tracker runs right after <code>stepScene</code>. It gives back only two numbers to the scene: <code>lockProgress</code> and <code>lockedAt</code>. An effect never sees the rules of ADR-019. It only draws "how close to locked", for example dots that settle and get brighter. From lock-on, the scene keeps the locked quad and ignores new detections.</p></div>
-          <div class="panel" data-panel="effect"><h4>An effect is three worklets</h4><p><code>create(scene)</code> makes the state. <code>step(state, scene)</code> moves it. <code>draw(canvas, state, scene, kit)</code> paints. That is the whole <code>Effect</code> type in <span class="file">mobile/src/scan/effects/types.ts</span>. A shader effect (<code>ripples</code>, <code>grid-lattice</code>) adds one source string in SkSL, which the engine compiles once. To add an effect: add a folder and one line in <code>effects/registry.ts</code>.</p>
-            <p>Gathering dots makes a swarm of free dots. When a grid appears, each free dot flies on a curved path (<code>FLIGHT</code> = 0.7 s, staggered by up to 0.35 s) to one of the 100 line crossings. Lock-on progress brightens them. In the capture phase they pulse, turn to ink and shrink into the crossings of the drawn lines. The matching of dots to crossings is <code>assignNearest</code>.</p></div>
+          <div class="panel" data-panel="scene"><h4>stepScene: the facts, once</h4><p><span class="file">mobile/src/scan/effects/scene.ts</span>. It computes for every frame: the grid and its matrices <code>m</code> and <code>inverse</code> (from <code>unitToQuad</code>), the events <code>found</code> and <code>lost</code>, and how much the grid moves. The dot field reads the <code>Scene</code> and never changes it.</p></div>
+          <div class="panel" data-panel="lock"><h4>trackLock: the rule lives elsewhere</h4><p>The lock-on tracker runs right after <code>stepScene</code>. It gives back only two numbers to the scene: <code>lockProgress</code> and <code>lockedAt</code>. The dot field never sees the rules of ADR-019. It only draws "how close to locked", for example dots that settle and get brighter. From lock-on, the scene keeps the locked quad and ignores new detections.</p></div>
+          <div class="panel" data-panel="field"><h4>The dot field</h4><p>Gathering dots makes a swarm of free dots. When a grid appears, each free dot flies on a curved path (<code>FLIGHT</code> = 0.7 s, staggered by up to 0.35 s) to one of the 100 line crossings. Lock-on progress brightens them. In the capture phase they pulse, turn to ink and shrink into the crossings of the drawn lines. The matching of dots to crossings is <code>assignNearest</code>.</p></div>
         </div>
         <p>
-          The budget is 4 ms per frame on the UI thread for the scene and one effect. A development build shows a dev pill that lists the effects and switches at once. A release build has no pill, reads no setting, and runs the default effect only.
+          The budget is 4 ms per frame on the UI thread for the scene and the dot field.
         </p>
         <figure class="figure">
           <svg viewBox="0 0 700 220" role="img" aria-label="Left: free dots scattered over the screen. Right: the same dots gathered on the 10 by 10 crossings of a tilted grid.">

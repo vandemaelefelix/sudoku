@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { useRouter } from 'expo-router'
-import { AppState } from 'react-native'
+import { AppState, Platform } from 'react-native'
 import { deletePickedImage, stillPhoto } from '@/scan/photoFile'
 import { launchImageLibraryAsync } from 'expo-image-picker'
-import { useCameraPermission, usePhotoOutput } from 'react-native-vision-camera'
+import { useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera'
 import { createTectonicScanner, TECTONIC_NO_GRID } from '@/scanner'
 import { READ_TIMEOUT_MS } from '@/scan/constants/tectonicRead.constants'
 import { useScanShare } from '@/scanShare/hooks/useScanShare'
@@ -174,6 +174,22 @@ it('deletes the picked image when it does not load', async () => {
   fireEvent.press(screen.getByTestId('scan-library'))
   expect(await screen.findByTestId('tectonic-scan-failure')).toBeTruthy()
   expect(deletePickedImage).toHaveBeenCalledWith('file:///cache/broken.jpg')
+})
+
+it('shows the hint and lowers the exposure on Android only', () => {
+  const os = Platform.OS
+  const device = jest.mocked(useCameraDevice)
+  const previous = device.getMockImplementation()!
+  device.mockImplementation(() => ({ ...previous('back'), minExposureBias: -4 }) as never)
+  const view = render(<TectonicScanScreen />)
+  expect(screen.getByTestId('tectonic-scan-hint')).toBeTruthy()
+  expect(screen.getByTestId('camera').props.exposure).toBe(0)
+  view.unmount()
+  Platform.OS = 'android'
+  render(<TectonicScanScreen />)
+  expect(screen.getByTestId('camera').props.exposure).toBe(-1.5)
+  Platform.OS = os
+  device.mockImplementation(previous)
 })
 
 it('shows nothing when the player leaves during the read', async () => {

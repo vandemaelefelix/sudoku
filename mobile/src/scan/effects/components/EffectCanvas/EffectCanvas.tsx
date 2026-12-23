@@ -14,15 +14,15 @@ import {
   type LockReport,
   lockReport,
 } from '@/scan/effects/engine'
-import { DEFAULT_EFFECT, EFFECTS, effectAt } from '@/scan/effects/registry'
+import { drawField } from '@/scan/effects/gathering-dots'
 import { makeDrawKit } from '@/scan/effects/kit'
 import { type EffectLattice, SUDOKU_LATTICE } from '@/scan/effects/common/lattice'
 import type { Quad, ViewSize } from '@/utils/geometry.utils'
 import { devLog } from '@/utils/log.utils'
 import { LOCK_LOG_INTERVAL } from './EffectCanvas.constants'
 
-function logOverlay(id: string, fps: number, overlayMs: number) {
-  devLog('fx', `${id} ${fps.toFixed(1)} fps, overlay ${overlayMs.toFixed(2)} ms`)
+function logOverlay(fps: number, overlayMs: number) {
+  devLog('fx', `gathering-dots ${fps.toFixed(1)} fps, overlay ${overlayMs.toFixed(2)} ms`)
 }
 
 function logLock(report: LockReport) {
@@ -35,17 +35,15 @@ function logLockWithoutQuad() {
 
 /**
  * outline: the smoothed grid in view points, or null. view: the size of the camera view in points.
- * effect: an index into EFFECTS. Only the JS thread writes it, and only when the developer picks an effect.
  * frameQuad: the same grid, normalised to the upright frame.
  * session: the capture session. The overlay steps its clock first in each UI frame, so it draws the grid of this frame. It calls
  * startCapture once per scene, on the JS thread, with frameQuad at lock-on. While the session has a captureFrame, the dots follow
- * its quad, outline is ignored and the overlay does not lock on. lattice: the lines the effect draws on, the sudoku grid by default.
+ * its quad, outline is ignored and the overlay does not lock on. lattice: the lines the dots gather on, the sudoku grid by default.
  * zoomChanges: counts the zoom changes of the player. A new count starts the lock-on dwell again.
  */
 export function EffectCanvas({
   outline,
   view,
-  effect,
   frameQuad,
   session,
   lattice = SUDOKU_LATTICE,
@@ -53,7 +51,6 @@ export function EffectCanvas({
 }: {
   outline: SharedValue<Quad | null>
   view: SharedValue<ViewSize>
-  effect: SharedValue<number>
   frameQuad: SharedValue<Quad | null>
   session: Pick<CaptureSession, 'startCapture' | 'stepClock' | 'captureFrame'>
   lattice?: EffectLattice
@@ -65,9 +62,8 @@ export function EffectCanvas({
   const reduceMotion = useReducedMotion()
   const { theme } = useUnistyles()
   const ink = theme.components.grid.boxLine
-  // A release build runs only the default effect, so it compiles no other shader (ADR-014).
   // A new theme makes a new kit, so the frame worklet captures the new ink (ADR-015, point 10).
-  const kit = useMemo(() => makeDrawKit(__DEV__ ? EFFECTS : [DEFAULT_EFFECT], ink), [ink])
+  const kit = useMemo(() => makeDrawKit(ink), [ink])
   const empty = useMemo(
     () =>
       createPicture(() => {
@@ -88,8 +84,6 @@ export function EffectCanvas({
     if (size.width <= 0 || size.height <= 0) return
     const t = frame.timestamp / 1000
     const started = Date.now()
-    const index = effect.get()
-    const active = effectAt(index)
     const quad = outline.get()
     const captured = captureFrame.get()
     const changes = zoomChanges?.get() ?? 0
@@ -98,8 +92,8 @@ export function EffectCanvas({
     engine.modify((current) => {
       'worklet'
       if (captured != null && current != null)
-        return advanceCapture(current, active, captured.quad, t, captured.channels, captured.crossFade)
-      return advance(current, active, size, quad, t, reduceMotion, lattice, zoomed)
+        return advanceCapture(current, captured.quad, t, captured.channels, captured.crossFade)
+      return advance(current, size, quad, t, reduceMotion, lattice, zoomed)
     }, true)
     const now = engine.get()
     if (now == null) return
@@ -119,13 +113,13 @@ export function EffectCanvas({
     picture.set(
       createPicture((canvas) => {
         'worklet'
-        active.draw(canvas, now.state, now.scene, kit)
+        drawField(canvas, now.field, now.scene, kit)
       }),
     )
     if (__DEV__) {
       const result = countFrame(timing.get(), t, Date.now() - started)
       timing.set(result.window)
-      if (result.report !== null) scheduleOnRN(logOverlay, active.id, result.report.fps, result.report.detectionMs)
+      if (result.report !== null) scheduleOnRN(logOverlay, result.report.fps, result.report.detectionMs)
     }
   })
 

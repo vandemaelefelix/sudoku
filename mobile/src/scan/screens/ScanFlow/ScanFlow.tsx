@@ -34,7 +34,7 @@ export function ScanFlow() {
   const { enqueueScan, discardPhoto, canShare } = useScanShare()
   const router = useRouter()
   const home = useCallback(() => router.dismissTo('/'), [router])
-  // A new key mounts a new CameraScreen: a new capture session, the effect scene, its warm-up and the flattened grid start new.
+  // A new key mounts a new CameraScreen: a new capture session, the overlay scene, its warm-up and the flattened grid start new.
   const [scene, setScene] = useState(0)
   // True when the new camera screen opens the photo picker at once: the player chose another image after an import without a grid.
   const [pickAtStart, setPickAtStart] = useState(false)
