@@ -127,3 +127,26 @@ The ADRs and constraints below got an additive amendment section of 2026-12-15, 
 | ADR-012 | One-game rule found. Decision 2 ("One game in progress") becomes one game per game type. Storage migration issue #313 amends it |
 | ADR-023 | One-game rule found. Best time and stats take a `game` argument. The stats issue #318 amends it (best time per game, level and size) |
 | ADR-028 | One-game rule found. The sync record has no `game` field. The API issue #316 amends it |
+
+## Amendment 2026-12-23: carving on large grids
+
+**Context.** Carving checked the whole board after each removed given. The time grew much faster than the number of
+cells: a 50 × 50 Medium took 21 to 35 s on a desktop with Node.
+
+**Decision.**
+
+1. Above 99 cells, carving checks a removal with the techniques on the carve window only. The window holds the regions
+   within 4 cells of the removed cell.
+2. A grid of 99 cells or fewer keeps the check of the whole board. Each offered size gives the same puzzle per seed.
+3. Above 99 cells, the generator makes 3 attempts for a level, not 30.
+
+A recovered digit keeps the puzzle solvable, because the window knows less than the board. So the solution stays
+unique.
+
+**Consequences.**
+
+- On the same desktop, 50 × 50 takes about 0.2 s (Easy), 0.3 s (Medium), 1 s (Hard) and 1.3 s (Expert), on 3 seeds.
+  No number comes from a phone.
+- A large grid keeps a few more givens, because some deductions need cells outside the window.
+- A large grid rarely reaches Hard. The generator then gives Medium.
+- A seed gives another puzzle above 99 cells than before. No offered size is above 99 cells.

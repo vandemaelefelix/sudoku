@@ -1,7 +1,8 @@
 import { fallbackRank, LEVELS, type Level } from '../common/level'
 import { createRandom, shuffled, type Random } from '../common/random'
-import { gradePuzzle, solvableUpTo } from './grade'
-import { makeLayout, touching, type Layout } from './layout'
+import { gradePuzzle, solvableUpTo, techniquesAbove } from './grade'
+import { makeLayout, peersOf, touching, type Layout } from './layout'
+import { recoversCell } from './window'
 
 /**
  * The attempts for the requested level before the generator takes the nearest level. Python tried 30. The numbers of
@@ -13,6 +14,15 @@ export const MAX_ATTEMPTS = 30
 const LAYOUT_TRIES = 20
 
 const MIN_REGION_SIZE = 2
+
+/**
+ * Above this number of cells, carving checks a removal near the cell only (ADR-036). A smaller grid keeps the check
+ * of the whole board, so that a seed gives the same puzzle as before.
+ */
+export const WINDOW_ABOVE_CELLS = 99
+
+/** The attempts above that limit. Each one costs more there, and a large grid rarely reaches Hard at all. */
+export const WINDOWED_MAX_ATTEMPTS = 3
 
 /**
  * Identity of a puzzle is the seed, the size and the requested level. `level` is the real grade, which
@@ -30,7 +40,7 @@ export type GeneratedPuzzle = {
 }
 
 export type GenerateOptions = {
-  /** The attempts for the requested level. The default is MAX_ATTEMPTS. At least 1. */
+  /** The attempts for the requested level, at least 1. The default is MAX_ATTEMPTS, or WINDOWED_MAX_ATTEMPTS on a large grid. */
   readonly maxAttempts?: number
 }
 
@@ -243,10 +253,14 @@ export function randomFilledLayout(
  */
 function carveGivens(layout: Layout, solution: readonly number[], level: Level, random: Random): number[] {
   const givens = [...solution]
+  const windowed = givens.length > WINDOW_ABOVE_CELLS
+  const peers = windowed ? peersOf(layout) : []
+  const skip = techniquesAbove(level)
   for (const cell of shuffled(Array.from(givens.keys()), random)) {
     const kept = givens[cell]!
     givens[cell] = 0
-    if (!solvableUpTo({ layout, givens }, level)) givens[cell] = kept
+    const stays = windowed ? recoversCell(layout, peers, givens, cell, skip) : solvableUpTo({ layout, givens }, level)
+    if (!stays) givens[cell] = kept
   }
   return givens
 }
@@ -281,7 +295,10 @@ export function generateAtLevel(
   rows: number,
   cols: number,
   requested: Level,
-  { maxAttempts = MAX_ATTEMPTS, carveLevel = requested }: GenerateOptions & CarveOption = {},
+  {
+    maxAttempts = rows * cols > WINDOW_ABOVE_CELLS ? WINDOWED_MAX_ATTEMPTS : MAX_ATTEMPTS,
+    carveLevel = requested,
+  }: GenerateOptions & CarveOption = {},
 ): GeneratedPuzzle {
   const random = createRandom(seed)
   let best: Attempt | undefined

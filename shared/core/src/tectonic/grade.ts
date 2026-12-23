@@ -46,10 +46,13 @@ export function gradePuzzle(puzzle: Puzzle): Grade {
   return { level: 'expert', solvableByTechnique: false }
 }
 
+/** The techniques that a puzzle of `level` may not need. */
+export const techniquesAbove = (level: Level): TechniqueId[] =>
+  TECHNIQUE_ORDER.filter((technique) => rank(TECHNIQUE_LEVEL[technique]) > rank(level))
+
 /** True when the techniques of `level` and the levels below it solve the puzzle. A sound solve proves a unique solution. */
 export function solvableUpTo(puzzle: Puzzle, level: Level): boolean {
   const state = stateFromBoard(puzzle.layout, puzzle.givens)
   if (state === null) return false
-  const tooHard = TECHNIQUE_ORDER.filter((technique) => rank(TECHNIQUE_LEVEL[technique]) > rank(level))
-  return solveByTechnique(state, tooHard).complete
+  return solveByTechnique(state, techniquesAbove(level)).complete
 }
