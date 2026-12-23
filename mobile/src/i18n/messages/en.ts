@@ -541,7 +541,6 @@ export const en = {
   'settings.assists.selectedCellText': 'Fill the selected cell. When off, a thin ring still marks it.',
   'settings.assists.sameNumbers': 'Same numbers',
   'settings.assists.sameNumbersText': 'Shade every cell that holds the selected number.',
-  'settings.tectonicAssists.title': 'Tectonic assists',
   'settings.tectonicAssists.hint': 'Turn these off for a raw Tectonic game.',
   'settings.tectonicAssists.region': 'Tectonic region',
   'settings.tectonicAssists.regionText': 'Shade the region of the selected cell.',

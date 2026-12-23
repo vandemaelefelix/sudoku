@@ -24,6 +24,8 @@ function TectonicOn({ children }: { children: ReactNode }) {
   return <FeatureFlagsContext value={new Set(['tectonic'] as const)}>{children}</FeatureFlagsContext>
 }
 
+const showTectonic = () => fireEvent.press(screen.getByTestId('assist-game-tectonic'))
+
 const LABELS = ['Row and column', 'Box', 'Selected cell', 'Same numbers']
 
 // The store is one module value for the whole test file, so each test turns every assist on again.
@@ -151,9 +153,9 @@ it('draws the scroll bars in the colour of the theme, so they show on a dark Col
 })
 
 describe('the Op-art look of the page (ADR-026)', () => {
-  it('puts a short wavy rule under each of the eight headings', () => {
+  it('puts a short wavy rule under each of the seven headings', () => {
     render(<SettingsScreen onBack={jest.fn()} onSignIn={jest.fn()} onTechniques={jest.fn()} />, { wrapper: TectonicOn })
-    expect(screen.getAllByTestId('decoration-opart-section-rule')).toHaveLength(8)
+    expect(screen.getAllByTestId('decoration-opart-section-rule')).toHaveLength(7)
   })
 
   it('draws the assists in one framed block with square corners and the border of the stats card', () => {
@@ -274,9 +276,10 @@ describe('Tectonic assists (TF-22, TF-23, TF-88)', () => {
     unmount()
   })
 
-  it('shows a section with a preview and three switches, all on by default', () => {
+  it('shows a preview and three switches under the Tectonic tab, all on by default', () => {
     render(<SettingsScreen onBack={jest.fn()} onSignIn={jest.fn()} onTechniques={jest.fn()} />, { wrapper: TectonicOn })
-    expect(screen.getByText('Tectonic assists')).toBeTruthy()
+    showTectonic()
+    expect(screen.queryByTestId('assist-card')).toBeNull()
     expect(screen.getByTestId('tectonic-assist-preview', { includeHiddenElements: true })).toBeTruthy()
     for (const name of NAMES)
       expect(screen.getByTestId(`tectonic-assist-${name}`).props.accessibilityState).toMatchObject({ checked: true })
@@ -284,17 +287,20 @@ describe('Tectonic assists (TF-22, TF-23, TF-88)', () => {
 
   it('saves under its own key and leaves game.assists alone', async () => {
     render(<SettingsScreen onBack={jest.fn()} onSignIn={jest.fn()} onTechniques={jest.fn()} />, { wrapper: TectonicOn })
+    showTectonic()
     await act(async () => fireEvent.press(screen.getByTestId('tectonic-assist-neighbours')))
     expect(Storage.setItemAsync).toHaveBeenLastCalledWith(
       TECTONIC_ASSISTS_KEY,
       JSON.stringify({ region: true, neighbours: false, sameNumbers: true }),
     )
     expect(Storage.setItemAsync).not.toHaveBeenCalledWith(ASSISTS_KEY, expect.anything())
+    fireEvent.press(screen.getByTestId('assist-game-sudoku'))
     expect(screen.getByLabelText('Box').props.accessibilityState).toMatchObject({ checked: true })
   })
 
   it('shares the one haptics switch: a tick on a Tectonic switch', async () => {
     render(<SettingsScreen onBack={jest.fn()} onSignIn={jest.fn()} onTechniques={jest.fn()} />, { wrapper: TectonicOn })
+    showTectonic()
     jest.mocked(Haptics.selectionAsync).mockClear()
     await act(async () => fireEvent.press(screen.getByTestId('tectonic-assist-region')))
     expect(Haptics.selectionAsync).toHaveBeenCalled()
@@ -303,9 +309,9 @@ describe('Tectonic assists (TF-22, TF-23, TF-88)', () => {
 })
 
 describe('the Tectonic feature flag', () => {
-  it('hides the Tectonic assists while the flag is off', () => {
+  it('hides the game switch and the Tectonic assists while the flag is off', () => {
     render(<SettingsScreen onBack={jest.fn()} onSignIn={jest.fn()} onTechniques={jest.fn()} />)
     expect(screen.queryByTestId('tectonic-assist-card')).toBeNull()
-    expect(screen.queryByText('Tectonic assists')).toBeNull()
+    expect(screen.queryByTestId('assist-game-tectonic')).toBeNull()
   })
 })
