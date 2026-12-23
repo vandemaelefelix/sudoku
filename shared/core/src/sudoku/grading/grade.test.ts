@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { SPEED_TESTS } from '../../common/speedTests'
 import { generateWithTarget, LEVELS } from '../generator'
 import { createRandom } from '../../common/random'
 import { TECHNIQUE_ORDER } from '../technique/order'
@@ -165,7 +166,7 @@ describe('grade under a symmetry transform', () => {
   )
 })
 
-describe('grade time', () => {
+describe.runIf(SPEED_TESTS)('grade time', () => {
   it('stays below 100 ms for the slowest of 100 puzzles with 25 givens', async ({ annotate }) => {
     grade(generateWithTarget(25, 1000).givens)
     let slowest = 0

@@ -20,6 +20,9 @@ jobs:
     # The role trusts only this workflow file on develop. This check gives a clear failure before that.
     if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
+    # Production runs the tests with a time limit too (ADR-010).
+    env:
+      SPEED_TESTS: '1'
     permissions:
       id-token: write
       contents: read

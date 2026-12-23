@@ -28,7 +28,7 @@ React Native API:
 | Check the Expo setup | `pnpm dlx expo-doctor` |
 | Lint, typecheck, test | `just lint`, `just typecheck`, `just test-ts` from the repository root |
 
-Run lint, typecheck and tests before you say a task is done.
+Run `just lint`, `just typecheck` and `just test-changed` before you say a task is done (see the root `AGENTS.md`).
 
 ## Rules
 

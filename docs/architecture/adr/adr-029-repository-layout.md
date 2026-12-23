@@ -98,3 +98,12 @@ Issue #365 adds `mobile/src/gameKit/` for components, hooks, utils and constants
 - `sudoku/` and `tectonic/` may import `gameKit/`, and neither imports the other.
 - `gameKit/` imports no feature folder (`home`, `sudoku`, `tectonic`, `settings`, `stats`, `techniques`, `scan`, `storage`, `splash`, `account`, `sync`, `scanShare`), except `storage` types or hooks where shared game progress/save hooks need `PuzzleRepository`.
 - `.dependency-cruiser.cjs` enforces the `gameKit/` boundary alongside `components/`, `hooks/` and `preferences/`.
+
+## Amendment 2026-12-23: line endings at the root
+
+`.gitattributes` joins the known root files of decision 8. Decisions 1 to 8 stay.
+
+- Context: Git for Windows checks files out with CRLF. The format check then fails on every file.
+- Decision: `.gitattributes` makes every checkout use LF. `tools/layout/check-layout.mjs` lists it.
+- Consequence: an existing Windows checkout keeps CRLF until Git writes each file again.
+

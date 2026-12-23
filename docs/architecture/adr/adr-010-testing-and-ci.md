@@ -278,3 +278,10 @@ The flows still run on iOS 26. Only the reason changes.
 
 - The Android recipe works. Then decide on a Linux Android job in CI.
 - The monthly macOS minutes run out. Then move the iOS e2e to a manual step only.
+
+## Amendment 2026-12-23: tests with a time limit run before production
+
+- Context: a test with a time limit fails on a busy machine. Agents then lose time on a failure that the code did not cause.
+- Decision: these tests run when `SPEED_TESTS` is set. A local run and a pull request into `develop` skip the limit.
+- Decision: CI sets `SPEED_TESTS` on `main`, on a pull request into `main` and in the production deploy. `just test-speed` sets it locally.
+- Consequence: a slowdown can reach `develop`. CI finds it at the release.
