@@ -1,0 +1,258 @@
+//! A plain solve with the six techniques of `techniques.ts`. It takes the steps of `solveByTechnique` in
+//! `grade.ts`, so both count the same hard steps.
+
+use crate::topology::{bits, is_open, Layout};
+use crate::Level;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Grade {
+    /// The hardest technique of the solve. It is `Expert` when the techniques do not finish the puzzle (ADR-036).
+    pub level: Level,
+    pub solved: bool,
+    /// The steps that are not a naked or hidden single.
+    pub hard_steps: u32,
+}
+
+/// Grades a board of one digit or 0 for each cell. Each step and each trial adds one unit to `work`.
+pub fn grade(layout: &Layout, givens: &[u8], work: &mut u64) -> Grade {
+    let mut hardest = Level::Easy;
+    let mut hard_steps = 0;
+    let mut solved = false;
+    if let Some(mut state) = State::new(layout, givens) {
+        while state.propagate() {
+            if !state.values.contains(&0) {
+                solved = true;
+                break;
+            }
+            let Some((level, eliminations)) = state.next_step(work) else { break };
+            if !state.eliminate(&eliminations) {
+                break;
+            }
+            *work += 1;
+            hard_steps += 1;
+            hardest = hardest.max(level);
+        }
+    }
+    Grade { level: if solved { hardest } else { Level::Expert }, solved, hard_steps }
+}
+
+/// Each cell that loses digits, with the mask of those digits.
+type Eliminations = Vec<(usize, u16)>;
+
+/// The digits that can still go in each cell. A cell with a digit has a value over 0 and only that bit.
+#[derive(Clone)]
+struct State<'a> {
+    layout: &'a Layout,
+    cands: Vec<u16>,
+    values: Vec<u8>,
+}
+
+impl<'a> State<'a> {
+    /// `None` when the board breaks a rule or a cell has no digit left.
+    fn new(layout: &'a Layout, givens: &[u8]) -> Option<Self> {
+        let cands = (0..layout.cells())
+            .map(|cell| {
+                let taken = layout.peers[cell]
+                    .iter()
+                    .filter(|&&peer| givens[peer] != 0)
+                    .fold(0, |mask, &peer| mask | 1 << (givens[peer] - 1));
+                let own = match givens[cell] {
+                    0 => layout.full[cell],
+                    digit => layout.full[cell] & (1 << (digit - 1)),
+                };
+                own & !taken
+            })
+            .collect::<Vec<u16>>();
+        (!cands.contains(&0)).then(|| State { layout, cands, values: givens.to_vec() })
+    }
+
+    fn open(&self, region: &[usize]) -> Vec<usize> {
+        region.iter().copied().filter(|&cell| self.values[cell] == 0).collect()
+    }
+
+    /// False when the digit is not a candidate or it empties a peer.
+    fn place(&mut self, cell: usize, bit: u16) -> bool {
+        if self.cands[cell] & bit == 0 {
+            return false;
+        }
+        self.values[cell] = bit.trailing_zeros() as u8 + 1;
+        self.cands[cell] = bit;
+        let layout = self.layout;
+        for &peer in &layout.peers[cell] {
+            let mask = self.cands[peer];
+            if mask & bit == 0 {
+                continue;
+            }
+            if mask == bit {
+                return false;
+            }
+            self.cands[peer] = mask & !bit;
+        }
+        true
+    }
+
+    /// False when a cell has no digit left.
+    fn eliminate(&mut self, eliminations: &Eliminations) -> bool {
+        eliminations.iter().all(|&(cell, mask)| {
+            self.cands[cell] &= !mask;
+            self.cands[cell] != 0
+        })
+    }
+
+    /// Naked and hidden singles until nothing changes. False on a contradiction.
+    fn propagate(&mut self) -> bool {
+        let layout = self.layout;
+        let mut changed = true;
+        while changed {
+            changed = false;
+            for cell in 0..self.cands.len() {
+                let mask = self.cands[cell];
+                if self.values[cell] == 0 && mask != 0 && !is_open(mask) {
+                    if !self.place(cell, mask) {
+                        return false;
+                    }
+                    changed = true;
+                }
+            }
+            for region in &layout.regions {
+                let (mut once, mut twice, mut placed) = (0, 0, 0);
+                for &cell in region {
+                    if self.values[cell] != 0 {
+                        placed |= 1 << (self.values[cell] - 1);
+                    } else {
+                        twice |= once & self.cands[cell];
+                        once |= self.cands[cell];
+                    }
+                }
+                if once | placed != (1 << region.len()) - 1 {
+                    return false;
+                }
+                for bit in bits(once & !twice) {
+                    let holder = region.iter().find(|&&cell| self.values[cell] == 0 && self.cands[cell] & bit != 0);
+                    let Some(&cell) = holder else { return false };
+                    if !self.place(cell, bit) {
+                        return false;
+                    }
+                    changed = true;
+                }
+            }
+        }
+        true
+    }
+
+    /// The first step of the easiest technique that is not a single.
+    fn next_step(&self, work: &mut u64) -> Option<(Level, Eliminations)> {
+        let regions = &self.layout.regions;
+        if let Some(step) = regions.iter().find_map(|region| self.shared_neighbour(region)) {
+            return Some((Level::Medium, step));
+        }
+        let subset = regions
+            .iter()
+            .find_map(|region| self.naked_subset(region))
+            .or_else(|| regions.iter().find_map(|region| self.hidden_subset(region)));
+        if let Some(step) = subset {
+            return Some((Level::Hard, step));
+        }
+        self.trial_and_error(work).map(|step| (Level::Expert, step))
+    }
+
+    /// A digit that fits only in cells of one region, and all of them touch another cell. That cell loses it.
+    fn shared_neighbour(&self, region: &[usize]) -> Option<Eliminations> {
+        let open = self.open(region);
+        let free = open.iter().fold(0, |mask, &cell| mask | self.cands[cell]);
+        bits(free).find_map(|bit| {
+            let holders: Vec<usize> = open.iter().copied().filter(|&cell| self.cands[cell] & bit != 0).collect();
+            if holders.len() < 2 {
+                return None;
+            }
+            let peers = &self.layout.peers;
+            let hit: Eliminations = peers[holders[0]]
+                .iter()
+                .filter(|&&other| {
+                    self.values[other] == 0
+                        && self.cands[other] & bit != 0
+                        && holders.iter().all(|&holder| peers[holder].contains(&other))
+                })
+                .map(|&other| (other, bit))
+                .collect();
+            (!hit.is_empty()).then_some(hit)
+        })
+    }
+
+    /// Two or three cells that hold only as many digits between them. The other cells lose those digits.
+    fn naked_subset(&self, region: &[usize]) -> Option<Eliminations> {
+        let open = self.open(region);
+        [2, 3].into_iter().filter(|&size| open.len() > size).find_map(|size| {
+            find_set(&open, size, &mut Vec::new(), &mut |set| {
+                let union = set.iter().fold(0, |mask, &cell| mask | self.cands[cell]);
+                if union.count_ones() as usize != set.len() {
+                    return None;
+                }
+                let hit: Eliminations = open
+                    .iter()
+                    .filter(|&&cell| !set.contains(&cell) && self.cands[cell] & union != 0)
+                    .map(|&cell| (cell, self.cands[cell] & union))
+                    .collect();
+                (!hit.is_empty()).then_some(hit)
+            })
+        })
+    }
+
+    /// Two or three digits that fit only in as many cells. Those cells lose every other digit.
+    fn hidden_subset(&self, region: &[usize]) -> Option<Eliminations> {
+        let open = self.open(region);
+        let free: Vec<u16> = bits(open.iter().fold(0, |mask, &cell| mask | self.cands[cell])).collect();
+        [2, 3].into_iter().filter(|&size| open.len() > size).find_map(|size| {
+            find_set(&free, size, &mut Vec::new(), &mut |set| {
+                let mask = set.iter().fold(0, |mask, &bit| mask | bit);
+                let holders: Vec<usize> = open.iter().copied().filter(|&cell| self.cands[cell] & mask != 0).collect();
+                if holders.len() != set.len() {
+                    return None;
+                }
+                let hit: Eliminations = holders
+                    .iter()
+                    .filter(|&&cell| self.cands[cell] & !mask != 0)
+                    .map(|&cell| (cell, self.cands[cell] & !mask))
+                    .collect();
+                (!hit.is_empty()).then_some(hit)
+            })
+        })
+    }
+
+    /// A digit that leads to a contradiction after the singles. The cells with the fewest digits go first.
+    fn trial_and_error(&self, work: &mut u64) -> Option<Eliminations> {
+        let mut open: Vec<usize> = (0..self.values.len()).filter(|&cell| self.values[cell] == 0).collect();
+        // A stable sort: cells with as many digits stay in grid order.
+        open.sort_by_key(|&cell| self.cands[cell].count_ones());
+        open.into_iter().find_map(|cell| {
+            bits(self.cands[cell])
+                .find(|&bit| {
+                    *work += 1;
+                    let mut trial = self.clone();
+                    !(trial.place(cell, bit) && trial.propagate())
+                })
+                .map(|bit| vec![(cell, bit)])
+        })
+    }
+}
+
+/// The first answer of `visit` for the sets of `size` items, in the order of the items.
+fn find_set<T: Copy, R>(
+    items: &[T],
+    size: usize,
+    set: &mut Vec<T>,
+    visit: &mut impl FnMut(&[T]) -> Option<R>,
+) -> Option<R> {
+    if set.len() == size {
+        return visit(set);
+    }
+    for (at, &item) in items.iter().enumerate() {
+        set.push(item);
+        let found = find_set(&items[at + 1..], size, set, visit);
+        set.pop();
+        if found.is_some() {
+            return found;
+        }
+    }
+    None
+}
