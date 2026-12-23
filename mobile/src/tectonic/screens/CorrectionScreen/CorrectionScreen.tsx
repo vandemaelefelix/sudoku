@@ -23,6 +23,7 @@ import { styles } from './CorrectionScreen.styles'
 type CorrectionScreenProps = {
   /** The scan, as plain data. A failed scan with measured walls works too: the player adds the digits. */
   scan: ScanData
+  /** The Retake button calls it. */
   onBack(): void
   /** The scan transition reveals the screen. Undefined when the player opens the screen without a transition. */
   reveal?: Reveal | undefined

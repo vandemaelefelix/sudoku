@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { useRouter } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
 import { AppState, Platform } from 'react-native'
 import { deletePickedImage, stillPhoto } from '@/scan/photoFile'
 import { launchImageLibraryAsync } from 'expo-image-picker'
@@ -7,6 +8,7 @@ import { useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-nati
 import { createTectonicScanner, TECTONIC_NO_GRID } from '@/scanner'
 import { READ_TIMEOUT_MS } from '@/scan/constants/tectonicRead.constants'
 import { useScanShare } from '@/scanShare/hooks/useScanShare'
+import { cobalt } from '@/theme/themes/cobalt'
 import { TectonicScanScreen } from './TectonicScanScreen'
 
 jest.mock('@/scan/hooks/useTransitionClock', () => {
@@ -123,6 +125,36 @@ it('shows the reason and a retry for a page without a grid, and the camera comes
   expect(replace).not.toHaveBeenCalled()
   fireEvent.press(screen.getByTestId('tectonic-scan-retry'))
   expect(screen.getByTestId('tectonic-scan-shutter')).toBeTruthy()
+})
+
+it('shows the status bar of the theme on the failure page', async () => {
+  scanPhoto.mockResolvedValue(failure(TECTONIC_NO_GRID))
+  render(<TectonicScanScreen />)
+  fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
+  await screen.findByTestId('tectonic-scan-failure')
+  expect(screen.UNSAFE_getByType(StatusBar).props.style).toBe(cobalt.statusBar)
+})
+
+it('starts a new scan with Retake on the correction of a scan', async () => {
+  scanPhoto.mockResolvedValue(ok)
+  render(<TectonicScanScreen />)
+  fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
+  await layOutBoard()
+  await reviewReached()
+  fireEvent.press(screen.getByTestId('retake'))
+  expect(screen.getByTestId('tectonic-scan-shutter')).toBeTruthy()
+  expect(screen.queryByTestId('tectonic-correct-screen')).toBeNull()
+  expect(dismissTo).not.toHaveBeenCalled()
+})
+
+it('starts a new scan with Retake on a fix by hand', async () => {
+  scanPhoto.mockResolvedValue(failure(TECTONIC_NO_GRID))
+  render(<TectonicScanScreen />)
+  fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
+  fireEvent.press(await screen.findByTestId('tectonic-scan-fix'))
+  fireEvent.press(screen.getByTestId('retake'))
+  expect(screen.getByTestId('tectonic-scan-shutter')).toBeTruthy()
+  expect(dismissTo).not.toHaveBeenCalled()
 })
 
 it('offers the measured walls of a failed scan for a fix by hand', async () => {

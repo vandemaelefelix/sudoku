@@ -206,3 +206,12 @@ The correction panel and the page have the same fill in Light. Without the wavy 
 The panel has a top line of 1.5 points in the strong line colour, in both looks. In Colour the strong line is `white(0.55)`.
 This replaces the panel line in the "Cell line, panel line" row of decision 6. The cell line stays `white(0.3)`.
 The panel has no shadow and no backdrop.
+
+## Amendment 2026-12-23: the danger surface is not amber
+
+Decision 6 made the danger text and the danger fill the same amber. The custom puzzle sheet draws its error message in
+the danger colour on the danger surface. So the message had 1 : 1 and the player could not see it.
+
+A surface lies under text. The danger surface of the Colour look is `white(0.15)`, the value of the warning surface. This
+replaces the "fill" part of the "Danger text and fill outside the grid" row of decision 6. Danger text and danger marks,
+such as the mistake dots, stay amber. The contrast test checks danger on the danger surface in all six looks.

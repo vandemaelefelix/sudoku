@@ -29,7 +29,7 @@ export function TechniqueScreen({ technique, onBack }: TechniqueScreenProps) {
       {technique === null || example === null ? (
         <Text style={styles.body}>{intl.formatMessage({ id: 'techniques.notInApp' })}</Text>
       ) : (
-        <View testID="tectonic-learn-page">
+        <View testID="tectonic-learn-page" style={styles.page}>
           <Text testID="tectonic-learn-definition" style={styles.definition}>
             {capitalised(techniqueDefinition(intl, technique))}
           </Text>

@@ -3,7 +3,7 @@ import type { Look } from './opart.light'
 import { mixHex, rgb } from './opart.colour.utils'
 import { SHARED_PALETTE as w, type OpartPalette } from './opart.types'
 
-/** The amber of danger: a wrong digit and its hatch, and danger text and fills, for example the blocked-play message. */
+/** The amber of danger: a wrong digit and its hatch, and danger text and marks, for example the blocked-play message. */
 const DANGER = '#ffc94d'
 
 /**
@@ -44,7 +44,8 @@ export function colourLook(p: OpartPalette): Look {
     lineStrong: white(0.55),
     // Danger text is amber. A red would clash with the red of Bordeaux.
     danger: DANGER,
-    dangerSurface: DANGER,
+    // The surface lies under danger text, so it is white over the page like the warning surface, not amber.
+    dangerSurface: white(0.15),
     // The uncertain-cell ring is white and dashed. Only the conflict is amber, so the two never mix.
     warning: w.white,
     warningText: w.white,

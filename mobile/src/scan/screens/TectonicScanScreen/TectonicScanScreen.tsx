@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router'
-import { StatusBar } from 'expo-status-bar'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useUnistyles } from 'react-native-unistyles'
 import { PanelButton } from '@/components/PanelButton'
+import { ThemeStatusBar } from '@/components/ThemeStatusBar'
 import { useBoardSpaceLayout } from '@/gameKit/hooks/useBoardSpaceLayout'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { CloseButton } from '@/scan/components/CloseButton'
@@ -74,7 +74,9 @@ export function TectonicScanScreen() {
   const play = useScanPlay()
 
   if (manual !== null) {
-    return <CorrectionScreen scan={manual} onBack={home} onDone={play} onScanAnother={scanAnother} onHome={home} />
+    return (
+      <CorrectionScreen scan={manual} onBack={scanAnother} onDone={play} onScanAnother={scanAnother} onHome={home} />
+    )
   }
   if (failed !== null) {
     const reasonId = {
@@ -84,7 +86,7 @@ export function TectonicScanScreen() {
     } as const
     return (
       <View testID="tectonic-scan-failure" style={styles.centre}>
-        <StatusBar style="auto" />
+        <ThemeStatusBar />
         <Text style={styles.title}>{intl.formatMessage({ id: 'tectonic.scan.failure.title' })}</Text>
         <Text style={styles.reason}>{intl.formatMessage({ id: reasonId[failed.failure] })}</Text>
         <PanelButton
@@ -236,13 +238,13 @@ function TectonicCamera({
               reveal={reveal}
               dev={devInfo}
               onBoardReady={onBoardReady}
-              onBack={onHome}
+              onBack={onScanAnother}
               onDone={onDone}
               onScanAnother={onScanAnother}
               onHome={onHome}
             />
           ) : (
-            reveal !== undefined && <CorrectionShell reveal={reveal} onBack={onHome} />
+            reveal !== undefined && <CorrectionShell reveal={reveal} onBack={onScanAnother} />
           )}
         </View>
       }
