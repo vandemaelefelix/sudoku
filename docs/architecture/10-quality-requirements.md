@@ -115,6 +115,8 @@ generation. The record holds a first generation time per level, measured on a Ma
 
 ### Tectonic generation on the reference Android phone
 
+This table describes the generator before the ADR-036 amendment of 2026-12-23.
+
 Measured on 2026-12-15 on the OnePlus 6T (ONEPLUS_A6013, Android 11). The build is the development variant in Release, on
 Hermes, from the branch of issue 312. `generateTectonic` ran with seeds 1 to 12 for each pair. The time is the
 generation alone. The cold start of QR-12 adds the native launch and the home screen, so a pair needs a margin below 2 s.
@@ -139,3 +141,25 @@ With 12 seeds the p95 is the slowest seed. The generation of every offered pair 
 11 x 9 is outside QR-12 by the generation alone. Expert at 8 x 7 has no margin. Hard misses the bar at 8 x 7 and
 11 x 9 and hits 5 and 7 of 12, so it stays off (ADR-036). Off-thread generation (TF-37) hides the wait but does not
 shorten it.
+
+### Tectonic generation after the ADR-036 amendment of 2026-12-23
+
+Measured on 2026-12-23 on the same OnePlus 6T, with the same build type, sizes and seeds as the table above. It is one run.
+
+| Size | Level | Offered | Hit | Median | Slowest |
+| --- | --- | --- | --- | --- | --- |
+| 5 x 4 | Easy | yes | 12/12 | 6 ms | 188 ms |
+| 5 x 4 | Medium | yes | 12/12 | 64 ms | 273 ms |
+| 5 x 4 | Hard | no | 11/12 | 5764 ms | 6172 ms |
+| 5 x 4 | Expert | no | 12/12 | 2167 ms | 10807 ms |
+| 8 x 7 | Easy | yes | 12/12 | 26 ms | 351 ms |
+| 8 x 7 | Medium | yes | 12/12 | 66 ms | 1289 ms |
+| 8 x 7 | Hard | no | 12/12 | 1407 ms | 6690 ms |
+| 8 x 7 | Expert | yes | 12/12 | 460 ms | 4475 ms |
+| 11 x 9 | Easy | yes | 12/12 | 48 ms | 751 ms |
+| 11 x 9 | Medium | yes | 12/12 | 159 ms | 781 ms |
+| 11 x 9 | Hard | no | 12/12 | 2578 ms | 8023 ms |
+| 11 x 9 | Expert | yes | 12/12 | 1146 ms | 5482 ms |
+
+**Expert at 8 x 7 and 11 x 9 is outside QR-12.** Medium at 8 x 7 has less margin than before. Hard hits more often, but it
+is too slow to offer.

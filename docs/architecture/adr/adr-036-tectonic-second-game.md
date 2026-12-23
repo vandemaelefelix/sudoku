@@ -138,3 +138,40 @@ The ADRs and constraints below got an additive amendment section of 2026-12-15, 
 | ADR-012 | One-game rule found. Decision 2 ("One game in progress") becomes one game per game type. Storage migration issue #313 amends it |
 | ADR-023 | One-game rule found. Best time and stats take a `game` argument. The stats issue #318 amends it (best time per game, level and size) |
 | ADR-028 | One-game rule found. The sync record has no `game` field. The API issue #316 amends it |
+
+## Amendment 2026-12-23: an incremental carve with more even levels
+
+This amendment changes how the generator carves and which puzzle it keeps. It does not change the levels, the sizes or the
+offered pairs. The same input still gives the same puzzle. For Medium, Hard and Expert it gives another puzzle than before this amendment,
+also for the preset sizes. Easy puzzles do not change. A saved game keeps its givens, so it does not change.
+
+1. **Solver.** The carve uses an incremental solver (the carver). It gives the same answer as the solver that starts
+   again, on every removal.
+2. **Patches.** A Hard or Expert carve can end without a step of its level. The generator then restores a 5 by 5 patch of
+   givens and removes them again in a new order. It does this at most 100 times for each layout.
+3. **Hard steps.** A hard step is a solving step that is not a naked single or a hidden single. Each level except Easy has a
+   range of hard steps per 100 cells for each maximum region size (`tectonic/stepRanges.ts`). The generator keeps the
+   first puzzle of the level in the range. Else it keeps the closest one. It compares at most
+   `clamp(floor(2000 / cells), 1, 10)` puzzles of the level. Easy keeps the old rule.
+4. **Miss rule.** Decision 4 applies when no attempt has the requested level.
+
+**Large grids get faster. The Medium and Expert presets get slower**, because the generator compares more than one
+puzzle. On a desktop, the p95 over 100 seeds went from 46 to 106 ms at 8 × 7 Expert and from 124 to 195 ms at 11 × 9
+Expert. On the OnePlus 6T, the slowest of 12 seeds went from 2.0 to 4.5 s at 8 × 7 Expert and from 2.2 to 5.5 s at
+11 × 9 Expert. **Both are outside QR-12.** The tables are in `10-quality-requirements.md`.
+
+The ranges come from puzzles of 8 × 7, 11 × 9 and 16 × 16 together. A range can be off-centre for one size. Hard has few
+samples at region sizes 8 and 9. Region size 4 gave no Hard puzzle, so its Hard range is a copy of the range for 5.
+
+**The target of 2 s is not met for all Custom settings.** The numbers in this table are from a desktop with Node.
+Known slow cases:
+
+| Case | Time seen | Cause |
+| --- | --- | --- |
+| 25 × 25, region size 5, every level | to 40 s | The layout build takes most of it (0.7 to 17 s alone). This amendment does not change it |
+| 8 × 7 and 8 × 8, region size 4 | to 30 s. Hard never hits | Not profiled |
+| Hard, region sizes 7 to 9, 9 × 9 and larger | often 0.5 to 4.5 s, slowest about 8 s | Hard is rare, so the generator tries again |
+| 16 × 16 and 20 × 20, region size 5, Expert | median 1 to 6 s, outliers 9 to 40 s | Not examined |
+| 2 × 25, and small grids where the level is rare | about 3 to 6 s | The generator runs all attempts |
+
+The Hard pairs of decision 3 stay off until a phone times them.

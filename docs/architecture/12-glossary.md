@@ -344,6 +344,8 @@ status: DRAFT
 | Neighbours | The 8 cells that touch a Tectonic cell, also on the diagonal. The neighbours assist shades them |
 | Region tint | The fill of a Tectonic region. A theme holds five of them in `components.cell.regionTints`. The colouring function gives no two touching regions the same tint (TF-10) |
 | Board model | The shape of a grid for the shared board grid: `rows`, `cols` and `regionOf`, the region of each cell. Sudoku builds it from a box size. Tectonic builds it from its layout (ADR-037) |
+| Carver | The solver that the Tectonic generator uses while it removes givens. It keeps the steps of the last solve and redoes only the steps that lose their reason (ADR-036) |
+| Hard step | A Tectonic solving step that is not a naked single or a hidden single. The generator counts them per 100 cells (ADR-036) |
 | Cell view | The plain data that tells one `BoardCell` what to show: its digit, notes, shade, role, conflict and hint extras. A connector makes it from the game state (ADR-037) |
 | Layer stack | The fixed order of the layers in one cell: base, shade, selection tile, hint role, conflict, pulse, mark flash, then the digit or the notes (ADR-037) |
 | Connector | The thin component of one game that turns the game state into the board model and the cell views for the shared board grid (ADR-037) |

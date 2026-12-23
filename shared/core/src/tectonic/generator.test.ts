@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { LEVELS, type Level } from '../common/level'
-import { generate, generateAtLevel } from './generator'
-import { gradePuzzle } from './grade'
+import { candidateLimit, generate, generateAtLevel } from './generator'
+import { gradePuzzle, hardStepsPer100 } from './grade'
 import { isComplete } from './rules'
 import {
   defaultMaxRegionSize,
@@ -11,6 +11,12 @@ import {
   TECTONIC_SIZES,
 } from './sizes'
 import { solve } from './solver'
+import { stepRange } from './stepRanges'
+
+vi.mock('./grade', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./grade')>()
+  return { ...actual, hardStepsPer100: vi.fn<typeof actual.hardStepsPer100>(actual.hardStepsPer100) }
+})
 
 const check = (puzzle: ReturnType<typeof generate>) => {
   const { layout, givens, solution } = puzzle
@@ -47,7 +53,7 @@ describe('generate', () => {
   )
 
   it('keeps the nearest lower level and reports it when Hard is missed at 5 x 4', () => {
-    const puzzle = generate(1, 5, 4, 'hard')
+    const puzzle = generate(11, 5, 4, 'hard')
     check(puzzle)
     expect(puzzle.requested).toBe('hard')
     expect(puzzle.level).toBe('medium')
@@ -100,6 +106,68 @@ describe('generate', () => {
   })
 })
 
+/** FNV-1a. It keeps the pinned puzzles short. */
+const digest = (numbers: readonly number[]): string => {
+  let hash = 0x811c9dc5
+  for (const n of numbers) hash = Math.imul(hash ^ n, 0x01000193) >>> 0
+  return hash.toString(16)
+}
+
+describe('reaching Hard and Expert by patches', () => {
+  // One attempt has a fixed number of patches, so it can miss. At this size, seeds 2, 4 and 5 miss Hard in one attempt.
+  it.each([
+    ['hard', [1, 3]],
+    ['expert', [1, 2, 3, 4, 5]],
+  ] as const)(
+    'hits %s at 16 x 16 with region size 6 in one attempt',
+    (level, seeds) => {
+      for (const seed of seeds) {
+        const puzzle = generate(seed, 16, 16, level, { maxAttempts: 1, maxRegionSize: 6 })
+        expect(puzzle.level).toBe(level)
+        check(puzzle)
+      }
+    },
+    120_000,
+  )
+
+  it('hits Hard in a later attempt when the patches of the first attempt miss it', () => {
+    const size = { maxRegionSize: 6 }
+    expect(generate(5, 16, 16, 'hard', { ...size, maxAttempts: 1 }).level).toBe('medium')
+    const puzzle = generate(5, 16, 16, 'hard', size)
+    expect(puzzle.level).toBe('hard')
+    check(puzzle)
+  }, 120_000)
+
+  // The digests come from the generator without patches and without ranges. A change here means that a seed gives
+  // another puzzle.
+  it.each([
+    [5, 4, 'easy', ['65d0ddec', '1f5e102f', '37474399']],
+    [8, 7, 'easy', ['40b5d650', '6ffc313f', '9ea6fd66']],
+    [11, 9, 'easy', ['26d1dd10', 'beed02be', 'ba7852d']],
+    [16, 16, 'easy', ['aa5e3eea', '2204277b', 'f9ca5940']],
+  ] as const)('leaves the %i x %i %s puzzles of seeds 1 to 3 as they were', (rows, cols, level, digests) => {
+    const made = [1, 2, 3].map((seed) => {
+      const { layout, givens } = generate(seed, rows, cols, level)
+      return digest([...layout.regionOf, ...givens])
+    })
+    expect(made).toEqual(digests)
+  })
+
+  // One attempt is the first candidate. The range of hard steps can choose a later one, so it must not show here.
+  it.each([
+    [5, 4, [1], ['6d24edfa']],
+    [8, 7, [1, 2, 3], ['fe5103f7', '9f390d8f', 'b25b39b7']],
+    [11, 9, [1, 2, 3], ['6e7a92ed', '6214ac6f', '3c634652']],
+    [16, 16, [1, 2, 3], ['147c08d8', 'b891c5b2', 'de2da9cd']],
+  ] as const)('carves the first %i x %i medium candidate as before', (rows, cols, seeds, digests) => {
+    const made = seeds.map((seed) => {
+      const { layout, givens } = generate(seed, rows, cols, 'medium', { maxAttempts: 1 })
+      return digest([...layout.regionOf, ...givens])
+    })
+    expect(made).toEqual(digests)
+  })
+})
+
 const offered = (rows: number, cols: number) => LEVELS.filter((level) => isAllowedPair(rows, cols, level))
 
 describe('the allowed pairs', () => {
@@ -125,4 +193,61 @@ describe('the allowed pairs', () => {
     expect(isPresetGame(8, 7, 'hard', 5)).toBe(false)
     expect(isPresetGame(6, 5, 'easy', 5)).toBe(false)
   })
+})
+
+/** How far the hard steps of the puzzle are from the range of its level. */
+const distance = (puzzle: ReturnType<typeof generate>): number => {
+  const [low, high] = stepRange(puzzle.level, puzzle.maxRegionSize)!
+  const steps = hardStepsPer100(puzzle)
+  return Math.max(0, low - steps, steps - high)
+}
+
+describe('the range of hard steps', () => {
+  it.each([
+    [20, 10],
+    [200, 10],
+    [256, 7],
+    [625, 3],
+    [2500, 1],
+  ])('takes for %i cells at most %i candidates of the requested level', (cells, limit) => {
+    expect(candidateLimit(cells)).toBe(limit)
+  })
+
+  it.each(['medium', 'expert'] as const)('keeps the %s candidate that is closest to the range', (level) => {
+    let closer = 0
+    for (let seed = 1; seed <= 8; seed++) {
+      const first = generate(seed, 8, 7, level, { maxAttempts: 1 })
+      const chosen = generate(seed, 8, 7, level)
+      check(chosen)
+      expect(chosen.level).toBe(level)
+      expect(generate(seed, 8, 7, level)).toEqual(chosen)
+      if (first.level !== level) continue
+      expect(distance(chosen)).toBeLessThanOrEqual(distance(first))
+      if (distance(chosen) < distance(first)) closer++
+    }
+    expect(closer).toBeGreaterThan(0)
+  })
+
+  // In these two searches the closest candidate is neither the first nor the last one.
+  it.each([
+    ['hard', 26, 7, 6],
+    ['hard', 36, 9, 7],
+  ] as const)(
+    'keeps the closest of all %s candidates at seed %i, %i cells a side',
+    (level, seed, side, maxRegionSize) => {
+      vi.mocked(hardStepsPer100).mockClear()
+      const chosen = generate(seed, side, side, level, { maxRegionSize })
+      // Every candidate of the requested level is counted once, so the spy sees each of them.
+      const counts = vi.mocked(hardStepsPer100).mock.results.map((result) => result.value as number)
+      const [low, high] = stepRange(level, maxRegionSize)!
+      const distances = counts.map((steps) => Math.max(0, low - steps, steps - high))
+      const best = Math.min(...distances)
+      expect(chosen.level).toBe(level)
+      expect(distances.length).toBeGreaterThan(2)
+      expect(distances.length).toBeLessThanOrEqual(candidateLimit(side * side))
+      expect(distances[0]).toBeGreaterThan(best)
+      expect(distances.at(-1)).toBeGreaterThan(best)
+      expect(distance(chosen)).toBe(best)
+    },
+  )
 })

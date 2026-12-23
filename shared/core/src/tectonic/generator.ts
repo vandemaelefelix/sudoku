@@ -1,19 +1,32 @@
 import { fallbackRank, LEVELS, type Level } from '../common/level'
 import { createRandom, shuffled, type Random } from '../common/random'
-import { gradePuzzle, solvableUpTo } from './grade'
+import { createCarver } from './carver'
+import { gradePuzzle, hardStepsPer100 } from './grade'
 import { makeLayout, MAX_REGION_SIZE, touching, type Layout } from './layout'
 import { defaultMaxRegionSize, smallestMaxRegionSize } from './sizes'
+import { stepRange } from './stepRanges'
 
 /**
  * The attempts for the requested level before the generator takes the nearest level. Python tried 30. The numbers of
- * the spike show that 30 hits Easy, Medium and Expert at the allowed sizes (ADR-011, amendment "generation by technique").
+ * the spike show that 30 hits Easy, Medium and Expert at the allowed sizes (ADR-011, amendment "generation by
+ * technique").
  */
 export const MAX_ATTEMPTS = 30
+
+/** See candidateLimit. */
+const CANDIDATE_CELLS = 2000
+const MAX_CANDIDATES = 10
 
 /** The layouts that one attempt may try before the generator gives up. A layout fails when the repair budget runs out. */
 const LAYOUT_TRIES = 20
 
 const MIN_REGION_SIZE = 2
+
+/** The most patches that one Hard or Expert carve carves again before it gives up its level. */
+const PATCH_LIMIT = 100
+
+/** A patch is a square of 5 x 5 cells. The grid edge cuts it off. */
+const PATCH_REACH = 2
 
 /** The smallest maximum region size of any grid. A large grid starts higher: see smallestMaxRegionSize. */
 export const MIN_MAX_REGION_SIZE = 4
@@ -244,18 +257,57 @@ export function randomFilledLayout(
   return null
 }
 
+/** The cell and the cells at most PATCH_REACH rows and columns away from it. */
+function patchAround({ rows, cols }: Layout, centre: number): number[] {
+  const row = Math.floor(centre / cols)
+  const col = centre % cols
+  const cells: number[] = []
+  for (let r = Math.max(0, row - PATCH_REACH); r <= Math.min(rows - 1, row + PATCH_REACH); r++) {
+    for (let c = Math.max(0, col - PATCH_REACH); c <= Math.min(cols - 1, col + PATCH_REACH); c++) {
+      cells.push(r * cols + c)
+    }
+  }
+  return cells
+}
+
 /**
  * Drops givens in random order. A drop stays only when the techniques up to `level` still solve the
  * puzzle. A sound solve proves that the puzzle has one solution.
+ *
+ * One pass seldom needs a Hard or Expert technique on a large grid. For these levels, random patches get their givens
+ * back and lose them again in a new order, until a removal needs the level. Easy and Medium stop after the first
+ * pass, so they take nothing more from `random`.
  */
 function carveGivens(layout: Layout, solution: readonly number[], level: Level, random: Random): number[] {
-  const givens = [...solution]
-  for (const cell of shuffled(Array.from(givens.keys()), random)) {
-    const kept = givens[cell]!
-    givens[cell] = 0
-    if (!solvableUpTo({ layout, givens }, level)) givens[cell] = kept
+  const carver = createCarver(layout, solution, level)
+  /**
+   * True when one of the removals needs the level. The later removals only take givens away, so the level stays
+   * needed until a restore.
+   */
+  const removeAll = (cells: readonly number[]): boolean => {
+    let needed = false
+    for (const cell of shuffled(cells, random)) if (carver.remove(cell).needed === level) needed = true
+    return needed
   }
-  return givens
+
+  let reached = removeAll(Array.from(solution.keys()))
+  if (level === 'hard' || level === 'expert') {
+    for (let patches = 0; !reached && patches < PATCH_LIMIT; patches++) {
+      const patch = patchAround(layout, Math.floor(random() * solution.length))
+      for (const cell of patch) carver.restore(cell)
+      // The pass goes on after the first hit: to lower the level there would keep most givens of the level.
+      reached = removeAll(patch)
+    }
+  }
+  return carver.givens()
+}
+
+/**
+ * The most candidates of the requested level that the generator compares with the range of hard steps. A large grid
+ * gets fewer, because each candidate takes longer.
+ */
+export function candidateLimit(cells: number): number {
+  return Math.min(MAX_CANDIDATES, Math.max(1, Math.floor(CANDIDATE_CELLS / cells)))
 }
 
 /** Reveals givens of the solution, in random order, until the grade fits the level. A full grid is easy. */
@@ -279,9 +331,11 @@ function reveal(
 type Attempt = { layout: Layout; givens: number[]; solution: number[]; graded: Level }
 
 /**
- * Tries `maxAttempts` layouts from one random stream and keeps the first puzzle that grades as `level`. When none
- * does, it keeps the attempt that `fallbackRank` ranks first. A puzzle that is too hard gets givens until its
- * grade fits. A puzzle that is too easy stays, and `level` reports its real grade. The puzzle has one solution.
+ * Tries `maxAttempts` layouts from one random stream. An easy request keeps the first puzzle that grades as easy.
+ * Every other level keeps the first puzzle of the level whose hard steps are in the range. When none is in the range,
+ * it keeps the closest one of at most candidateLimit puzzles of the level. When no puzzle has the level, it keeps the
+ * attempt that `fallbackRank` ranks first. A puzzle that is too hard gets givens until its grade fits. A puzzle that is
+ * too easy stays, and `level` reports its real grade. The puzzle has one solution.
  */
 export function generateAtLevel(
   seed: number,
@@ -295,6 +349,9 @@ export function generateAtLevel(
   }: GenerateOptions & CarveOption = {},
 ): GeneratedPuzzle {
   const random = createRandom(seed)
+  const range = stepRange(requested, maxRegionSize)
+  let found = 0
+  let closest: { puzzle: GeneratedPuzzle; distance: number } | undefined
   let best: Attempt | undefined
   for (let attempt = 0; attempt < Math.max(1, maxAttempts); attempt++) {
     let built: ReturnType<typeof randomFilledLayout> = null
@@ -304,8 +361,8 @@ export function generateAtLevel(
     if (built === null) continue
     const givens = carveGivens(built.layout, built.solution, carveLevel, random)
     const graded = gradePuzzle({ layout: built.layout, givens }).level
-    if (graded === requested)
-      return {
+    if (graded === requested) {
+      const puzzle: GeneratedPuzzle = {
         seed,
         rows,
         cols,
@@ -316,10 +373,19 @@ export function generateAtLevel(
         givens,
         solution: built.solution,
       }
+      if (range === undefined) return puzzle
+      const steps = hardStepsPer100(puzzle)
+      const distance = Math.max(0, range[0] - steps, steps - range[1])
+      if (distance === 0) return puzzle
+      if (closest === undefined || distance < closest.distance) closest = { puzzle, distance }
+      if (++found >= candidateLimit(rows * cols)) break
+      continue
+    }
     if (best === undefined || fallbackRank(graded, requested) < fallbackRank(best.graded, requested)) {
       best = { layout: built.layout, givens, solution: built.solution, graded }
     }
   }
+  if (closest !== undefined) return closest.puzzle
   if (best === undefined) throw new RangeError(`No ${rows} x ${cols} layout was found for the seed ${seed}`)
   const givens =
     LEVELS.indexOf(best.graded) > LEVELS.indexOf(requested)
@@ -333,7 +399,8 @@ export function generateAtLevel(
  * The puzzle for a seed, a size, a level and a maximum region size. The same input gives the same puzzle on every
  * device. It gives a puzzle with one solution, but `level` can differ from the request. Throws a RangeError for an
  * unknown level, a seed that is not an integer from 0 to 0xffffffff, a size that is not a whole number of 1 or more,
- * a maximum region size outside 4 to 9, or 4 on a grid over 64 cells. It also throws when no layout is found after 20 tries in every attempt.
+ * a maximum region size outside 4 to 9, or 4 on a grid over 64 cells. It also throws when no layout is found after 20
+ * tries in every attempt.
  */
 export function generate(
   seed: number,
