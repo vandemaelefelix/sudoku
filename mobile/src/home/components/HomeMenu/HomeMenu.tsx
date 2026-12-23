@@ -79,6 +79,7 @@ export function HomeMenu({
           <Animated.View entering={CONTINUE_IN} exiting={CONTINUE_OUT}>
             <PanelButton
               testID="continue"
+              align="start"
               label={intl.formatMessage({ id: 'home.continue' })}
               caption={
                 continueSize
@@ -105,6 +106,7 @@ export function HomeMenu({
                 <PanelButton
                   key={level}
                   testID={`new-game-${level}`}
+                  align="start"
                   label={levelName(level)}
                   kind="second"
                   onPress={() => onNewGame(level)}
@@ -125,6 +127,7 @@ export function HomeMenu({
                   <PanelButton
                     key={size.rows}
                     testID={`tectonic-size-${SIZE_IDS[key]}`}
+                    align="between"
                     label={name}
                     caption={dims}
                     accessibilityLabel={intl.formatMessage(
@@ -138,6 +141,7 @@ export function HomeMenu({
               })}
               <PanelButton
                 testID="tectonic-size-custom"
+                align="start"
                 label={intl.formatMessage({ id: 'tectonic.size.custom' })}
                 kind="second"
                 onPress={onTectonicCustom}

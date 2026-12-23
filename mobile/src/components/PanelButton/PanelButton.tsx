@@ -24,6 +24,8 @@ type PanelButtonProps = {
   caption?: string | undefined
   /** When VoiceOver must say more than the label and the caption. */
   accessibilityLabel?: string | undefined
+  /** Where the text is. start: at the left. between: the label at the left, the caption at the right. */
+  align?: 'center' | 'start' | 'between'
   /** Takes the free width of its row. */
   grow?: boolean
   accessibilityHint?: string | undefined
@@ -46,6 +48,7 @@ export function PanelButton({
   icon,
   caption,
   accessibilityLabel,
+  align = 'center',
   grow = false,
   accessibilityHint,
   pressed,
@@ -78,11 +81,12 @@ export function PanelButton({
           styles[kind],
           grow && styles.grow,
           compact && styles.compact,
+          align !== 'center' && styles[align],
           down && pressedStyles.pressed,
         ]}
       >
         {icon}
-        <View style={styles.labels}>
+        <View style={[styles.labels, align !== 'center' && styles[`${align}Labels`]]}>
           <Animated.Text
             key={label}
             {...(animateLabel

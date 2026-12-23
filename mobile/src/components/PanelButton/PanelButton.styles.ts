@@ -15,6 +15,8 @@ export const styles = StyleSheet.create((theme) => ({
   },
   grow: { flex: 1 },
   compact: { minHeight: theme.size.touch, paddingHorizontal: theme.space.sm },
+  start: { justifyContent: 'flex-start', paddingHorizontal: theme.space.lg },
+  between: { justifyContent: 'space-between', paddingHorizontal: theme.space.lg },
   primary: { backgroundColor: theme.components.button.primary },
   second: {
     backgroundColor: theme.components.button.second,
@@ -23,6 +25,8 @@ export const styles = StyleSheet.create((theme) => ({
   },
   text: {},
   labels: { flexShrink: 1, alignItems: 'center' },
+  startLabels: { alignItems: 'flex-start' },
+  betweenLabels: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   // Out of the flow, so the button keeps its size.
   busy: { position: 'absolute', left: 0, right: 0, bottom: theme.space.xs / 2, alignItems: 'center' },
   primaryText: { ...roleText(theme.type.button), textAlign: 'center', color: theme.components.button.onPrimary },

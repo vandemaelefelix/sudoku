@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
+import { StyleSheet } from 'react-native'
 import { IntlProvider } from 'react-intl'
 import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { CATALOGUES } from '@/i18n/messages'
@@ -263,4 +264,18 @@ it('hides the game slider while the Tectonic flag is off', () => {
   )
   expect(screen.queryByTestId('home-game')).toBeNull()
   expect(screen.getByTestId('new-game-easy')).toBeTruthy()
+})
+
+const alignOf = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style).justifyContent
+
+it('puts the text of a game button at the start, and a size at the end', () => {
+  renderMenu('medium')
+  expect(alignOf('continue')).toBe('flex-start')
+  expect(alignOf('new-game-easy')).toBe('flex-start')
+})
+
+it('puts the dimensions of a Tectonic size at the end of its button', () => {
+  renderMenu(null, null, 'tectonic')
+  expect(alignOf('tectonic-size-small')).toBe('space-between')
+  expect(alignOf('tectonic-size-custom')).toBe('flex-start')
 })
