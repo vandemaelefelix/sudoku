@@ -145,7 +145,7 @@ effect: `<name>.effect.ts`, `<name>.constants.ts` and an `index.ts`. The effect 
 
 `just lint` checks every rule in this list.
 
-1. Import with the `@/` alias (`src/`) or `@assets/` (`assets/`). Use `./` only for a file in the
+1. Import with the `@/` alias (`src/`), `@assets/` (`assets/`) or `@modules/` (`modules/`, the local Expo modules). Use `./` only for a file in the
    same folder. Do not use `../`.
 2. Import a folder through its `index.ts`, for example `@/scan/components/TransitionCanvas`. Inside
    the folder, import the sibling file directly.

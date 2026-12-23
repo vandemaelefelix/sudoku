@@ -58,3 +58,6 @@ backend/api/.generated/
 # Claude Code: agent worktrees and local settings stay out of git
 .claude/worktrees/
 .claude/settings.local.json
+
+# Gradle output of a local Expo module
+mobile/modules/*/android/build/

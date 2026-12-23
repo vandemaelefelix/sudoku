@@ -4,7 +4,8 @@
     "resolveJsonModule": true,
     "paths": {
       "@/*": ["./mobile/src/*"],
-      "@assets/*": ["./mobile/assets/*"]
+      "@assets/*": ["./mobile/assets/*"],
+      "@modules/*": ["./mobile/modules/*"]
     }
   },
   "include": [
