@@ -187,11 +187,14 @@ export function HomeScreen() {
       />
       <LevelPicker
         size={loading === null ? pickedSize : null}
+        // The loading grid is a modal too, so the sheet must be gone when it opens.
+        animateClose={loading === null}
         onPick={startPreset}
         onClose={() => setPickedSize(null)}
       />
       <CustomSheet
         visible={customOpen && loading === null}
+        animateClose={loading === null}
         draft={customDraft}
         error={customError}
         onChange={setCustomDraft}

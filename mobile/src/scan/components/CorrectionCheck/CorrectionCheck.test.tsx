@@ -15,61 +15,50 @@ const props = () => ({
   look: shaky,
   looks: looks([3, shaky], [40, shaky], [70, { ...shaky, uncertain: false }]),
   flow: [3, 40, 70],
-  picking: false,
   image: undefined,
   hint: null,
   labelKinds: false,
   animate: false,
   onClose: jest.fn(),
-  onYes: jest.fn(),
-  onNo: jest.fn(),
   onDigit: jest.fn(),
   onClear: jest.fn(),
   onKind: jest.fn(),
 })
 
-describe('CorrectionCheck in the check state', () => {
-  it('asks about the digit, names the cell and counts the progress', () => {
+describe('CorrectionCheck on a cell to check', () => {
+  it('asks for the digit, names the cell and counts the progress', () => {
     render(<CorrectionCheck {...props()} />)
-    expect(screen.getByTestId('correction-question')).toHaveTextContent('Is this a 4?')
+    expect(screen.getByTestId('correction-question')).toHaveTextContent('What is it?')
     expect(screen.getByText('Row 1, column 4')).toBeTruthy()
     expect(screen.getByLabelText('1 of 3 cells checked')).toBeTruthy()
-    expect(screen.getByTestId('correction-yes')).toHaveTextContent('Yes, 4')
   })
 
-  it('sends Yes, No and Close', () => {
+  it('opens on the pad with the read highlighted and the second guess ringed, without Yes and No', () => {
+    render(<CorrectionCheck {...props()} hint={9} />)
+    expect(screen.getByTestId('correction-key-4').props.accessibilityState).toMatchObject({ selected: true })
+    expect(screen.getByTestId('correction-key-9')).toContainElement(screen.getByTestId('correction-hint'))
+    expect(screen.queryByTestId('correction-yes')).toBeNull()
+    expect(screen.queryByTestId('correction-no')).toBeNull()
+  })
+
+  it('highlights Empty for an empty read', () => {
+    render(<CorrectionCheck {...props()} look={{ digit: '', style: 'empty', uncertain: true }} />)
+    expect(screen.getByTestId('correction-clear').props.accessibilityState).toMatchObject({ selected: true })
+  })
+
+  it('sends a digit, Empty and Close', () => {
     const p = props()
     render(<CorrectionCheck {...p} />)
-    fireEvent.press(screen.getByTestId('correction-yes'))
-    fireEvent.press(screen.getByTestId('correction-no'))
+    fireEvent.press(screen.getByTestId('correction-key-2'))
+    fireEvent.press(screen.getByTestId('correction-clear'))
     fireEvent.press(screen.getByTestId('correction-close'))
-    expect(p.onYes).toHaveBeenCalledTimes(1)
-    expect(p.onNo).toHaveBeenCalledTimes(1)
+    expect(p.onDigit).toHaveBeenCalledWith(2)
+    expect(p.onClear).toHaveBeenCalledTimes(1)
     expect(p.onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('asks whether an empty read is right', () => {
-    render(<CorrectionCheck {...props()} look={{ digit: '', style: 'empty', uncertain: true }} />)
-    expect(screen.getByTestId('correction-question')).toHaveTextContent('Is this empty?')
-    expect(screen.getByTestId('correction-yes')).toHaveTextContent('Yes, empty')
-  })
-})
-
-describe('CorrectionCheck in the pick state', () => {
-  it('shows the keypad with the second guess, and sends a digit and Empty', () => {
-    const p = props()
-    render(<CorrectionCheck {...p} picking hint={9} />)
-    expect(screen.getByTestId('correction-question')).toHaveTextContent('What is it?')
-    expect(screen.getByTestId('correction-key-9')).toContainElement(screen.getByTestId('correction-hint'))
-    expect(screen.queryByTestId('correction-yes')).toBeNull()
-    fireEvent.press(screen.getByTestId('correction-key-2'))
-    expect(p.onDigit).toHaveBeenCalledWith(2)
-    fireEvent.press(screen.getByTestId('correction-clear'))
-    expect(p.onClear).toHaveBeenCalledTimes(1)
-  })
-
   it('has no progress and no hint for a sure cell', () => {
-    render(<CorrectionCheck {...props()} cell={0} look={sure} picking hint={9} />)
+    render(<CorrectionCheck {...props()} cell={0} look={sure} hint={9} />)
     expect(screen.getByTestId('correction-question')).toHaveTextContent('Change this 5')
     expect(screen.queryByTestId('correction-progress')).toBeNull()
     expect(screen.queryByTestId('correction-hint')).toBeNull()

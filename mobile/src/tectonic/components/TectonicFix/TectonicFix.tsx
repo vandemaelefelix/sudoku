@@ -1,20 +1,14 @@
 import type { SkImage } from '@shopify/react-native-skia'
-import { Pressable, Text, View } from 'react-native'
-import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated'
-import { Icon } from '@/components/Icon'
+import { View } from 'react-native'
 import { PanelButton } from '@/components/PanelButton'
+import { CheckCard, LARGE_CROP_SIDE } from '@/gameKit/components/CheckCard'
 import { PaperCrop } from '@/gameKit/components/PaperCrop'
-import { swapInButtons } from '@/gameKit/utils/swap.utils'
+import { PAD_WITH_KIND_HEIGHT } from '@/gameKit/constants/digitPad.constants'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import type { Draft } from '@/tectonic/utils/correction.utils'
 import { edgeWindow } from '@/tectonic/utils/crop.utils'
 import type { Fix } from '@/tectonic/utils/suggestFix.utils'
-import { pressedStyles } from '@/theme/pressed.styles'
-import { easeOut } from '@/utils/motion.utils'
 import { styles } from './TectonicFix.styles'
-
-/** Milliseconds the text takes to fade in for the next suggestion. Same as the check. */
-const TEXT_FADE_MS = 180
 
 type TectonicFixProps = {
   draft: Draft
@@ -40,9 +34,19 @@ export function TectonicFix({ draft, fix, index, total, image, animate, onApply,
     { row: first.r + 1, column: first.c + 1 },
   )
   return (
-    <View testID="tectonic-fix" style={styles.check}>
-      <View style={styles.head}>
-        {image && (
+    <CheckCard
+      testID="tectonic-fix"
+      progress={null}
+      textKey={fix.join('-')}
+      question={intl.formatMessage({ id: 'tectonic.fix.title' }, { count: fix.length })}
+      questionTestID="tectonic-fix-title"
+      place={intl.formatMessage({ id: 'tectonic.fix.place' }, { n: index + 1, total })}
+      closeTestID="tectonic-fix-close"
+      bodyHeight={PAD_WITH_KIND_HEIGHT}
+      animate={animate}
+      onClose={onClose}
+      largeCrop={
+        image && (
           <PaperCrop
             testID="paper-crop"
             image={image}
@@ -51,33 +55,15 @@ export function TectonicFix({ draft, fix, index, total, image, animate, onApply,
             at={crop.at}
             span={crop.span}
             marks={crop.marks}
+            clear={crop.clear}
             label={place}
             animate={animate}
+            side={LARGE_CROP_SIDE}
           />
-        )}
-        <Animated.View
-          key={fix.join('-')}
-          {...(animate
-            ? { entering: FadeIn.duration(TEXT_FADE_MS).easing(easeOut).reduceMotion(ReduceMotion.Never) }
-            : {})}
-          style={styles.text}
-        >
-          <Text testID="tectonic-fix-title" style={styles.question}>
-            {intl.formatMessage({ id: 'tectonic.fix.title' }, { count: fix.length })}
-          </Text>
-          <Text style={styles.place}>{intl.formatMessage({ id: 'tectonic.fix.place' }, { n: index + 1, total })}</Text>
-        </Animated.View>
-        <Pressable
-          testID="tectonic-fix-close"
-          accessibilityRole="button"
-          accessibilityLabel={intl.formatMessage({ id: 'common.close' })}
-          onPress={onClose}
-          style={({ pressed }) => [styles.close, pressed && pressedStyles.pressed]}
-        >
-          <Icon name="close" tone="textMuted" />
-        </Pressable>
-      </View>
-      <Animated.View {...(animate ? { entering: swapInButtons } : {})} style={styles.answers}>
+        )
+      }
+    >
+      <View style={styles.answers}>
         {total > 1 && (
           <PanelButton
             testID="tectonic-fix-next"
@@ -94,7 +80,7 @@ export function TectonicFix({ draft, fix, index, total, image, animate, onApply,
           grow
           onPress={onApply}
         />
-      </Animated.View>
-    </View>
+      </View>
+    </CheckCard>
   )
 }

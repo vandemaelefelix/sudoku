@@ -3,11 +3,14 @@ import type { ReactNode } from 'react'
 import { IntlProvider } from 'react-intl'
 import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { CATALOGUES } from '@/i18n/messages'
+import { playHaptic } from '@/utils/haptics.utils'
 import { SplashContext } from '@/splash/hooks/useSplash'
 import { HomeMenu } from './HomeMenu'
 
 import type { GameType } from '@sudoku/core'
 import type { HomeStats } from '@/home/utils/homeStats.utils'
+
+jest.mock('@/utils/haptics.utils', () => ({ playHaptic: jest.fn() }))
 
 const tectonicOn = ({ children }: { children: ReactNode }) => (
   <FeatureFlagsContext value={new Set(['tectonic'] as const)}>{children}</FeatureFlagsContext>
@@ -42,6 +45,12 @@ it('lists the four levels, and a tap asks for a game at that level', () => {
   }
   fireEvent.press(screen.getByRole('button', { name: 'Expert' }))
   expect(onNewGame).toHaveBeenCalledWith('expert')
+})
+
+it.each(['sudoku', 'tectonic'] as const)('shows New game as a section heading on the %s side', (game) => {
+  renderMenu(null, null, game)
+  expect(screen.getByRole('header', { name: 'New game' })).toBeTruthy()
+  expect(screen.getByTestId('decoration-opart-section-rule')).toBeTruthy()
 })
 
 it('shows Continue only when a game is in progress', () => {
@@ -184,6 +193,12 @@ describe('the game slider', () => {
     const { onGameChange } = renderMenu()
     fireEvent.press(screen.getByTestId('home-game-tectonic'))
     expect(onGameChange).toHaveBeenCalledWith('tectonic')
+  })
+
+  it('ticks on a game switch, the same as the other switches', () => {
+    renderMenu()
+    fireEvent.press(screen.getByTestId('home-game-tectonic'))
+    expect(playHaptic).toHaveBeenCalledWith('tick')
   })
 
   it('shows the Sudoku levels, the stats card and the scan link on the Sudoku side', () => {

@@ -215,12 +215,11 @@ status: DRAFT
 | Save queue | The queue in front of `PuzzleRepository.save`. One write runs at a time, and only the newest game waits |
 | Pause layer | The layer over the grid while a game is paused. It says "Paused" and "Tap to resume". It hides every digit and note |
 | Suggested fix | The proposal of the Tectonic correction screen for walls that break a rule: the smallest set of edge flips (at most 3) that gives valid regions. The player applies it as one edit or sees the next one. `suggestFixes` |
-| Correction pad | The edit pad on the correction screen: a Given and Entry switch, the keys 1 to 9 and Clear |
-| Correction panel | The panel below the grid on the correction screen. It has three states: the summary state, the check state and the pick state |
+| Correction pad | The digit pad of the correction panel: the keys 1 to 9 and Empty. The key of the current read is highlighted. Tectonic adds Given and Mine |
+| Correction panel | The panel below the grid on the correction screen. It has three states: the failure state, the summary state and the check state |
 | Summary state | The correction panel state that shows the count of cells to check, the level, Play this puzzle and Solve |
-| Check state | The correction panel state for one uncertain cell: its crop from the photo and "Is this a N?" with No and Yes |
+| Check state | The correction panel state for one cell or edge: its crop from the photo, a question and the answers. It has no Yes or No step |
 | Check item | A cell or an edge that the Tectonic scan doubts. The panel counts both, in reading order |
-| Pick state | The correction panel state with the keypad 1–9 and Empty. It opens after No, or after a tap on a sure cell |
 | Check ring | The dashed ring around a cell that the scan doubts. The shared `BoardCell` draws it as an optional layer above the digit. Only the correction screens turn it on (ADR-037) |
 | Ring threshold | The confidence below which a cell gets a dashed ring on the correction screen: `REVIEW_CONFIDENCE`, 0.8 |
 | Dev menu | The sheet of the correction screen in a development build. It shows the debug views, the kind labels, the ring threshold slider and Save corrections |
@@ -325,8 +324,8 @@ status: DRAFT
 | Test kit | A file named `<name>.testkit.ts` or `<name>.testkit.tsx`. It holds fixtures and fakes that more than one test file uses. Jest does not collect it. Only a test or another test kit imports it |
 | Service module | A module without UI that sits at the root of a feature folder: a repository, a store, a queue or an API client. A hook never counts as one |
 | Tectonic | The second game. A grid of regions of 1 to 9 cells. A region of size n holds each digit 1 to n once. Cells that touch, also on the diagonal, never hold the same digit. ADR-036 |
-| Region | A group of 1 to 9 connected cells in a Tectonic grid. Thick walls mark its edge |
-| Wall | A thick line between two Tectonic cells that belong to different regions |
+| Region | A group of 1 to 9 connected cells in a Tectonic grid. Thick walls mark its edge. The player reads "area": the app texts never say "region". The code and these documents keep "region" |
+| Wall | A thick line between two Tectonic cells that belong to different regions. The player reads "thick line", and "thin line" for the other edges |
 | Lattice | The grid of (rows + 1) × (columns + 1) intersections that the Tectonic scanner finds. The Sudoku grid has 100 |
 | Game type | Sudoku or Tectonic. Each has one live game, its own best times and its own sizes |
 | Size | The rows × columns of a Tectonic grid: Small 5 × 4, Medium 8 × 7, Large 11 × 9. ADR-036 |

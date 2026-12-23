@@ -1,8 +1,6 @@
 import { GRID_CELLS } from '@sudoku/core'
 import type { CellLook } from '@/scan/utils/correction.utils'
 import {
-  answerNo,
-  answerYes,
   clearCell,
   closeCell,
   correctedGrid,
@@ -30,61 +28,50 @@ const BASE = board({ 0: given(5), 3: given(4, true), 40: entry(7, true), 70: { .
 const looksOf = (edits: CorrectionEdits) => editedLooks(BASE, edits)
 
 describe('selectCell', () => {
-  it('opens a cell to check in the check state', () => {
-    expect(selectCell(BASE, NO_EDITS, 3)).toMatchObject({ selected: 3, picking: false })
-  })
-
-  it('opens a sure cell on the keypad, because it has nothing to confirm', () => {
-    expect(selectCell(BASE, NO_EDITS, 0)).toMatchObject({ selected: 0, picking: true })
-  })
-
-  it('closes the open cell on a second tap', () => {
-    expect(selectCell(BASE, selectCell(BASE, NO_EDITS, 3), 3)).toMatchObject({ selected: null, picking: false })
+  it('opens a cell, and closes it on a second tap', () => {
+    expect(selectCell(NO_EDITS, 3)).toEqual({ ...NO_EDITS, selected: 3 })
+    expect(selectCell(selectCell(NO_EDITS, 3), 3)).toEqual(NO_EDITS)
   })
 })
 
 describe('the check flow', () => {
   it('starts at the first cell to check', () => {
-    expect(startCheck(BASE, NO_EDITS)).toMatchObject({ selected: 3, picking: false })
+    expect(startCheck(BASE, NO_EDITS).selected).toBe(3)
   })
 
-  it('moves to the next cell after Yes, and removes the ring', () => {
-    const edits = answerYes(BASE, startCheck(BASE, NO_EDITS))
+  it('takes the digit that the cell reads as a confirmation: the ring goes and the next cell opens', () => {
+    const edits = setDigit(BASE, startCheck(BASE, NO_EDITS), 4)
     expect(edits.selected).toBe(40)
     expect(looksOf(edits)[3]).toEqual(given(4))
   })
 
-  it('shows the keypad after No, then a digit fixes the cell and moves on', () => {
-    const no = answerNo(startCheck(BASE, NO_EDITS))
-    expect(no).toMatchObject({ selected: 3, picking: true })
-    const fixed = setDigit(BASE, no, 9)
+  it('fixes a cell with another digit and moves on', () => {
+    const fixed = setDigit(BASE, startCheck(BASE, NO_EDITS), 9)
     expect(looksOf(fixed)[3]).toEqual(given(9))
-    expect(fixed).toMatchObject({ selected: 40, picking: false })
+    expect(fixed.selected).toBe(40)
   })
 
   it('goes back to the summary state after the last cell', () => {
-    let edits = startCheck(BASE, NO_EDITS)
-    for (let step = 0; step < 3; step++) edits = answerYes(BASE, edits)
-    expect(edits).toMatchObject({ selected: null, picking: false })
+    const edits = clearCell(BASE, setDigit(BASE, setDigit(BASE, startCheck(BASE, NO_EDITS), 4), 7))
+    expect(edits.selected).toBeNull()
     expect(looksOf(edits).some((look) => look.uncertain)).toBe(false)
   })
 
   it('wraps to an earlier cell that is still open', () => {
-    const at40 = selectCell(BASE, NO_EDITS, 40)
-    const edits = answerYes(BASE, answerYes(BASE, at40))
+    const edits = clearCell(BASE, setDigit(BASE, selectCell(NO_EDITS, 40), 7))
     expect(edits.selected).toBe(3)
   })
 
   it('closes at any time and keeps the answers', () => {
-    const edits = closeCell(answerYes(BASE, startCheck(BASE, NO_EDITS)))
-    expect(edits).toMatchObject({ selected: null, picking: false })
+    const edits = closeCell(setDigit(BASE, startCheck(BASE, NO_EDITS), 4))
+    expect(edits.selected).toBeNull()
     expect(looksOf(edits)[3]?.uncertain).toBe(false)
     expect(looksOf(edits)[40]?.uncertain).toBe(true)
   })
 
   it('returns to the summary after an edit of a sure cell', () => {
-    const edits = setDigit(BASE, selectCell(BASE, NO_EDITS, 0), 6)
-    expect(edits).toMatchObject({ selected: null, picking: false })
+    const edits = setDigit(BASE, selectCell(NO_EDITS, 0), 6)
+    expect(edits.selected).toBeNull()
     expect(looksOf(edits)[0]).toEqual(given(6))
   })
 })
@@ -103,41 +90,47 @@ describe('setDigit', () => {
   })
 
   it('makes a digit in an empty cell a given', () => {
-    const edits = setDigit(BASE, selectCell(BASE, NO_EDITS, 70), 2)
+    const edits = setDigit(BASE, selectCell(NO_EDITS, 70), 2)
     expect(looksOf(edits)[70]).toEqual(given(2))
   })
 
   it('keeps the kind of a filled cell', () => {
-    const edits = setDigit(BASE, answerNo(selectCell(BASE, NO_EDITS, 40)), 1)
+    const edits = setDigit(BASE, selectCell(NO_EDITS, 40), 1)
     expect(looksOf(edits)[40]).toEqual(entry(1))
   })
 
   it('does not change the looks it got', () => {
     const before = JSON.parse(JSON.stringify(BASE))
-    setDigit(BASE, selectCell(BASE, NO_EDITS, 3), 2)
+    setDigit(BASE, selectCell(NO_EDITS, 3), 2)
     expect(BASE).toEqual(before)
   })
 })
 
 describe('clearCell', () => {
+  it('keeps the notes of a cell without a digit: Empty confirms the read', () => {
+    const base = board({ 9: { digit: '', style: 'notes', uncertain: true } })
+    const edits = clearCell(base, selectCell(NO_EDITS, 9))
+    expect(editedLooks(base, edits)[9]).toEqual({ digit: '', style: 'notes', uncertain: false })
+  })
+
   it('empties the cell and removes its ring', () => {
-    expect(looksOf(clearCell(BASE, selectCell(BASE, NO_EDITS, 3)))[3]).toEqual(EMPTY)
+    expect(looksOf(clearCell(BASE, selectCell(NO_EDITS, 3)))[3]).toEqual(EMPTY)
   })
 })
 
 describe('setKind', () => {
   it('switches a given to an entry and keeps the cell open', () => {
-    const edits = setKind(BASE, selectCell(BASE, NO_EDITS, 3), 'entry')
+    const edits = setKind(BASE, selectCell(NO_EDITS, 3), 'entry')
     expect(looksOf(edits)[3]).toEqual(entry(4))
     expect(edits.selected).toBe(3)
   })
 
   it('marks notes and clears the digit', () => {
-    expect(looksOf(setKind(BASE, selectCell(BASE, NO_EDITS, 3), 'notes'))[3]).toEqual({ ...EMPTY, style: 'notes' })
+    expect(looksOf(setKind(BASE, selectCell(NO_EDITS, 3), 'notes'))[3]).toEqual({ ...EMPTY, style: 'notes' })
   })
 
   it('gives no digitless cell the kind given', () => {
-    const open = selectCell(BASE, NO_EDITS, 70)
+    const open = selectCell(NO_EDITS, 70)
     expect(setKind(BASE, open, 'given')).toBe(open)
   })
 })
@@ -165,7 +158,7 @@ describe('givenConflicts', () => {
 
   it('removes the mark when the player switches one given to an entry', () => {
     const base = board({ 0: given(5), 8: given(5) })
-    const edits = setKind(base, selectCell(base, NO_EDITS, 8), 'entry')
+    const edits = setKind(base, selectCell(NO_EDITS, 8), 'entry')
     expect(givenConflicts(editedLooks(base, edits)).some(Boolean)).toBe(false)
   })
 })

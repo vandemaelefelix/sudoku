@@ -33,6 +33,8 @@ export type CorrectionSummaryProps = {
   /** Why Play is off, or null. */
   blockText: string | null
   canPlay: boolean
+  /** The game checks the puzzle after a tap on Play. The button shows that it is busy. */
+  playBusy?: boolean | undefined
   /** The buttons rise in after the rest of the panel swap. False during the scan transition and with Reduce Motion. */
   animate: boolean
   /** Solve works only while the play gate is open. */
@@ -61,6 +63,7 @@ export function CorrectionSummary({
   level,
   blockText,
   canPlay,
+  playBusy,
   animate,
   canSolve,
   solutionShown,
@@ -180,6 +183,7 @@ export function CorrectionSummary({
             kind="primary"
             grow
             disabled={!canPlay}
+            busy={playBusy}
             accessibilityHint={blockText ?? undefined}
             onPress={onPlay}
           />

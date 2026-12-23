@@ -4,7 +4,7 @@
 import 'react-native-reanimated'
 import { router, Stack } from 'expo-router'
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library'
-import { Alert, Text, type AlertButton } from 'react-native'
+import { Text } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 import {
   createGame,
@@ -37,6 +37,7 @@ import { CorrectionScreen } from '@/tectonic/screens/CorrectionScreen'
 import TechniqueRoute from '@/app/techniques/[technique]'
 import TechniquesRoute from '@/app/techniques/index'
 import TectonicTechniqueRoute from '@/app/tectonic/techniques/[id]'
+import { ConfirmReplaceProvider } from '@/components/ConfirmReplace'
 import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
 import { OwnerContext } from '@/storage/hooks/useOwner'
@@ -56,7 +57,9 @@ function renderApp(storage: GameStorage = createMemoryStorage(), owner: string |
       <GameStorageContext value={storage}>
         <FeatureFlagsContext value={new Set(['tectonic'] as const)}>
           <OwnerContext value={owner}>
-            <Stack screenOptions={{ headerShown: false }} />
+            <ConfirmReplaceProvider>
+              <Stack screenOptions={{ headerShown: false }} />
+            </ConfirmReplaceProvider>
           </OwnerContext>
         </FeatureFlagsContext>
       </GameStorageContext>
@@ -94,10 +97,11 @@ async function startGame(storage: GameStorage, name = 'Easy') {
   return inProgress(storage)
 }
 
-/** Answers each Alert with the button of that text. */
-function answerAlert(text: string) {
-  return jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons?: AlertButton[]) => {
-    buttons?.find((button) => button.text === text)?.onPress?.()
+/** Presses a button of the "Start a new game?" sheet, once it shows. */
+async function answer(testID: 'replace-confirm' | 'replace-cancel') {
+  const button = await screen.findByTestId(testID)
+  await act(async () => {
+    fireEvent.press(button)
   })
 }
 
@@ -260,10 +264,14 @@ it('asks before a new game replaces the game in progress, then discards it witho
   const storage = renderApp()
   const first = await startGame(storage)
   fireEvent.press(screen.getByLabelText('Back to home'))
-  const alert = answerAlert('New game')
   await screen.findByRole('button', { name: 'Continue, Easy' })
-  const second = await startGame(storage, 'Hard')
-  expect(alert).toHaveBeenCalledWith('Start a new Sudoku game?', 'Your current Sudoku game ends.', expect.any(Array))
+  fireEvent.press(screen.getByRole('button', { name: 'Hard' }))
+  expect(await screen.findByRole('header', { name: 'Start a new Sudoku game?' })).toBeTruthy()
+  expect(screen.getByText('Your current Sudoku game ends.')).toBeTruthy()
+  await answer('replace-confirm')
+  await waitFor(() => expect(screen).toHavePathname('/game'))
+  await layOutBoard()
+  const second = await inProgress(storage)
   expect(second.id).not.toBe(first.id)
   expect(second.level).toBe('hard')
   expect(await storage.history.list(null)).toEqual([])
@@ -276,9 +284,8 @@ it('keeps the game in progress when the player cancels', async () => {
   // Continue shows after the home focus read, so the level tap asks first.
   await screen.findByRole('button', { name: 'Continue, Easy' })
   const start = jest.spyOn(storage.puzzles, 'start')
-  const alert = answerAlert('Cancel')
   fireEvent.press(screen.getByRole('button', { name: 'Hard' }))
-  await waitFor(() => expect(alert).toHaveBeenCalled())
+  await answer('replace-cancel')
   // An ignored cancel starts the game in a later microtask. This flush lets that start happen before the checks.
   await act(() => jest.advanceTimersByTimeAsync(0))
   expect(start).not.toHaveBeenCalled()
@@ -287,10 +294,9 @@ it('keeps the game in progress when the player cancels', async () => {
 })
 
 it('does not ask when no game is in progress', async () => {
-  const alert = jest.spyOn(Alert, 'alert')
   const storage = renderApp()
   await startGame(storage)
-  expect(alert).not.toHaveBeenCalled()
+  expect(screen.queryByTestId('replace-question')).toBeNull()
 })
 
 it('stays on the home screen when the game does not start', async () => {
@@ -688,7 +694,7 @@ describe('the Tectonic play gate after the correction screen', () => {
     // The player corrects the scan: a digit from the pad changes the cell.
     await screen.findByTestId('tectonic-cell-0')
     fireEvent.press(screen.getByTestId('tectonic-cell-0'))
-    fireEvent.press(screen.getByTestId('tectonic-correct-key-1'))
+    fireEvent.press(screen.getByTestId('correction-key-1'))
     expect(await screen.findByTestId('correction-summary')).toBeTruthy()
   })
 
@@ -708,17 +714,16 @@ describe('the Tectonic play gate after the correction screen', () => {
       game: sampleSession(),
       owner: null,
     })
-    const alert = answerAlert('Cancel')
     await openCorrection(storage, made.givens)
     play()
-    await waitFor(() =>
-      expect(alert).toHaveBeenCalledWith('Start a new Tectonic game?', expect.any(String), expect.any(Array)),
-    )
+    expect(await screen.findByRole('header', { name: 'Start a new Tectonic game?' })).toBeTruthy()
+    await answer('replace-cancel')
     expect(screen).toHavePathname('/tectonic/correct')
     expect((await storage.puzzles.current('tectonic'))?.id).toBe(live.id)
-    alert.mockRestore()
-    answerAlert('New game')
+    // The play button takes a new tap once the cancelled start has ended.
+    await waitFor(() => expect(screen.getByTestId('play').props.accessibilityState?.disabled).toBeFalsy())
     play()
+    await answer('replace-confirm')
     await waitFor(() => expect(screen).toHavePathname('/tectonic'))
     expect((await storage.puzzles.current('tectonic'))?.source).toBe('scanned')
   })

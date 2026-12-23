@@ -1,0 +1,56 @@
+import { render, screen } from '@testing-library/react-native'
+import { StyleSheet } from 'react-native'
+import { draftFromScan } from '@/tectonic/utils/correction.utils'
+import { TectonicCheck } from './TectonicCheck'
+
+const mockMounts = jest.fn()
+
+jest.mock('@/gameKit/components/DigitPad', () => ({
+  DigitPad: () => {
+    const { useEffect } = jest.requireActual<typeof import('react')>('react')
+    useEffect(() => mockMounts(), [])
+    return null
+  },
+}))
+
+const draft = draftFromScan({
+  rows: 1,
+  cols: 3,
+  edges: [
+    { r: 0, c: 0, down: false, thick: false, confidence: 1 },
+    { r: 0, c: 1, down: false, thick: true, confidence: 1 },
+  ],
+  uncertain: [],
+  givens: [1, 0, 0],
+  check: [],
+})
+
+const check = (kind: 'cell' | 'edge', index: number) => (
+  <TectonicCheck
+    draft={draft}
+    checks={{ focus: { kind, index } }}
+    flow={[]}
+    image={undefined}
+    animate={false}
+    onClose={jest.fn()}
+    onDigit={jest.fn()}
+    onGiven={jest.fn()}
+    onWall={jest.fn()}
+  />
+)
+
+it('keeps the digit pad from cell to cell', () => {
+  const { rerender } = render(check('cell', 0))
+  rerender(check('cell', 1))
+  expect(mockMounts).toHaveBeenCalledTimes(1)
+})
+
+const strokeOf = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style).height
+
+it('asks about any line with a thin and a thick button, each with a stroke sample', () => {
+  render(check('edge', 1))
+  expect(screen.getByTestId('correction-question')).toHaveTextContent('Is this line thin or thick?')
+  expect(screen.getByRole('button', { name: 'Thin' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Thick' })).toBeTruthy()
+  expect(strokeOf('stroke-thick')).toBeGreaterThan(strokeOf('stroke-thin') as number)
+})

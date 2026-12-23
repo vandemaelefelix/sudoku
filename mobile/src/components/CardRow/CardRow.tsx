@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import { useUnistyles } from 'react-native-unistyles'
+import { BusyWave } from '@/components/BusyWave'
 import { Icon } from '@/components/Icon'
 import { pressedStyles } from '@/theme/pressed.styles'
 import { styles } from './CardRow.styles'
@@ -16,6 +18,8 @@ type CardRowProps = {
   /** `danger` is for an action that deletes. `quiet` is for a value that the row only shows. */
   tone?: 'default' | 'danger' | 'quiet'
   disabled?: boolean
+  /** The action of this row runs. The row does not act, and a wave line moves at its end. */
+  busy?: boolean
   /** What VoiceOver reads for the row. Without it, VoiceOver reads the visible text. */
   accessibilityLabel?: string
   accessibilityHint?: string
@@ -31,10 +35,12 @@ export function CardRow({
   onPress,
   tone = 'default',
   disabled,
+  busy,
   accessibilityLabel,
   accessibilityHint,
   testID,
 }: CardRowProps) {
+  const { theme } = useUnistyles()
   const controlled = trailing !== undefined && onPress === undefined
   const content = (
     <>
@@ -47,9 +53,17 @@ export function CardRow({
         {description !== undefined && <Text style={styles.description}>{description}</Text>}
       </View>
       {trailing}
+      {busy && <BusyWave color={tone === 'danger' ? theme.colors.danger : theme.colors.text} />}
       {chevron && <Icon name="next" tone="accent" size={16} />}
     </>
   )
+  // A row that can be busy always says whether it is disabled.
+  const state =
+    busy === true
+      ? { disabled: true, busy }
+      : disabled === undefined && busy === undefined
+        ? undefined
+        : { disabled: disabled === true }
   if (onPress === undefined) {
     return (
       <View
@@ -68,8 +82,8 @@ export function CardRow({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityState={disabled === undefined ? undefined : { disabled }}
-      disabled={disabled}
+      accessibilityState={state}
+      disabled={busy || disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && pressedStyles.pressed]}
     >

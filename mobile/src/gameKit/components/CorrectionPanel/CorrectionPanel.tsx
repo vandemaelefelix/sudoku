@@ -21,17 +21,17 @@ const PANEL_RESIZE = LinearTransition.duration(PANEL_RESIZE_MS).easing(easeOut)
 type CorrectionPanelProps = {
   state: CorrectionPanelState
   layout: CorrectionLayout
-  style: ReturnType<typeof useCorrectionMotion>['panelStyle']
+  style?: ReturnType<typeof useCorrectionMotion>['panelStyle']
   /** The state changes of the panel play their swap and resize. */
   motion: boolean
   /** The transition runs: the panel plays no swap, and the buttons do not rise in. */
   transitioning: boolean
   /** The summary shows in the state summary. The panel sets its own `animate`. */
-  summary: Omit<CorrectionSummaryProps, 'animate'>
-  /** The content of the states check and pick. */
-  check: ReactNode
+  summary?: Omit<CorrectionSummaryProps, 'animate'> | undefined
+  /** The content of the state check. */
+  check?: ReactNode
   /** The content of the state failure. */
-  failure: ReactNode
+  failure?: ReactNode
   /** The top of the panel in the screen, in points. It runs again when the panel grows or shrinks. */
   onTop?: ((y: number) => void) | undefined
 }
@@ -54,12 +54,13 @@ export function CorrectionPanel({
     <Animated.View
       testID="correction-panel"
       onLayout={onTop && (({ nativeEvent }) => onTop(nativeEvent.layout.y))}
-      // The keypad makes the panel taller. The panel grows to it instead of jumping. Not on Android: there the
+      // The check makes the panel taller. The panel grows to it instead of jumping. Not on Android: there the
       // animation left a panel that shrank and grew again below the screen edge.
       {...(motion && Platform.OS !== 'android' ? { layout: PANEL_RESIZE } : {})}
       style={[styles.panel, { left: panel.x, width: panel.width, minHeight: panel.height }, style]}
     >
-      {state !== 'pick' && <ThemeDecoration slot="panelEdge" />}
+      {/* The wave line marks the resting panel only. */}
+      {state !== 'check' && <ThemeDecoration slot="panelEdge" />}
       <View
         style={[
           styles.panelBody,
@@ -77,13 +78,11 @@ export function CorrectionPanel({
           key={state}
           {...(transitioning || !motion ? {} : { entering: swapIn, exiting: SWAP_OUT })}
         >
-          {state === 'failure' ? (
-            failure
-          ) : state === 'summary' ? (
-            <CorrectionSummary {...summary} animate={!transitioning && motion} />
-          ) : (
-            check
-          )}
+          {state === 'failure'
+            ? failure
+            : state === 'summary'
+              ? summary && <CorrectionSummary {...summary} animate={!transitioning && motion} />
+              : check}
         </Animated.View>
       </View>
     </Animated.View>

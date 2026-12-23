@@ -22,8 +22,8 @@ describe('correctionViews', () => {
   })
 
   it('rings a cell to check, solid when it is open, and fills it with the warning surface', () => {
-    expect(correctionViews(state)[1]).toMatchObject({ check: 'unsure', warnFill: false })
-    expect(correctionViews({ ...state, open: 1 })[1]).toMatchObject({ check: 'open', warnFill: true, selected: true })
+    expect(correctionViews(state)[1]).toMatchObject({ check: 'unsure' })
+    expect(correctionViews({ ...state, open: 1 })[1]).toMatchObject({ check: 'open', selected: true })
     expect(correctionViews(state)[0]).toMatchObject({ check: 'none' })
   })
 

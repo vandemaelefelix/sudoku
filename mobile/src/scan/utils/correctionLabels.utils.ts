@@ -32,22 +32,10 @@ export function correctionCellLabel(
   return parts.join(', ')
 }
 
-/** The question of the panel for an open cell, for example "Is this a 4?" in the check state. */
-export function panelQuestion(intl: Formatter, look: CellLook, picking: boolean): string {
-  if (look.uncertain && !picking) {
-    return hasDigit(look)
-      ? intl.formatMessage({ id: 'scan.question.isDigit' }, { digit: look.digit })
-      : intl.formatMessage({ id: 'scan.question.isEmpty' })
-  }
+/** The question of the panel for an open cell, for example "Change this 4" for a cell that the scan is sure of. */
+export function panelQuestion(intl: Formatter, look: CellLook): string {
   if (look.uncertain) return intl.formatMessage({ id: 'scan.question.what' })
   return hasDigit(look)
     ? intl.formatMessage({ id: 'scan.question.change' }, { digit: look.digit })
     : intl.formatMessage({ id: 'scan.question.fill' })
-}
-
-/** The label of the Yes button, for example "Yes, 4". */
-export function yesLabel(intl: Formatter, look: CellLook): string {
-  return hasDigit(look)
-    ? intl.formatMessage({ id: 'scan.check.yesDigit' }, { digit: look.digit })
-    : intl.formatMessage({ id: 'scan.check.yesEmpty' })
 }

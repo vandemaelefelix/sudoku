@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useUnistyles } from 'react-native-unistyles'
-import { PanelButton } from '@/components/PanelButton'
-import { ThemeStatusBar } from '@/components/ThemeStatusBar'
+import { CorrectionPanel } from '@/gameKit/components/CorrectionPanel'
 import { useBoardSpaceLayout } from '@/gameKit/hooks/useBoardSpaceLayout'
+import { useCorrectionMotion } from '@/gameKit/hooks/useCorrectionMotion'
 import { useIntl } from '@/i18n/hooks/useIntl'
-import { CloseButton } from '@/scan/components/CloseButton'
+import type { MessageId } from '@/i18n/messages'
+import { FailurePanel } from '@/scan/components/FailurePanel'
 import { ScanCamera } from '@/scan/components/ScanCamera'
 import { TransitionCanvas } from '@/scan/components/TransitionCanvas'
 import { BLANK_COLS, BLANK_ROWS } from '@/scan/constants/tectonicRead.constants'
@@ -30,17 +31,15 @@ import type { Reveal } from '@/tectonic/utils/reveal.utils'
 import type { ViewSize } from '@/utils/geometry.utils'
 import { devLog, devWarn, errorMessage } from '@/utils/log.utils'
 import { ANDROID_EXPOSURE_BIAS } from './TectonicScanScreen.constants'
-import { styles } from './TectonicScanScreen.styles'
 
-type Failure = 'noGrid' | 'timeout' | 'other'
-type Failed = { failure: Failure; walls: ScanData | null }
+type Failed = Extract<TectonicBoardScan, { ok: false }>
 type OnDone = Parameters<typeof CorrectionScreen>[0]['onDone']
 type DevInfo = Parameters<typeof CorrectionScreen>[0]['dev']
 
-function failureOf(result: Extract<TectonicBoardScan, { ok: false }>): Failed {
-  if (result.reason === TECTONIC_NO_GRID) return { failure: 'noGrid', walls: result.walls }
-  if (result.reason === READ_TIMED_OUT_REASON) return { failure: 'timeout', walls: result.walls }
-  return { failure: 'other', walls: result.walls }
+function failureReason(reason: string): MessageId {
+  if (reason === TECTONIC_NO_GRID) return 'tectonic.scan.failure.noGrid'
+  if (reason === READ_TIMED_OUT_REASON) return 'tectonic.scan.failure.timeout'
+  return 'tectonic.scan.failure.other'
 }
 
 function logRead(result: TectonicBoardScan) {
@@ -54,21 +53,18 @@ function logRead(result: TectonicBoardScan) {
 /**
  * The Tectonic scan. The player takes a photo or picks an image, the scanner reads it on the device (SUD-02: no upload, no photo
  * file), and the correction screen appears on the grid in place, as the Sudoku scan does: the transition ends on the board and
- * its digits sweep in. The read always ends: with a scan, with a failure, or with a timeout. A failure shows its reason, a retry
- * and a fix by hand. Fix by hand starts from the measured walls, or from a blank board. A retry mounts a new camera, as the
- * Sudoku retake does: the capture, its lock latch and its transition start new.
+ * its digits sweep in. The read always ends: with a scan, with a failure, or with a timeout. A failure shows the failure panel
+ * of the Sudoku scan, with Retake and Fix by hand. Fix by hand starts from the measured walls, or from a blank board. Retake
+ * mounts a new camera, as the Sudoku retake does: the capture, its lock latch and its transition start new.
  */
 export function TectonicScanScreen() {
   const router = useRouter()
-  const intl = useIntl()
-  const [failed, setFailed] = useState<Failed | null>(null)
   const [manual, setManual] = useState<ScanData | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   const home = useCallback(() => router.dismissTo('/'), [router])
   const scanAnother = useCallback(() => {
     setManual(null)
-    setFailed(null)
     setAttempt((count) => count + 1)
   }, [])
   const play = useScanPlay()
@@ -78,47 +74,67 @@ export function TectonicScanScreen() {
       <CorrectionScreen scan={manual} onBack={scanAnother} onDone={play} onScanAnother={scanAnother} onHome={home} />
     )
   }
-  if (failed !== null) {
-    const reasonId = {
-      noGrid: 'tectonic.scan.failure.noGrid',
-      timeout: 'tectonic.scan.failure.timeout',
-      other: 'tectonic.scan.failure.other',
-    } as const
-    return (
-      <View testID="tectonic-scan-failure" style={styles.centre}>
-        <ThemeStatusBar />
-        <Text style={styles.title}>{intl.formatMessage({ id: 'tectonic.scan.failure.title' })}</Text>
-        <Text style={styles.reason}>{intl.formatMessage({ id: reasonId[failed.failure] })}</Text>
-        <PanelButton
-          testID="tectonic-scan-retry"
-          label={intl.formatMessage({ id: 'tectonic.scan.retry' })}
-          kind="primary"
-          onPress={() => {
-            setAttempt((count) => count + 1)
-            setFailed(null)
-          }}
-        />
-        <PanelButton
-          testID="tectonic-scan-fix"
-          label={intl.formatMessage({ id: 'tectonic.scan.fix' })}
-          kind="second"
-          onPress={() => setManual(failed.walls ?? blankScan(BLANK_ROWS, BLANK_COLS))}
-        />
-        <CloseButton onPress={home} overCamera={false} />
-      </View>
-    )
-  }
-  return <TectonicCamera key={attempt} onDone={play} onFailed={setFailed} onScanAnother={scanAnother} onHome={home} />
+  return (
+    <TectonicCamera
+      key={attempt}
+      onDone={play}
+      onFix={(walls) => setManual(walls ?? blankScan(BLANK_ROWS, BLANK_COLS))}
+      onScanAnother={scanAnother}
+      onHome={home}
+    />
+  )
+}
+
+/** The failure panel of the scan, over the transition. It slides in as the Sudoku one does. */
+function TectonicFailure({
+  result,
+  reveal,
+  onRetake,
+  onFix,
+}: {
+  result: Failed
+  reveal: Reveal
+  onRetake(): void
+  onFix(walls: ScanData | null): void
+}) {
+  const layout = useBoardSpaceLayout()
+  const { motion, panelStyle } = useCorrectionMotion({
+    timing: { clock: reveal.clock, resultsAt: reveal.resultsAt, crossFade: reveal.still },
+    failed: true,
+    panelHeight: layout.panel.height,
+    curves: reveal.curves,
+  })
+  return (
+    <>
+      <CorrectionShell reveal={reveal} onBack={onRetake} interactive />
+      <CorrectionPanel
+        state="failure"
+        layout={layout}
+        style={panelStyle}
+        motion={motion}
+        transitioning
+        failure={
+          <FailurePanel
+            failure={result.reason}
+            importFailed={false}
+            copy={{ title: 'tectonic.scan.failure.title', reason: failureReason(result.reason) }}
+            onRetake={onRetake}
+            onFixByHand={() => onFix(result.walls)}
+          />
+        }
+      />
+    </>
+  )
 }
 
 function TectonicCamera({
   onDone,
-  onFailed,
+  onFix,
   onScanAnother,
   onHome,
 }: {
   onDone: OnDone
-  onFailed: (failed: Failed) => void
+  onFix: (walls: ScanData | null) => void
   onScanAnother: () => void
   onHome: () => void
 }) {
@@ -146,10 +162,6 @@ function TectonicCamera({
     )
   }, [])
   const { result, phase: capture, clock, resultsAt, crossFade } = session
-  // A failed read ends the capture. An ok read waits for the board and the end of the transition.
-  useEffect(() => {
-    if (result !== null && !result.ok) onFailed(failureOf(result))
-  }, [result, onFailed])
   useEffect(() => {
     if (result !== null) logRead(result)
   }, [result])
@@ -232,7 +244,9 @@ function TectonicCamera({
       }
       correction={
         <View testID="tectonic-scan-correction" style={StyleSheet.absoluteFill} pointerEvents="box-none">
-          {scanData !== null ? (
+          {result?.ok === false && reveal !== undefined ? (
+            <TectonicFailure result={result} reveal={reveal} onRetake={onScanAnother} onFix={onFix} />
+          ) : scanData !== null ? (
             <CorrectionScreen
               scan={scanData}
               reveal={reveal}

@@ -1,15 +1,14 @@
 import { useRouter } from 'expo-router'
 import { useCallback } from 'react'
 import type { TectonicHintTechniqueId } from '@sudoku/core'
-import { View } from 'react-native'
 import { useTectonicStart } from '@/tectonic/hooks/useTectonicStart'
 import { useFinishInfo } from '@/tectonic/hooks/useFinishInfo'
+import { LoadingBoard } from '@/gameKit/components/LoadingBoard'
 import { usePlayProgress } from '@/gameKit/hooks/usePlayProgress'
 import { useSaveQueue } from '@/gameKit/hooks/useSaveQueue'
 import { GameSaveContext } from '@/tectonic/hooks/useTectonicSession'
 import { GameScreen } from '@/tectonic/screens/GameScreen'
 import type { TectonicProgress } from '@/storage'
-import { styles } from './PlayScreen.styles'
 
 /** The Tectonic game in progress, with its save queue. */
 export function PlayScreen() {
@@ -47,7 +46,8 @@ export function PlayScreen() {
     await show(await start.retry(progress))
   }, [start, show, progress, save])
 
-  if (progress === null || save === null) return <View testID="tectonic-loading" style={styles.loading} />
+  // The size of the puzzle comes with the game, so the board is blank, with the shape of the middle preset.
+  if (progress === null || save === null) return <LoadingBoard testID="tectonic-loading" rows={8} cols={7} caption />
   return (
     <GameSaveContext value={save}>
       {/* A new id mounts a new game screen. */}

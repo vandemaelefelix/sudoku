@@ -120,10 +120,10 @@ it('shows the reason and a retry for a page without a grid, and the camera comes
   scanPhoto.mockResolvedValue(failure(TECTONIC_NO_GRID))
   render(<TectonicScanScreen />)
   fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
-  expect(await screen.findByTestId('tectonic-scan-failure')).toBeTruthy()
+  expect(await screen.findByTestId('correction-failure')).toBeTruthy()
   expect(screen.getByText(/shows no grid/)).toBeTruthy()
   expect(replace).not.toHaveBeenCalled()
-  fireEvent.press(screen.getByTestId('tectonic-scan-retry'))
+  fireEvent.press(screen.getByTestId('retake-failure'))
   expect(screen.getByTestId('tectonic-scan-shutter')).toBeTruthy()
 })
 
@@ -131,7 +131,7 @@ it('shows the status bar of the theme on the failure page', async () => {
   scanPhoto.mockResolvedValue(failure(TECTONIC_NO_GRID))
   render(<TectonicScanScreen />)
   fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
-  await screen.findByTestId('tectonic-scan-failure')
+  await screen.findByTestId('correction-failure')
   expect(screen.UNSAFE_getByType(StatusBar).props.style).toBe(cobalt.statusBar)
 })
 
@@ -151,7 +151,7 @@ it('starts a new scan with Retake on a fix by hand', async () => {
   scanPhoto.mockResolvedValue(failure(TECTONIC_NO_GRID))
   render(<TectonicScanScreen />)
   fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
-  fireEvent.press(await screen.findByTestId('tectonic-scan-fix'))
+  fireEvent.press(await screen.findByTestId('fix-by-hand'))
   fireEvent.press(screen.getByTestId('retake'))
   expect(screen.getByTestId('tectonic-scan-shutter')).toBeTruthy()
   expect(dismissTo).not.toHaveBeenCalled()
@@ -161,7 +161,7 @@ it('offers the measured walls of a failed scan for a fix by hand', async () => {
   scanPhoto.mockResolvedValue(failure('a region has more than 9 cells', board))
   render(<TectonicScanScreen />)
   fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
-  fireEvent.press(await screen.findByTestId('tectonic-scan-fix'))
+  fireEvent.press(await screen.findByTestId('fix-by-hand'))
   expect(screen.getByTestId('tectonic-correct-screen')).toBeTruthy()
   expect(screen.getByTestId('tectonic-cell-1')).toBeTruthy()
   expect(screen.queryByTestId('tectonic-cell-2')).toBeNull()
@@ -171,7 +171,7 @@ it('shows the failure when the scanner throws', async () => {
   scanPhoto.mockRejectedValue(new Error('no model'))
   render(<TectonicScanScreen />)
   fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
-  expect(await screen.findByTestId('tectonic-scan-failure')).toBeTruthy()
+  expect(await screen.findByTestId('correction-failure')).toBeTruthy()
 })
 
 it('reads an image from the photo library with the same transition, and no busy view', async () => {
@@ -204,7 +204,7 @@ it('deletes the picked image when it does not load', async () => {
   } as never)
   render(<TectonicScanScreen />)
   fireEvent.press(screen.getByTestId('scan-library'))
-  expect(await screen.findByTestId('tectonic-scan-failure')).toBeTruthy()
+  expect(await screen.findByTestId('correction-failure')).toBeTruthy()
   expect(deletePickedImage).toHaveBeenCalledWith('file:///cache/broken.jpg')
 })
 
@@ -239,7 +239,7 @@ it('offers a blank board when the scan found no walls', async () => {
   scanPhoto.mockResolvedValue(failure(TECTONIC_NO_GRID))
   render(<TectonicScanScreen />)
   fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
-  fireEvent.press(await screen.findByTestId('tectonic-scan-fix'))
+  fireEvent.press(await screen.findByTestId('fix-by-hand'))
   expect(screen.getByTestId('tectonic-cell-55')).toBeTruthy()
   expect(screen.queryByTestId('tectonic-cell-56')).toBeNull()
 })
@@ -256,14 +256,14 @@ describe('a read that never settles', () => {
     await act(async () => {
       await jest.advanceTimersByTimeAsync(READ_TIMEOUT_MS)
     })
-    expect(screen.getByTestId('tectonic-scan-failure')).toBeTruthy()
+    expect(screen.getByTestId('correction-failure')).toBeTruthy()
     expect(screen.getByText(/took too long/)).toBeTruthy()
-    expect(screen.getByTestId('tectonic-scan-fix')).toBeTruthy()
+    expect(screen.getByTestId('fix-by-hand')).toBeTruthy()
     await act(async () => late?.(ok))
-    expect(screen.getByTestId('tectonic-scan-failure')).toBeTruthy()
+    expect(screen.getByTestId('correction-failure')).toBeTruthy()
     expect(screen.queryByTestId('tectonic-correct-screen')).toBeNull()
     // Retry works: a new read can start.
-    fireEvent.press(screen.getByTestId('tectonic-scan-retry'))
+    fireEvent.press(screen.getByTestId('retake-failure'))
     scanPhoto.mockResolvedValueOnce(ok)
     fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
     await act(async () => {
@@ -282,7 +282,7 @@ describe('a read that never settles', () => {
     await act(async () => {
       await jest.advanceTimersByTimeAsync(READ_TIMEOUT_MS)
     })
-    expect(screen.getByTestId('tectonic-scan-failure')).toBeTruthy()
+    expect(screen.getByTestId('correction-failure')).toBeTruthy()
   })
 })
 
@@ -374,7 +374,7 @@ describe('the camera and the photo', () => {
     scanPhoto.mockResolvedValue(failure(TECTONIC_NO_GRID))
     render(<TectonicScanScreen />)
     fireEvent.press(screen.getByTestId('tectonic-scan-shutter'))
-    fireEvent.press(await screen.findByTestId('tectonic-scan-retry'))
+    fireEvent.press(await screen.findByTestId('retake-failure'))
     expect(screen.getByTestId('camera').props.isActive).toBe(true)
   })
 })

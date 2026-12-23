@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { View, type TextInput } from 'react-native'
-import { AuthButton } from '@/account/components/AuthButton'
+import { PanelButton } from '@/components/PanelButton'
 import { AuthLayout } from '@/account/components/AuthLayout'
 import { CodeStep } from '@/account/components/CodeStep'
 import { FormMessage } from '@/account/components/FormMessage'
@@ -76,7 +76,7 @@ function SignUpForm({ onDone, onBack, onSignIn }: SignUpScreenProps) {
         />
         <FormMessage tone="danger" message={errorText(errors.form ?? google.error)} />
         <View style={styles.actions}>
-          <AuthButton
+          <PanelButton
             label={intl.formatMessage({ id: 'account.signUp.submit' })}
             kind="primary"
             busy={busy}
@@ -84,9 +84,9 @@ function SignUpForm({ onDone, onBack, onSignIn }: SignUpScreenProps) {
             onPress={create}
           />
           <GoogleButton busy={google.busy} disabled={busy} onPress={google.signIn} />
-          <AuthButton
+          <PanelButton
             label={intl.formatMessage({ id: 'account.signUp.toSignIn' })}
-            kind="outline"
+            kind="second"
             disabled={waiting}
             onPress={onSignIn}
           />

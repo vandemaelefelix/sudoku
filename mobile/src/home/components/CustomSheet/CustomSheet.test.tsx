@@ -6,7 +6,6 @@ import { CATALOGUES } from '@/i18n/messages'
 import { playHaptic } from '@/utils/haptics.utils'
 import { CustomSheet, type CustomDraft } from './CustomSheet'
 
-jest.mock('react-native/Libraries/ReactNative/RendererProxy', () => ({ findNodeHandle: () => 9 }))
 jest.mock('@/utils/haptics.utils', () => ({ playHaptic: jest.fn() }))
 
 const BASE_DRAFT: CustomDraft = { rows: 8, cols: 7, maxRegionChoice: null, level: 'medium' }
@@ -153,4 +152,12 @@ it('speaks Dutch', () => {
   expect(screen.getByText('Gebiedsgrootte')).toBeTruthy()
   expect(screen.getByTestId('tectonic-custom-region-label')).toHaveTextContent('tot 5')
   expect(screen.getByText('Starten')).toBeTruthy()
+})
+
+it('keeps the room of both errors before they show, so the sheet does not change height', () => {
+  render(<Harness />)
+  expect(screen.queryByTestId('tectonic-custom-error')).toBeNull()
+  expect(screen.queryByTestId('tectonic-custom-size-error')).toBeNull()
+  expect(screen.getByText(/No grid could be made/, { includeHiddenElements: true })).toBeTruthy()
+  expect(screen.getByText(/2 to 25/, { includeHiddenElements: true })).toBeTruthy()
 })

@@ -81,6 +81,7 @@ it('waits for current() when the repository does not know the game yet', async (
   const storage = await withGame()
   startPlay({ ...storage, puzzles: { ...storage.puzzles, peek: () => undefined } })
   expect(screen.getByTestId('tectonic-loading')).toBeOnTheScreen()
+  expect(screen.getByTestId('loading-space')).toBeOnTheScreen()
   expect(await screen.findByTestId('tectonic-game-screen')).toBeOnTheScreen()
   await act(async () => undefined)
 })

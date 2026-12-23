@@ -1,8 +1,9 @@
-import { Pressable, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion, useAnimatedStyle } from 'react-native-reanimated'
-import { GAME_TYPES, LEVELS, TECTONIC_SIZES, type GameType, type Level, type TectonicSize } from '@sudoku/core'
-import { FeatureGate } from '@/components/FeatureGate'
-import { SegmentedControl } from '@/components/SegmentedControl'
+import { LEVELS, TECTONIC_SIZES, type GameType, type Level, type TectonicSize } from '@sudoku/core'
+import { GameSwitch } from '@/components/GameSwitch'
+import { PanelButton } from '@/components/PanelButton'
+import { SectionHeading } from '@/components/SectionHeading'
 import { ThemeStatusBar } from '@/components/ThemeStatusBar'
 import { useEased } from '@/hooks/useEased'
 import { LEVEL_LABELS } from '@/constants/level.constants'
@@ -11,7 +12,6 @@ import { SIZE_IDS, SIZE_NAMES } from '@/home/components/LevelPicker'
 import type { HomeStats } from '@/home/utils/homeStats.utils'
 import { StatsCard } from '@/stats/components/StatsCard'
 import { useSplashReady } from '@/splash/hooks/useSplash'
-import { pressedStyles } from '@/theme/pressed.styles'
 import { easeOut } from '@/utils/motion.utils'
 import { MENU_FADE_MS } from './HomeMenu.constants'
 import { styles } from './HomeMenu.styles'
@@ -63,7 +63,6 @@ export function HomeMenu({
 }: HomeMenuProps) {
   const intl = useIntl()
   const levelName = (level: Level) => intl.formatMessage({ id: LEVEL_LABELS[level] })
-  const games = GAME_TYPES.map((value) => ({ value, label: intl.formatMessage({ id: `game.name.${value}` }) }))
   const shown = useEased(continueLevel === undefined ? 0 : 1, MENU_FADE_MS)
   const menuStyle = useAnimatedStyle(() => ({ opacity: shown.get() }))
   // The menu shows once the store answers. The splash ends its exit when this is true.
@@ -74,57 +73,47 @@ export function HomeMenu({
       <Text accessibilityRole="header" style={styles.title}>
         {intl.formatMessage({ id: 'home.title' })}
       </Text>
-      <FeatureGate flag="tectonic">
-        <SegmentedControl testID="home-game" kind="tabs" options={games} value={game} onChange={onGameChange} />
-      </FeatureGate>
+      <GameSwitch testID="home-game" value={game} onChange={onGameChange} />
       <Animated.View testID="home-menu" style={[styles.menu, menuStyle]}>
         {continueLevel != null && (
           <Animated.View entering={CONTINUE_IN} exiting={CONTINUE_OUT}>
-            <Pressable
+            <PanelButton
               testID="continue"
-              accessibilityRole="button"
-              accessibilityLabel={intl.formatMessage(
-                { id: continueSize ? 'home.continueSizedLabel' : 'home.continueLabel' },
-                { level: levelName(continueLevel), ...continueSize },
-              )}
-              onPress={onContinue}
-              style={({ pressed }) => [styles.button, styles.continue, pressed && pressedStyles.pressed]}
-            >
-              <Text style={styles.continueLabel}>{intl.formatMessage({ id: 'home.continue' })}</Text>
-              <Text style={styles.continueCaption}>
-                {continueSize
+              label={intl.formatMessage({ id: 'home.continue' })}
+              caption={
+                continueSize
                   ? intl.formatMessage(
                       { id: 'tectonic.game.caption' },
                       { level: levelName(continueLevel), ...continueSize },
                     )
-                  : levelName(continueLevel)}
-              </Text>
-            </Pressable>
+                  : levelName(continueLevel)
+              }
+              accessibilityLabel={intl.formatMessage(
+                { id: continueSize ? 'home.continueSizedLabel' : 'home.continueLabel' },
+                { level: levelName(continueLevel), ...continueSize },
+              )}
+              kind="primary"
+              onPress={onContinue}
+            />
           </Animated.View>
         )}
         <Animated.View layout={GLIDE} style={styles.menu}>
           {game === 'sudoku' ? (
             <>
-              <Text accessibilityRole="header" style={styles.section}>
-                {intl.formatMessage({ id: 'home.newGame' })}
-              </Text>
+              <SectionHeading title={intl.formatMessage({ id: 'home.newGame' })} />
               {LEVELS.map((level) => (
-                <Pressable
+                <PanelButton
                   key={level}
                   testID={`new-game-${level}`}
-                  accessibilityRole="button"
+                  label={levelName(level)}
+                  kind="second"
                   onPress={() => onNewGame(level)}
-                  style={({ pressed }) => [styles.button, pressed && pressedStyles.pressed]}
-                >
-                  <Text style={styles.label}>{levelName(level)}</Text>
-                </Pressable>
+                />
               ))}
             </>
           ) : (
             <>
-              <Text accessibilityRole="header" style={styles.section}>
-                {intl.formatMessage({ id: 'home.newGame' })}
-              </Text>
+              <SectionHeading title={intl.formatMessage({ id: 'home.newGame' })} />
               {TECTONIC_SIZES.map((size) => {
                 const key = size.rows as keyof typeof SIZE_NAMES
                 const name = intl.formatMessage({ id: SIZE_NAMES[key] })
@@ -133,30 +122,26 @@ export function HomeMenu({
                   { rows: size.rows, cols: size.cols },
                 )
                 return (
-                  <Pressable
+                  <PanelButton
                     key={size.rows}
                     testID={`tectonic-size-${SIZE_IDS[key]}`}
-                    accessibilityRole="button"
+                    label={name}
+                    caption={dims}
                     accessibilityLabel={intl.formatMessage(
                       { id: 'tectonic.size.option' },
                       { name, rows: size.rows, cols: size.cols },
                     )}
+                    kind="second"
                     onPress={() => onTectonicSize(size)}
-                    style={({ pressed }) => [styles.button, styles.sizeButton, pressed && pressedStyles.pressed]}
-                  >
-                    <Text style={styles.label}>{name}</Text>
-                    <Text style={styles.sizeCaption}>{dims}</Text>
-                  </Pressable>
+                  />
                 )
               })}
-              <Pressable
+              <PanelButton
                 testID="tectonic-size-custom"
-                accessibilityRole="button"
+                label={intl.formatMessage({ id: 'tectonic.size.custom' })}
+                kind="second"
                 onPress={onTectonicCustom}
-                style={({ pressed }) => [styles.button, pressed && pressedStyles.pressed]}
-              >
-                <Text style={styles.label}>{intl.formatMessage({ id: 'tectonic.size.custom' })}</Text>
-              </Pressable>
+              />
             </>
           )}
           {stats != null && (
@@ -176,22 +161,20 @@ export function HomeMenu({
             </Animated.View>
           )}
           <Animated.View layout={GLIDE} style={styles.links}>
-            <Pressable
+            <PanelButton
               testID="home-scan"
-              accessibilityRole="button"
+              label={intl.formatMessage({ id: 'home.scan' })}
+              kind="second"
+              grow
               onPress={onScan}
-              style={({ pressed }) => [styles.button, styles.link, pressed && pressedStyles.pressed]}
-            >
-              <Text style={styles.label}>{intl.formatMessage({ id: 'home.scan' })}</Text>
-            </Pressable>
-            <Pressable
+            />
+            <PanelButton
               testID="home-settings"
-              accessibilityRole="button"
+              label={intl.formatMessage({ id: 'home.settings' })}
+              kind="second"
+              grow
               onPress={onSettings}
-              style={({ pressed }) => [styles.button, styles.link, pressed && pressedStyles.pressed]}
-            >
-              <Text style={styles.label}>{intl.formatMessage({ id: 'home.settings' })}</Text>
-            </Pressable>
+            />
           </Animated.View>
         </Animated.View>
       </Animated.View>

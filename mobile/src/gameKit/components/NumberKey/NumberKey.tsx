@@ -12,6 +12,7 @@ import { KEY_DONE, NOTE_SWAP_SCALE } from '@/gameKit/constants/keypad.constants'
 import { keyDoneLook } from '@/gameKit/utils/keypad.utils'
 import { useEased } from '@/hooks/useEased'
 import { useIntl } from '@/i18n/hooks/useIntl'
+import { pressedStyles } from '@/theme/pressed.styles'
 import { easeOut } from '@/utils/motion.utils'
 import { styles } from './NumberKey.styles'
 
@@ -80,7 +81,7 @@ export function NumberKey<TDigit extends number = number>({
         accessibilityState={{ disabled: off }}
         disabled={off}
         onPress={() => onPress(digit)}
-        style={[styles.key, !complete && styles.raised]}
+        style={({ pressed }) => [styles.key, !complete && styles.raised, pressed && pressedStyles.pressed]}
       >
         <Animated.Text allowFontScaling={false} style={[styles.digit, digitStyle]}>
           {digit}

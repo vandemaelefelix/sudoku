@@ -59,6 +59,22 @@ describe('FailurePanel', () => {
     expect(screen.queryByTestId('retake-failure')).toBeNull()
   })
 
+  it('offers a fix by hand under Retake, only when the game has one', () => {
+    const onFixByHand = jest.fn()
+    panel({ onFixByHand })
+    fireEvent.press(screen.getByTestId('fix-by-hand'))
+    expect(onFixByHand).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('retake-failure')).toBeTruthy()
+    screen.unmount()
+    panel()
+    expect(screen.queryByTestId('fix-by-hand')).toBeNull()
+  })
+
+  it('shows the words that the game gives', () => {
+    panel({ copy: { title: 'tectonic.scan.failure.title', reason: 'tectonic.scan.failure.timeout' } })
+    expect(screen.getByText('The scan took too long. Try again, or fix the puzzle by hand.')).toBeTruthy()
+  })
+
   it('shows the failure in Dutch', () => {
     render(
       <IntlProvider locale="nl-BE" messages={CATALOGUES.nl}>

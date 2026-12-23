@@ -6,8 +6,8 @@ import { styles } from './CorrectionTile.styles'
 // A layout transition follows the system setting, so with Reduce Motion the tile jumps to the new cell.
 const SLIDE = LinearTransition.duration(TILE_SLIDE_MS).easing(easeOut)
 
-/** The square of a cell on the screen, in points. */
-export type TileRect = { left: number; top: number; size: number }
+/** The square of a cell on the screen, in points. warning: the cell is doubtful, so the tile takes the warning surface. */
+export type TileRect = { left: number; top: number; size: number; warning?: boolean }
 
 /**
  * The tile of the open cell (ADR-026). It lies under the cells, so the digit stays on top, and under the line canvas,
@@ -19,7 +19,11 @@ export function CorrectionTile({ rect }: { rect: TileRect | null }) {
     <Animated.View
       testID="correction-tile"
       layout={SLIDE}
-      style={[styles.tile, { left: rect.left, top: rect.top, width: rect.size, height: rect.size }]}
+      style={[
+        styles.tile,
+        rect.warning && styles.warning,
+        { left: rect.left, top: rect.top, width: rect.size, height: rect.size },
+      ]}
     />
   )
 }

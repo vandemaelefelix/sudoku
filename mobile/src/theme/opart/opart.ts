@@ -55,7 +55,7 @@ export function buildOpartTheme(
     },
     space: SHARED_SPACE,
     shape: {
-      radius: { sm: 2, md: 4, lg: 4, xl: 0, pill: 999 },
+      radius: { sm: 2, md: 0, lg: 0, xl: 0, pill: 999 },
       gridLine: { outer: 2, box: 2, cell: 1 },
       stroke: { thin: 1, dot: 1.5, ring: 2 },
     },

@@ -3,6 +3,10 @@ export const WAVES = [0, 1, 2, 3].map((k) => ({ y: 8 + k * 6, amp: 1.5 + k * 1.3
 export const WAVE_PERIOD = 44
 export const WAVE_WIDTH = 2.2
 
+/** The one wave line of a busy button: the window that the player sees and its height. Points. */
+export const BUSY_WAVE_WIDTH = 48
+export const BUSY_WAVE_HEIGHT = 12
+
 /** Points: the height of the card edge. It holds the 4 lines with their amplitude. */
 export const CARD_EDGE_HEIGHT = 34
 

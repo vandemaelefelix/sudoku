@@ -504,11 +504,6 @@ describe('the layers of the correction screen', () => {
     })
   })
 
-  it('fills a cell to check with the warning surface', () => {
-    render(<BoardCell {...scan} warnFill />)
-    expect(styleOf('correction-fill-3')).toMatchObject({ backgroundColor: cobalt.colors.warningSurface })
-  })
-
   it('draws no tile of its own when the board draws it', () => {
     render(<BoardCell {...scan} selected outerTile />)
     expect(screen.queryByTestId('correction-press-3-tile')).toBeNull()
@@ -571,7 +566,7 @@ describe('the layers of the correction screen', () => {
   it('reads no theme hook', () => {
     const unistyles = jest.requireMock<typeof import('react-native-unistyles')>('react-native-unistyles')
     const theming = jest.spyOn(unistyles, 'useUnistyles')
-    render(<BoardCell {...scan} check="unsure" warnFill solutionDigit={0} />)
+    render(<BoardCell {...scan} check="unsure" solutionDigit={0} />)
     expect(theming).not.toHaveBeenCalled()
     theming.mockRestore()
   })

@@ -120,10 +120,10 @@ it('covers the screen with the scrim and is modal for VoiceOver', () => {
   lose()
   const scrim = screen.getByTestId('game-over')
   expect(scrim.props.accessibilityViewIsModal).toBe(true)
-  expect(StyleSheet.flatten(scrim.props.style)).toMatchObject({
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
+  expect(StyleSheet.flatten(scrim.props.style)).toMatchObject({ position: 'absolute', top: 0, bottom: 0 })
+  expect(
+    StyleSheet.flatten(screen.getByTestId('game-over-scrim', { includeHiddenElements: true }).props.style),
+  ).toMatchObject({
     backgroundColor: cobalt.colors.scrim,
   })
   expect(screen.getByRole('header', { name: 'Out of mistakes' })).toBeTruthy()
@@ -210,9 +210,23 @@ it('shows the sheet at once with Reduce Motion', () => {
   const timing = jest.spyOn(reanimated, 'withTiming')
   renderSheet()
   lose()
-  expect(timing).not.toHaveBeenCalled()
-  expect(StyleSheet.flatten(screen.getByTestId('game-over').props.style)).toMatchObject({ opacity: 1 })
+  // The buttons fade with their own short timing. Only the rise must not run.
+  expect(timing).not.toHaveBeenCalledWith(
+    0,
+    expect.objectContaining({ duration: cobalt.motion.medium }),
+    expect.any(Function),
+  )
+  expect(
+    StyleSheet.flatten(screen.getByTestId('game-over-scrim', { includeHiddenElements: true }).props.style),
+  ).toMatchObject({ opacity: 1 })
   expect(StyleSheet.flatten(screen.getByTestId('game-over-sheet').props.style)).toMatchObject({
     transform: [{ translateY: 0 }],
   })
+})
+
+it('asks for an answer: no tap outside and no escape closes it', () => {
+  renderSheet()
+  lose()
+  expect(screen.getByTestId('game-over-sheet').props.onAccessibilityEscape).toBeUndefined()
+  expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
 })

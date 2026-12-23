@@ -1,17 +1,24 @@
 import { StatusBar } from 'expo-status-bar'
-import { Button, Linking, Text, View } from 'react-native'
+import { Linking, Text, View } from 'react-native'
 import { useUnistyles } from 'react-native-unistyles'
+import { PanelButton } from '@/components/PanelButton'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { styles } from './CameraPermission.styles'
 
-function ChooseButton({ onChooseImage, color }: { onChooseImage: (() => void) | undefined; color: string }) {
+function ChooseButton({
+  onChooseImage,
+  kind,
+}: {
+  onChooseImage: (() => void) | undefined
+  kind: 'primary' | 'second'
+}) {
   const intl = useIntl()
   if (onChooseImage === undefined) return null
   return (
-    <Button
+    <PanelButton
       testID="choose-image"
-      title={intl.formatMessage({ id: 'scan.camera.library' })}
-      color={color}
+      label={intl.formatMessage({ id: 'scan.camera.library' })}
+      kind={kind}
       onPress={onChooseImage}
     />
   )
@@ -50,13 +57,15 @@ export function CameraPermission({
       <View testID="camera-denied" style={styles.message}>
         <StatusBar style={theme.statusBar} />
         <Text style={styles.text}>{intl.formatMessage({ id: deniedMessage })}</Text>
-        <Button
-          testID="open-settings"
-          title={intl.formatMessage({ id: 'scan.camera.openSettings' })}
-          color={theme.colors.accent}
-          onPress={() => void Linking.openSettings()}
-        />
-        <ChooseButton onChooseImage={onChooseImage} color={theme.colors.accent} />
+        <View style={styles.actions}>
+          <PanelButton
+            testID="open-settings"
+            label={intl.formatMessage({ id: 'scan.camera.openSettings' })}
+            kind="primary"
+            onPress={() => void Linking.openSettings()}
+          />
+          <ChooseButton onChooseImage={onChooseImage} kind="second" />
+        </View>
       </View>
     )
   }
@@ -64,7 +73,9 @@ export function CameraPermission({
     <View testID="camera-missing" style={styles.message}>
       <StatusBar style={theme.statusBar} />
       <Text style={styles.text}>{intl.formatMessage({ id: 'scan.camera.missing' })}</Text>
-      <ChooseButton onChooseImage={onChooseImage} color={theme.colors.accent} />
+      <View style={styles.actions}>
+        <ChooseButton onChooseImage={onChooseImage} kind="primary" />
+      </View>
     </View>
   )
 }

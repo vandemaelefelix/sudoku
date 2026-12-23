@@ -1,5 +1,5 @@
 import { PANEL_HEIGHT } from '@/gameKit/constants/correctionLayout.constants'
-import { boardSpaceLayout, correctionFrame } from './correctionLayout.utils'
+import { boardSpaceLayout, boardFit, correctionFrame } from './correctionLayout.utils'
 
 const insets = { top: 62, bottom: 34, left: 0, right: 0 }
 const view = { width: 402, height: 874 }
@@ -37,5 +37,20 @@ describe('boardSpaceLayout', () => {
 
   it('never gives a negative height', () => {
     expect(boardSpaceLayout({ width: 402, height: 200 }, insets).grid.height).toBe(0)
+  })
+})
+
+describe('boardFit', () => {
+  // A 375 x 667 phone with the Op-art title block: the board ends at 483, and the check panel starts at 419.
+  const grid = { x: 16, y: 140, width: 343, height: 343 }
+
+  it('keeps the size of a board that the panel does not cover, or before the panel has a place', () => {
+    expect(boardFit(grid, 530)).toBe(1)
+    expect(boardFit(grid, null)).toBe(1)
+  })
+
+  it('shrinks a covered board until it ends above the panel, so every cell shows', () => {
+    const scale = boardFit(grid, 419)
+    expect(grid.y + grid.height * scale).toBeCloseTo(419 - 12)
   })
 })

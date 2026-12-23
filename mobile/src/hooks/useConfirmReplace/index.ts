@@ -1,1 +1,1 @@
-export { useConfirmReplace } from './useConfirmReplace'
+export { ConfirmReplaceContext, useConfirmReplace } from './useConfirmReplace'

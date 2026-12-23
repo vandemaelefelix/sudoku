@@ -55,19 +55,18 @@ describe('the look of a row of grid cells (ADR-026)', () => {
     expect(flat(lines[0]!)).toMatchObject({ backgroundColor: cobalt.components.grid.boxLine, top: 0, bottom: 0 })
   })
 
-  it('draws the selected cell with the fill and the ring of the selected grid cell', () => {
+  it('draws the selected cell with a solid accent fill and no ring', () => {
     render(control())
-    expect(flat(screen.getByTestId('control-indicator'))).toMatchObject({
-      backgroundColor: cobalt.components.cell.selected,
-      borderWidth: cobalt.shape.stroke.ring,
-      borderColor: cobalt.components.cell.ring,
-    })
+    expect(flat(screen.getByTestId('control-indicator'))).toMatchObject({ backgroundColor: cobalt.colors.accent })
+    expect(flat(screen.getByTestId('control-indicator')).borderWidth).toBeUndefined()
     expect(flat(screen.getByTestId('control-indicator')).borderRadius).toBeUndefined()
   })
 
-  it('writes the selected label in the accent and the other labels in muted text', () => {
+  it('writes the selected label in the on-accent colour and the other labels in muted text', () => {
     render(control('b'))
-    expect(flat(screen.getByText('Two')).color).toBe(cobalt.colors.accent)
+    layOut(300)
+    settle('b')
+    expect(flat(screen.getByText('Two')).color).toBe(cobalt.colors.onAccent)
     expect(flat(screen.getByText('One')).color).toBe(cobalt.colors.textMuted)
   })
 
@@ -166,6 +165,23 @@ describe('the indicator is exactly the selected cell', () => {
     expect(timing).not.toHaveBeenCalled()
     timing.mockRestore()
   })
+})
+
+const item = (placeKey: number, value: 'a' | 'c') => (
+  <SegmentedControl options={options} value={value} onChange={jest.fn()} testID="control" placeKey={placeKey} />
+)
+
+it('places the indicator at once when the control shows the choice of another item', () => {
+  const timing = jest.spyOn(reanimated, 'withTiming')
+  render(item(1, 'a'))
+  layOut(300)
+  screen.rerender(item(1, 'a'))
+  timing.mockClear()
+  screen.rerender(item(2, 'c'))
+  screen.rerender(item(2, 'c'))
+  expect(frame()).toEqual({ x: 200, width: 100 })
+  expect(timing).not.toHaveBeenCalled()
+  timing.mockRestore()
 })
 
 it('gives each cell the test ID <testID>-<value>, with its selected state', () => {

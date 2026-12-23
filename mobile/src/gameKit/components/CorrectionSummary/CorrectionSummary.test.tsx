@@ -98,3 +98,9 @@ it('shows a suggestion line when the game gives one, and none otherwise', () => 
   rerender(<CorrectionSummary {...base} />)
   expect(screen.queryByTestId('suggest-fix')).toBeNull()
 })
+
+it('keeps the label of Play and announces busy while the game checks the puzzle', () => {
+  render(<CorrectionSummary {...base} canPlay={false} playBusy />)
+  expect(screen.getByTestId('play')).toHaveTextContent('Play this puzzle')
+  expect(screen.getByTestId('play').props.accessibilityState).toMatchObject({ busy: true, disabled: true })
+})

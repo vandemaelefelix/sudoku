@@ -2,6 +2,7 @@ import { Stack } from 'expo-router'
 import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { AccountProvider } from '@/account/components/AccountProvider'
+import { ConfirmReplaceProvider } from '@/components/ConfirmReplace'
 import { I18nProvider } from '@/i18n/components/I18nProvider'
 import { ScanShareDrainer } from '@/scanShare/components/ScanShareDrainer'
 import { ScanShareNotice } from '@/scanShare/components/ScanShareNotice'
@@ -41,10 +42,12 @@ export default function RootLayout() {
             <AccountProvider>
               <GameStorageProvider>
                 <SyncProvider>
-                  <ScanShareDrainer />
-                  <ScanShareNotice />
-                  <SplashRouteReady />
-                  <Stack screenOptions={{ headerShown: false }} screenLayout={ScreenShowLayout} />
+                  <ConfirmReplaceProvider>
+                    <ScanShareDrainer />
+                    <ScanShareNotice />
+                    <SplashRouteReady />
+                    <Stack screenOptions={{ headerShown: false }} screenLayout={ScreenShowLayout} />
+                  </ConfirmReplaceProvider>
                 </SyncProvider>
               </GameStorageProvider>
             </AccountProvider>

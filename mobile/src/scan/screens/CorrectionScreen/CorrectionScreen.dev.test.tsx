@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import type { CaptureOk, CaptureResult } from '@/scan/utils/captureResult.utils'
 import { capturing, okResult, review } from '@/scan/scan.testkit'
 import { cobalt } from '@/theme/themes/cobalt'
@@ -36,10 +36,12 @@ const devUi = (onSave?: (looks: readonly unknown[]) => Promise<boolean>, result 
 }
 
 describe('CorrectionScreen dev menu', () => {
-  it('opens from the wrench and closes again', () => {
+  it('opens from the wrench and closes again', async () => {
     devUi()
     expect(screen.getByTestId('dev-menu')).toBeTruthy()
     press('dev-close')
+    // The menu stays until it has moved down.
+    await act(async () => undefined)
     expect(screen.queryByTestId('dev-menu')).toBeNull()
   })
 

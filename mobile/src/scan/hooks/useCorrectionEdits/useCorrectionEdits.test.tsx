@@ -18,7 +18,6 @@ it('sets, switches and clears an open cell', () => {
   const scan = okResult()
   const { result } = renderHook(() => useCorrectionEdits(scan))
   act(() => result.current.actions.select(4))
-  expect(result.current.picking).toBe(true)
   act(() => result.current.actions.setDigit(8))
   expect(result.current.looks[4]).toEqual({ digit: '8', style: 'given', uncertain: false })
   expect(result.current.selected).toBeNull()
@@ -29,16 +28,14 @@ it('sets, switches and clears an open cell', () => {
   expect(result.current.looks[4]?.style).toBe('empty')
 })
 
-it('runs the check flow: Yes, No and a digit, then the summary', () => {
+it('runs the check flow: the read confirms, another digit fixes, then the summary', () => {
   const scan = okResult({ 0: printed(5, 0.2), 9: printed(3, 0.3) })
   const { result } = renderHook(() => useCorrectionEdits(scan))
   expect(result.current.flow).toEqual([0, 9])
   act(() => result.current.actions.startCheck())
   expect(result.current.selected).toBe(0)
-  act(() => result.current.actions.yes())
+  act(() => result.current.actions.setDigit(5))
   expect(result.current.selected).toBe(9)
-  act(() => result.current.actions.no())
-  expect(result.current.picking).toBe(true)
   act(() => result.current.actions.setDigit(8))
   expect(result.current.looks[9]?.digit).toBe('8')
   expect(result.current.selected).toBeNull()

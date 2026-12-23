@@ -90,7 +90,7 @@ export function AccountSection({ onSignIn }: AccountSectionProps) {
               label={t('account.delete.action')}
               tone="danger"
               accessibilityHint={t('account.delete.hint')}
-              disabled={deleting}
+              busy={deleting}
               onPress={confirmDelete}
             />
           ) : null}

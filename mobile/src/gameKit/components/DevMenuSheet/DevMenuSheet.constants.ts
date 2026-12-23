@@ -8,5 +8,5 @@ export const SAVE_TEXT = {
 
 export type SaveState = keyof typeof SAVE_TEXT
 
-/** Points: the side padding of the sheet. */
-export const SHEET_PADDING = 20
+/** Points: the side padding of the content of the sheet. It equals theme.space.xl. */
+export const SHEET_PADDING = 24

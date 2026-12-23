@@ -103,6 +103,12 @@ it('shows the detail of a level on its tab, and the streak only on All', async (
   expect(screen.getByText('No Expert games yet.')).toBeTruthy()
 })
 
+it('fades the content in when the numbers arrive', async () => {
+  renderScreen(await storageWithGames())
+  expect(screen.queryByTestId('stats-content')).toBeNull()
+  await waitFor(() => expect(screen.getByTestId('stats-content').props.entering).toBeDefined())
+})
+
 it('has a back button that calls onBack', async () => {
   const onBack = renderScreen(await storageWithGames())
   fireEvent.press(screen.getByRole('button', { name: 'Back' }))
@@ -150,24 +156,13 @@ it('says that the stats do not load when the storage fails', async () => {
   await waitFor(() => expect(screen.getByText('The stats do not load.')).toBeTruthy())
 })
 
-it('puts the title in the bar when a theme has no title block', async () => {
-  inTheme({ ...THEMES.cobalt, size: { ...THEMES.cobalt.size, titleBlock: 0 } })
+it.each(['cobalt', 'forest', 'bordeaux'] as const)('puts the title in the bar in %s', async (name) => {
+  inTheme(THEMES[name])
   renderScreen(await storageWithGames())
   await waitFor(() => screen.getByRole('tab', { name: 'All' }))
   expect(screen.queryByTestId('title-block')).toBeNull()
   expect(screen.getByRole('header', { name: 'Stats' })).toBeTruthy()
 })
-
-it.each(['cobalt', 'forest', 'bordeaux'] as const)(
-  'puts the title in a title block under the bar in %s',
-  async (name) => {
-    inTheme(THEMES[name])
-    renderScreen(await storageWithGames())
-    await waitFor(() => screen.getByRole('tab', { name: 'All' }))
-    expect(screen.getByTestId('title-block')).toBeTruthy()
-    expect(screen.getByRole('header', { name: 'Stats' })).toBeTruthy()
-  },
-)
 
 it('has no reset button outside the development variant', async () => {
   renderScreen(await storageWithGames())

@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react'
-import { Modal, Pressable, Text, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Icon } from '@/components/Icon'
+import { Text, View } from 'react-native'
+import { BottomSheet } from '@/components/BottomSheet'
 import { PanelButton } from '@/components/PanelButton'
 import { Toggle } from '@/components/Toggle'
-import { SAVE_TEXT, SHEET_PADDING, type SaveState } from './DevMenuSheet.constants'
+import { SAVE_TEXT, type SaveState } from './DevMenuSheet.constants'
 import { styles } from './DevMenuSheet.styles'
 
 type DevMenuSheetProps = {
@@ -44,41 +43,17 @@ export function DevSwitchRow({
 
 /** The shell of the dev menu of a correction screen. Development builds only: the screen renders it only under __DEV__. */
 export function DevMenuSheet({ visible, onClose, children, saveState, onSave, saveCaption }: DevMenuSheetProps) {
-  const { bottom } = useSafeAreaInsets()
   const busy = saveState === 'saving' || saveState === 'saved'
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable accessibilityLabel="Close the developer menu" onPress={onClose} style={styles.dismiss} />
-        <View
-          testID="dev-menu"
-          accessibilityViewIsModal
-          style={[styles.sheet, { paddingBottom: bottom + SHEET_PADDING }]}
-        >
-          <View style={styles.head}>
-            <View style={styles.titleRow}>
-              <Text style={styles.title}>Developer</Text>
-              <Text style={styles.note}>Dev build only</Text>
-            </View>
-            <Pressable
-              testID="dev-close"
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-              onPress={onClose}
-              style={styles.close}
-            >
-              <Icon name="close" tone="textMuted" />
-            </Pressable>
-          </View>
-          {children}
-          {onSave && (
-            <>
-              <PanelButton testID="save" label={SAVE_TEXT[saveState]} kind="primary" disabled={busy} onPress={onSave} />
-              <Text style={styles.caption}>{saveCaption}</Text>
-            </>
-          )}
-        </View>
-      </View>
-    </Modal>
+    <BottomSheet visible={visible} title="Developer" subtitle="Dev build only" testID="dev-menu" onClose={onClose}>
+      {children}
+      {onSave && (
+        <>
+          <PanelButton testID="save" label={SAVE_TEXT[saveState]} kind="primary" disabled={busy} onPress={onSave} />
+          <Text style={styles.caption}>{saveCaption}</Text>
+        </>
+      )}
+      <PanelButton testID="dev-close" label="Cancel" kind="text" onPress={onClose} />
+    </BottomSheet>
   )
 }
