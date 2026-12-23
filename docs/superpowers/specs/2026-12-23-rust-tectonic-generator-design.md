@@ -13,6 +13,7 @@ Draft. Agent-written from a design interview. The glossary defines level hit, ra
 7. The generator is written fresh. It is not an exact copy of the TypeScript generator.
 8. The maximum region size is a ceiling. Each puzzle has at least one region of that size, or of the largest size that fits.
 9. Across many puzzles, the average region has at least 70 % of the maximum region size. This applies to grids with at least 3 times that many cells.
+   Exception: at maximum size 4 with an even number of rows and of columns, every region has 4 cells. No other layout exists.
 10. A preset level is switched on when it passes the targets on the phone. This includes Hard, and Expert at 5 x 4.
 11. After the build and before the merge, one full run on a PC checks every setting. A fixed list of about 30 settings is timed on the phone. CI runs a small sample.
 12. iOS is required. CI builds it. The developer tests it on a Mac when the work is done. The time target applies to the reference phone only.
