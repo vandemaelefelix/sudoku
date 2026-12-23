@@ -9,6 +9,7 @@ import { ASSISTS_KEY, DEFAULT_ASSISTS, type AssistName } from '@/sudoku/constant
 import { useAssists } from '@/sudoku/hooks/useAssists'
 import { TECTONIC_ASSISTS_KEY } from '@/tectonic/constants/assists.constants'
 import { useTectonicAssists } from '@/tectonic/hooks/useTectonicAssists'
+import { HOME_GAME_KEY } from '@/preferences/constants/homeGame.constants'
 import { HAPTICS_KEY } from '@/preferences/constants/haptics.constants'
 import { useHaptics } from '@/preferences/hooks/useHaptics'
 import { POLICY_URL, SHARE_SCANS_KEY } from '@/scanShare/constants/scanShare.constants'
@@ -294,6 +295,7 @@ describe('Tectonic assists (TF-22, TF-23, TF-88)', () => {
       JSON.stringify({ region: true, neighbours: false, sameNumbers: true }),
     )
     expect(Storage.setItemAsync).not.toHaveBeenCalledWith(ASSISTS_KEY, expect.anything())
+    expect(Storage.setItemAsync).not.toHaveBeenCalledWith(HOME_GAME_KEY, expect.anything())
     fireEvent.press(screen.getByTestId('assist-game-sudoku'))
     expect(screen.getByLabelText('Box').props.accessibilityState).toMatchObject({ checked: true })
   })

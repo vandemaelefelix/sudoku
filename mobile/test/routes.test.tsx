@@ -582,6 +582,8 @@ describe('the techniques screen', () => {
     renderApp()
     fireEvent.press(await screen.findByTestId('home-game-tectonic'))
     fireEvent.press(await screen.findByRole('button', { name: 'Settings' }))
+    // Settings opens on the home game too.
+    expect(await screen.findByTestId('tectonic-assist-card')).toBeTruthy()
     fireEvent.press(await screen.findByRole('button', { name: 'Techniques' }))
     await waitFor(() => expect(screen).toHavePathname('/techniques'))
     expect(screen.getByTestId('tectonic-learn-list')).toBeTruthy()

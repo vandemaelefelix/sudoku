@@ -2,9 +2,11 @@ import type { HintTechniqueId } from '@sudoku/core'
 import { createAppIntl } from '@/i18n/utils/intl.utils'
 import { techniqueName } from '@/utils/hintText.utils'
 import { fireEvent, render, screen } from '@testing-library/react-native'
+import Storage from 'expo-sqlite/kv-store'
 import type { ReactNode } from 'react'
 import { Text } from 'react-native'
 import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
+import { HOME_GAME_KEY } from '@/preferences/constants/homeGame.constants'
 import { techniqueIds } from '@/techniques/utils/techniques.utils'
 import { TechniquesScreen } from './TechniquesScreen'
 
@@ -45,6 +47,7 @@ it('switches to the Tectonic list and back', () => {
   expect(screen.queryByRole('button', { name: 'X-wing' })).toBeNull()
   fireEvent.press(screen.getByTestId('techniques-game-sudoku'))
   expect(screen.getByRole('button', { name: 'X-wing' })).toBeTruthy()
+  expect(Storage.setItemAsync).not.toHaveBeenCalledWith(HOME_GAME_KEY, expect.anything())
 })
 
 it('has no switch while the Tectonic flag is off', () => {
