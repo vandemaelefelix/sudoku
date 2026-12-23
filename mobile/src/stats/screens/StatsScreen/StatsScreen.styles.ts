@@ -1,12 +1,11 @@
 import { StyleSheet } from 'react-native-unistyles'
-import { roleSized, roleText } from '@/theme/typography'
+import { roleSized } from '@/theme/typography'
 
 export const styles = StyleSheet.create((theme) => ({
-  titleBlock: { height: theme.size.titleBlock, justifyContent: 'flex-end', marginBottom: theme.space.md },
-  display: { ...roleText(theme.type.display), color: theme.colors.text },
-  controls: { gap: theme.space.md, marginBottom: theme.space.md },
+  // The flow layout gives no gap under the bar, so the first part keeps the gap of the stacked screens.
+  controls: { gap: theme.space.md, marginTop: theme.space.lg, marginBottom: theme.space.md },
   card: { marginBottom: theme.space.xl + theme.space.xs },
-  message: { ...roleSized(theme.type.body), color: theme.colors.textMuted },
+  message: { ...roleSized(theme.type.body), color: theme.colors.textMuted, marginTop: theme.space.lg },
   stripHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',

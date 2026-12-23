@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import { IntlProvider } from 'react-intl'
+import { StyleSheet } from 'react-native'
 import { CATALOGUES } from '@/i18n/messages'
 import { LoadingGrid } from './LoadingGrid'
 
@@ -27,4 +28,14 @@ it('renders the empty shimmer grid at the chosen size with no spinner or cancel 
     nativeEvent: { layout: { width: 320, height: 400 } },
   })
   expect(screen.getByTestId('tectonic-loading-canvas')).toBeTruthy()
+})
+
+it('paints the background below its own box, for a window that is first too short', () => {
+  render(
+    <IntlProvider locale="en" messages={CATALOGUES.en}>
+      <LoadingGrid target={{ rows: 8, cols: 7, level: 'expert' }} />
+    </IntlProvider>,
+  )
+  const underlay = StyleSheet.flatten(screen.getByTestId('tectonic-loading-underlay').props.style)
+  expect(underlay).toMatchObject({ position: 'absolute', top: '100%', left: 0, right: 0 })
 })

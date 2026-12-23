@@ -65,3 +65,13 @@ it('is at least 44 pt high', () => {
   render(<CardRow label="Haptics" testID="row" />)
   expect(StyleSheet.flatten(screen.getByTestId('row').props.style).minHeight).toBeGreaterThanOrEqual(44)
 })
+
+it('shows the wave line while its action runs, and does not press', () => {
+  const onPress = jest.fn()
+  render(<CardRow label="Delete" busy onPress={onPress} />)
+  const button = screen.getByRole('button')
+  expect(button.props.accessibilityState).toEqual({ disabled: true, busy: true })
+  expect(screen.getByTestId('busy-wave')).toBeTruthy()
+  fireEvent.press(button)
+  expect(onPress).not.toHaveBeenCalled()
+})

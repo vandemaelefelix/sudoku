@@ -18,8 +18,8 @@ type CorrectionState = {
 
 /**
  * The cells of the correction screen as the shared board cell shows them. tint -1: the screen draws the fill of the cells in a
- * layer of its own, so the tile of the open cell shows through. The open cell draws no conflict fill: the tile or the warning
- * surface lies under its digit.
+ * layer of its own, so the tile of the open cell shows through. The open cell draws no conflict fill: the tile lies under its
+ * digit.
  */
 export function correctionViews({ looks, open, conflicts, hints, solution, confidences }: CorrectionState): CellView[] {
   return looks.map((look, cell): CellView => {
@@ -36,7 +36,6 @@ export function correctionViews({ looks, open, conflicts, hints, solution, confi
       hintFill: 'none',
       tint: -1,
       badDigit: conflict,
-      warnFill: selected && look.uncertain,
       check: look.uncertain ? (selected ? 'open' : 'unsure') : 'none',
       cornerNote: String(hints[cell] ?? ''),
       solutionDigit: solution === null || look.digit !== '' ? 0 : (solution[cell] ?? 0),

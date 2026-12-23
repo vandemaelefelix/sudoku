@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { AuthButton } from '@/account/components/AuthButton'
+import { PanelButton } from '@/components/PanelButton'
 import { FormMessage } from '@/account/components/FormMessage'
 import { TextField } from '@/account/components/TextField'
 import type { AuthErrors } from '@/account/utils/authErrors.utils'
@@ -36,21 +36,21 @@ export function CodeStep({ email, busy, errors, onVerify, onResend, onEdit }: Co
       />
       <FormMessage tone="danger" message={errors.form && intl.formatMessage({ id: errors.form })} />
       <View style={styles.actions}>
-        <AuthButton
+        <PanelButton
           label={intl.formatMessage({ id: 'account.code.verify' })}
           kind="primary"
           busy={busy}
           onPress={verify}
         />
-        <AuthButton
+        <PanelButton
           label={intl.formatMessage({ id: 'account.code.resend' })}
-          kind="outline"
+          kind="second"
           disabled={busy}
           onPress={onResend}
         />
-        <AuthButton
+        <PanelButton
           label={intl.formatMessage({ id: 'account.code.otherEmail' })}
-          kind="outline"
+          kind="second"
           disabled={busy}
           onPress={onEdit}
         />

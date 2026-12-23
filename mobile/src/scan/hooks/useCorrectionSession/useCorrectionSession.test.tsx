@@ -50,7 +50,7 @@ describe('the panel state', () => {
     expect(result.current.looks).toEqual([])
   })
 
-  it('walks the summary, check and pick states', () => {
+  it('walks the summary and check states', () => {
     const { result } = session(review(flowScan()))
     expect(result.current.panel).toBe('summary')
     expect(result.current.toCheck).toBe(3)
@@ -59,14 +59,12 @@ describe('the panel state', () => {
     expect(result.current.openCell).toMatchObject({ cell: 3, look: { digit: '4', uncertain: true } })
     expect(result.current.hint).toBe(9)
     expect(result.current.flow).toEqual([3, 40, 70])
-    act(() => result.current.actions.no())
-    expect(result.current.panel).toBe('pick')
     act(() => result.current.actions.setDigit(9))
     expect(result.current.panel).toBe('check')
     expect(result.current.openCell?.cell).toBe(40)
     expect(result.current.looks[3]).toMatchObject({ digit: '9', style: 'entry', uncertain: false })
-    act(() => result.current.actions.yes())
-    act(() => result.current.actions.yes())
+    act(() => result.current.actions.setDigit(2))
+    act(() => result.current.actions.clear())
     expect(result.current.panel).toBe('summary')
     expect(result.current.toCheck).toBe(0)
   })
@@ -74,7 +72,7 @@ describe('the panel state', () => {
   it('opens a sure cell on the keypad, and closes it with a second tap', () => {
     const { result } = session(review(flowScan()))
     act(() => result.current.actions.select(0))
-    expect(result.current.panel).toBe('pick')
+    expect(result.current.panel).toBe('check')
     act(() => result.current.actions.select(0))
     expect(result.current.panel).toBe('summary')
   })
@@ -300,16 +298,13 @@ async function reactionPlaying(name: string): Promise<Reaction> {
 }
 
 describe('the haptic cues', () => {
-  it('ticks for Yes and No, and taps for a digit and Empty', () => {
+  it('taps for a digit and Empty, also when they confirm the read', () => {
     const { result } = session(review(flowScan()))
     act(() => result.current.actions.startCheck())
-    act(() => result.current.actions.yes())
-    act(() => result.current.actions.no())
+    act(() => result.current.actions.setDigit(4))
     act(() => result.current.actions.setDigit(2))
-    expect(mockPlay.mock.calls.map(([name]) => name)).toEqual(['tick', 'tick', 'tap'])
-    act(() => result.current.actions.select(0))
     act(() => result.current.actions.clear())
-    expect(mockPlay.mock.calls.map(([name]) => name)).toEqual(['tick', 'tick', 'tap', 'tap'])
+    expect(mockPlay.mock.calls.map(([name]) => name)).toEqual(['tap', 'tap', 'tap'])
   })
 
   it('plays nothing for the moves that open and close a cell', () => {

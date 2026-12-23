@@ -206,3 +206,31 @@ The correction panel and the page have the same fill in Light. Without the wavy 
 The panel has a top line of 1.5 points in the strong line colour, in both looks. In Colour the strong line is `white(0.55)`.
 This replaces the panel line in the "Cell line, panel line" row of decision 6. The cell line stays `white(0.3)`.
 The panel has no shadow and no backdrop.
+
+## Amendment 2026-12-23: the danger surface is not amber
+
+Decision 6 made the danger text and the danger fill the same amber. The custom puzzle sheet draws its error message in
+the danger colour on the danger surface. So the message had 1 : 1 and the player could not see it.
+
+A surface lies under text. The danger surface of the Colour look is `white(0.15)`, the value of the warning surface. This
+replaces the "fill" part of the "Danger text and fill outside the grid" row of decision 6. Danger text and danger marks,
+such as the mistake dots, stay amber. The contrast test checks danger on the danger surface in all six looks.
+
+## Amendment 2026-12-23: selected options and square corners
+
+Equal controls showed a selected option in several ways, and their corners had several radii.
+
+1. **A selected option is a solid accent fill with on-accent content.** This applies to the segmented control, the tabs
+   and the difficulty bars. It replaces the fill and the ring of decision 10, and the last sentence of the amendment of
+   2026-10-22 about the segmented control. The on-accent colour is white in Light and the page colour in Colour.
+2. **The label of a segment changes colour while the fill slides,** so a label is never white on the page at once.
+3. **The board keeps its own selection style,** the tile of the amendment of 2026-10-22.
+4. **Buttons, keys and cards have square corners.** The tokens `shape.radius.md` and `shape.radius.lg` are 0. Controls
+   over a camera image or a board stay round. The timer pill, the round tools, the dots and the finish card stay round.
+
+## Amendment 2026-12-23: section headings, and the tile on a doubtful cell
+
+1. **The section heading with its wavy rule is not only for Settings.** Every screen with sections uses it, for example
+   Stats. This extends decision 11.
+2. **The selection tile also shows on a doubtful cell** of the correction screen, so it slides from one doubtful cell to the
+   next. There it takes the warning surface, which the cell drew before. This extends the amendment of 2026-10-22.

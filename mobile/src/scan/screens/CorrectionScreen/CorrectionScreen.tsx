@@ -1,8 +1,12 @@
 import { Canvas, Picture } from '@shopify/react-native-skia'
+import { useState } from 'react'
 import { View } from 'react-native'
+import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated'
 import { CorrectionBar } from '@/gameKit/components/CorrectionBar'
 import { useCorrectionMotion } from '@/gameKit/hooks/useCorrectionMotion'
 import type { CorrectionLayout } from '@/gameKit/utils/correctionLayout.types'
+import { boardFit } from '@/gameKit/utils/correctionLayout.utils'
+import { useEased } from '@/hooks/useEased'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { CorrectionCells } from '@/scan/components/CorrectionCells'
 import { CorrectionTile } from '@/scan/components/CorrectionTile'
@@ -41,13 +45,18 @@ export function CorrectionScreen({ session: capture, layout, ...exits }: Correct
     curves: SCAN_CURVES,
   })
   const open = openCell?.cell ?? null
+  // The check panel is taller than the summary. On a small screen it covers the lower rows, so the board shrinks above it.
+  const [panelTop, setPanelTop] = useState<number | null>(null)
+  const fit = useEased(open === null ? 1 : boardFit(grid, panelTop), useReducedMotion() ? 0 : undefined)
+  const fitStyle = useAnimatedStyle(() => ({ transform: [{ scale: fit.get() }] }))
+  const fitOrigin = [grid.x + grid.width / 2, grid.y, 0]
   const transitioning = timing.clock !== undefined
-  // The tile of the open cell. An uncertain cell keeps its own ring and fill instead. During the transition no cell is
-  // open, and the tile stays away so it never slides with the grid.
+  // The tile of the open cell. During the transition no cell is open, and the tile stays away so it never slides with
+  // the grid.
   const tile =
-    transitioning || open === null || looks[open]?.uncertain !== false
+    transitioning || open === null
       ? null
-      : { ...cellRect(grid, cellSize, open), size: cellSize }
+      : { ...cellRect(grid, cellSize, open), size: cellSize, warning: looks[open]?.uncertain === true }
   const gridBox = { position: 'absolute', left: grid.x, top: grid.y, width: grid.width, height: grid.height } as const
   // The board and the lines mount with the transition and stay hidden under it. A new Skia canvas is blank until a later
   // display frame, so a canvas that mounted at the end of the transition would blink.
@@ -55,9 +64,6 @@ export function CorrectionScreen({ session: capture, layout, ...exits }: Correct
 
   return (
     <View testID="correction-screen" style={[styles.screen, !transitioning && styles.screenFilled]}>
-      <Canvas testID="correction-board" style={boardBox}>
-        <Picture picture={board} />
-      </Canvas>
       <CorrectionBar
         bar={layout.bar}
         title={layout.title}
@@ -67,27 +73,37 @@ export function CorrectionScreen({ session: capture, layout, ...exits }: Correct
         onRetake={actions.retake}
         onOpenDev={overlay.devTools ? () => overlay.setOpen(true) : undefined}
       />
-      <CorrectionTile rect={tile} />
-      <CorrectionCells
-        grid={grid}
-        looks={looks}
-        open={open}
-        conflicts={correction.conflictCells}
-        hints={correction.hints}
-        solution={correction.play.solution}
-        confidences={overlay.confidences}
-        pulse={correction.celebrated ? correction.pulse : undefined}
-        timing={timing}
-        onSelect={editable ? actions.select : undefined}
-      />
-      <Canvas testID="correction-lines" pointerEvents="none" style={boardBox}>
-        <Picture picture={lines} />
-      </Canvas>
+      <Animated.View
+        testID="correction-board-fit"
+        pointerEvents="box-none"
+        style={[styles.fit, { transformOrigin: fitOrigin }, fitStyle]}
+      >
+        <Canvas testID="correction-board" style={boardBox}>
+          <Picture picture={board} />
+        </Canvas>
+        <CorrectionTile rect={tile} />
+        <CorrectionCells
+          grid={grid}
+          looks={looks}
+          open={open}
+          conflicts={correction.conflictCells}
+          hints={correction.hints}
+          solution={correction.play.solution}
+          confidences={overlay.confidences}
+          pulse={correction.celebrated ? correction.pulse : undefined}
+          timing={timing}
+          onSelect={editable ? actions.select : undefined}
+        />
+        <Canvas testID="correction-lines" pointerEvents="none" style={boardBox}>
+          <Picture picture={lines} />
+        </Canvas>
+      </Animated.View>
       {correction.panel !== null && (
         <ScanCorrectionPanel
           session={correction}
           layout={layout}
           style={panelStyle}
+          onTop={setPanelTop}
           motion={motion}
           transitioning={transitioning}
           labelKinds={overlay.devTools && overlay.labelKinds}

@@ -22,9 +22,9 @@ Add a row before you use a new term in `nl.ts`. Do not use a second Dutch word f
 | notes | notities | The small pencil marks |
 | candidate | kandidaat | A digit that can still go in a cell |
 | empty | leeg | |
-| region | gebied | A group of Tectonic cells inside thick walls |
-| wall | muur | The thick line between two regions (needs a native check) |
-| line (Tectonic) | lijn | The thin edge between two cells of one region |
+| area (code and glossary: region) | gebied | A group of Tectonic cells inside thick lines |
+| thick line (code and glossary: wall) | dikke lijn | The line between two areas. Its button is "Dik" |
+| thin line (Tectonic) | dunne lijn | The edge between two cells of one area. Its button is "Dun" |
 | mine (a scanned digit) | mijn cijfer | A digit of the player on the correction screen. The glossary term is entry |
 | lattice | rooster | The grid of cells of a Tectonic game. Same word as grid |
 | neighbours | buren | The 8 cells that touch a Tectonic cell, also on the diagonal |
@@ -142,7 +142,7 @@ The names follow the Dutch sudoku sites where a Dutch name exists. The fish and 
 | medium (size) | middelgroot | The Tectonic size 8 by 7. The level Medium stays "gemiddeld" |
 | large | groot | The Tectonic size 11 by 9 |
 | custom | aangepast | The custom Tectonic sheet |
-| region size | gebiedsgrootte | The most cells in one region of a custom game |
+| area size | gebiedsgrootte | The most cells in one area of a custom game |
 | start | starten | The button that starts a custom game |
 | zoom | zoomen | "Tik op een gebied om in te zoomen" |
 | show the whole board | toon het hele rooster | The label of the icon button that returns the zoomed board to scale 1 |

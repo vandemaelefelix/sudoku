@@ -43,8 +43,7 @@ export function TectonicCorrectionPanel({
   const { actions, checks, draft, issues, play } = correction
   const { fix } = correction
   // The suggested fix takes the check state: it has the crop, the text and the buttons of a check.
-  const state: CorrectionPanelState =
-    fix !== null ? 'check' : checks.focus === null ? 'summary' : checks.picking ? 'pick' : 'check'
+  const state: CorrectionPanelState = fix !== null || checks.focus !== null ? 'check' : 'summary'
   const issue =
     issues.bigRegions.length > 0
       ? 'big'
@@ -80,7 +79,6 @@ export function TectonicCorrectionPanel({
       motion={motion}
       transitioning={transitioning}
       onTop={onTop}
-      failure={null}
       check={
         fix !== null ? (
           <TectonicFix
@@ -99,12 +97,9 @@ export function TectonicCorrectionPanel({
             draft={draft}
             checks={checks}
             flow={correction.flow}
-            picking={checks.picking}
             image={image}
             animate={motion}
             onClose={actions.close}
-            onYes={actions.yes}
-            onNo={actions.no}
             onDigit={actions.setDigit}
             onGiven={actions.setGiven}
             onWall={actions.setWall}
@@ -118,6 +113,7 @@ export function TectonicCorrectionPanel({
         level: play.level === null ? '' : intl.formatMessage({ id: LEVEL_LABELS[play.level] }),
         blockText: blockId === null ? null : intl.formatMessage({ id: blockId }),
         canPlay: play.canPlay,
+        playBusy: play.checking,
         canSolve: play.canSolve,
         solutionShown: play.solution !== null,
         full,

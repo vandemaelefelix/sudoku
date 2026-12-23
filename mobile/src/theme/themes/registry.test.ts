@@ -32,6 +32,15 @@ describe('the theme registry', () => {
     }
   })
 
+  it('gives keys, cards and buttons square corners', () => {
+    for (const theme of [...Object.values(THEMES), ...Object.values(COLOUR_THEMES)]) {
+      expect(theme.shape.radius).toMatchObject({ md: 0, lg: 0, xl: 0 })
+      expect(theme.components.button.radius).toBe(0)
+      expect(theme.components.panel.keyRadius).toBe(0)
+      expect(theme.components.summary.radius).toBe(0)
+    }
+  })
+
   it('shares the type, the sizes and the shape between the two appearances of a colourway', () => {
     for (const name of THEME_NAMES) {
       const light = THEMES[name]

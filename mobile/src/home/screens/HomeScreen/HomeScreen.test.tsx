@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router'
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
-import { Alert, Text, type AlertButton } from 'react-native'
+import { Text } from 'react-native'
 import { createGame, createTectonicGame, generate, generateTectonic } from '@sudoku/core'
+import { ConfirmReplaceProvider } from '@/components/ConfirmReplace'
 import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { createMemoryStorage, type GameStorage } from '@/storage'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
@@ -15,7 +16,9 @@ function renderHome(storage: GameStorage = createMemoryStorage(), owner: string 
         <GameStorageContext value={storage}>
           <FeatureFlagsContext value={new Set(['tectonic'] as const)}>
             <OwnerContext value={owner}>
-              <Stack screenOptions={{ headerShown: false }} />
+              <ConfirmReplaceProvider>
+                <Stack screenOptions={{ headerShown: false }} />
+              </ConfirmReplaceProvider>
             </OwnerContext>
           </FeatureFlagsContext>
         </GameStorageContext>
@@ -29,16 +32,19 @@ function renderHome(storage: GameStorage = createMemoryStorage(), owner: string 
   return storage
 }
 
-function answerAlert(text: string) {
-  return jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons?: AlertButton[]) => {
-    buttons?.find((button) => button.text === text)?.onPress?.()
-  })
+// Presses a button of the "Start a new game?" sheet, once it shows.
+const answer = async (testID: 'replace-confirm' | 'replace-cancel') => {
+  const button = await screen.findByTestId(testID)
+  await act(async () => fireEvent.press(button))
 }
 
-// The alert answers at once, so the start goes on in the same turn. act keeps its router update inside the test.
+// act keeps the router update of the start inside the test.
 const pressLevel = async (name: string) => {
   const button = await screen.findByRole('button', { name })
-  await act(async () => fireEvent.press(button))
+  // A block, so act does not wait for the start: it resolves only after the answer of the player.
+  await act(async () => {
+    fireEvent.press(button)
+  })
 }
 
 async function startEasy(storage: GameStorage) {
@@ -50,6 +56,11 @@ async function startEasy(storage: GameStorage) {
     owner: null,
   })
 }
+
+// The reanimated mock of expo-router/testing-library has no useReducedMotion. With it on, a sheet closes at once.
+beforeAll(() => {
+  jest.requireMock<{ useReducedMotion(): boolean }>('react-native-reanimated').useReducedMotion = () => true
+})
 
 afterEach(() => jest.restoreAllMocks())
 
@@ -75,10 +86,9 @@ it('starts the game for the signed-in owner', async () => {
 it('asks before it replaces a game in progress, and Cancel keeps that game and stays home', async () => {
   const storage = createMemoryStorage()
   await startEasy(storage)
-  const alert = answerAlert('Cancel')
   renderHome(storage)
   await pressLevel('Hard')
-  await waitFor(() => expect(alert).toHaveBeenCalledTimes(1))
+  await answer('replace-cancel')
   expect(screen).toHavePathname('/')
   expect(await storage.puzzles.current('sudoku')).toMatchObject({ level: 'easy' })
 })
@@ -86,9 +96,9 @@ it('asks before it replaces a game in progress, and Cancel keeps that game and s
 it('replaces the game in progress on New game', async () => {
   const storage = createMemoryStorage()
   await startEasy(storage)
-  answerAlert('New game')
   renderHome(storage)
   await pressLevel('Hard')
+  await answer('replace-confirm')
   await waitFor(() => expect(screen).toHavePathname('/game'))
   expect(await storage.puzzles.current('sudoku')).toMatchObject({ level: 'hard' })
 })
@@ -204,17 +214,14 @@ describe('the game slider', () => {
       game: { ...createTectonicGame(generateTectonic(3, 5, 4, 'easy')), playedMs: 0, hintsUsed: 0 },
       owner: null,
     })
-    const alert = answerAlert('Cancel')
     renderHome(storage)
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
     await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-medium')))
     fireEvent.press(await screen.findByTestId('tectonic-level-easy'))
-    await waitFor(() =>
-      expect(alert).toHaveBeenCalledWith('Start a new Tectonic game?', expect.any(String), expect.any(Array)),
-    )
+    expect(await screen.findByRole('header', { name: 'Start a new Tectonic game?' })).toBeTruthy()
+    await answer('replace-cancel')
     expect(await storage.puzzles.current('tectonic')).toMatchObject({ game: { layout: { rows: 5, cols: 4 } } })
     expect(screen).not.toHavePathname('/tectonic')
-    alert.mockRestore()
   })
 
   it('continues the live Tectonic game', async () => {

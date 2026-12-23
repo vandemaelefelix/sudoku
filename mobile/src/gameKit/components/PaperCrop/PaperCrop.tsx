@@ -27,16 +27,33 @@ type PaperCropProps = {
   span?: number
   /** The dots on the frame. They default to the 4 corners. */
   marks?: readonly CropMark[]
+  /** The part of the frame that stays clear, 0 to 1 across it. The paper around it fades. */
+  clear?: { x: number; y: number; width: number; height: number } | undefined
   label: string
   /** Pan the crop across the photo to a new place. False: the crop jumps. */
   animate?: boolean
   testID?: string
+  /** Points: the side of the frame. */
+  side?: number
 }
 
 /** Points: the offset of the grid image that puts the window in the frame. */
-function offsetOf(at: { x: number; y: number }, span: number) {
-  const cell = CROP_SIDE / span
+function offsetOf(at: { x: number; y: number }, span: number, side: number) {
+  const cell = side / span
   return { x: -at.x * cell, y: -at.y * cell }
+}
+
+/** Points: the 4 parts of the frame around the clear part: above, below, left and right of it. */
+function shadesAround({ x, y, width, height }: NonNullable<PaperCropProps['clear']>, side: number) {
+  const top = y * side
+  const bottom = (y + height) * side
+  const middle = { top, height: bottom - top }
+  return [
+    { left: 0, top: 0, width: side, height: top },
+    { left: 0, top: bottom, width: side, height: side - bottom },
+    { left: 0, ...middle, width: x * side },
+    { left: (x + width) * side, ...middle, width: side - (x + width) * side },
+  ]
 }
 
 /** A window on the scanned paper, cut from the straightened grid and framed by dots: one paper cell, or the place of an edge. */
@@ -47,12 +64,14 @@ export function PaperCrop({
   at,
   span = 1,
   marks = CORNERS,
+  clear,
   label,
   animate = false,
   testID = 'paper-crop',
+  side = CROP_SIDE,
 }: PaperCropProps) {
-  const cell = CROP_SIDE / span
-  const start = offsetOf(at, span)
+  const cell = side / span
+  const start = offsetOf(at, span, side)
   const x = useSharedValue(start.x)
   const y = useSharedValue(start.y)
   const opacity = useSharedValue(1)
@@ -62,7 +81,7 @@ export function PaperCrop({
     const from = shown.current
     shown.current = { at, span }
     if (from.at.x === at.x && from.at.y === at.y && from.span === span) return
-    const to = offsetOf(at, span)
+    const to = offsetOf(at, span, side)
     // A new span rescales the image, so the crop jumps instead of panning.
     if (!animate || from.span !== span) {
       x.set(to.x)
@@ -74,8 +93,8 @@ export function PaperCrop({
     const moveY = at.y - from.at.y
     // The pan always starts one window back along the move. For a neighbour that is the old place. A far jump stays a short
     // pan and fades in, so the crop never sweeps across the whole photo.
-    x.set(to.x + Math.sign(moveX) * CROP_SIDE)
-    y.set(to.y + Math.sign(moveY) * CROP_SIDE)
+    x.set(to.x + Math.sign(moveX) * side)
+    y.set(to.y + Math.sign(moveY) * side)
     const timing = { duration: PAN_MS, easing: easeOut }
     x.set(withTiming(to.x, timing))
     y.set(withTiming(to.y, timing))
@@ -83,13 +102,14 @@ export function PaperCrop({
       opacity.set(FAR_OPACITY)
       opacity.set(withTiming(1, timing))
     }
-  }, [at, span, animate, x, y, opacity])
+  }, [at, span, side, animate, x, y, opacity])
 
+  const box = { width: side, height: side }
   return (
-    <View testID={testID} style={styles.frame}>
-      <View accessible accessibilityRole="image" accessibilityLabel={label} style={styles.crop}>
+    <View testID={testID} style={[styles.frame, box]}>
+      <View accessible accessibilityRole="image" accessibilityLabel={label} style={[styles.crop, box]}>
         {image && (
-          <Canvas style={styles.crop}>
+          <Canvas style={[styles.crop, box]}>
             <SkiaImage
               image={image}
               x={x}
@@ -102,11 +122,20 @@ export function PaperCrop({
           </Canvas>
         )}
       </View>
+      {clear &&
+        shadesAround(clear, side).map((shade) => (
+          <View
+            key={`${shade.left}-${shade.top}`}
+            testID="paper-crop-shade"
+            pointerEvents="none"
+            style={[styles.shade, shade]}
+          />
+        ))}
       {marks.map((mark) => (
         <View
           key={`${mark.x}-${mark.y}`}
           pointerEvents="none"
-          style={[styles.dot, { left: mark.x * CROP_SIDE, top: mark.y * CROP_SIDE }]}
+          style={[styles.dot, { left: mark.x * side, top: mark.y * side }]}
         />
       ))}
     </View>

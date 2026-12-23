@@ -1,7 +1,7 @@
 import { useFeatureFlag } from '@/hooks/useFeatureFlag'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Text, View } from 'react-native'
-import { useUnistyles } from 'react-native-unistyles'
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated'
 import { GAME_TYPES, TECTONIC_SIZES, type GameType } from '@sudoku/core'
 import { CardRow } from '@/components/CardRow'
 import { Screen } from '@/components/Screen'
@@ -24,7 +24,12 @@ import { useStats, type StatsData } from '@/stats/hooks/useStats'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { SUDOKU, type GameKey } from '@/storage'
 import { isDevelopmentVariant } from '@/utils/appVariant.utils'
+import { easeOut } from '@/utils/motion.utils'
+import { CONTENT_FADE_MS } from './StatsScreen.constants'
 import { styles } from './StatsScreen.styles'
+
+// The numbers fade in when they arrive. A fade is no movement, so it stays with Reduce Motion.
+const CONTENT_IN = FadeIn.duration(CONTENT_FADE_MS).easing(easeOut).reduceMotion(ReduceMotion.Never)
 
 type StatsScreenProps = {
   onBack(): void
@@ -64,7 +69,6 @@ function Overview({ data }: { data: StatsData }) {
 
 /** The card of all levels, then a tab bar: the overview of all levels, or the detail of one level. */
 export function StatsScreen({ onBack, footer, refreshKey = 0 }: StatsScreenProps) {
-  const { theme } = useUnistyles()
   const [tab, setTab] = useState<StatsTab>('all')
   // includeScanned also reaches the Tectonic side: the shared streak counts a scanned Sudoku win the same way on both sides (TF-78).
   // The screen opens on the game of the home slider. The switch here does not change the slider.
@@ -88,24 +92,14 @@ export function StatsScreen({ onBack, footer, refreshKey = 0 }: StatsScreenProps
   // A reset changes the key, so the numbers load again.
   const [reloadKey, setReloadKey] = useState(0)
   const state = useStats(includeScanned, reloadKey + refreshKey, gameKey)
-  // A theme with a title block shows a large title under the bar. The others put the title in the bar.
-  const hasTitleBlock = theme.size.titleBlock > 0
-
   return (
     <Screen layout="flow">
-      <ScreenHeader title={hasTitleBlock ? undefined : title} onBack={onBack} />
-      {hasTitleBlock && (
-        <View testID="title-block" style={styles.titleBlock}>
-          <Text accessibilityRole="header" style={styles.display}>
-            {title}
-          </Text>
-        </View>
-      )}
+      <ScreenHeader title={title} onBack={onBack} />
       {state.status === 'failed' && (
         <Text style={styles.message}>{intl.formatMessage({ id: 'stats.loadFailed' })}</Text>
       )}
       {state.status === 'ready' && (
-        <>
+        <Animated.View testID="stats-content" entering={CONTENT_IN}>
           <View style={styles.controls}>
             {tectonicOn && (
               <SegmentedControl
@@ -174,7 +168,7 @@ export function StatsScreen({ onBack, footer, refreshKey = 0 }: StatsScreenProps
             </View>
           )}
           {isDevelopmentVariant() && <ResetStats onReset={() => setReloadKey((key) => key + 1)} />}
-        </>
+        </Animated.View>
       )}
       {footer}
     </Screen>

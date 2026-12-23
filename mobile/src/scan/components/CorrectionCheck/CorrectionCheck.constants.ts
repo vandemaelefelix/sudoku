@@ -7,6 +7,3 @@ export const KIND_LABELS: readonly { style: CellStyle; label: string }[] = [
   { style: 'notes', label: 'Notes' },
   { style: 'empty', label: 'Empty' },
 ]
-
-/** Milliseconds the question and the cell place take to fade in for the next cell. */
-export const TEXT_FADE_MS = 180

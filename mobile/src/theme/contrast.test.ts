@@ -19,6 +19,7 @@ const TEXT_PAIRS: Pair[] = [
   ['on-accent on accent', (t) => t.colors.onAccent, (t) => t.colors.accent],
   ['warning text on warning surface', (t) => t.colors.warningText, (t) => t.colors.warningSurface],
   ['danger on surface', (t) => t.colors.danger, (t) => t.colors.surface],
+  ['danger on danger surface', (t) => t.colors.danger, (t) => t.colors.dangerSurface],
   ['conflict on conflict fill', (t) => t.components.cell.conflict, (t) => t.components.cell.conflictFill],
   ...(['fill', 'peer', 'same', 'selected'] as const).flatMap((fill): Pair[] => [
     [`given on ${fill}`, (t) => t.components.cell.given, (t) => t.components.cell[fill]],
@@ -40,8 +41,6 @@ const TEXT_PAIRS: Pair[] = [
   // The selection tile (ADR-026): a given and the notes of the selected cell.
   ['given on the selection tile', (t) => t.components.cell.given, (t) => t.components.cell.selectedTile],
   ['note on the selection tile', (t) => t.components.cell.selectedNote, (t) => t.components.cell.selectedTile],
-  // A segmented control and a tab bar draw their selected cell with the fill of the selected grid cell.
-  ['accent label on the selected cell', (t) => t.colors.accent, (t) => t.components.cell.selected],
   ['muted label on a segment', (t) => t.colors.textMuted, (t) => t.colors.surface],
   [
     'primary button text on the primary button',

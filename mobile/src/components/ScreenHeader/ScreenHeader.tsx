@@ -5,8 +5,7 @@ import { pressedStyles } from '@/theme/pressed.styles'
 import { styles } from './ScreenHeader.styles'
 
 type ScreenHeaderProps = {
-  /** The title in the bar. A screen with its own title block gives none. */
-  title?: string | undefined
+  title: string
   onBack(): void
 }
 
@@ -23,11 +22,9 @@ export function ScreenHeader({ title, onBack }: ScreenHeaderProps) {
       >
         <Icon name="back" tone="text" />
       </Pressable>
-      {title !== undefined && (
-        <Text accessibilityRole="header" style={styles.title}>
-          {title}
-        </Text>
-      )}
+      <Text accessibilityRole="header" style={styles.title}>
+        {title}
+      </Text>
     </View>
   )
 }

@@ -1,24 +1,10 @@
 import { StyleSheet } from 'react-native-unistyles'
-import { roleSized, roleText } from '@/theme/typography'
+import { roleSized } from '@/theme/typography'
 
 export const styles = StyleSheet.create((theme) => ({
-  gestureRoot: { flex: 1 },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.scrim },
-  sheet: {
-    // Lets the sheet fit under the top inset, so that its ScrollView can scroll.
-    flexShrink: 1,
-    width: '100%',
-    maxWidth: theme.size.content,
-    alignSelf: 'center',
-    gap: theme.space.md,
-    paddingTop: theme.space.xl,
-    paddingHorizontal: theme.space.xl,
-    borderTopLeftRadius: theme.components.panel.radius,
-    borderTopRightRadius: theme.components.panel.radius,
-    backgroundColor: theme.components.panel.fill,
-    boxShadow: theme.elevation.sheet,
-  },
-  title: { ...roleText(theme.type.question), color: theme.colors.text },
+  body: { gap: theme.space.md },
+  // It keeps the room of a message that does not show yet.
+  reserved: { opacity: 0 },
   gridSection: { alignItems: 'center', gap: theme.space.sm },
   gridBox: {
     borderWidth: theme.shape.stroke.thin,
@@ -63,7 +49,6 @@ export const styles = StyleSheet.create((theme) => ({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: theme.space.md,
-    borderRadius: theme.shape.radius.sm,
   },
   sizeText: { ...roleSized(theme.type.button), color: theme.colors.text },
   sizeEditRow: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
@@ -88,7 +73,6 @@ export const styles = StyleSheet.create((theme) => ({
     height: theme.size.touch * 0.85,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: theme.shape.radius.sm,
     borderWidth: theme.shape.stroke.thin,
     borderColor: theme.colors.lineStrong,
     backgroundColor: theme.colors.surface,
@@ -116,28 +100,16 @@ export const styles = StyleSheet.create((theme) => ({
   },
   difficultyOptionSelected: {
     borderColor: theme.colors.accent,
-    backgroundColor: theme.colors.accentSoft,
+    backgroundColor: theme.colors.accent,
   },
   barTrack: { height: 28, width: 16, justifyContent: 'flex-end' },
   bar: { width: '100%', borderRadius: 2, backgroundColor: theme.colors.lineStrong },
-  barSelected: { backgroundColor: theme.colors.accent },
+  barSelected: { backgroundColor: theme.colors.onAccent },
   difficultyLabel: { ...roleSized(theme.type.caption), color: theme.colors.textMuted },
-  difficultyLabelSelected: { color: theme.colors.text },
+  difficultyLabelSelected: { color: theme.colors.onAccent },
   errorBox: {
     padding: theme.space.md,
-    borderRadius: theme.shape.radius.sm,
     backgroundColor: theme.colors.dangerSurface,
   },
   errorText: { ...roleSized(theme.type.caption), color: theme.colors.danger },
-  startButton: {
-    minHeight: theme.size.touch,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: theme.components.button.radius,
-    backgroundColor: theme.colors.accent,
-  },
-  startDisabled: { opacity: theme.opacity.disabled },
-  startLabel: { ...roleSized(theme.type.button), color: theme.colors.onAccent },
-  cancel: { minHeight: theme.size.touch, justifyContent: 'center', alignItems: 'center' },
-  cancelLabel: { ...roleSized(theme.type.caption), color: theme.colors.textMuted },
 }))

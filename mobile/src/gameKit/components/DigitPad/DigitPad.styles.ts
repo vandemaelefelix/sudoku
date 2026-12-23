@@ -3,10 +3,10 @@ import { roleFont, roleText } from '@/theme/typography'
 
 export const styles = StyleSheet.create((theme) => ({
   pad: { gap: 8 },
+  footer: { justifyContent: 'center' },
   row: { flexDirection: 'row', gap: 8 },
   key: {
     flex: 1,
-    height: 50,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: theme.components.panel.keyRadius,
@@ -14,7 +14,7 @@ export const styles = StyleSheet.create((theme) => ({
   },
   keyCurrent: { backgroundColor: theme.components.button.primary },
   keyText: { ...roleFont(theme.type.key), fontSize: theme.type.key.scale * 0.85, color: theme.colors.text },
-  keyTextCurrent: { color: theme.components.button.onPrimary },
+  textCurrent: { color: theme.components.button.onPrimary },
   emptyText: { ...roleText(theme.type.label), color: theme.colors.textMuted },
   hint: {
     position: 'absolute',

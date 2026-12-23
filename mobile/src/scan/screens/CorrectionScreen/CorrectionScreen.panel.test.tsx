@@ -11,54 +11,51 @@ import { CorrectionScreen } from './CorrectionScreen'
 import { capturing } from '@/scan/scan.testkit'
 import { clock, entering, flowScan, given, layout, press, style, ui } from './CorrectionScreen.testkit'
 
+const boardStyle = () => style('correction-board-fit') as { transform: [{ scale: number }] }
+
+const panelAt = (y: number) =>
+  fireEvent(screen.getByTestId('correction-panel'), 'layout', { nativeEvent: { layout: { y } } })
+
 describe('CorrectionScreen check flow', () => {
   it('opens the first cell to check from the summary, with the progress and the question', () => {
     render(ui(flowScan()))
     expect(screen.getByText('3 cells to check')).toBeTruthy()
     press('start-check')
-    expect(screen.getByTestId('correction-question')).toHaveTextContent('Is this a 4?')
+    expect(screen.getByTestId('correction-question')).toHaveTextContent('What is it?')
     expect(screen.getByText('Row 1, column 4')).toBeTruthy()
     expect(screen.getByLabelText('0 of 3 cells checked')).toBeTruthy()
-    expect(screen.getByTestId('correction-yes')).toHaveTextContent('Yes, 4')
+    expect(screen.getByTestId('correction-key-4').props.accessibilityState).toMatchObject({ selected: true })
     expect(screen.getByTestId('cell-crop')).toBeTruthy()
-    expect(style('correction-fill-3')).toMatchObject({ backgroundColor: cobalt.colors.warningSurface })
+    expect(style('correction-tile')).toMatchObject({ backgroundColor: cobalt.colors.warningSurface })
   })
 
-  it('ticks for Yes', () => {
+  it('confirms the read with a tap on the highlighted key, with the tap of a number key', () => {
     render(ui(flowScan()))
     press('start-check')
-    jest.mocked(Haptics.selectionAsync).mockClear()
-    press('correction-yes')
-    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1)
-  })
-
-  it('moves to the next cell after Yes and removes the ring', () => {
-    render(ui(flowScan()))
-    press('start-check')
-    press('correction-yes')
+    jest.mocked(Haptics.impactAsync).mockClear()
+    press('correction-key-4')
+    expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light)
     expect(screen.queryByTestId('correction-ring-3')).toBeNull()
-    expect(screen.getByTestId('correction-question')).toHaveTextContent('Is this a 2?')
+    expect(screen.getByTestId('correction-cell-3')).toHaveTextContent('4')
     expect(screen.getByLabelText('1 of 3 cells checked')).toBeTruthy()
   })
 
-  it('shows the keypad after No, with the second guess ringed, and a digit fixes the cell and moves on', () => {
+  it('opens a cell to check on the keypad, with the second guess ringed, and a digit fixes the cell and moves on', () => {
     render(ui(flowScan()))
     press('start-check')
-    press('correction-no')
-    expect(screen.getByTestId('correction-question')).toHaveTextContent('What is it?')
     expect(screen.getByTestId('correction-key-9')).toContainElement(screen.getByTestId('correction-hint'))
     press('correction-key-9')
     expect(screen.getByTestId('correction-cell-3')).toHaveTextContent('9')
-    expect(screen.getByTestId('correction-question')).toHaveTextContent('Is this a 2?')
+    expect(screen.getByText('Row 5, column 5')).toBeTruthy()
   })
 
   it('goes back to the summary after the last cell, ready to check the givens', () => {
     render(ui(flowScan()))
     press('start-check')
-    press('correction-yes')
-    press('correction-yes')
-    expect(screen.getByTestId('correction-question')).toHaveTextContent('Is this empty?')
-    press('correction-yes')
+    press('correction-key-4')
+    press('correction-key-2')
+    expect(screen.getByTestId('correction-clear').props.accessibilityState).toMatchObject({ selected: true })
+    press('correction-clear')
     expect(screen.queryByTestId('correction-check')).toBeNull()
     expect(screen.getByTestId('correction-summary')).toBeTruthy()
     expect(screen.queryByText(/to check/)).toBeNull()
@@ -67,7 +64,7 @@ describe('CorrectionScreen check flow', () => {
   it('closes the check at any time, and the count follows the answers', () => {
     render(ui(flowScan()))
     press('start-check')
-    press('correction-yes')
+    press('correction-key-4')
     press('correction-close')
     expect(screen.getByTestId('correction-summary')).toBeTruthy()
     expect(screen.getByText('2 cells to check')).toBeTruthy()
@@ -92,6 +89,20 @@ describe('CorrectionScreen check flow', () => {
     expect(screen.getByTestId('correction-summary')).toBeTruthy()
   })
 
+  it('fits the board above a check panel that would cover it, and only while a cell is open', () => {
+    render(ui(flowScan()))
+    press('correction-press-80')
+    const covering = layout.grid.y + layout.grid.height - 60
+    panelAt(covering)
+    // The Reanimated mock reads a shared value at render, so render once more.
+    press('correction-press-0')
+    press('correction-press-80')
+    expect(boardStyle().transform[0].scale).toBeCloseTo((covering - 12 - layout.grid.y) / layout.grid.height)
+    press('correction-close')
+    panelAt(covering - 1)
+    expect(boardStyle().transform[0].scale).toBe(1)
+  })
+
   it('plays the swap when the panel changes state, and grows the panel to the keypad', () => {
     render(ui(flowScan()))
     expect(entering(screen.getByTestId('correction-summary'))).toBeDefined()
@@ -104,10 +115,9 @@ describe('CorrectionScreen check flow', () => {
     render(ui(flowScan()))
     press('start-check')
     const check = screen.getByTestId('correction-check')
-    press('correction-yes')
+    press('correction-key-4')
     expect(screen.getByTestId('correction-check')).toBe(check)
     expect(entering(screen.getByTestId('correction-question'))).toBeDefined()
-    expect(entering(screen.getByText('Yes, 2'))).toBeDefined()
   })
 
   it('plays no swap and no resize with Reduce Motion', () => {

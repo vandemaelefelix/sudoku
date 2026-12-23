@@ -3,14 +3,12 @@ import { hasDigit, type CellLook, type CellStyle } from '@/scan/utils/correction
 
 /**
  * The edits of the correction screen, on top of the looks of the scanner result.
- * overrides: the cells the player changed. checked: the cells the player confirmed with Yes.
- * selected: the cell in the panel, or null for the summary state. picking: the panel shows the keypad (the pick state).
+ * overrides: the cells the player changed or confirmed.
+ * selected: the cell in the panel, or null for the summary state.
  */
 export type CorrectionEdits = {
   overrides: Readonly<Record<number, CellLook>>
-  checked: Readonly<Record<number, true>>
   selected: number | null
-  picking: boolean
 }
 
 /** The plain grid that a game loads (SUD-03). 0 is an empty cell. A cell holds a given or an entry, never both. */
@@ -18,15 +16,11 @@ export type CorrectedGrid = { givens: number[]; entries: number[] }
 
 const UNITS = [...ROWS, ...COLUMNS, ...BOXES]
 
-export const NO_EDITS: CorrectionEdits = { overrides: {}, checked: {}, selected: null, picking: false }
+export const NO_EDITS: CorrectionEdits = { overrides: {}, selected: null }
 
 /** The look of each cell after the edits. base: the looks of the scanner result. */
 export function editedLooks(base: readonly CellLook[], edits: CorrectionEdits): CellLook[] {
-  return base.map((look, cell) => {
-    const own = edits.overrides[cell]
-    if (own) return own
-    return edits.checked[cell] ? { ...look, uncertain: false } : look
-  })
+  return base.map((look, cell) => edits.overrides[cell] ?? look)
 }
 
 /** The next cell to check after `after`, in reading order, from the start again at the end. Null when none is left. */
@@ -38,27 +32,20 @@ export function nextToCheck(looks: readonly CellLook[], after: number): number |
   return null
 }
 
-/** A tap on the selected cell closes it. A sure cell opens on the keypad: it has nothing to confirm. */
-export function selectCell(base: readonly CellLook[], edits: CorrectionEdits, cell: number): CorrectionEdits {
-  if (edits.selected === cell) return closeCell(edits)
-  const look = editedLooks(base, edits)[cell]
-  return { ...edits, selected: cell, picking: !look?.uncertain }
+/** A tap on the selected cell closes it. */
+export function selectCell(edits: CorrectionEdits, cell: number): CorrectionEdits {
+  return edits.selected === cell ? closeCell(edits) : { ...edits, selected: cell }
 }
 
-/** Opens the first cell to check, in the check state. */
+/** Opens the first cell to check. */
 export function startCheck(base: readonly CellLook[], edits: CorrectionEdits): CorrectionEdits {
   const looks = editedLooks(base, edits)
   const first = looks[0]?.uncertain ? 0 : nextToCheck(looks, 0)
-  return first === null ? edits : { ...edits, selected: first, picking: false }
+  return first === null ? edits : { ...edits, selected: first }
 }
 
 export function closeCell(edits: CorrectionEdits): CorrectionEdits {
-  return edits.selected === null && !edits.picking ? edits : { ...edits, selected: null, picking: false }
-}
-
-/** No: the read is wrong, so the panel shows the keypad. */
-export function answerNo(edits: CorrectionEdits): CorrectionEdits {
-  return edits.selected === null ? edits : { ...edits, picking: true }
+  return edits.selected === null ? edits : { ...edits, selected: null }
 }
 
 /** An answer on a cell to check moves to the next cell to check. An answer on a sure cell goes back to the summary state. */
@@ -68,21 +55,17 @@ function answer(base: readonly CellLook[], edits: CorrectionEdits, next: Partial
   const wasUncertain = editedLooks(base, edits)[cell]?.uncertain ?? false
   const after = { ...edits, ...next }
   const selected = wasUncertain ? nextToCheck(editedLooks(base, after), cell) : null
-  return { ...after, selected, picking: false }
-}
-
-/** Yes: the read is right. The ring goes. */
-export function answerYes(base: readonly CellLook[], edits: CorrectionEdits): CorrectionEdits {
-  const cell = edits.selected
-  if (cell === null) return edits
-  return answer(base, edits, { checked: { ...edits.checked, [cell]: true } })
+  return { ...after, selected }
 }
 
 function override(edits: CorrectionEdits, cell: number, look: CellLook): Partial<CorrectionEdits> {
   return { overrides: { ...edits.overrides, [cell]: look } }
 }
 
-/** A digit in a cell without one becomes a given, because a missed printed digit is the common case. */
+/**
+ * A digit in a cell without one becomes a given, because a missed printed digit is the common case. The digit that the cell
+ * reads already confirms the read.
+ */
 export function setDigit(base: readonly CellLook[], edits: CorrectionEdits, digit: Digit): CorrectionEdits {
   const cell = edits.selected
   if (cell === null) return edits
@@ -91,11 +74,13 @@ export function setDigit(base: readonly CellLook[], edits: CorrectionEdits, digi
   return answer(base, edits, override(edits, cell, { digit: String(digit), style, uncertain: false }))
 }
 
-/** Empty on the keypad. */
+/** Empty on the keypad. On a cell without a digit it confirms the read, so a cell with notes keeps its kind. */
 export function clearCell(base: readonly CellLook[], edits: CorrectionEdits): CorrectionEdits {
   const cell = edits.selected
   if (cell === null) return edits
-  return answer(base, edits, override(edits, cell, { digit: '', style: 'empty', uncertain: false }))
+  const look = editedLooks(base, edits)[cell]
+  const style: CellStyle = look && !hasDigit(look) ? look.style : 'empty'
+  return answer(base, edits, override(edits, cell, { digit: '', style, uncertain: false }))
 }
 
 /**

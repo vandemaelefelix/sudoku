@@ -92,7 +92,6 @@ export const BoardCell = memo(function BoardCell({
   accentDigit = false,
   check = 'none',
   badDigit = false,
-  warnFill = false,
   solutionDigit = 0,
   cornerNote = '',
   badgeTag = '',
@@ -165,8 +164,6 @@ export const BoardCell = memo(function BoardCell({
       {/* The conflict fill lies under the selection tile: the tile still marks a selected wrong cell, as the game did before the shared cell. */}
       {!interactive ? (
         <DisplayFill fillKey={fill === 'conflict' ? 'conflict' : 'none'} opacity={1} testID={`${id}-conflict`} />
-      ) : warnFill ? (
-        <View testID={part('fill', `${id}-warn`)} style={[styles.overlay, styles.warn]} />
       ) : (
         fill === 'conflict' && (
           <View testID={part('fill', `${id}-conflict`)} style={[styles.overlay, styles.conflict]} />

@@ -9,7 +9,7 @@ const view = { digit: 0, digitStyle: 'entry', notes: '' } as const
 
 // Cell 7 is in row 2, column 4. The label counts regions from 1.
 const place = (size: number, region = layout.regionOf[7]! + 1) =>
-  `Row 2, column 4, region ${region} of ${layout.regions.length}, ${size} cells`
+  `Row 2, column 4, area ${region} of ${layout.regions.length}, ${size} cells`
 
 it('names the region and its size (TF-87)', () => {
   const size = layout.regions[layout.regionOf[7]!]!.length

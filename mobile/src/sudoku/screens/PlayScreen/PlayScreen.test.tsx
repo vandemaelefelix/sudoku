@@ -80,6 +80,7 @@ it('waits for current() when the repository does not know the game yet', async (
   const storage = await withGame()
   renderPlay({ ...storage, puzzles: { ...storage.puzzles, peek: () => undefined } })
   expect(screen.getByTestId('play-loading')).toBeOnTheScreen()
+  expect(screen.getByTestId('loading-space')).toBeOnTheScreen()
   expect(await screen.findByTestId('game-screen')).toBeOnTheScreen()
 })
 

@@ -1,16 +1,18 @@
 import { useRouter } from 'expo-router'
 import { useCallback } from 'react'
-import { View } from 'react-native'
 import type { TechniqueId } from '@sudoku/core'
 import { GameSaveContext } from '@/sudoku/hooks/useGameSession'
 import { useBestTimes } from '@/sudoku/hooks/useBestTimes'
+import { LoadingBoard } from '@/gameKit/components/LoadingBoard'
 import { usePlayProgress } from '@/gameKit/hooks/usePlayProgress'
+import { boardEdges, sudokuBoard } from '@/gameKit/utils/boardModel.utils'
 import { usePuzzleStart } from '@/sudoku/hooks/usePuzzleStart'
 import { useSaveQueue } from '@/sudoku/hooks/useSaveQueue'
 import { GameScreen } from '@/sudoku/screens/GameScreen'
 import type { SavedProgress } from '@/storage'
 import { startMeasures } from '@/utils/measure.utils'
-import { styles } from './PlayScreen.styles'
+
+const EDGES = boardEdges(sudokuBoard())
 
 /** The game in progress, with its save queue and its best times. See usePlayProgress. */
 export function PlayScreen() {
@@ -50,8 +52,8 @@ export function PlayScreen() {
     await show(await puzzleStart.retry(progress))
   }, [puzzleStart, show, progress, save])
 
-  // A game that the repository does not know yet: an empty themed screen keeps the route from a blank flash.
-  if (progress === null || save === null) return <View testID="play-loading" style={styles.loading} />
+  // A game that the repository does not know yet: the empty grid shows until it arrives.
+  if (progress === null || save === null) return <LoadingBoard testID="play-loading" rows={9} cols={9} edges={EDGES} />
   return (
     <GameSaveContext value={save}>
       {/* A new id mounts a new game screen. A Game in start resumes as it was saved (startSession). */}

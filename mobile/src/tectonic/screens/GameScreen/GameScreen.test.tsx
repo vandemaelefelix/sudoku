@@ -70,7 +70,7 @@ it('names the region and its size on every cell (TF-87)', () => {
   const cell = empties[0]!
   const size = layout.regions[layout.regionOf[cell]!]!.length
   const label = screen.getByTestId(`tectonic-cell-${cell}`).props.accessibilityLabel as string
-  expect(label).toContain(`region ${layout.regionOf[cell]! + 1} of ${layout.regions.length}, ${size} cells`)
+  expect(label).toContain(`area ${layout.regionOf[cell]! + 1} of ${layout.regions.length}, ${size} cells`)
 })
 
 it('draws the tint of the region on each cell (TF-10)', () => {

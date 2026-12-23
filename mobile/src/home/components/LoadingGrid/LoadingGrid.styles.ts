@@ -10,6 +10,14 @@ export const styles = StyleSheet.create((theme, rt) => ({
     paddingHorizontal: contentInset(theme, rt.screen.width),
     backgroundColor: theme.colors.background,
   },
+  underlay: {
+    position: 'absolute',
+    top: '100%',
+    left: 0,
+    right: 0,
+    height: rt.screen.height,
+    backgroundColor: theme.colors.background,
+  },
   caption: { ...roleSized(theme.type.caption), color: theme.colors.textMuted, textAlign: 'center' },
   board: { flex: 1, alignItems: 'center', justifyContent: 'center', marginVertical: theme.space.sm },
 }))

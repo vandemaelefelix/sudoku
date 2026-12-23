@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native-unistyles'
 import { roleSized } from '@/theme/typography'
 
 // A row of sudoku-like cells (ADR-026): square corners, cells divided by the box-line weight inside the frame of the grid.
-// No filled track. The selected cell has the fill and the ring of the selected cell of the grid.
+// No filled track. The selected cell has a solid accent fill, as every selected option.
 // The frame holds only the border. Its content box is the `cells` view, so every position below is measured from the same edge.
 export const styles = StyleSheet.create((theme) => ({
   frame: {
@@ -21,16 +21,13 @@ export const styles = StyleSheet.create((theme) => ({
     width: theme.components.button.outlineWidth,
     backgroundColor: theme.components.grid.boxLine,
   },
-  // The indicator is exactly one cell: the same top, bottom and width as the cell, with the ring drawn inside it.
+  // The indicator is exactly one cell: the same top, bottom and width as the cell.
   indicator: {
     position: 'absolute',
     top: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: theme.components.cell.selected,
-    borderWidth: theme.shape.stroke.ring,
-    borderColor: theme.components.cell.ring,
+    backgroundColor: theme.colors.accent,
   },
-  label: { ...roleSized(theme.type.label), color: theme.colors.textMuted },
-  labelSelected: { color: theme.colors.accent },
+  label: roleSized(theme.type.label),
 }))

@@ -50,10 +50,9 @@ describe('suggestFixes', () => {
     expect(suggestFixes(draft)[0]).toEqual([4])
   })
 
-  it('never flips an edge that the player confirmed with Yes', () => {
-    const draft = board([ROW10], { lines: [4], conf: { 4: 0.2 } })
-    expect(suggestFixes(draft)[0]).toEqual([4])
-    for (const fix of suggestFixes(draft, new Set([4]))) expect(fix).not.toContain(4)
+  it('never flips an edge that the player set, also when the player kept the read', () => {
+    const draft = setWall(board([ROW10], { lines: [4], conf: { 4: 0.2 } }), 4, false)
+    for (const fix of suggestFixes(draft)) expect(fix).not.toContain(4)
   })
 
   it('ranks the weak edges first among the single flips', () => {

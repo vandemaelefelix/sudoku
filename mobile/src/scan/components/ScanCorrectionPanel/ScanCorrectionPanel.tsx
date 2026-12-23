@@ -9,7 +9,7 @@ import type { CorrectionSession } from '@/scan/hooks/useCorrectionSession'
 import { PLAY_BLOCK_TEXT } from './ScanCorrectionPanel.constants'
 
 type ScanCorrectionPanelProps = {
-  /** The session of the screen. The panel shows its state: failure, summary, check or pick. */
+  /** The session of the screen. The panel shows its state: failure, summary or check. */
   session: CorrectionSession
   layout: CorrectionLayout
   style: ReturnType<typeof useCorrectionMotion>['panelStyle']
@@ -21,6 +21,8 @@ type ScanCorrectionPanelProps = {
   labelKinds: boolean
   /** The panel offers another image, not the camera. */
   importFailed: boolean
+  /** The top of the panel in the screen, in points. */
+  onTop(y: number): void
   onHome?: (() => void) | undefined
 }
 
@@ -33,10 +35,11 @@ export function ScanCorrectionPanel({
   transitioning,
   labelKinds,
   importFailed,
+  onTop,
   onHome,
 }: ScanCorrectionPanelProps) {
   const intl = useIntl()
-  const { actions, openCell, picking, play, looks } = session
+  const { actions, openCell, play, looks } = session
   const blockId = play.block === null ? null : PLAY_BLOCK_TEXT[play.block]
   const full = session.fullGrid && {
     ...session.fullGrid,
@@ -49,6 +52,7 @@ export function ScanCorrectionPanel({
       state={session.panel === null ? 'summary' : session.panel}
       layout={layout}
       style={style}
+      onTop={onTop}
       motion={motion}
       transitioning={transitioning}
       failure={
@@ -66,14 +70,11 @@ export function ScanCorrectionPanel({
             look={openCell.look}
             looks={looks}
             flow={session.flow}
-            picking={picking}
             image={session.image}
             hint={session.hint}
             labelKinds={labelKinds}
             animate={motion}
             onClose={actions.close}
-            onYes={actions.yes}
-            onNo={actions.no}
             onDigit={actions.setDigit}
             onClear={actions.clear}
             onKind={actions.setKind}

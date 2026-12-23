@@ -292,6 +292,17 @@ The session has three helper hooks. `useCorrectionCues` plays the haptic cues of
 when the screen unmounts. `useSaveState` runs the save of the dev menu. The result of the session groups the fields of the play gate
 in `play` and the fields of the dev menu in `dev`.
 
+The panel has two heights: summary and checking. A part that is absent, such as the progress dots, keeps its place. The
+wave line of the theme shows only on the resting panel: summary and failure. `CheckCard` and `DigitPad` (in `gameKit/`)
+draw the check of both games.
+
+The panel rises once when the check starts, and drops once when it ends. The old content fades out before the new content
+fades in. From item to item, the keys stay in place: only the crop, the question and the highlight change. The selection
+tile slides to the next cell. On a doubtful cell the tile takes the warning surface.
+
+On a small screen the check panel covers the lower rows of the Sudoku board. The screen then shrinks the board above
+the panel, as long as a cell is open (`boardFit`). The Tectonic board pans instead.
+
 The session returns `timing` once. It holds the clock, the results time and the `crossFade` flag. The cells, the rings and the panel
 read it. Without a clock (the review), every layer shows and nothing waits. Only the session writes this rule.
 
@@ -303,14 +314,13 @@ The screen composes the pieces. `CorrectionBar` and `CorrectionPanel` (in `gameK
 stateDiagram-v2
     [*] --> summary: the result is ok
     [*] --> failure: the result failed
-    summary --> check: Start the check, with a cell to check
-    summary --> pick: a tap on a sure cell
-    check --> pick: No
-    check --> check: Yes or a digit, with a cell left to check
-    check --> summary: the last cell, or Close
-    pick --> check: a digit, with a cell left to check
-    pick --> summary: a digit on a sure cell, Empty or Close
+    summary --> check: Start the check, or a tap on a cell
+    check --> check: a digit or Empty, with a cell left to check
+    check --> summary: the last cell, a sure cell, or Close
 ```
+
+The check opens on the digit pad. The pad highlights the read of the app, or Empty for an empty read. A tap on the
+highlighted key confirms the read. There is no Yes or No step. A dashed ring marks the second guess of the model.
 
 | Rule | What the session does |
 | --- | --- |
@@ -318,7 +328,7 @@ stateDiagram-v2
 | Play gate | The session runs the solver only when the panel shows the summary, never per key and never during the transition |
 | Verdict | After the first tap on Check, the verdict follows every edit. A grid with an empty cell has none |
 | Celebration | The solved pulse and its haptic start once the open cell closes. They stay on until the verdict changes |
-| Haptic cues | The session plays them: tick for Yes and No, tap for a digit and Empty, thud for Play, success for a solved grid, for a scan that turns playable after a check and for the results gate, warning for the failure panel |
+| Haptic cues | The session plays them: tap for a digit and Empty, thud for Play, success for a solved grid, for a scan that turns playable after a check and for the results gate, warning for the failure panel |
 | Retake order | `retake` marks the scan as not accepted, then calls `onRetake`. The unmount that follows does not call `onExit`. Scan another does not mark: it accepts the scan. It calls `onScanAnother`, and `ScanFlow` keeps the photo. The unmount calls `onExit`, and the queue step deletes the photo after it reads it. Only Retake deletes the photo at once |
 | Exit | `onExit` gets the final grid when the screen unmounts after the player could edit it, by any route except `retake`. The scan is final |
 
@@ -351,20 +361,20 @@ It reads only the `FinalGrid` type in `src/utils/`.
 ### The Tectonic correction screen
 
 The Tectonic correction screen looks and moves like the Sudoku one. It uses the same bar (`CorrectionBar`), the same panel
-(`CorrectionPanel` with its summary, its check and its decoration edge) and the same motion hook (`useCorrectionMotion`). These pieces live
+(`CorrectionPanel` with its summary, its check, its failure and its decoration edge) and the same motion hook (`useCorrectionMotion`). These pieces live
 in `gameKit/` and take plain props. The Tectonic reveal gives the hook its curves (`Reveal.curves`).
 
 `useTectonicCorrection` owns the state: the draft, the check flow, the play gate and the solution. The scan marks unsure cells and unsure edges.
 The panel counts them together as "N items to check", in reading order. An edge comes after the cell it starts at.
 
-| Item | Question | Yes | No |
+| Item | Question | Answers | Confirm |
 | --- | --- | --- | --- |
-| Unsure cell | "Is this a N?" or "Is this empty?" | Keeps the digit | Opens the pad: the digits 1 to 9, Empty, Given or Mine |
-| Unsure edge | "Is this a wall?" or "Is this a line?" | Keeps the edge | Flips the edge |
+| Cell | "What is it?", or "Change this N" for a sure cell | The digit pad: 1 to 9, Empty, and Given or Mine | A tap on the highlighted key |
+| Edge | "Is this line thin or thick?" | The buttons Thin and Thick, each with a stroke sample | A tap on the highlighted button |
 
 The pad always offers the digits 1 to 9, not only the digits up to the size of the region. A digit above the size of its region shows as an issue of the draft.
-A tap on an edge selects it: the grid highlights it and the panel shows the buttons Wall and Line, with the current state as the main button. A button sets the edge. A tap on the selected edge, on a cell or on the close button deselects it. Selecting an edge closes the selection of a cell, and the other way round. An edge that the scan is unsure of opens on the question, as the table shows.
-The grid highlights the edge in the panel. The check shows a crop of the paper at the item, as the Sudoku check does. A sure cell opens on the pad. The solver runs when the panel shows the summary, never during
+A tap on an edge selects it: the grid highlights it and the panel shows the buttons Thin and Thick, with the current state as the main button. A button sets the edge. On an edge that the scan is unsure of, the button also moves to the next item. A tap on the selected edge, on a cell or on the close button deselects it. Selecting an edge closes the selection of a cell, and the other way round.
+The grid highlights the edge in the panel. The check shows a crop of the paper at the item, as the Sudoku check does. The solver runs when the panel shows the summary, never during
 the transition. The summary status line shows the first issue of the draft (a region with more than 9 cells, a wall with the same region on both
 sides, a digit above the size of its region) or the reason of the play gate. Each one blocks Play. Solve shows the solution digits in the empty
 cells, with the same fade as Sudoku.
@@ -380,8 +390,8 @@ flip them back. A fix can leave an issue, and the summary then shows it.
 The crop comes from the paper image. After the digits, the scanner warps the flat image so that the outer crossings of the lattice become
 the corners of a rows × cols grid of equal cells (96 px for each cell, fewer for a large grid). It gives the bytes as RGBA, in the
 result field `paper`. The scan screen hands them to the correction screen. The first check makes the Skia image from them. A cell
-item shows its own cell. An edge item shows a window of 2 × 2 cells, centred on the edge. The 2 dots sit on the crossings that the
-edge joins, so the paper line stays free. The image stays in memory and never leaves the device (SUD-02, ADR-036). A board that the player
+item shows its own cell. An edge item shows a window of 2 × 2 cells, centred on the edge. The crop of an edge or a suggested fix is larger than the crop of a cell. It fills the place of the pad. The 2 dots sit on the crossings that the
+edge joins, so the paper line stays free. The paper outside a narrow band around the line fades. The image stays in memory and never leaves the device (SUD-02, ADR-036). A board that the player
 fixes by hand has no paper and no crop.
 
 A full Tectonic grid works like a full Sudoku grid. The panel shows "Grid is full" and the button "Check the grid". `verifyTectonic` in
@@ -395,5 +405,5 @@ another and Home. The shared hooks (`useVerify`, `useSolvedPulse` and `useCorrec
 | The crop shows the straightened lattice, not the 576 px flat grid. A hand-fixed board has no crop | The grid has other sizes. A board with no scan has no paper |
 | An edge item has a crop of 2 × 2 cells with 2 dots | An edge sits between 2 cells |
 | The dev menu has no threshold slider, no cell tags, no kind labels and no Save | The scan keeps no confidence per cell and no flat image to inspect. The menu shows the read, the timings, the warnings, the weakest edges and a switch for the confidence of each edge |
-| A failed scan keeps its own screen (Retry, Fix by hand) | The failure screen is outside this change |
+| A failed scan offers Retake and Fix by hand. A failed import offers the same buttons | Fix by hand starts from the measured walls, which Sudoku does not have |
 

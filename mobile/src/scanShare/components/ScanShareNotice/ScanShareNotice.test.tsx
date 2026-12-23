@@ -46,3 +46,9 @@ it('does not count the back button as "Got it" or "Turn off"', () => {
   expect(mockAccept).not.toHaveBeenCalled()
   expect(mockDecline).not.toHaveBeenCalled()
 })
+
+it('has no tap outside and no Cancel, because only the two buttons answer', () => {
+  const { getByTestId, queryByText } = render(<ScanShareNotice />)
+  expect(getByTestId('scan-share-notice').props.onAccessibilityEscape).toBeUndefined()
+  expect(queryByText('Cancel')).toBeNull()
+})

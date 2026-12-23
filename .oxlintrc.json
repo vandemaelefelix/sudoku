@@ -35,6 +35,18 @@
         "threshold": 0
       }
     ],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react-native",
+            "importNames": ["ActivityIndicator"],
+            "message": "The app has no spinner. Use the busy state of PanelButton or CardRow, or show the shape of the content."
+          }
+        ]
+      }
+    ],
     "no-warning-comments": [
       "error",
       {

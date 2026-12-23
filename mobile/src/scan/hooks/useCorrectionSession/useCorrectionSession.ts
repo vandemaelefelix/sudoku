@@ -45,9 +45,7 @@ export type CorrectionExits = {
  * retake: the player did not accept the scan, so onExit does not run. scanAnother accepts the scan: onExit runs when the screen leaves.
  * play does nothing unless canPlay. save does nothing unless canSave.
  */
-export type CorrectionActions = Omit<CorrectionEditActions, 'yes' | 'no' | 'setDigit' | 'clear'> & {
-  yes(): void
-  no(): void
+export type CorrectionActions = Omit<CorrectionEditActions, 'setDigit' | 'clear'> & {
   setDigit(digit: Digit): void
   clear(): void
   verify(): void
@@ -92,7 +90,7 @@ export type CorrectionDev = {
  * timing: what the cells, the rings and the panel follow. It keeps its identity while the clock, the results time and the flag stay.
  * In the review, `timing.clock` and `timing.resultsAt` are undefined: every layer shows.
  * editable: the player can edit. It is false during the capture transition, and for a failed or missing result.
- * panel: null until the result arrives. openCell: the cell in the panel. picking: its keypad. hint: the second guess of the scanner
+ * panel: null until the result arrives. openCell: the cell in the panel. hint: the second guess of the scanner
  * for that cell.
  * failure: the reason of a failed scan. image: the flattened grid, for the cell crop.
  * conflictCells: the cells to mark, which are the given conflicts and the cells of the verdict. hints: the solution digit of each
@@ -106,7 +104,6 @@ export type CorrectionSession = {
   panel: PanelState | null
   looks: readonly CellLook[]
   openCell: { cell: number; look: CellLook } | null
-  picking: boolean
   failure: string | null
   image: SkImage | undefined
   hint: number | null
@@ -148,16 +145,7 @@ export function useCorrectionSession(
   const { play } = useHaptics()
 
   const [threshold, setThreshold] = useState(REVIEW_CONFIDENCE)
-  const {
-    looks,
-    selected,
-    picking,
-    conflicts,
-    toCheck,
-    flow,
-    grid,
-    actions: edit,
-  } = useCorrectionEdits(result, threshold)
+  const { looks, selected, conflicts, toCheck, flow, grid, actions: edit } = useCorrectionEdits(result, threshold)
   // The player edits only the finished screen. During the transition the cells are not pressable and show no edit marks.
   const editable = clock == null && ok !== null
   const open = editable && selected !== null ? selected : null
@@ -216,15 +204,7 @@ export function useCorrectionSession(
     startCheck: edit.startCheck,
     close: edit.close,
     setKind: edit.setKind,
-    // The check answers tick, and a picked digit taps like a number key of the game.
-    yes: () => {
-      play('tick')
-      edit.yes()
-    },
-    no: () => {
-      play('tick')
-      edit.no()
-    },
+    // A picked digit and Empty tap like a number key of the game, also when they confirm the read.
     setDigit: (digit) => {
       play('tap')
       edit.setDigit(digit)
@@ -259,10 +239,9 @@ export function useCorrectionSession(
   return {
     timing,
     editable,
-    panel: result == null ? null : panelState(failed, open, picking),
+    panel: result == null ? null : panelState(failed, open),
     looks,
     openCell: openLook === undefined || open === null ? null : { cell: open, look: openLook },
-    picking,
     failure: result != null && !result.ok ? result.reason : null,
     image: ok?.flatImage,
     hint: open === null ? null : (ok?.cells[open]?.second ?? null),

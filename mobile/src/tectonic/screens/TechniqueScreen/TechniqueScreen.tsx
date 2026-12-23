@@ -3,6 +3,7 @@ import { Text, View } from 'react-native'
 import type { TectonicHintTechniqueId } from '@sudoku/core'
 import { Screen } from '@/components/Screen'
 import { ScreenHeader } from '@/components/ScreenHeader'
+import { SectionHeading } from '@/components/SectionHeading'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { TechniqueExample } from '@/tectonic/components/TechniqueExample'
 import { techniqueDefinition, techniqueName } from '@/tectonic/utils/hintText.utils'
@@ -29,19 +30,18 @@ export function TechniqueScreen({ technique, onBack }: TechniqueScreenProps) {
       {technique === null || example === null ? (
         <Text style={styles.body}>{intl.formatMessage({ id: 'techniques.notInApp' })}</Text>
       ) : (
-        <View testID="tectonic-learn-page">
+        <View testID="tectonic-learn-page" style={styles.page}>
           <Text testID="tectonic-learn-definition" style={styles.definition}>
             {capitalised(techniqueDefinition(intl, technique))}
           </Text>
           <Text style={styles.level}>{levelLine(intl, technique)}</Text>
-          <Text accessibilityRole="header" style={styles.section}>
-            {intl.formatMessage({ id: 'techniques.example' })}
-          </Text>
-          <TechniqueExample example={example} />
-          {/* VoiceOver reads this text as the label of the grid. */}
-          <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.caption}>
-            {exampleSpeech(intl, example)}
-          </Text>
+          <SectionHeading title={intl.formatMessage({ id: 'techniques.example' })}>
+            <TechniqueExample example={example} />
+            {/* VoiceOver reads this text as the label of the grid. */}
+            <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.caption}>
+              {exampleSpeech(intl, example)}
+            </Text>
+          </SectionHeading>
         </View>
       )}
     </Screen>

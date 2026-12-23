@@ -1,11 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { AccessibilityInfo } from 'react-native'
 import { IntlProvider } from 'react-intl'
 import { TECTONIC_SIZES, type TectonicSize } from '@sudoku/core'
 import { CATALOGUES } from '@/i18n/messages'
 import { LevelPicker } from './LevelPicker'
-
-jest.mock('react-native/Libraries/ReactNative/RendererProxy', () => ({ findNodeHandle: () => 7 }))
 
 const SMALL = TECTONIC_SIZES.find((s) => s.rows === 5)!
 const MEDIUM = TECTONIC_SIZES.find((s) => s.rows === 8)!
@@ -62,10 +60,11 @@ it('closes on Cancel and on backdrop tap', () => {
   expect(onClose).toHaveBeenCalledTimes(2)
 })
 
-it('moves screen reader focus to the title when it opens', () => {
-  const focus = jest.spyOn(AccessibilityInfo, 'setAccessibilityFocus').mockImplementation(() => undefined)
+it('moves screen reader focus to the title when it opens', async () => {
+  const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => undefined)
   renderPicker(SMALL)
-  expect(focus).toHaveBeenCalledWith(7)
+  await act(async () => undefined)
+  expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus')
   focus.mockRestore()
 })
 

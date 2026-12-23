@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router'
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
-import { Alert, Pressable, Text, type AlertButton } from 'react-native'
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
+import { Pressable, Text } from 'react-native'
 import { createGame, generate, isWrong } from '@sudoku/core'
+import { ConfirmReplaceProvider } from '@/components/ConfirmReplace'
 import type { ScannedStart } from '@/scan/utils/play.utils'
 import { scannedLevel } from '@/sudoku/utils/newGame.utils'
 import { createMemoryStorage, type GameStorage } from '@/storage'
@@ -29,7 +30,9 @@ function renderScan(storage: GameStorage = createMemoryStorage(), owner: string 
       _layout: () => (
         <GameStorageContext value={storage}>
           <OwnerContext value={owner}>
-            <Stack screenOptions={{ headerShown: false }} />
+            <ConfirmReplaceProvider>
+              <Stack screenOptions={{ headerShown: false }} />
+            </ConfirmReplaceProvider>
           </OwnerContext>
         </GameStorageContext>
       ),
@@ -42,13 +45,15 @@ function renderScan(storage: GameStorage = createMemoryStorage(), owner: string 
   return storage
 }
 
-function answerAlert(text: string) {
-  return jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons?: AlertButton[]) => {
-    buttons?.find((button) => button.text === text)?.onPress?.()
-  })
+const answer = async (testID: 'replace-confirm' | 'replace-cancel') => {
+  const button = await screen.findByTestId(testID)
+  await act(async () => fireEvent.press(button))
 }
 
-const pressPlay = async () => fireEvent.press(await screen.findByRole('button', { name: 'Play this puzzle' }))
+const pressPlay = async () => {
+  const b = await screen.findByRole('button', { name: 'Play this puzzle' })
+  fireEvent.press(b)
+}
 
 async function startGenerated(storage: GameStorage) {
   const other = generate('easy', 9)
@@ -60,6 +65,11 @@ async function startGenerated(storage: GameStorage) {
     owner: null,
   })
 }
+
+// The reanimated mock of expo-router/testing-library has no useReducedMotion. With it on, a sheet closes at once.
+beforeAll(() => {
+  jest.requireMock<{ useReducedMotion(): boolean }>('react-native-reanimated').useReducedMotion = () => true
+})
 
 afterEach(() => jest.restoreAllMocks())
 
@@ -78,10 +88,9 @@ it('starts the scan as the game in progress, then opens the game', async () => {
 it('asks before it replaces a game in progress, and Cancel keeps that game', async () => {
   const storage = createMemoryStorage()
   await startGenerated(storage)
-  const alert = answerAlert('Cancel')
   renderScan(storage)
   await pressPlay()
-  await waitFor(() => expect(alert).toHaveBeenCalledTimes(1))
+  await answer('replace-cancel')
   expect(screen).toHavePathname('/scan')
   expect(await storage.puzzles.current('sudoku')).toMatchObject({ source: 'generated' })
 })

@@ -30,3 +30,10 @@ describe('edgeWindow', () => {
     ])
   })
 })
+
+// The player judges one line. The paper around it fades.
+it('keeps a narrow band from dot to dot clear around an edge', () => {
+  expect(edgeWindow(1, 2, true).clear).toEqual({ x: 0.25, y: 0.375, width: 0.5, height: 0.25 })
+  expect(edgeWindow(1, 2, false).clear).toEqual({ x: 0.375, y: 0.25, width: 0.25, height: 0.5 })
+  expect(cellWindow(1, 2).clear).toBeUndefined()
+})
