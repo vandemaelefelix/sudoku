@@ -6,6 +6,8 @@ import { roleSized } from '@/theme/typography'
 export const styles = StyleSheet.create((theme, rt) => ({
   screen: {
     flex: 1,
+    // A stacking context of its own. Without it, the zoomed board (zIndex -1) draws behind the background of this view.
+    zIndex: 0,
     paddingTop: rt.insets.top,
     paddingBottom: rt.insets.bottom + theme.space.lg,
     paddingHorizontal: contentInset(theme, rt.screen.width),

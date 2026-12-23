@@ -18,18 +18,14 @@ export const styles = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // The colour is in the target, so the blur of a see-through part does not show the sharp board through it.
+  // The colour is under the board in the target, so the blur of a see-through part does not show the sharp board through it.
   blurTarget: {
     position: 'absolute',
     right: 0,
     left: 0,
   },
-  blurBackground: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
+  blurContent: {
+    flex: 1,
     backgroundColor: theme.colors.background,
   },
   unclipped: {

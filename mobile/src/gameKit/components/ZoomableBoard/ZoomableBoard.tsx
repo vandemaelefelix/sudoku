@@ -759,14 +759,16 @@ export function ZoomableBoard({
             <BlurTargetView
               ref={blurTargetRef}
               pointerEvents="box-none"
-              style={[
-                styles.blurTarget,
-                { top: -cover.top, bottom: -cover.bottom, paddingTop: cover.top, paddingBottom: cover.bottom },
-              ]}
+              style={[styles.blurTarget, { top: -cover.top, bottom: -cover.bottom }]}
             >
-              {/* A view of React Native, because Unistyles does not update the style of a third-party view. */}
-              <View pointerEvents="none" style={styles.blurBackground} />
-              {board}
+              {/* Android clips a child of the target to its own box, so this child is as large as the target. It is a
+                  view of React Native, because Unistyles does not update the style of a third-party view. */}
+              <View
+                pointerEvents="box-none"
+                style={[styles.blurContent, { paddingTop: cover.top, paddingBottom: cover.bottom }]}
+              >
+                {board}
+              </View>
             </BlurTargetView>
             <BoardBlur cover={cover} geometry={geometry} scale={scale} tx={tx} ty={ty} target={blurTargetRef} />
           </>
