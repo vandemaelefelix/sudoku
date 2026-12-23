@@ -4,19 +4,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, AppState, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import { useUnistyles } from 'react-native-unistyles'
-import {
-  Camera,
-  CommonResolutions,
-  useCameraPermission,
-  usePhotoOutput,
-} from 'react-native-vision-camera'
+import { Camera, CommonResolutions, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera'
 import { PanelButton } from '@/components/PanelButton'
 import { useBoardSpaceLayout } from '@/gameKit/hooks/useBoardSpaceLayout'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { type CameraBlock, CameraPermission } from '@/scan/components/CameraPermission'
+import { CameraTouchLayer } from '@/scan/components/CameraTouchLayer'
 import { CloseButton } from '@/scan/components/CloseButton'
 import { LibraryButton } from '@/scan/components/LibraryButton'
 import { TransitionCanvas } from '@/scan/components/TransitionCanvas'
+import { ZoomBar } from '@/scan/components/ZoomBar'
 import { BLANK_COLS, BLANK_ROWS } from '@/scan/constants/tectonicRead.constants'
 import { EffectCanvas } from '@/scan/effects/components/EffectCanvas'
 import { DEFAULT_INDEX } from '@/scan/effects/registry'
@@ -135,7 +132,7 @@ function TectonicCamera({
   const intl = useIntl()
   const { theme } = useUnistyles()
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission()
-  const { device, cameraRef, onStarted } = useScanCamera()
+  const { device, cameraRef, ...camera } = useScanCamera()
   const window = useWindowDimensions()
   const [isActive, setIsActive] = useState(AppState.currentState === 'active')
   const [view, setView] = useState<ViewSize>({ width: window.width, height: window.height })
@@ -285,7 +282,8 @@ function TectonicCamera({
           ref={cameraRef}
           style={StyleSheet.absoluteFill}
           device={device}
-          onStarted={onStarted}
+          onStarted={camera.onStarted}
+          {...(camera.initialZoom === undefined ? {} : { zoom: camera.initialZoom })}
           // The camera stays on until the photo is an image: a closed camera takes no photo. An import has no use for it.
           isActive={isActive && !session.photoShown && !library.picking && origin === 'camera'}
           outputs={[frameOutput, photoOutput]}
@@ -293,6 +291,7 @@ function TectonicCamera({
           exposure={Platform.OS === 'android' ? Math.max(device.minExposureBias, -1.5) : 0}
         />
       )}
+      {live && block === null && <CameraTouchLayer gesture={camera.gesture} focus={camera.focus} />}
       {live && (
         <Text testID="tectonic-scan-hint" style={styles.hint}>
           {intl.formatMessage({ id: 'tectonic.scan.hint' })}
@@ -315,6 +314,7 @@ function TectonicCamera({
           frameQuad={frameQuad}
           session={session}
           lattice={lattice}
+          zoomChanges={camera.zoomChanges}
         />
       )}
       {!live && (
@@ -350,6 +350,14 @@ function TectonicCamera({
             />
           </View>
           <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+            {block === null && (
+              <ZoomBar
+                presets={camera.presets}
+                zoom={camera.zoom}
+                multiplier={camera.multiplier}
+                onSelect={camera.selectPreset}
+              />
+            )}
             <CloseButton onPress={onHome} overCamera />
           </View>
         </>

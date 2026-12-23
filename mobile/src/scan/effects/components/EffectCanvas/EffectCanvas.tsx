@@ -40,6 +40,7 @@ function logLockWithoutQuad() {
  * session: the capture session. The overlay steps its clock first in each UI frame, so it draws the grid of this frame. It calls
  * startCapture once per scene, on the JS thread, with frameQuad at lock-on. While the session has a captureFrame, the dots follow
  * its quad, outline is ignored and the overlay does not lock on. lattice: the lines the effect draws on, the sudoku grid by default.
+ * zoomChanges: counts the zoom changes of the player. A new count starts the lock-on dwell again.
  */
 export function EffectCanvas({
   outline,
@@ -48,6 +49,7 @@ export function EffectCanvas({
   frameQuad,
   session,
   lattice = SUDOKU_LATTICE,
+  zoomChanges,
 }: {
   outline: SharedValue<Quad | null>
   view: SharedValue<ViewSize>
@@ -55,6 +57,7 @@ export function EffectCanvas({
   frameQuad: SharedValue<Quad | null>
   session: Pick<CaptureSession, 'startCapture' | 'stepClock' | 'captureFrame'>
   lattice?: EffectLattice
+  zoomChanges?: SharedValue<number>
 }) {
   // The frame worklet captures these names, as it captured the props before.
   const { startCapture, stepClock, captureFrame } = session
@@ -76,6 +79,7 @@ export function EffectCanvas({
   const picture = useSharedValue(empty)
   const timing = useSharedValue(EMPTY_WINDOW)
   const lockLoggedAt = useSharedValue(-1)
+  const seenZoomChanges = useSharedValue(0)
 
   useFrameCallback((frame) => {
     'worklet'
@@ -88,11 +92,14 @@ export function EffectCanvas({
     const active = effectAt(index)
     const quad = outline.get()
     const captured = captureFrame.get()
+    const changes = zoomChanges?.get() ?? 0
+    const zoomed = changes !== seenZoomChanges.get()
+    seenZoomChanges.set(changes)
     engine.modify((current) => {
       'worklet'
       if (captured != null && current != null)
         return advanceCapture(current, active, captured.quad, t, captured.channels, captured.crossFade)
-      return advance(current, active, size, quad, t, reduceMotion, lattice)
+      return advance(current, active, size, quad, t, reduceMotion, lattice, zoomed)
     }, true)
     const now = engine.get()
     if (now == null) return

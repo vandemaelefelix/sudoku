@@ -393,3 +393,19 @@ describe('the shutter and the automatic lock race', () => {
     expect(latch.source).toBe('shutter')
   })
 })
+
+describe('a zoom change', () => {
+  const AFTER = WARMUP + 0.5
+
+  it('starts the dwell again', () => {
+    const lock = run(createLockOn(), gridAt(50, 300), 0, AFTER)
+    expect(lock.progress).toBeGreaterThan(0)
+    const at = AFTER + FRAME
+    stepLockOn(lock, { grid: detection(gridAt(50, 300)), found: false, t: at, viewWidth: VIEW_WIDTH, zoomed: true })
+    expect(lock.progress).toBe(0)
+    run(lock, gridAt(50, 300), at + FRAME, at + LOCK_DWELL - 2 * FRAME)
+    expect(lock.lockedAt).toBe(-1)
+    run(lock, gridAt(50, 300), at + LOCK_DWELL - FRAME, at + LOCK_DWELL + 2 * FRAME)
+    expect(lock.lockedAt).toBeGreaterThanOrEqual(at + LOCK_DWELL - 1e-9)
+  })
+})

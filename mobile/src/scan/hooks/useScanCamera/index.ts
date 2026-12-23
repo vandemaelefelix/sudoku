@@ -1,1 +1,1 @@
-export { useScanCamera } from './useScanCamera'
+export { type FocusPoint, useScanCamera } from './useScanCamera'

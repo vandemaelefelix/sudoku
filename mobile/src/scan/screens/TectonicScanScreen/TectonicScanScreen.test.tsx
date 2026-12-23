@@ -104,6 +104,16 @@ it('shows the correction on the grid in place, in memory, and never touches the 
   expect(fetchSpy).not.toHaveBeenCalled()
 })
 
+it('shows the zoom controls only while the camera is live', async () => {
+  scanPhoto.mockReturnValue(new Promise(() => undefined))
+  render(<TectonicScanScreen />)
+  expect(screen.getByTestId('camera-touch')).toBeTruthy()
+  expect(screen.getByTestId('zoom-bar')).toBeTruthy()
+  await act(async () => fireEvent.press(screen.getByTestId('tectonic-scan-shutter')))
+  expect(screen.queryByTestId('camera-touch')).toBeNull()
+  expect(screen.queryByTestId('zoom-bar')).toBeNull()
+})
+
 it('shows the reason and a retry for a page without a grid, and the camera comes back', async () => {
   scanPhoto.mockResolvedValue(failure(TECTONIC_NO_GRID))
   render(<TectonicScanScreen />)
