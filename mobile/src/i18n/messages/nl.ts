@@ -562,7 +562,6 @@ export const nl: Record<MessageId, string> = {
   'settings.assists.selectedCellText': 'Kleur het gekozen vakje. Staat dit uit, dan toont een dunne rand het nog.',
   'settings.assists.sameNumbers': 'Zelfde cijfers',
   'settings.assists.sameNumbersText': 'Kleur elk vakje met het gekozen cijfer.',
-  'settings.tectonicAssists.title': 'Hulpmiddelen voor Tectonic',
   'settings.tectonicAssists.hint': 'Zet ze uit voor een Tectonic-spel zonder hulp.',
   'settings.tectonicAssists.region': 'Tectonic-gebied',
   'settings.tectonicAssists.regionText': 'Kleur het gebied van het gekozen vakje.',
