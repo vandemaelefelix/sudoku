@@ -11,7 +11,8 @@ setup:
     #!/usr/bin/env bash
     set -euo pipefail
     pnpm install
-    pnpm exec sst install --stage felix
+    # The account guard of sst.config.ts refuses other AWS variables. The install needs no credentials.
+    env -u AWS_PROFILE -u AWS_ACCESS_KEY_ID pnpm exec sst install --stage felix
     # Training packages have no Windows build (see test-ml). Windows gets the dev tools only.
     case "$OSTYPE" in msys*|cygwin*) uv sync --directory ml --only-group dev ;; *) uv sync --directory ml ;; esac
 

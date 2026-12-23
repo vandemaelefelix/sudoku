@@ -50,7 +50,7 @@ handwritten digits on the device, and load the puzzle to play, solve or get a hi
 - Run `just setup` once in a new clone or worktree. Without it, the checks fail on missing files.
 - While you work, run only the test files of the code that you change.
 - Before you say a task is done, run `just lint`, `just typecheck` and `just test-changed`.
-- Do not run `just test` or `just test-ts` for each change. CI runs every test on the pull request.
+- Do not run `just test` or `just test-ts` for each change. CI runs the tests on the pull request, without the time limits.
 - Local runs skip the tests with a time limit. Run `just test-speed` when you change the speed of the solver or a generator. CI runs them before production.
 - On Windows, `just test-ml` skips. Say in the pull request that the `ml` tests did not run locally.
 
