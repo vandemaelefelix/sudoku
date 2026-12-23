@@ -7,8 +7,5 @@ export const WANDER_MIN = 5
 export const WANDER_MAX = 9
 
 /** Share of the opacity that the twinkle adds or removes. */
-export const TWINKLE = 0.28
-/** Points. The width of the phone that the prototype draws. */
-export const PROTOTYPE_WIDTH = 220
-/** Pixels. Sharp at 3x density for the largest dot: radius 1.25 × 1.7 pt gives a star of about 19 pt. */
+export const TWINKLE = 0.28 /** Pixels. Sharp at 3x density for the largest dot: radius 1.25 × 1.7 pt gives a star of about 19 pt. */
 export const SPRITE_SIZE = 64

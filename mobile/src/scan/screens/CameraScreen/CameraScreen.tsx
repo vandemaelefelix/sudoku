@@ -12,7 +12,6 @@ import { Camera, CommonResolutions, useCameraPermission, usePhotoOutput } from '
 import { useUnistyles } from 'react-native-unistyles'
 import { scheduleOnRN } from 'react-native-worklets'
 import { useGridDetector } from '@/scanner'
-import { kvSettings } from '@/preferences/SettingsRepository'
 import { type CameraBlock, CameraPermission } from '@/scan/components/CameraPermission'
 import { CameraTouchLayer } from '@/scan/components/CameraTouchLayer'
 import { CloseButton } from '@/scan/components/CloseButton'
@@ -20,8 +19,6 @@ import { LibraryButton } from '@/scan/components/LibraryButton'
 import { TransitionCanvas } from '@/scan/components/TransitionCanvas'
 import { ZoomBar } from '@/scan/components/ZoomBar'
 import { EffectCanvas } from '@/scan/effects/components/EffectCanvas'
-import { EffectPicker } from '@/scan/effects/components/EffectPicker'
-import { DEFAULT_INDEX } from '@/scan/effects/registry'
 import { useCaptureSession } from '@/scan/hooks/useCaptureSession'
 import { useFrameTracking } from '@/scan/hooks/useFrameTracking'
 import { useImageImport } from '@/scan/hooks/useImageImport'
@@ -82,7 +79,6 @@ export function CameraScreen({
   const { device, cameraRef, ...camera } = useScanCamera()
   const [isActive, setIsActive] = useState(AppState.currentState === 'active')
   const viewSize = useSharedValue<ViewSize>({ width: 0, height: 0 })
-  const effect = useSharedValue(DEFAULT_INDEX)
   const photoOutput = usePhotoOutput({
     targetResolution: CommonResolutions.UHD_16_9,
     // A scan does not need a fast shutter. 'speed' gave washed-out, noisy photos on a OnePlus 6T, and recognition reads a clean photo better.
@@ -178,7 +174,6 @@ export function CameraScreen({
         <EffectCanvas
           outline={outline}
           view={viewSize}
-          effect={effect}
           frameQuad={frameQuad}
           session={session}
           zoomChanges={camera.zoomChanges}
@@ -230,7 +225,6 @@ export function CameraScreen({
             )}
             <CloseButton onPress={onClose} overCamera />
           </Animated.View>
-          {__DEV__ ? <EffectPicker effect={effect} settings={kvSettings} /> : null}
         </>
       )}
       {phase === 'capturing' && (

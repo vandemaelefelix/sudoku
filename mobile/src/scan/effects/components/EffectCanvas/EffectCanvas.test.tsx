@@ -1,4 +1,4 @@
-import { createPicture, Skia } from '@shopify/react-native-skia'
+import { createPicture } from '@shopify/react-native-skia'
 import { render, screen } from '@testing-library/react-native'
 import { type SharedValue, useFrameCallback, useReducedMotion } from 'react-native-reanimated'
 import type { CaptureFrame, CaptureSession } from '@/scan/hooks/useCaptureSession'
@@ -8,70 +8,8 @@ import * as engine from '@/scan/effects/engine'
 import * as drawKit from '@/scan/effects/kit'
 import { cobalt } from '@/theme/themes/cobalt'
 import { forest } from '@/theme/themes/forest'
-import { DEFAULT_INDEX, effectIndex } from '@/scan/effects/registry'
 import type { Quad, ViewSize } from '@/utils/geometry.utils'
 import { GRID, VIEW } from '@/scan/effects/effect.testkit'
-
-// Test effects stand in for the registry, so removing a real effect cannot break these tests.
-jest.mock('@/scan/effects/registry', () => {
-  const alpha = {
-    id: 'alpha',
-    name: 'Alpha',
-    family: 'simulation',
-    create: (scene: { width: number }) => ({ width: scene.width, x: 0 }),
-    step: (state: { width: number; x: number }, scene: { dt: number; reduceMotion: boolean }) => ({
-      ...state,
-      x: scene.reduceMotion ? state.x : state.x + scene.dt,
-    }),
-    draw: (canvas: { drawAtlas: (...args: unknown[]) => void }, state: { width: number; x: number }) => {
-      'worklet'
-      canvas.drawAtlas(null, null, [state.width, state.x])
-    },
-  }
-  const beta = {
-    id: 'beta',
-    name: 'Beta',
-    family: 'path',
-    create: () => ({}),
-    step: (state: unknown) => state,
-    draw: (canvas: { drawPath: (...args: unknown[]) => void }) => {
-      'worklet'
-      canvas.drawPath()
-    },
-  }
-  const gamma = {
-    id: 'gamma',
-    name: 'Gamma',
-    family: 'shader',
-    sksl: 'half4 main(float2 p) { return half4(1); }',
-    create: () => ({}),
-    step: (state: unknown) => state,
-    draw: (
-      canvas: { drawRect: (...args: unknown[]) => void },
-      _state: unknown,
-      _scene: unknown,
-      kit: { shaders: { [id: string]: unknown } },
-    ) => {
-      'worklet'
-      if (kit.shaders.gamma != null) canvas.drawRect()
-    },
-  }
-  const EFFECTS = [alpha, beta, gamma]
-  return {
-    EFFECTS,
-    DEFAULT_INDEX: 0,
-    DEFAULT_EFFECT: alpha,
-    effectAt: (index: number) => {
-      'worklet'
-      return Number.isInteger(index) && index >= 0 && index < EFFECTS.length ? EFFECTS[index] : alpha
-    },
-    effectIndex: (id: string | null) =>
-      Math.max(
-        0,
-        EFFECTS.findIndex((effect) => effect.id === id),
-      ),
-  }
-})
 
 const frameCallback = jest.mocked(useFrameCallback)
 const picture = jest.mocked(createPicture)
@@ -98,9 +36,14 @@ function tick(t: number) {
 /** Draws the last recorded picture into a fake canvas. */
 function lastFrame() {
   const draw = picture.mock.calls.at(-1)![0]
-  const canvas = { drawAtlas: jest.fn(), drawPath: jest.fn(), drawRect: jest.fn() }
+  const canvas = { drawAtlas: jest.fn(), drawPath: jest.fn() }
   draw(canvas as never)
   return canvas
+}
+
+/** The position and size of each dot in the atlas call. */
+function dotsOf(canvas: ReturnType<typeof lastFrame>): unknown[] {
+  return canvas.drawAtlas.mock.calls[0][2]
 }
 
 /** The part of the capture session that the overlay reads. */
@@ -113,11 +56,10 @@ function sessionOf(over: Partial<Pick<CaptureSession, 'startCapture' | 'stepCloc
   }
 }
 
-function renderCanvas(view: ViewSize, effect = DEFAULT_INDEX, outline: Quad | null = null) {
+function renderCanvas(view: ViewSize, outline: Quad | null = null) {
   const props = {
     outline: shared(outline),
     view: shared(view),
-    effect: shared(effect),
     frameQuad: shared<Quad | null>(null),
     session: sessionOf(),
   }
@@ -139,7 +81,7 @@ describe('EffectCanvas', () => {
   it('makes the draw kit with the box-line ink of the theme', () => {
     const make = jest.spyOn(drawKit, 'makeDrawKit')
     renderCanvas(VIEW)
-    expect(make).toHaveBeenCalledWith(expect.any(Array), cobalt.components.grid.boxLine)
+    expect(make).toHaveBeenCalledWith(cobalt.components.grid.boxLine)
     make.mockRestore()
   })
 
@@ -153,7 +95,7 @@ describe('EffectCanvas', () => {
     theming.mockReturnValue({ theme: forest, rt: unistyles.UnistylesRuntime } as never)
     screen.rerender(<EffectCanvas {...props} />)
     expect(make).toHaveBeenCalledTimes(2)
-    expect(make).toHaveBeenLastCalledWith(expect.any(Array), forest.components.grid.boxLine)
+    expect(make).toHaveBeenLastCalledWith(forest.components.grid.boxLine)
     theming.mockRestore()
     make.mockRestore()
   })
@@ -165,92 +107,36 @@ describe('EffectCanvas', () => {
     expect(picture).not.toHaveBeenCalled()
   })
 
-  it('draws the default effect after the first frame', () => {
+  it('draws the dots of the view after the first frame', () => {
     renderCanvas(VIEW)
     tick(1)
-    expect(lastFrame().drawAtlas.mock.calls[0][2][0]).toBe(402)
+    expect(dotsOf(lastFrame())).toHaveLength(312)
   })
 
-  it('rebuilds the effect when the view size changes', () => {
+  it('makes new dots when the view size changes', () => {
     const props = renderCanvas(VIEW)
     tick(1)
     Object.assign(props.view, { value: { width: 804, height: 874 } })
     tick(1.1)
-    expect(lastFrame().drawAtlas.mock.calls[0][2][0]).toBe(804)
+    expect(dotsOf(lastFrame()).length).toBeGreaterThan(312)
   })
 
-  it('runs the default effect for an index out of range', () => {
-    renderCanvas(VIEW, 99)
-    tick(1)
-    expect(lastFrame().drawAtlas).toHaveBeenCalledTimes(1)
-  })
-
-  it('keeps the default effect state when an invalid index falls back to it', () => {
-    const props = renderCanvas(VIEW, 99)
-    tick(1)
-    tick(1 + 1 / 60)
-    Object.assign(props.effect, { value: DEFAULT_INDEX })
-    tick(1 + 2 / 60)
-    expect(lastFrame().drawAtlas.mock.calls[0][2][1]).toBeGreaterThan(0.03)
-  })
-
-  it('passes Reduce Motion to the effect', () => {
+  it('holds the dots still under Reduce Motion', () => {
     reducedMotion.mockReturnValue(true)
     renderCanvas(VIEW)
     tick(1)
-    const before = lastFrame().drawAtlas.mock.calls[0][2]
+    const before = dotsOf(lastFrame())
     tick(5)
-    expect(lastFrame().drawAtlas.mock.calls[0][2]).toEqual(before)
+    expect(dotsOf(lastFrame())).toEqual(before)
   })
 
-  it('logs the effect id with the frame rate', async () => {
+  it('logs the frame rate', async () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => {})
     renderCanvas(VIEW)
     for (let i = 0; i <= 62; i++) tick(1 + i / 60)
     await Promise.resolve()
-    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^\[fx\] alpha \d+\.\d fps, overlay \d+\.\d\d ms$/))
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^\[fx\] gathering-dots \d+\.\d fps, overlay \d+\.\d\d ms$/))
     log.mockRestore()
-  })
-
-  it('switches to another effect on the next frame and draws nothing of the old one', () => {
-    const props = renderCanvas(VIEW, DEFAULT_INDEX, GRID)
-    tick(1)
-    expect(lastFrame().drawAtlas).toHaveBeenCalledTimes(1)
-    Object.assign(props.effect, { value: effectIndex('beta') })
-    tick(1 + 1 / 60)
-    const canvas = lastFrame()
-    expect(canvas.drawAtlas).not.toHaveBeenCalled()
-    expect(canvas.drawPath).toHaveBeenCalledTimes(1)
-  })
-
-  it('gives an effect with a runtime shader its compiled shader', () => {
-    renderCanvas(VIEW, effectIndex('gamma'), GRID)
-    tick(1)
-    expect(lastFrame().drawRect).toHaveBeenCalledTimes(1)
-  })
-
-  it('draws nothing for an effect whose shader did not compile, and logs the error', () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
-    jest.mocked(Skia.RuntimeEffect.Make).mockImplementationOnce(() => {
-      throw new Error('Error in sksl: bad')
-    })
-    renderCanvas(VIEW, effectIndex('gamma'), GRID)
-    tick(1)
-    tick(1 + 1 / 60)
-    expect(lastFrame().drawRect).not.toHaveBeenCalled()
-    expect(log).toHaveBeenCalledWith('[fx] gamma shader failed: Error in sksl: bad')
-    log.mockRestore()
-  })
-
-  describe('in a release build', () => {
-    const dev = __DEV__
-    beforeEach(() => Object.assign(globalThis, { __DEV__: false }))
-    afterEach(() => Object.assign(globalThis, { __DEV__: dev }))
-
-    it('compiles no runtime shader', () => {
-      renderCanvas(VIEW)
-      expect(Skia.RuntimeEffect.Make).not.toHaveBeenCalled()
-    })
   })
 })
 
@@ -278,7 +164,6 @@ describe('lock-on', () => {
       <EffectCanvas
         outline={fresh(GRID)}
         view={constant(VIEW)}
-        effect={constant(DEFAULT_INDEX)}
         frameQuad={constant<Quad | null>(NORMALISED)}
         session={sessionOf({ startCapture })}
       />,
@@ -303,7 +188,6 @@ describe('the lock log', () => {
       <EffectCanvas
         outline={fresh(GRID)}
         view={constant(VIEW)}
-        effect={constant(DEFAULT_INDEX)}
         frameQuad={constant<Quad | null>(null)}
         session={sessionOf()}
       />,
@@ -327,7 +211,6 @@ describe('the lock log', () => {
       <EffectCanvas
         outline={fresh(GRID)}
         view={constant(VIEW)}
-        effect={constant(DEFAULT_INDEX)}
         frameQuad={constant<Quad | null>(null)}
         session={sessionOf({ startCapture })}
       />,
@@ -347,7 +230,6 @@ describe('the lock log', () => {
       <EffectCanvas
         outline={fresh(GRID)}
         view={constant(VIEW)}
-        effect={constant(DEFAULT_INDEX)}
         frameQuad={constant<Quad | null>(null)}
         session={sessionOf({ captureFrame: value })}
       />,
@@ -384,7 +266,6 @@ describe('the clock step', () => {
       <EffectCanvas
         outline={shared<Quad | null>(GRID)}
         view={shared(VIEW)}
-        effect={shared(DEFAULT_INDEX)}
         frameQuad={shared<Quad | null>(null)}
         session={sessionOf({ captureFrame, stepClock })}
       />,
@@ -400,7 +281,6 @@ describe('the clock step', () => {
       <EffectCanvas
         outline={shared<Quad | null>(null)}
         view={shared({ width: 0, height: 0 })}
-        effect={shared(DEFAULT_INDEX)}
         frameQuad={shared<Quad | null>(null)}
         session={sessionOf({ stepClock })}
       />,
@@ -428,7 +308,6 @@ describe('the capture phase', () => {
       <EffectCanvas
         outline={fresh(GRID)}
         view={constant(VIEW)}
-        effect={constant(DEFAULT_INDEX)}
         frameQuad={constant<Quad | null>(GRID)}
         session={sessionOf({ startCapture, captureFrame: value })}
       />,
@@ -440,7 +319,7 @@ describe('the capture phase', () => {
     await new Promise((resolve) => setImmediate(resolve))
     expect(startCapture).not.toHaveBeenCalled()
     expect(capture).toHaveBeenCalled()
-    const [, , quad, , passed] = capture.mock.calls.at(-1)!
+    const [, quad, , passed] = capture.mock.calls.at(-1)!
     expect(quad).toBe(flat)
     expect(passed).toBe(channels)
     capture.mockRestore()
@@ -453,7 +332,6 @@ describe('the capture phase', () => {
       <EffectCanvas
         outline={constant<Quad | null>(GRID)}
         view={constant(VIEW)}
-        effect={constant(DEFAULT_INDEX)}
         frameQuad={constant<Quad | null>(null)}
         session={sessionOf()}
       />,

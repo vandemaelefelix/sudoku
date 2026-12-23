@@ -87,3 +87,17 @@ The code on `develop` proves this decision. The status moves from Proposed to Ac
 - `mobile/src/scan/effects/` holds the effect modules, the registry and `EffectCanvas` (#23, #24).
 - The effect lab and its dev pill run only in development builds (#24).
 - `mobile/src/scan/utils/lockOn.utils.ts` holds the lock-on tracker of the amendment (#183).
+
+## Amendment 2026-12-23: one overlay, no effect lab
+
+The developer keeps Gathering dots. No other effect goes to players, so the plug-in layer has one user.
+
+- The effects grid lattice, ripples and spotlight brackets are removed.
+- The effect registry, the effect interface and the runtime shaders are removed. The engine calls the dot field directly.
+- The effect lab, its dev pill and the saved setting `lab.effect` are removed. An old saved value stays in the store, and no code reads it.
+- Decisions 1 and 3 to 7 no longer apply. Decision 2 stays: `stepScene` computes the grid facts once per frame.
+- The lock-on amendment stays. The dot field reads `lockProgress` and `lockedAt` from the scene.
+- The consequences about new effects and shaders, and the reassessment triggers about effects, no longer apply.
+- The scene and the dot field stay within 4 ms per frame on the UI thread.
+
+A second overlay effect needs a new ADR. Git keeps the removed code.

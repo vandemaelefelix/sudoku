@@ -1,7 +1,7 @@
 import { BlendMode, type SkCanvas, Skia } from '@shopify/react-native-skia'
 import { drawDim } from '@/scan/effects/common/dim'
 import type { Scene } from '@/scan/effects/scene'
-import type { DrawKit } from '@/scan/effects/types'
+import type { DrawKit } from '@/scan/effects/kit'
 import type { FieldState } from './field'
 import { DIM, STAR_SCALE } from './gathering-dots.constants'
 import { SPRITE_SIZE } from '@/scan/effects/common/common.constants'

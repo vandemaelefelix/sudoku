@@ -16,7 +16,6 @@ import { TransitionCanvas } from '@/scan/components/TransitionCanvas'
 import { ZoomBar } from '@/scan/components/ZoomBar'
 import { BLANK_COLS, BLANK_ROWS } from '@/scan/constants/tectonicRead.constants'
 import { EffectCanvas } from '@/scan/effects/components/EffectCanvas'
-import { DEFAULT_INDEX } from '@/scan/effects/registry'
 import { useFrameTracking } from '@/scan/hooks/useFrameTracking'
 import { useImageImport } from '@/scan/hooks/useImageImport'
 import { useScanCamera } from '@/scan/hooks/useScanCamera'
@@ -150,7 +149,6 @@ function TectonicCamera({
   })
   const library = useImageImport()
   const viewSize = useSharedValue<ViewSize>({ width: 0, height: 0 })
-  const effect = useSharedValue(DEFAULT_INDEX)
   const { frameOutput, detection, outline, frameQuad } = useFrameTracking(
     viewSize,
     useTectonicGridDetector(tectonicFastOpencv),
@@ -310,7 +308,6 @@ function TectonicCamera({
         <EffectCanvas
           outline={outline}
           view={viewSize}
-          effect={effect}
           frameQuad={frameQuad}
           session={session}
           lattice={lattice}

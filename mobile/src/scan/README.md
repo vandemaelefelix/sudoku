@@ -11,4 +11,4 @@ Camera screen, outline, transition and correction screen. Imports the scanner on
 | `utils/` | `tracking`, `lockOn` (the lock-on tracker), `preview`, `transition`, `captureResult`, `photoImage`, `correction`, `correctionEdit`, `correctionLabels`, `correctionSession`, `failureCopy`, `finalGrid` and `play` helpers |
 | feature root | The service modules: `photoFile` (the saved photo and the picked image) and `correctionStore` (the saved scan correction) |
 | `constants/` | The tuning values of those helpers |
-| `effects/` | The overlay effects, their engine and the effect lab |
+| `effects/` | The dot field overlay, its scene and its engine |

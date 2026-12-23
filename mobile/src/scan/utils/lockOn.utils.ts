@@ -10,7 +10,7 @@ import {
 import { largestCornerStep, type Quad } from '@/utils/geometry.utils'
 
 // The lock-on tracker (ADR-019). It runs as a worklet on the UI thread, one step per frame, and holds plain data.
-// The effect scene does not know its rules. The engine gives it the grid of each frame and copies progress and lockedAt back.
+// The overlay scene does not know its rules. The engine gives it the grid of each frame and copies progress and lockedAt back.
 
 /**
  * progress: 0..1, see LOCK_DWELL. 1 from lock-on. lockedAt: the time of lock-on, or -1. fired: true only in the frame of lock-on.

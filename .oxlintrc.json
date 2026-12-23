@@ -80,7 +80,6 @@
         "mobile/src/scan/components/DevMenu/**",
         "mobile/src/scan/components/ScanInspector/**",
         "mobile/src/scan/components/ThresholdSlider/**",
-        "mobile/src/scan/effects/**",
         "mobile/src/stats/components/ResetStats/**",
         "mobile/src/**/*.test.tsx",
         "mobile/src/**/*.test.ts"
@@ -101,7 +100,6 @@
         "mobile/src/tectonic/components/TectonicDevMenu/**",
         "mobile/src/scan/components/DevMenu/**",
         "mobile/src/scan/components/ScanInspector/**",
-        "mobile/src/scan/effects/**",
         "mobile/src/scan/components/CorrectionCheck/CorrectionCheck.constants.ts"
       ],
       "rules": {

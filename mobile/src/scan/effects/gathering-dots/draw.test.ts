@@ -18,7 +18,7 @@ function itemAt<T>(items: readonly T[], index: number): T {
 }
 
 function world() {
-  return { scene: createScene(VIEW), field: createField(VIEW), kit: makeDrawKit([], INK) }
+  return { scene: createScene(VIEW), field: createField(VIEW), kit: makeDrawKit(INK) }
 }
 
 const fillOf = (kit: ReturnType<typeof makeDrawKit>) => kit.fill as unknown as { setAlphaf: jest.Mock }
@@ -97,7 +97,6 @@ function captured(channels: Channels) {
     stepScene(w.scene, GRID, t, false)
     stepField(w.field, w.scene)
   }
-  w.scene.presence = 0.5
   w.scene.capture = channels
   stepField(w.field, w.scene)
   const canvas = fakeCanvas()

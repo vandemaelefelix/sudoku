@@ -412,7 +412,7 @@ function stepCapture(state: FieldState, scene: Scene, capture: Channels): FieldS
 
 /**
  * Advances the dots to scene.t. Run stepScene or advanceCapture first. Mutates and returns state.
- * The dots gather on 'found', and also on the first frame with a grid when the field is new, so a switch to this effect while a grid is in view gathers at once.
+ * The dots gather on 'found', and also on the first frame with a grid when the field is new, so a new field with a grid in view gathers at once.
  */
 export function stepField(state: FieldState, scene: Scene): FieldState {
   'worklet'

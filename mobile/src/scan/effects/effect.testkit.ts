@@ -10,14 +10,14 @@ export const GRID: Quad = [
   { x: 50, y: 600 },
 ]
 
-/** A scene one second after the grid was found, so presence is 1. */
+/** A scene one second after the grid was found. */
 export function foundScene(): Scene {
   const scene = createScene(VIEW)
   for (let t = 0; t <= 1; t += 1 / 60) stepScene(scene, GRID, t, false)
   return scene
 }
 
-/** A canvas that records every draw call that an effect makes. */
+/** A canvas that records every draw call of the overlay. */
 export function fakeCanvas() {
-  return { drawRect: jest.fn(), drawPath: jest.fn(), drawAtlas: jest.fn() }
+  return { drawPath: jest.fn(), drawAtlas: jest.fn() }
 }

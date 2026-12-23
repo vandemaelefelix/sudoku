@@ -11,6 +11,6 @@ export const styles = StyleSheet.create({
     marginTop: -36,
     borderWidth: 1.5,
     borderRadius: 8,
-    borderColor: FIXED_COLORS.labActive,
+    borderColor: FIXED_COLORS.cameraAccent,
   },
 })
