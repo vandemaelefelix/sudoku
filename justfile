@@ -130,45 +130,104 @@ bundle:
 icons:
     node tools/icons/render.mjs
 
+# Ensure mobile/<platform> exists for variant, cleaning only when the variant changes (ADR-022)
+_prebuild platform variant:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd mobile
+    if [ "{{variant}}" = "development" ]; then
+      expected_id="com.vandemaelefelix.sudoku.dev"
+      ios_proj="ios/SudokuDev.xcodeproj/project.pbxproj"
+    else
+      expected_id="com.vandemaelefelix.sudoku"
+      ios_proj="ios/Sudoku.xcodeproj/project.pbxproj"
+    fi
+    needs_clean=0
+    if [ "{{platform}}" = "android" ]; then
+      marker="android/app/build.gradle"
+      if [ ! -f "$marker" ] || { ! grep -qF "applicationId '${expected_id}'" "$marker" && ! grep -qF "applicationId \"${expected_id}\"" "$marker"; }; then
+        needs_clean=1
+      fi
+    else
+      marker="$ios_proj"
+      if [ ! -f "$marker" ] || { ! grep -qF "PRODUCT_BUNDLE_IDENTIFIER = ${expected_id};" "$marker" && ! grep -qF "PRODUCT_BUNDLE_IDENTIFIER = \"${expected_id}\";" "$marker"; }; then
+        needs_clean=1
+      fi
+    fi
+    if [ "$needs_clean" -eq 1 ]; then
+      APP_VARIANT={{variant}} pnpm exec expo prebuild --platform {{platform}} --clean
+    elif [ -n "$(find app.json app.config.ts package.json locales assets/fonts assets/icons assets/splash modules \( -name build -o -name .gradle -o -name node_modules \) -prune -o -newer "$marker" -print -quit 2>/dev/null || true)" ]; then
+      APP_VARIANT={{variant}} pnpm exec expo prebuild --platform {{platform}}
+      touch "$marker"
+    fi
+
 # Build the development variant and install it on a device (ADR-022). Find the UDID with: xcrun devicectl list devices
 ios-dev device:
-    cd mobile && APP_VARIANT=development pnpm exec expo prebuild --platform ios --clean
+    just _prebuild ios development
     cd mobile && APP_VARIANT=development pnpm exec expo run:ios --device "{{device}}"
 
 # Build the production variant in Release and install it on a device (ADR-022)
 ios-release device:
-    cd mobile && APP_VARIANT=production pnpm exec expo prebuild --platform ios --clean
+    just _prebuild ios production
     cd mobile && APP_VARIANT=production pnpm exec expo run:ios --device "{{device}}" --configuration Release
 
-# Build a variant (default production) in Release and install it on an Android device (TC-1). The device is the model: value of adb devices -l. The e2e flows need the development variant
-android-release device variant="production":
+# Build a variant (default production) in Release and install it on an Android device (TC-1). The device is the model: value of adb devices -l. Pass arch=all for every ABI
+android-release device variant="production" arch="auto":
     #!/usr/bin/env bash
     set -euo pipefail
     case "{{variant}}" in development|production) ;; *) echo "The variant is development or production, not {{variant}}" >&2; exit 1 ;; esac
     test -f mobile/assets/models/cell-classifier.tflite || { echo "The model is missing. Run: just install-model <run>" >&2; exit 1; }
     sdk="${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK}"
+    just _prebuild android "{{variant}}"
     cd mobile
-    APP_VARIANT={{variant}} pnpm exec expo prebuild --platform android --clean
     # The ninja of the default CMake 3.22 fails on the long pnpm paths on Windows. A newer SDK CMake, if installed, wins.
     cmake=$({ ls -d "$sdk"/cmake/*/ 2>/dev/null || true; } | sort -V | tail -1)
-    if [ -n "$cmake" ]; then echo "cmake.dir=$(echo "${cmake%/}" | tr '\\' '/')" >> android/local.properties; fi
-    APP_VARIANT={{variant}} pnpm exec expo run:android --device "{{device}}" --variant release
+    if [ -n "$cmake" ]; then
+      if [ -f android/local.properties ]; then
+        grep -v '^cmake\.dir=' android/local.properties > android/local.properties.tmp || true
+        mv android/local.properties.tmp android/local.properties
+      fi
+      echo "cmake.dir=$(echo "${cmake%/}" | tr '\\' '/')" >> android/local.properties
+    fi
+    target_arch="{{arch}}"
+    if [ "$target_arch" = "auto" ]; then
+      serial=$(adb devices -l | tr -d '\r' | awk -v m="model:{{device}}" '$2=="device" && index($0, m) {print $1}' | head -1)
+      if [ -z "$serial" ]; then
+        serial=$(adb devices | tr -d '\r' | awk 'NR>1 && $2=="device" {print $1}')
+        if [ "$(echo "$serial" | grep -c . || true)" -ne 1 ]; then serial=""; fi
+      fi
+      if [ -n "$serial" ]; then
+        abi=$(adb -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')
+        case "$abi" in armeabi-v7a|arm64-v8a|x86|x86_64) target_arch="$abi" ;; *) target_arch="all" ;; esac
+      else
+        target_arch="all"
+      fi
+    fi
+    if [ "$target_arch" != "all" ]; then
+      IFS=',' read -ra abis <<< "$target_arch"
+      for a in "${abis[@]}"; do
+        case "$a" in armeabi-v7a|arm64-v8a|x86|x86_64) ;; *) echo "Unknown Android ABI: $a (expected all, auto, armeabi-v7a, arm64-v8a, x86, or x86_64)" >&2; exit 1 ;; esac
+      done
+      echo "Building Android ABI: $target_arch"
+      export ORG_GRADLE_PROJECT_reactNativeArchitectures="$target_arch"
+    fi
+    APP_VARIANT={{variant}} pnpm exec expo run:android --device "{{device}}" --variant release --no-bundler
 
 # Build the development variant in Release and install it on a device, to measure the quality scenarios (ADR-022). It needs no Metro
 ios-measure device:
     test -f mobile/assets/models/cell-classifier.tflite || { echo "The model is missing. Run: just install-model <run>" >&2; exit 1; }
-    cd mobile && APP_VARIANT=development pnpm exec expo prebuild --platform ios --clean
+    just _prebuild ios development
     cd mobile && APP_VARIANT=development pnpm exec expo run:ios --device "{{device}}" --configuration Release
 
 # Build the development variant in Release for the iOS Simulator, without code signing (ADR-010). It needs no Metro
 ios-simulator:
     test -f mobile/assets/models/cell-classifier.tflite || { echo "The model is missing. Run: just install-model <run>" >&2; exit 1; }
-    cd mobile && APP_VARIANT=development pnpm exec expo prebuild --platform ios --clean
+    just _prebuild ios development
     just ios-simulator-build
 
-# Run xcodebuild on a prebuilt mobile/ios. The app lands in mobile/ios/DerivedData/Build/Products/Release-iphonesimulator/SudokuDev.app
+# Run xcodebuild on a prebuilt mobile/ios. The app lands in mobile/DerivedData/Build/Products/Release-iphonesimulator/SudokuDev.app
 ios-simulator-build:
-    cd mobile/ios && xcodebuild -workspace SudokuDev.xcworkspace -scheme SudokuDev -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet build
+    cd mobile/ios && xcodebuild -workspace SudokuDev.xcworkspace -scheme SudokuDev -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ../DerivedData ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet build
 
 # The simulator of the end-to-end flows. The flows clear the app data, so they never run on a simulator of daily use
 e2e_simulator := "Sudoku E2E iOS 26"
@@ -177,7 +236,7 @@ e2e_simulator := "Sudoku E2E iOS 26"
 e2e flow="mobile/e2e" *flags:
     #!/usr/bin/env bash
     set -euo pipefail
-    app=mobile/ios/DerivedData/Build/Products/Release-iphonesimulator/SudokuDev.app
+    app=mobile/DerivedData/Build/Products/Release-iphonesimulator/SudokuDev.app
     test -d "$app" || { echo "The app is missing. Run: just ios-simulator" >&2; exit 1; }
     udid=$(xcrun simctl list devices available | grep -F "{{e2e_simulator}} (" | grep -oE '[0-9A-F-]{36}' | head -1 || true)
     # The flows use iOS 26, like the CI runner: it has Xcode 26.6 and no iOS 27 runtime.
