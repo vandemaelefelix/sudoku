@@ -1,4 +1,4 @@
-import { activePresetIndex, clampZoom, fallbackMultiplier, zoomPresets } from './zoom.utils'
+import { activePresetIndex, clampZoom, fallbackMultiplier, rampEasing, zoomPresets } from './zoom.utils'
 
 const displays = (...args: Parameters<typeof zoomPresets>) => zoomPresets(...args).map((preset) => preset.display)
 
@@ -17,6 +17,19 @@ describe('clampZoom', () => {
   it('keeps the zoom in the range', () => {
     const range = { min: 1, max: 8 }
     expect([clampZoom(0.2, range), clampZoom(3, range), clampZoom(20, range)]).toEqual([1, 3, 8])
+  })
+})
+
+const zoomAt = (from: number, to: number, progress: number) => from + (to - from) * rampEasing(to / from)(progress)
+
+describe('rampEasing', () => {
+  it('grows the zoom by the same factor in each time step, in both directions', () => {
+    expect([0, 0.5, 1].map((progress) => zoomAt(1, 4, progress))).toEqual([1, 2, 4])
+    expect(zoomAt(4, 1, 0.5)).toBeCloseTo(2)
+  })
+
+  it('is linear when the start and the end are equal', () => {
+    expect(rampEasing(1)(0.5)).toBe(0.5)
   })
 })
 

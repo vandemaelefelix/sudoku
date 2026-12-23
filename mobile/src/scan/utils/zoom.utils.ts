@@ -17,6 +17,17 @@ export function clampZoom(raw: number, range: ZoomRange): number {
 }
 
 /**
+ * An easing for a zoom that grows by the same factor in each time step, as the iOS ramp does.
+ * ratio: end zoom / start zoom. Use it with a linear interpolation from the start to the end.
+ */
+export function rampEasing(ratio: number) {
+  return (progress: number) => {
+    'worklet'
+    return ratio === 1 ? progress : (ratio ** progress - 1) / (ratio - 1)
+  }
+}
+
+/**
  * The preset stops, sorted. Empty when fewer than two remain.
  * stops: the raw factors of the lens switches and the native sensor crops of this phone.
  * The rule adds 1x, the widest zoom below 1x and 2x, so a phone that reports no stop still has them.

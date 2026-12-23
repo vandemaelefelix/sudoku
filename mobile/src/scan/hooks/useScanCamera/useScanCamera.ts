@@ -3,7 +3,7 @@ import { Platform } from 'react-native'
 import { Easing, ReduceMotion, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { type CameraController, type CameraRef, useCameraDevice } from 'react-native-vision-camera'
 import { type CameraZoomInfo, getCameraZoomInfo } from '@modules/camera-zoom-info'
-import { clampZoom, fallbackMultiplier, zoomPresets } from '@/scan/utils/zoom.utils'
+import { clampZoom, fallbackMultiplier, rampEasing, zoomPresets } from '@/scan/utils/zoom.utils'
 import { devLog, devWarn, errorMessage } from '@/utils/log.utils'
 import { scanGesture } from './scanGesture'
 import { FOCUS_RING_MS, IOS_LENSES, ZOOM_DURATION_ANDROID_MS, ZOOM_RATE_IOS } from './useScanCamera.constants'
@@ -13,14 +13,19 @@ export type FocusPoint = { x: number; y: number; id: number }
 
 /**
  * The timing of the native zoom animation, so the text of the zoom bar moves with the preview. Android runs a
- * ValueAnimator (sine ease in and out, fixed duration). iOS ramps at a fixed number of doublings per second.
+ * ValueAnimator (sine ease in and out, fixed duration). iOS ramps at a fixed number of doublings per second, so its
+ * curve is exponential.
  */
 function zoomTiming(from: number, to: number) {
   const reduceMotion = ReduceMotion.Never
   if (Platform.OS === 'android') {
     return { duration: ZOOM_DURATION_ANDROID_MS, easing: Easing.inOut(Easing.sin), reduceMotion }
   }
-  return { duration: (Math.abs(Math.log2(to / from)) / ZOOM_RATE_IOS) * 1000, easing: Easing.linear, reduceMotion }
+  return {
+    duration: (Math.abs(Math.log2(to / from)) / ZOOM_RATE_IOS) * 1000,
+    easing: rampEasing(to / from),
+    reduceMotion,
+  }
 }
 
 function warn(what: string) {
@@ -128,9 +133,10 @@ export function useScanCamera() {
     () =>
       scanGesture({
         onPinchStart: () => {
-          // A pinch can start during a preset animation: it starts from the zoom of the preview.
-          const from = zoom.get()
+          // A pinch can start during a preset animation: it starts from the zoom of the camera.
+          const from = controller?.zoom ?? zoom.get()
           pinchFrom.set(from)
+          // The set also cancels the animation of the shared value.
           zoom.set(from)
           target.set(from)
           // On Android a running animation would keep writing over the pinch.

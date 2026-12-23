@@ -127,6 +127,16 @@ it('zooms with a pinch from the zoom at its start, inside the range', async () =
   expect(result.current.zoomChanges.get()).toBe(2)
 })
 
+it('starts a pinch during a preset animation from the zoom of the camera', async () => {
+  const { result, camera, pinch } = await started()
+  act(() => result.current.selectPreset(4))
+  camera.controller.zoom = 3
+  act(() => pinch().onStart())
+  expect(result.current.zoom.get()).toBe(3)
+  act(() => pinch().onUpdate({ scale: 1.5 }))
+  expect(camera.controller.setZoom).toHaveBeenLastCalledWith(4.5)
+})
+
 it('focuses on a tap and removes the ring after a moment', async () => {
   const { result, camera, tap } = await started()
   jest.useFakeTimers()
