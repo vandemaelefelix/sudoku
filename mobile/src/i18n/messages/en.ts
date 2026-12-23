@@ -473,6 +473,8 @@ export const en = {
   'tectonic.correct.edge.lineRight': 'Thin line right of row {row}, column {column}',
   'tectonic.correct.edge.wallBelow': 'Thick line below row {row}, column {column}',
   'tectonic.correct.edge.lineBelow': 'Thin line below row {row}, column {column}',
+  'tectonic.correct.edge.placeRight': 'Line right of row {row}, column {column}',
+  'tectonic.correct.edge.placeBelow': 'Line below row {row}, column {column}',
   'tectonic.correct.edge.unsure': 'The scan is not sure of this one',
   'tectonic.correct.issue.big': 'An area has more than 9 cells. Make one of its lines thick.',
   'tectonic.correct.issue.loose': 'This thick line does not close off an area. Make it thin.',

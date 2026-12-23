@@ -54,3 +54,9 @@ it('asks about any line with a thin and a thick button, each with a stroke sampl
   expect(screen.getByRole('button', { name: 'Thick' })).toBeTruthy()
   expect(strokeOf('stroke-thick')).toBeGreaterThan(strokeOf('stroke-thin') as number)
 })
+
+it('names the place of the line without saying that it is thick or thin', () => {
+  render(check('edge', 0))
+  expect(screen.getByText(/^Line (right of|below) row \d+, column \d+$/)).toBeTruthy()
+  expect(screen.queryByText(/(Thick|Thin) line (right of|below)/)).toBeNull()
+})

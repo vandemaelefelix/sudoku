@@ -252,7 +252,7 @@ describe('the crop of the paper', () => {
     await open(jest.fn(), jest.fn(), { ...scan(), paper })
     press('start-check')
     // The edge right of the cell (row 1, column 2): a window of 2 cells centred on it, so the crop starts half a cell above the grid.
-    expect(within(screen.getByTestId('paper-crop')).getByLabelText('Thick line right of row 1, column 2')).toBeTruthy()
+    expect(within(screen.getByTestId('paper-crop')).getByLabelText('Line right of row 1, column 2')).toBeTruthy()
     // The edge has the large crop of 104 pt.
     expect(shown()).toMatchObject({ width: 156, height: 104 })
     expect(shown().x.get()).toBe(-52)

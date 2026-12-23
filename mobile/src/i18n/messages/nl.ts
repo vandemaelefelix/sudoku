@@ -479,6 +479,8 @@ export const nl: Record<MessageId, string> = {
   'tectonic.correct.edge.lineRight': 'Dunne lijn rechts van rij {row}, kolom {column}',
   'tectonic.correct.edge.wallBelow': 'Dikke lijn onder rij {row}, kolom {column}',
   'tectonic.correct.edge.lineBelow': 'Dunne lijn onder rij {row}, kolom {column}',
+  'tectonic.correct.edge.placeRight': 'Lijn rechts van rij {row}, kolom {column}',
+  'tectonic.correct.edge.placeBelow': 'Lijn onder rij {row}, kolom {column}',
   'tectonic.correct.edge.unsure': 'De scan is hier niet zeker van',
   'tectonic.correct.issue.big': 'Een gebied heeft meer dan 9 vakjes. Maak een van zijn lijnen dik.',
   'tectonic.correct.issue.loose': 'Deze dikke lijn sluit geen gebied af. Maak die dun.',

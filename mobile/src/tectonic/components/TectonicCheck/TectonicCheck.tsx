@@ -152,7 +152,7 @@ export function TectonicCheck({
   const { r, c, down } = draft.edges[item.index]!
   const thick = draft.thick[item.index]!
   const place = intl.formatMessage(
-    { id: `tectonic.correct.edge.${thick ? 'wall' : 'line'}${down ? 'Below' : 'Right'}` as const },
+    { id: down ? 'tectonic.correct.edge.placeBelow' : 'tectonic.correct.edge.placeRight' },
     { row: r + 1, column: c + 1 },
   )
   const crop = edgeWindow(r, c, down)
