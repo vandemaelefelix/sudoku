@@ -126,11 +126,14 @@ describe('suggestFixes', () => {
     expect(first).not.toEqual([4])
   })
 
+  // A time limit fails on a busy machine. It applies with `just test-speed` and before production (ADR-010).
+  const limitMs = process.env.SPEED_TESTS ? 250 : Infinity
+
   it('runs in a few milliseconds on a 10 x 10 board', () => {
     const draft = board(Array.from({ length: 10 }, () => 'A'.repeat(10)))
     const start = Date.now()
     suggestFixes(draft)
-    expect(Date.now() - start).toBeLessThan(250)
+    expect(Date.now() - start).toBeLessThan(limitMs)
   })
 })
 

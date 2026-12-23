@@ -29,6 +29,9 @@ on:
 jobs:
   ts:
     runs-on: ubuntu-latest
+    # The tests with a time limit run only on the way to production: main and a pull request into main (ADR-010).
+    env:
+      SPEED_TESTS: ${{ (github.base_ref == 'main' || github.ref == 'refs/heads/main') && '1' || '' }}
     # The sync-api DB tests need DynamoDB Local. Keep the tag equal to dynamodb_image in the justfile.
     services:
       dynamodb:

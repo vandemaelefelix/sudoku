@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { SPEED_TESTS } from '../common/speedTests'
 import {
   fallbackRank,
   fullGrid,
@@ -210,7 +211,7 @@ describe('generateWithTarget', () => {
   })
 })
 
-describe('generation time', () => {
+describe.runIf(SPEED_TESTS)('generation time', () => {
   // Timing differs by machine. The bound is on the median, so a busy CI worker does not fail one slow seed.
   // It is a loose guard against a slow search, not a target.
   it.for(LEVELS)('records the time of %s', async (level, { annotate }) => {

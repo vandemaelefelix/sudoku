@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { solve } from '../index'
+import { SPEED_TESTS } from '../common/speedTests'
 
 const grid = (digits: string): number[] => digits.split('').map(Number)
 
@@ -99,6 +100,6 @@ describe('solve time', () => {
 
     await annotate(`${elapsed.toFixed(1)} ms`, 'solve time')
     expect(result).toEqual({ count: 1, solution })
-    expect(elapsed).toBeLessThan(1000)
+    expect(elapsed).toBeLessThan(SPEED_TESTS ? 1000 : Infinity)
   })
 })

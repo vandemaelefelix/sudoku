@@ -6,6 +6,7 @@ const FOLDERS = new Set(['.github', 'backend', 'docs', 'ml', 'mobile', 'shared',
 const FILES = new Set([
   '.dependency-cruiser.cjs',
   '.envrc',
+  '.gitattributes',
   '.gitignore',
   '.npmrc',
   '.nvmrc',

@@ -6,10 +6,15 @@ set dotenv-load := true
 default:
     @just --list
 
-# Install all dependencies, TypeScript and Python
+# Install all dependencies and generate the SST types that boundaries and typecheck:infra read
 setup:
+    #!/usr/bin/env bash
+    set -euo pipefail
     pnpm install
-    uv sync --directory ml
+    # The account guard of sst.config.ts refuses other AWS variables. The install needs no credentials.
+    env -u AWS_PROFILE -u AWS_ACCESS_KEY_ID pnpm exec sst install --stage felix
+    # Training packages have no Windows build (see test-ml). Windows gets the dev tools only.
+    case "$OSTYPE" in msys*|cygwin*) uv sync --directory ml --only-group dev ;; *) uv sync --directory ml ;; esac
 
 # Start the Expo dev server
 app:
@@ -18,9 +23,17 @@ app:
 # Run every test
 test: test-ts test-api test-ml
 
-# Vitest (core, sync contract, the sync-api unit tests), Jest (app) and the lint plugin test
-test-ts:
+# Run only the tests that the changes since a base can break. CI runs every test
+test-changed base="origin/develop":
+    node tools/affected/test-changed.mjs "{{base}}"
+
+# Vitest (core, sync contract, the sync-api unit tests), Jest (app) and the tool tests
+test-ts: && test-tools
     pnpm -r test
+
+# The node --test files of tools/ and backend/infra/
+test-tools:
+    node --test 'tools/affected/*.test.mjs'
     node --test 'tools/oxlint/*.test.mjs'
     node --test 'tools/icons/*.test.mjs'
     node --test 'tools/layout/*.test.mjs'
@@ -28,6 +41,11 @@ test-ts:
     node --test 'tools/levels/*.test.mjs'
     node --test 'tools/delete-scans/*.test.mjs'
     node --test 'backend/infra/*.test.ts'
+
+# Run the tests that have a time limit, one file at a time. Close heavy programs first
+test-speed:
+    SPEED_TESTS=1 pnpm --filter @sudoku/core exec vitest run --no-file-parallelism nextStepsTime solveTime src/sudoku/generator.test src/sudoku/grading/grade.test src/sudoku/solver.test
+    SPEED_TESTS=1 pnpm --filter mobile exec jest suggestFix.utils
 
 # Time nextSteps on the bench set (under 5 ms for one call) and the generation of each level (QR-12)
 bench-core:
@@ -63,8 +81,11 @@ dynamodb-down:
 test-api: dynamodb-up
     DYNAMODB_ENDPOINT=http://localhost:{{dynamodb_port}} pnpm --filter @sudoku/sync-api test:db
 
-# pytest (ml)
+# pytest (ml). Skipped on Windows: litert-converter has no Windows build
 test-ml:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "$OSTYPE" in msys*|cygwin*) echo "SKIPPED: the ml tests did not run. They do not run on Windows. CI runs them (ci-ml)." >&2; exit 0 ;; esac
     uv run --directory ml pytest -q
 
 # Every lint, including the boundary rules
@@ -93,8 +114,8 @@ check-layout:
 
 # ruff for ml/
 lint-ml:
-    uv run --directory ml ruff check .
-    uv run --directory ml ruff format --check .
+    uv run --directory ml --only-group dev ruff check .
+    uv run --directory ml --only-group dev ruff format --check .
 
 # TypeScript typecheck for every package
 typecheck:
