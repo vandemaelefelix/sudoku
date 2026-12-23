@@ -44,6 +44,9 @@ status: DRAFT
 | Grid chooser | The aiming rule: `chooseGrid` in `src/scanner/chooseGrid.ts`. Once per frame it picks one of the plausible grids. It keeps the tracked grid, and it switches only to a grid nearer the centre by a margin, for 0.3 s. See the scan-pipeline concept |
 | First find | The pick of the grid chooser without a tracked grid: the grid nearest the centre, of the grids with at least 60 % of the area of the largest. A still image and a shutter press without a grid use only this rule (`firstFind`) |
 | Lock-on tracker | The module that owns the lock-on rule: the drift window, the dwell, the warm-up and the minimum grid size. It runs on the UI thread, one step per frame, and fires once. `src/scan/utils/lockOn.utils.ts` (ADR-019) |
+| Raw zoom factor | The zoom value that the camera controller takes. On a multi-lens iPhone, raw 1 is the ultra-wide lens |
+| Display zoom factor | The zoom value that the player reads. 1× is the main lens. It is the raw zoom factor times the multiplier of the camera |
+| Zoom preset | A button of the scan camera that sets one zoom stop: a lens switch, a native sensor crop, 1× or 2× |
 | Lock latch | The JS-thread latch that lets the first of the shutter, the automatic lock-on and the import start the scan. It refuses the others. It lives in the lock-on tracker module. The capture session uses it |
 | Manifest (model) | `manifest.json` next to the promoted model: version, contract, metrics, dataset |
 | Manifest (dataset) | A file in git listing every image of a dataset version with hash and label. For the real cells: `ml/dataset/cells.csv` (ADR-018) |
@@ -68,7 +71,7 @@ status: DRAFT
 | Effect lab | The switch between effects in a development build: the dev pill and its list. A release build does not have it |
 | Dev pill | The button at the top of the camera screen in a development build. It shows the active effect and opens the list of effects |
 | Draw kit | The paints, the star sprite and the compiled runtime shaders that the engine makes once and gives to every effect |
-| Lock-on progress | 0 to 1: how long the grid has been in view without a clear move, divided by `LOCK_DWELL`. It resets when the grid is lost, found again, jumps or clearly moves. At 1 the scan locks on. The gathered dots show it. The lock-on tracker gives it to the scene, and the effects read it there |
+| Lock-on progress | 0 to 1: how long the grid has been in view without a clear move, divided by `LOCK_DWELL`. It resets when the grid is lost, found again, jumps or clearly moves, and when the player changes the zoom. At 1 the scan locks on. The gathered dots show it. The lock-on tracker gives it to the scene, and the effects read it there |
 | Shutter | The button on the camera screen that captures at any time, also without lock-on |
 | Library button | The button at the left of the shutter that opens the photo picker, for an import |
 | Photo picker | The system screen of iOS (`PHPickerViewController`) where the player picks an image. It runs outside the app, so the app sees only the picked image and needs no photo library permission. `useImageImport` opens it through `expo-image-picker` |
