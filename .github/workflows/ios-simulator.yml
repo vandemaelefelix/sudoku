@@ -12,6 +12,7 @@ on:
       - mobile/package.json
       - mobile/app.json
       - mobile/app.config.ts
+      - mobile/modules/**
       - .github/workflows/ios-simulator.yml
       - .github/actions/ios-simulator-build/**
   workflow_dispatch:

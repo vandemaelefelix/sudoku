@@ -17,7 +17,7 @@ import { largestCornerStep, type Quad } from '@/utils/geometry.utils'
  * drift: the largest net corner move over the last DRIFT_WINDOW, in points per second, measured in every frame. 0 until the track spans DRIFT_MIN_SPAN.
  * Lock-on reads the drift, not the steady state, because a hand never holds a phone still.
  * width: the grid width as a share of the view width, 0 without a grid. bigSince: the time the grid became at least MIN_GRID_WIDTH wide, or -1. See GRID_WIDTH_HYSTERESIS.
- * startedAt: the time of the first frame, or -1. foundAt: the time of the last found event, or -1. movedAt: the last time the drift was above DRIFT_LIMIT, or -1.
+ * startedAt: the time of the first frame, or -1. foundAt: the time of the last found event, or -1. movedAt: the last time the drift was above DRIFT_LIMIT or the player changed the zoom, or -1.
  * last: the grid of the previous frame. track: the detections of the last DRIFT_WINDOW, oldest first.
  */
 export type LockOn = {
@@ -35,10 +35,11 @@ export type LockOn = {
 }
 
 /**
+ * zoomed: the player changed the zoom since the last frame, so the dwell starts again.
  * grid: the grid of this frame in view points, or null. The camera sends a new quad object per detection, so the tracker counts a new object as a new detection.
  * found: the grid is a new one, because it appeared or jumped. t: seconds. viewWidth: points.
  */
-export type LockFrame = { grid: Quad | null; found: boolean; t: number; viewWidth: number }
+export type LockFrame = { grid: Quad | null; found: boolean; t: number; viewWidth: number; zoomed?: boolean }
 
 export function createLockOn(): LockOn {
   'worklet'
@@ -94,7 +95,7 @@ export function stepLockOn(lock: LockOn, frame: LockFrame): LockOn {
     lock.drift = oldest != null && span >= DRIFT_MIN_SPAN ? largestCornerStep(grid, oldest.quad) / span : 0
   }
   const moving = lock.drift > DRIFT_LIMIT
-  if (moving) lock.movedAt = t
+  if (moving || frame.zoomed === true) lock.movedAt = t
   if (grid == null) {
     lock.width = 0
     lock.bigSince = -1

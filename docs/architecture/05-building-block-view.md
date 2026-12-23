@@ -23,6 +23,7 @@ sudoku/
 │   ├── src/components/      # UI that more than one feature uses: Icon, Toggle, Screen, FramedCard, CardRow, PanelButton
 │   ├── src/hooks/           # hooks that more than one feature uses: useEased, usePulse
 │   ├── src/utils/           # code that more than one feature uses: geometry, homography, logs, the final grid type
+│   ├── modules/             # local Expo modules, native code with a TypeScript entry: camera-zoom-info
 │   └── assets/models/       # promoted model files + manifest.json (committed)
 ├── ml/                      # Python (uv): training, evaluation, export, promote
 │   ├── src/

@@ -84,6 +84,8 @@ export const en = {
   'scan.camera.shutter': 'Take photo',
   'scan.camera.close': 'Close the scan',
   'scan.camera.library': 'Choose a photo',
+  'scan.camera.zoomPreset': 'Zoom {zoom}×',
+  'scan.camera.zoomValue': '{zoom}×',
   'scan.camera.libraryHint': 'Scans a sudoku from an image in your photo library',
   'scan.camera.denied': 'Sudoku needs the camera to scan a puzzle.',
   'scan.camera.openSettings': 'Open Settings',

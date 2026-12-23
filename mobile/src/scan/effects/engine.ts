@@ -11,9 +11,9 @@ import { type EffectLattice, SUDOKU_LATTICE } from './common/lattice'
 export type Engine = { id: string; scene: Scene; state: unknown; lockOn: LockOn }
 
 /** Gives the grid of the frame that stepScene made to the tracker, and the progress and the lock time back to the scene. */
-export function trackLock(lockOn: LockOn, scene: Scene): void {
+export function trackLock(lockOn: LockOn, scene: Scene, zoomed = false): void {
   'worklet'
-  stepLockOn(lockOn, { grid: scene.quad, found: scene.event === 'found', t: scene.t, viewWidth: scene.width })
+  stepLockOn(lockOn, { grid: scene.quad, found: scene.event === 'found', t: scene.t, viewWidth: scene.width, zoomed })
   scene.lockProgress = lockOn.progress
   scene.lockedAt = lockOn.lockedAt
 }
@@ -32,6 +32,7 @@ export function advance(
   t: number,
   reduceMotion: boolean,
   lattice: EffectLattice = SUDOKU_LATTICE,
+  zoomed = false,
 ): Engine {
   'worklet'
   if (engine == null || engine.scene.width !== view.width || engine.scene.height !== view.height) {
@@ -42,7 +43,7 @@ export function advance(
   }
   engine.scene.lattice = lattice
   const scene = stepScene(engine.scene, quad, t, reduceMotion)
-  trackLock(engine.lockOn, scene)
+  trackLock(engine.lockOn, scene, zoomed)
   const state = engine.id === effect.id ? engine.state : effect.create(scene)
   return { id: effect.id, scene, state: effect.step(state, scene), lockOn: engine.lockOn }
 }

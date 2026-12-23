@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["CameraZoomInfoModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.camerazoominfo.CameraZoomInfoModule"]
+  }
+}

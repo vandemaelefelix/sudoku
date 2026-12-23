@@ -85,6 +85,8 @@ export const nl: Record<MessageId, string> = {
   'scan.camera.shutter': 'Neem een foto',
   'scan.camera.close': 'Sluit de scan',
   'scan.camera.library': 'Kies een foto',
+  'scan.camera.zoomPreset': 'Zoom {zoom}×',
+  'scan.camera.zoomValue': '{zoom}×',
   'scan.camera.libraryHint': 'Scant een sudoku uit een afbeelding in je fotobibliotheek',
   'scan.camera.denied': 'Sudoku heeft de camera nodig om een puzzel te scannen.',
   'scan.camera.openSettings': 'Open Instellingen',

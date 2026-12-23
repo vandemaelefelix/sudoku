@@ -95,7 +95,14 @@ const quad: Quad = [
 ]
 
 beforeEach(() => {
-  device.mockReturnValue({ id: 'back' } as unknown as ReturnType<typeof useCameraDevice>)
+  device.mockReturnValue({
+    id: 'back',
+    minZoom: 1,
+    maxZoom: 10,
+    zoomLensSwitchFactors: [],
+    physicalDevices: [],
+    supportsFocusMetering: true,
+  } as unknown as ReturnType<typeof useCameraDevice>)
 })
 
 afterEach(() => jest.restoreAllMocks())
@@ -196,6 +203,13 @@ describe('CameraScreen', () => {
       nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 874 } },
     })
     expect(effectCanvas.mock.calls.at(-1)![0].view.value).toEqual({ width: 402, height: 874 })
+  })
+
+  it('shows the touch surface and the zoom presets over the live camera', () => {
+    givenPermission('authorized')
+    render(<CameraScreen {...props()} />)
+    expect(screen.getByTestId('camera-touch')).toBeTruthy()
+    expect(screen.getByTestId('zoom-preset-1')).toBeTruthy()
   })
 
   it('adds the photo output to the camera', () => {
@@ -304,6 +318,8 @@ describe('capture', () => {
     expect(screen.getByTestId('capture-flash')).toBeTruthy()
     expect(screen.queryByTestId('shutter')).toBeNull()
     expect(screen.queryByTestId('scan-close')).toBeNull()
+    expect(screen.queryByTestId('zoom-bar')).toBeNull()
+    expect(screen.queryByTestId('camera-touch')).toBeNull()
   })
 
   it('starts a capture on a shutter press', async () => {
