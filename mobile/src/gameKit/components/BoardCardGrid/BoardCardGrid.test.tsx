@@ -62,7 +62,7 @@ it('centres a non-square grid inside the finish card', () => {
   expect(grid.alignSelf).toBe('center')
 })
 
-it('draws the walls and lines in one canvas over the cells', () => {
+it('draws the walls and lines in one layer over the cells', () => {
   renderSudoku()
   expect(screen.getAllByTestId('tectonic-board-lines', { includeHiddenElements: true })).toHaveLength(1)
 })

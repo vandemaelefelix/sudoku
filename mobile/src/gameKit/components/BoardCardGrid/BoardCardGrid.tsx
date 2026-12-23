@@ -22,7 +22,7 @@ type BoardCardGridProps = {
 }
 
 /**
- * The solved board at card size: equal square cells that fit the card grid, with the lines in one canvas over them (ADR-037).
+ * The solved board at card size: equal square cells that fit the card grid, with the walls and lines over them (ADR-037).
  * The lines lie exactly on the cell boundaries. VoiceOver skips it: the card label says the result.
  */
 export const BoardCardGrid = memo(function BoardCardGrid({

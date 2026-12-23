@@ -3,7 +3,7 @@ import { cellDigitMetrics, roleFont } from '@/theme/typography'
 
 // The colours come from the finish card, whose fill is a gradient: the grid and its cells draw no fill.
 export const styles = StyleSheet.create((theme) => ({
-  // The frame is the padding of the grid. A canvas over the cells draws the walls and lines.
+  // The frame is the padding of the grid. The walls and lines lie over the cells.
   grid: (width: number, height: number, frame: number) => ({
     alignSelf: 'center' as const,
     width,
