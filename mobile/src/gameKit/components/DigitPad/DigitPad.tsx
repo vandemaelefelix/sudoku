@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, Text, View, type GestureResponderEvent } from 'react-native'
 import { KEY_HEIGHT, KIND_HEIGHT, PAD_ROWS } from '@/gameKit/constants/digitPad.constants'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { pressedStyles } from '@/theme/pressed.styles'
@@ -13,7 +13,7 @@ type DigitPadProps = {
   /** The second guess of the scan, marked with a dashed ring. 0 is Empty. Null for none. */
   hint?: number | null
   /** 1 to 9, or 0 for Empty. */
-  onPick(digit: number): void
+  onPick(digit: number, event?: GestureResponderEvent): void
   /** A control under the keys. */
   children?: ReactNode
 }
@@ -41,7 +41,7 @@ export function DigitPad({ place, current, hint = null, onPick, children }: Digi
                 }
                 accessibilityHint={accessibilityHint}
                 accessibilityState={{ selected: on }}
-                onPress={() => onPick(digit)}
+                onPress={(event) => onPick(digit, event)}
                 style={({ pressed }) => [
                   styles.key,
                   { height: KEY_HEIGHT },

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, Text, View, type GestureResponderEvent } from 'react-native'
 import Animated, { FadeIn, ReduceMotion, useAnimatedStyle } from 'react-native-reanimated'
 import { useUnistyles } from 'react-native-unistyles'
 import { BusyWave } from '@/components/BusyWave'
@@ -14,7 +14,7 @@ type PanelButtonProps = {
   label: string
   /** primary: the main action. second: another action, outlined. text: a quiet action without fill or border, such as Cancel. */
   kind: 'primary' | 'second' | 'text'
-  onPress?: (() => void) | undefined
+  onPress?: ((event?: GestureResponderEvent) => void) | undefined
   disabled?: boolean
   /** An action of this button runs. It does not act, and a wave line moves under the label. Its size does not change. */
   busy?: boolean | undefined

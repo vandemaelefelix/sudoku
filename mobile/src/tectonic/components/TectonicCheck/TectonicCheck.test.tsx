@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native'
+import { fireEvent, render, screen } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
 import { draftFromScan } from '@/tectonic/utils/correction.utils'
 import { TectonicCheck } from './TectonicCheck'
@@ -59,4 +59,31 @@ it('names the place of the line without saying that it is thick or thin', () => 
   render(check('edge', 0))
   expect(screen.getByText(/^Line (right of|below) row \d+, column \d+$/)).toBeTruthy()
   expect(screen.queryByText(/(Thick|Thin) line (right of|below)/)).toBeNull()
+})
+
+const tapThick = (timestamp: number) =>
+  fireEvent.press(screen.getByTestId('tectonic-correct-wall'), { nativeEvent: { timestamp } })
+
+it('ignores the second tap of a double tap, which lands on the next line', () => {
+  const onWall = jest.fn()
+  const edge = (index: number) => (
+    <TectonicCheck
+      draft={draft}
+      checks={{ focus: { kind: 'edge', index } }}
+      flow={[]}
+      image={undefined}
+      animate={false}
+      onClose={jest.fn()}
+      onDigit={jest.fn()}
+      onGiven={jest.fn()}
+      onWall={onWall}
+    />
+  )
+  const { rerender } = render(edge(0))
+  tapThick(1000)
+  rerender(edge(1))
+  tapThick(1150)
+  expect(onWall).toHaveBeenCalledTimes(1)
+  tapThick(1600)
+  expect(onWall).toHaveBeenCalledTimes(2)
 })

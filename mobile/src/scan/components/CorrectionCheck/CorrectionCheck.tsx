@@ -4,6 +4,7 @@ import type { Digit } from '@sudoku/core'
 import { CheckCard } from '@/gameKit/components/CheckCard'
 import { DigitPad } from '@/gameKit/components/DigitPad'
 import { PAD_HEIGHT } from '@/gameKit/constants/digitPad.constants'
+import { useTapGuard } from '@/gameKit/hooks/useTapGuard'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { CellCrop } from '@/scan/components/CellCrop'
 import { type CellLook, type CellStyle, hasDigit } from '@/scan/utils/correction.utils'
@@ -51,6 +52,7 @@ export function CorrectionCheck({
   onKind,
 }: CorrectionCheckProps) {
   const intl = useIntl()
+  const fresh = useTapGuard()
   const done = flow.filter((n) => !looks[n]?.uncertain).length
   return (
     <CheckCard
@@ -97,7 +99,11 @@ export function CorrectionCheck({
         place={cellPlace(cell)}
         current={hasDigit(look) ? Number(look.digit) : 0}
         hint={look.uncertain ? hint : null}
-        onPick={(digit) => (digit === 0 ? onClear() : onDigit(digit as Digit))}
+        onPick={(digit, event) => {
+          if (!fresh(String(cell), event)) return
+          if (digit === 0) onClear()
+          else onDigit(digit as Digit)
+        }}
       />
     </CheckCard>
   )

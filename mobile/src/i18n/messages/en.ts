@@ -423,7 +423,7 @@ export const en = {
   'tectonic.size.option': '{name}, {rows} by {cols}',
   'tectonic.cell.place':
     'Row {row}, column {column}, area {region} of {regions}, {size, plural, one {# cell} other {# cells}}',
-  'tectonic.hint.part.region': 'the area',
+  'tectonic.hint.part.region': 'the shaded area',
   'tectonic.hint.part.cell': 'the marked cell',
   'tectonic.hint.part.cells': '{count, plural, one {the marked cell} other {the marked cells}}',
   'tectonic.hint.part.targets': '{count, plural, one {the darkest cell} other {the darkest cells}}',

@@ -1,12 +1,13 @@
 import type { SkImage } from '@shopify/react-native-skia'
 import { useState } from 'react'
-import { View } from 'react-native'
+import { View, type GestureResponderEvent } from 'react-native'
 import { PanelButton } from '@/components/PanelButton'
 import { SegmentedControl } from '@/components/SegmentedControl'
 import { CheckCard, LARGE_CROP_SIDE } from '@/gameKit/components/CheckCard'
 import { DigitPad } from '@/gameKit/components/DigitPad'
 import { PaperCrop } from '@/gameKit/components/PaperCrop'
 import { PAD_WITH_KIND_HEIGHT } from '@/gameKit/constants/digitPad.constants'
+import { useTapGuard } from '@/gameKit/hooks/useTapGuard'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import type { Draft } from '@/tectonic/utils/correction.utils'
 import { cellWindow, edgeWindow } from '@/tectonic/utils/crop.utils'
@@ -41,7 +42,7 @@ function Pad({
 }: {
   cell: number
   draft: Draft
-  onDigit(digit: number, given: boolean): void
+  onDigit(digit: number, given: boolean, event?: GestureResponderEvent): void
   onGivenOnly(given: boolean): void
 }) {
   const intl = useIntl()
@@ -53,7 +54,7 @@ function Pad({
     <DigitPad
       place={{ row: Math.floor(cell / draft.cols) + 1, column: (cell % draft.cols) + 1 }}
       current={digit}
-      onPick={(next) => onDigit(next, given)}
+      onPick={(next, event) => onDigit(next, given, event)}
     >
       <SegmentedControl
         testID="tectonic-correct-kind"
@@ -89,6 +90,7 @@ export function TectonicCheck({
   onWall,
 }: TectonicCheckProps) {
   const intl = useIntl()
+  const fresh = useTapGuard()
   const item = checks.focus
   if (item === null) return null
   const unsure = needsCheck(draft, item)
@@ -144,7 +146,14 @@ export function TectonicCheck({
           )
         }
       >
-        <Pad cell={item.index} draft={draft} onDigit={onDigit} onGivenOnly={onGiven} />
+        <Pad
+          cell={item.index}
+          draft={draft}
+          onDigit={(next, given, event) => {
+            if (fresh(key, event)) onDigit(next, given)
+          }}
+          onGivenOnly={onGiven}
+        />
       </CheckCard>
     )
   }
@@ -194,7 +203,9 @@ export function TectonicCheck({
               />
             }
             grow
-            onPress={() => onWall(wall)}
+            onPress={(event) => {
+              if (fresh(key, event)) onWall(wall)
+            }}
           />
         ))}
       </View>
