@@ -100,6 +100,14 @@ it('starts a new puzzle of the same size', async () => {
   expect(next?.game.layout).toMatchObject(size)
 })
 
+it('gives a new puzzle of a large grid with maximum region size 4 a size of 5', async () => {
+  const { start } = setup()
+  const first = await start.newGame({ rows: 9, cols: 8 }, 'easy')
+  const saved = { ...first!, game: { ...first!.game, maxRegionSize: 4 } }
+  const next = await start.newPuzzle(saved)
+  expect(next?.game.maxRegionSize).toBe(5)
+})
+
 describe('playScan', () => {
   const made = generateTectonic(1, 5, 4, 'medium')
   const scan = {

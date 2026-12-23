@@ -5,6 +5,8 @@ export const styles = StyleSheet.create((theme) => ({
   gestureRoot: { flex: 1 },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.scrim },
   sheet: {
+    // Lets the sheet fit under the top inset, so that its ScrollView can scroll.
+    flexShrink: 1,
     width: '100%',
     maxWidth: theme.size.content,
     alignSelf: 'center',

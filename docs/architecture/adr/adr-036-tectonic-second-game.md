@@ -55,7 +55,9 @@ The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 
 
    Home shows four Tectonic buttons: Small (5 × 4), Medium (8 × 7), Large (11 × 9) and Custom. A size button opens a
    sheet with the allowed levels of that size. One tap starts the game. Custom lets the player choose rows and columns
-   from 2 to 25, a maximum region size from 4 to 9, and any of the four levels. A generated game is a **preset game**
+   from 2 to 25, a maximum region size from 4 to 9, and any of the four levels. A grid over 64 cells starts at a maximum
+   region size of 5. With size 4, the generator can block the app for minutes on such a grid. A saved game or a history
+   entry with size 4 on a large grid still loads and counts. New puzzle then uses 5. A generated game is a **preset game**
    when its rows, columns and maximum region size match Small, Medium or Large (maximum 5) and its real level is
    offered for that size. The settings decide, not the button. Every other generated game is a **custom game**.
    Custom games show in History and count for the day streak. They do not count for best times, win rate or games

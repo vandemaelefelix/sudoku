@@ -2,7 +2,7 @@ import { fallbackRank, LEVELS, type Level } from '../common/level'
 import { createRandom, shuffled, type Random } from '../common/random'
 import { gradePuzzle, solvableUpTo } from './grade'
 import { makeLayout, MAX_REGION_SIZE, touching, type Layout } from './layout'
-import { defaultMaxRegionSize } from './sizes'
+import { defaultMaxRegionSize, smallestMaxRegionSize } from './sizes'
 
 /**
  * The attempts for the requested level before the generator takes the nearest level. Python tried 30. The numbers of
@@ -15,7 +15,7 @@ const LAYOUT_TRIES = 20
 
 const MIN_REGION_SIZE = 2
 
-/** The smallest maximum region size that the generator and Custom sheet offer. */
+/** The smallest maximum region size of any grid. A large grid starts higher: see smallestMaxRegionSize. */
 export const MIN_MAX_REGION_SIZE = 4
 
 /**
@@ -37,7 +37,7 @@ export type GeneratedPuzzle = {
 export type GenerateOptions = {
   /** The attempts for the requested level. The default is MAX_ATTEMPTS. At least 1. */
   readonly maxAttempts?: number
-  /** The most cells in one region, from 4 to 9. Defaults to 5, or 6 when a side is over 12. */
+  /** The most cells in one region, from 4 to 9, and from 5 on a grid over 64 cells. Defaults to 5, or 6 when a side is over 12. */
   readonly maxRegionSize?: number
 }
 
@@ -333,7 +333,7 @@ export function generateAtLevel(
  * The puzzle for a seed, a size, a level and a maximum region size. The same input gives the same puzzle on every
  * device. It gives a puzzle with one solution, but `level` can differ from the request. Throws a RangeError for an
  * unknown level, a seed that is not an integer from 0 to 0xffffffff, a size that is not a whole number of 1 or more,
- * or a maximum region size outside 4 to 9. It also throws when no layout is found after 20 tries in every attempt.
+ * a maximum region size outside 4 to 9, or 4 on a grid over 64 cells. It also throws when no layout is found after 20 tries in every attempt.
  */
 export function generate(
   seed: number,
@@ -357,6 +357,9 @@ export function generate(
     throw new RangeError(
       `A maximum region size is an integer from ${MIN_MAX_REGION_SIZE} to ${MAX_REGION_SIZE}, not ${String(maxRegionSize)}`,
     )
+  }
+  if (maxRegionSize !== undefined && maxRegionSize < smallestMaxRegionSize(rows, cols)) {
+    throw new RangeError(`A grid of ${rows} x ${cols} cells needs a larger maximum region size than ${maxRegionSize}`)
   }
   return generateAtLevel(seed, rows, cols, level, {
     ...(options?.maxAttempts === undefined ? {} : { maxAttempts: options.maxAttempts }),

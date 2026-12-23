@@ -1,6 +1,7 @@
 import {
   createTectonicGame,
   generateTectonic,
+  smallestTectonicMaxRegionSize,
   type GameType,
   type Level,
   type Random,
@@ -23,7 +24,7 @@ type PuzzleStartDeps = {
 export type GridSize = { rows: number; cols: number }
 
 export type NewGameOptions = {
-  /** Maximum region size from 4 to 9. Defaults to the generator value (5, or 6 when a side is over 12). */
+  /** Maximum region size from 4 to 9, and from 5 on a grid over 64 cells. Defaults to the generator value (5, or 6 when a side is over 12). */
   maxRegionSize?: number | undefined
   /** Runs after replace confirmation and before generation starts. */
   beforeGenerate?: (() => Promise<void>) | undefined
@@ -115,7 +116,15 @@ export function createTectonicStart({
         }),
         { ask: true, opened },
       ),
-    newPuzzle: ({ level, game }) => startWith(generated(game.layout, level, game.maxRegionSize), { ask: false }),
+    newPuzzle: ({ level, game }) => {
+      const { rows, cols } = game.layout
+      // A saved game can hold a size that the generator now refuses for its grid (ADR-036).
+      const maxRegionSize =
+        game.maxRegionSize === undefined
+          ? undefined
+          : Math.max(game.maxRegionSize, smallestTectonicMaxRegionSize(rows, cols))
+      return startWith(generated(game.layout, level, maxRegionSize), { ask: false })
+    },
     retry: ({ level, source, seed, game }) =>
       startWith(() => ({ level, source, seed, game: freshSession(game) }), { ask: false }),
   }

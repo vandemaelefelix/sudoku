@@ -26,19 +26,23 @@ function makeResizeGesture(
   step: number,
   onStep: (size: { rows: number; cols: number }) => void,
 ) {
-  return Gesture.Pan()
-    .runOnJS(true)
-    .onStart(() => {
-      drag.set({ startRows: rows, startCols: cols, lastRows: rows, lastCols: cols })
-    })
-    .onUpdate((event) => {
-      const state = drag.get()
-      const nextCols = clampSide(state.startCols + event.translationX / step)
-      const nextRows = clampSide(state.startRows + event.translationY / step)
-      if (nextRows === state.lastRows && nextCols === state.lastCols) return
-      drag.set({ ...state, lastRows: nextRows, lastCols: nextCols })
-      onStep({ rows: nextRows, cols: nextCols })
-    })
+  return (
+    Gesture.Pan()
+      .runOnJS(true)
+      // The drag starts on touch, so that the ScrollView of the sheet cannot take a vertical drag first.
+      .minDistance(0)
+      .onStart(() => {
+        drag.set({ startRows: rows, startCols: cols, lastRows: rows, lastCols: cols })
+      })
+      .onUpdate((event) => {
+        const state = drag.get()
+        const nextCols = clampSide(state.startCols + event.translationX / step)
+        const nextRows = clampSide(state.startRows + event.translationY / step)
+        if (nextRows === state.lastRows && nextCols === state.lastCols) return
+        drag.set({ ...state, lastRows: nextRows, lastCols: nextCols })
+        onStep({ rows: nextRows, cols: nextCols })
+      })
+  )
 }
 
 /** Fixed-size box showing the chosen rows x cols grid. Dragging the bottom-right corner resizes it cell by cell. */

@@ -15,7 +15,7 @@ import {
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { withUnistyles } from 'react-native-unistyles'
-import { defaultTectonicMaxRegionSize } from '@sudoku/core'
+import { defaultTectonicMaxRegionSize, smallestTectonicMaxRegionSize } from '@sudoku/core'
 import { CUSTOM_SIDE_MAX, CUSTOM_SIDE_MIN } from '@/home/constants/customTectonic.constants'
 import type { CustomTectonicSettings } from '@/home/utils/customTectonicSetting.utils'
 import { useIntl } from '@/i18n/hooks/useIntl'
@@ -53,11 +53,16 @@ function parseSide(text: string): number | null {
 /** Custom Tectonic puzzle sheet: drag grid, typed dimensions, region size shape, rising difficulty bars and Start. */
 export function CustomSheet({ visible, draft, error, onChange, onStart, onClose }: CustomSheetProps) {
   const intl = useIntl()
-  const { bottom } = useSafeAreaInsets()
+  const { top, bottom } = useSafeAreaInsets()
   const [editingSize, setEditingSize] = useState(false)
   const [rowsText, setRowsText] = useState(String(draft.rows))
   const [colsText, setColsText] = useState(String(draft.cols))
-  const maxRegionSize = draft.maxRegionChoice ?? defaultTectonicMaxRegionSize(draft.rows, draft.cols)
+  const minRegionSize = smallestTectonicMaxRegionSize(draft.rows, draft.cols)
+  // The draft keeps a choice of 4, so it returns when the player shrinks the grid again.
+  const maxRegionSize = Math.max(
+    draft.maxRegionChoice ?? defaultTectonicMaxRegionSize(draft.rows, draft.cols),
+    minRegionSize,
+  )
   const rowsInvalid = editingSize && parseSide(rowsText) === null
   const colsInvalid = editingSize && parseSide(colsText) === null
   const sizeInvalid = rowsInvalid || colsInvalid
@@ -111,7 +116,7 @@ export function CustomSheet({ visible, draft, error, onChange, onStart, onClose 
           <View
             testID="tectonic-custom-sheet"
             accessibilityViewIsModal
-            style={[styles.sheet, { paddingBottom: bottom + 20 }]}
+            style={[styles.sheet, { marginTop: top, paddingBottom: bottom + 20 }]}
           >
             <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }}>
               <Text ref={focusTitle} accessibilityRole="header" style={styles.title}>
@@ -182,6 +187,7 @@ export function CustomSheet({ visible, draft, error, onChange, onStart, onClose 
               </View>
               <RegionSizePicker
                 value={maxRegionSize}
+                min={minRegionSize}
                 onChange={(chosen) => onChange({ ...draft, maxRegionChoice: chosen })}
               />
               <DifficultyBars value={draft.level} onChange={(level) => onChange({ ...draft, level })} />

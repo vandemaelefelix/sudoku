@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { useState } from 'react'
 import { IntlProvider } from 'react-intl'
+import { StyleSheet } from 'react-native'
 import { CATALOGUES } from '@/i18n/messages'
 import { playHaptic } from '@/utils/haptics.utils'
 import { CustomSheet, type CustomDraft } from './CustomSheet'
@@ -70,6 +71,32 @@ it('keeps cells 1 to 4 filled when tapping cells 1 to 3', () => {
   expect(screen.getByTestId('tectonic-custom-region-label')).toHaveTextContent('up to 4')
   fireEvent.press(screen.getByTestId('tectonic-custom-start'))
   expect(onStart).toHaveBeenCalledWith({ rows: 8, cols: 7, maxRegionSize: 4, level: 'medium' })
+})
+
+it('does not offer maximum region size 4 on a grid over 64 cells', () => {
+  const onStart = jest.fn()
+  render(<Harness initial={{ rows: 11, cols: 9, maxRegionChoice: null, level: 'medium' }} onStart={onStart} />)
+  fireEvent.press(screen.getByTestId('tectonic-custom-region-4', { includeHiddenElements: true }))
+  expect(screen.queryByRole('button', { name: 'Up to 4' })).toBeNull()
+  fireEvent.press(screen.getByTestId('tectonic-custom-start'))
+  expect(onStart).toHaveBeenCalledWith({ rows: 11, cols: 9, maxRegionSize: 5, level: 'medium' })
+})
+
+it('raises a chosen 4 to 5 when the grid grows over 64 cells, also from remembered settings', () => {
+  const onStart = jest.fn()
+  render(<Harness initial={{ rows: 8, cols: 8, maxRegionChoice: 4, level: 'medium' }} onStart={onStart} />)
+  expect(screen.getByTestId('tectonic-custom-region-label')).toHaveTextContent('up to 4')
+  fireEvent.press(screen.getByTestId('tectonic-custom-size-label'))
+  fireEvent.changeText(screen.getByTestId('tectonic-custom-rows'), '9')
+  expect(screen.getByTestId('tectonic-custom-region-label')).toHaveTextContent('up to 5')
+  fireEvent.press(screen.getByTestId('tectonic-custom-start'))
+  expect(onStart).toHaveBeenLastCalledWith({ rows: 9, cols: 8, maxRegionSize: 5, level: 'medium' })
+})
+
+it('keeps the sheet below the top inset and lets it shrink, so that it scrolls', () => {
+  render(<Harness />)
+  const style = StyleSheet.flatten(screen.getByTestId('tectonic-custom-sheet').props.style)
+  expect(style).toMatchObject({ flexShrink: 1, marginTop: expect.any(Number) })
 })
 
 it('refuses typed rows or cols outside 2 to 25 and disables Start', () => {

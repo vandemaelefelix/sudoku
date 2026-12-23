@@ -72,6 +72,12 @@ describe('generate', () => {
     expect(() => generate(1, 5, 4, 'easy', { maxRegionSize: 5.5 })).toThrow(RangeError)
   })
 
+  it('refuses maxRegionSize 4 on a grid over 64 cells', () => {
+    expect(() => generate(1, 13, 5, 'easy', { maxRegionSize: 4 })).toThrow(RangeError)
+    expect(() => generate(1, 9, 8, 'easy', { maxRegionSize: 4 })).toThrow(RangeError)
+    expect(generate(1, 8, 8, 'easy', { maxRegionSize: 4 }).maxRegionSize).toBe(4)
+  })
+
   it('uses the requested maxRegionSize and reports it on the puzzle', () => {
     const four = generate(7, 5, 4, 'easy', { maxRegionSize: 4 })
     const six = generate(7, 5, 4, 'easy', { maxRegionSize: 6 })

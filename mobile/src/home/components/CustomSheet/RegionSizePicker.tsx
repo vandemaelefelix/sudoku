@@ -1,5 +1,4 @@
 import { Pressable, Text, View } from 'react-native'
-import { CUSTOM_REGION_MIN } from '@/home/constants/customTectonic.constants'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { useHaptics } from '@/preferences/hooks/useHaptics'
 import { pressedStyles } from '@/theme/pressed.styles'
@@ -8,15 +7,17 @@ import { styles } from './CustomSheet.styles'
 
 type RegionSizePickerProps = {
   value: number
+  /** The smallest size that the player can choose for this grid. */
+  min: number
   onChange(value: number): void
 }
 
-/** A connected 9-cell shape. Cells 1 to 4 are always filled. Tapping cell n selects max region size max(4, n). */
-export function RegionSizePicker({ value, onChange }: RegionSizePickerProps) {
+/** A connected 9-cell shape. Cells 1 to `min` are always filled. Tapping cell n selects max region size max(min, n). */
+export function RegionSizePicker({ value, min, onChange }: RegionSizePickerProps) {
   const intl = useIntl()
   const haptics = useHaptics()
   const choose = (cell: number) => {
-    const next = Math.max(CUSTOM_REGION_MIN, cell)
+    const next = Math.max(min, cell)
     if (next === value) return
     haptics.play('tick')
     onChange(next)
@@ -32,7 +33,7 @@ export function RegionSizePicker({ value, onChange }: RegionSizePickerProps) {
             <View key={row[0]} style={styles.regionGridRow}>
               {row.map((cell) => {
                 const filled = cell <= value
-                const selectable = cell >= CUSTOM_REGION_MIN
+                const selectable = cell >= min
                 const label = selectable
                   ? intl.formatMessage({ id: 'tectonic.custom.regionOption' }, { count: cell })
                   : undefined

@@ -74,6 +74,7 @@ export {
   defaultMaxRegionSize as defaultTectonicMaxRegionSize,
   isAllowedPair as isTectonicPairAllowed,
   isPresetGame as isTectonicPresetGame,
+  smallestMaxRegionSize as smallestTectonicMaxRegionSize,
   TECTONIC_PRESET_MAX_REGION_SIZE,
   TECTONIC_SIZES,
 } from './tectonic/sizes'
