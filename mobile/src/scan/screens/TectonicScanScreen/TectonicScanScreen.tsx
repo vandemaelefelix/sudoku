@@ -7,7 +7,6 @@ import { useUnistyles } from 'react-native-unistyles'
 import {
   Camera,
   CommonResolutions,
-  useCameraDevice,
   useCameraPermission,
   usePhotoOutput,
 } from 'react-native-vision-camera'
@@ -23,6 +22,7 @@ import { EffectCanvas } from '@/scan/effects/components/EffectCanvas'
 import { DEFAULT_INDEX } from '@/scan/effects/registry'
 import { useFrameTracking } from '@/scan/hooks/useFrameTracking'
 import { useImageImport } from '@/scan/hooks/useImageImport'
+import { useScanCamera } from '@/scan/hooks/useScanCamera'
 import { useLiveLattice } from '@/scan/hooks/useLiveLattice'
 import { READ_TIMED_OUT_REASON, useTectonicCapture } from '@/scan/hooks/useTectonicCapture'
 import { tectonicBoardRect } from '@/scan/utils/tectonicTarget.utils'
@@ -135,7 +135,7 @@ function TectonicCamera({
   const intl = useIntl()
   const { theme } = useUnistyles()
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission()
-  const device = useCameraDevice('back')
+  const { device, cameraRef, onStarted } = useScanCamera()
   const window = useWindowDimensions()
   const [isActive, setIsActive] = useState(AppState.currentState === 'active')
   const [view, setView] = useState<ViewSize>({ width: window.width, height: window.height })
@@ -282,8 +282,10 @@ function TectonicCamera({
       {live && <StatusBar style="light" />}
       {device != null && block === null && !review && (
         <Camera
+          ref={cameraRef}
           style={StyleSheet.absoluteFill}
           device={device}
+          onStarted={onStarted}
           // The camera stays on until the photo is an image: a closed camera takes no photo. An import has no use for it.
           isActive={isActive && !session.photoShown && !library.picking && origin === 'camera'}
           outputs={[frameOutput, photoOutput]}

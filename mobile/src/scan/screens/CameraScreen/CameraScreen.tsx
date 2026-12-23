@@ -11,7 +11,6 @@ import Animated, {
 import {
   Camera,
   CommonResolutions,
-  useCameraDevice,
   useCameraPermission,
   usePhotoOutput,
 } from 'react-native-vision-camera'
@@ -29,6 +28,7 @@ import { DEFAULT_INDEX } from '@/scan/effects/registry'
 import { useCaptureSession } from '@/scan/hooks/useCaptureSession'
 import { useFrameTracking } from '@/scan/hooks/useFrameTracking'
 import { useImageImport } from '@/scan/hooks/useImageImport'
+import { useScanCamera } from '@/scan/hooks/useScanCamera'
 import { useScanMeasures } from '@/scan/hooks/useScanMeasures'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { CorrectionScreen, type CorrectionProps } from '@/scan/screens/CorrectionScreen'
@@ -82,7 +82,7 @@ export function CameraScreen({
   keepPhoto: boolean
 }) {
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission()
-  const device = useCameraDevice('back')
+  const { device, cameraRef, onStarted } = useScanCamera()
   const [isActive, setIsActive] = useState(AppState.currentState === 'active')
   const viewSize = useSharedValue<ViewSize>({ width: 0, height: 0 })
   const effect = useSharedValue(DEFAULT_INDEX)
@@ -165,8 +165,10 @@ export function CameraScreen({
       {/* When the photo draws, the camera stops. The photo covers the last preview frame. */}
       {phase !== 'review' && device != null && block == null && (
         <Camera
+          ref={cameraRef}
           style={StyleSheet.absoluteFill}
           device={device}
+          onStarted={onStarted}
           isActive={cameraOn}
           outputs={[frameOutput, photoOutput]}
           orientationSource="interface"
