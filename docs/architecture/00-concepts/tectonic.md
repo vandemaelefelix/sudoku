@@ -74,7 +74,7 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | TF-20 | The game does not fill notes by itself | Open a new game. All notes are empty | #324 |
 | TF-21 | The assists shade the region, the 8 neighbours and the same number | Select a cell. The three groups shade | #325 |
 | TF-22 | The Tectonic assists use their own settings key. The Sudoku key `game.assists` does not change | Change the Tectonic setting. The Sudoku setting stays | #325 |
-| TF-23 | (Should) The settings screen shows a Tectonic assist section with a preview | Open settings. The preview reacts to the toggles | #325 |
+| TF-23 | (Should) The assists section of the settings screen has a Tectonic tab with a preview | Open the tab. The preview reacts to the toggles | #325 |
 
 #### Hints and Learn
 

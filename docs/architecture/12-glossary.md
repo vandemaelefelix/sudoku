@@ -157,8 +157,8 @@ status: DRAFT
 | Struck candidate | A candidate that the technique removes. It shows only on a note that the player wrote |
 | Target cell | The cell where the hint ends. It gets the digit |
 | Hint highlight | The cells that an open hint marks on the grid: the focus units, the pattern cells, the support cells, the struck candidates and the target cells. A `Step` is a hint highlight as it is. `HintHighlight` in `src/sudoku/utils/cell.utils.ts` |
-| Techniques screen | The screen that lists every technique that a hint teaches, easiest first. Settings and "Learn more" on the hint card open it |
-| Tectonic Learn list | The screen that lists the six Tectonic techniques, easiest first. Settings opens it when home shows Tectonic. "Learn more" on the Tectonic hint card opens the page of one technique |
+| Techniques screen | The screen that lists every technique that a hint of one game teaches, easiest first. A switch picks Sudoku or Tectonic and opens on the home game. Settings opens it. "Learn more" on a hint card opens one technique page |
+| Tectonic Learn list | The list of the six Tectonic techniques, easiest first. It is the Tectonic side of the Techniques screen. "Learn more" on the Tectonic hint card opens the page of one technique |
 | Technique page | The page of one technique: its definition, an explanation of at most four sentences, the first level where it appears and an example board. `TECHNIQUE_PAGES` in `@sudoku/core` holds the example. The catalogues hold the text (ADR-033) |
 | Catalogue | The messages of one language: `mobile/src/i18n/messages/en.ts` or `nl.ts`. English is the source. Each message has an id and ICU syntax (ADR-033) |
 | Message id | The name of a message in the catalogues: `<feature>.<part>.<name>`, for example `settings.language.title`. The typecheck refuses an id that `en.ts` does not have (ADR-033) |
