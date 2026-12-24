@@ -26,3 +26,9 @@ export const HANDLE_MARK_SIZE = 16
 
 /** A wall is this share of a small cell, so the walls of a large grid do not fill its cells. */
 export const WALL_SHARE = 0.14
+
+/**
+ * The steps of the exact tint search. The default of core can take seconds on Hermes. An example may show two touching
+ * areas in one tint.
+ */
+export const TINT_SEARCH_STEPS = 2000

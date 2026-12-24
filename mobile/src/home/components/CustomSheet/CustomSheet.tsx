@@ -96,11 +96,14 @@ export function CustomSheet({ visible, draft, error, animateClose, onChange, onS
   const start = () => {
     if (sizeInvalid) return
     setEditingSize(false)
+    // A close during a drag gets no end of the drag.
+    setDragging(false)
     onStart({ rows: draft.rows, cols: draft.cols, maxRegionSize, level: draft.level })
   }
 
   const close = () => {
     setEditingSize(false)
+    setDragging(false)
     onClose()
   }
 

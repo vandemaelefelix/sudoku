@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react-native'
 import { useState } from 'react'
-import { useReducedMotion } from 'react-native-reanimated'
+import * as Reanimated from 'react-native-reanimated'
 import { growAreas } from '@/home/utils/areaPreview.utils'
 import { cellSide, halfFor } from '@/home/utils/boardPreview.utils'
 import { playHaptic } from '@/utils/haptics.utils'
@@ -54,7 +54,8 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers()
-  jest.mocked(useReducedMotion).mockReturnValue(false)
+  jest.restoreAllMocks()
+  jest.mocked(Reanimated.useReducedMotion).mockReturnValue(false)
 })
 
 it('is decoration on one canvas, hidden from screen readers, with a handle of 44 pt', () => {
@@ -84,6 +85,24 @@ it('steps the size as far as the finger moves from the middle, with a haptic for
   expect(onResize).toHaveBeenCalledTimes(1)
   expect(playHaptic).toHaveBeenCalledTimes(1)
   expect(playHaptic).toHaveBeenCalledWith('tap')
+})
+
+/** A shared value on Android before the UI thread ran a write of the JS thread: get() still gives the old value. */
+function useLateSharedValue<Value>(initial: Value) {
+  const [shared] = useState(() => ({ value: initial, get: () => initial, set: () => {} }))
+  return shared
+}
+
+it('steps from the size at the touch when the first move arrives before the UI thread ran', () => {
+  jest
+    .spyOn(Reanimated, 'useSharedValue')
+    .mockImplementation(useLateSharedValue as unknown as typeof Reanimated.useSharedValue)
+  render(<Board />)
+  act(() => {
+    handlers().onStart()
+    handlers().onUpdate({ translationX: travel(7, 9), translationY: travel(8, 11) })
+  })
+  expect(onResize).toHaveBeenLastCalledWith({ rows: 11, cols: 9 })
 })
 
 it('tells the sheet when the finger holds the handle', () => {
