@@ -10,7 +10,7 @@ import {
   type SkPath,
 } from '@shopify/react-native-skia'
 import { useMemo } from 'react'
-import { StyleSheet } from 'react-native'
+import { PixelRatio, StyleSheet } from 'react-native'
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated'
 import { useUnistyles } from 'react-native-unistyles'
 import type { Theme } from '@/theme/theme.types'
@@ -114,7 +114,7 @@ export function TransitionCanvas({
   const { theme } = useUnistyles()
   // New paints and line colours on a theme change remake the derived picture (ADR-015, point 10).
   const paints = useMemo(() => makePaints(theme), [theme])
-  const gridLines = gridLineStyle(theme)
+  const gridLines = gridLineStyle(theme, side, lattice.cols, PixelRatio.get())
   // The correction board draws its lines this far inside the grid square, so the last frame matches it.
   const lineInset = gridLines.frameWidth / 2
 

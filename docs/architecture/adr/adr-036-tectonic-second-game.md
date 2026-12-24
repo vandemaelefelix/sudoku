@@ -105,7 +105,7 @@ The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 
 ## Consequences
 
 - The Sudoku files do not change in their behaviour. The scanner of Sudoku keeps working.
-- Hard is missing at some sizes until the generator improves. The app offers only the proven pairs.
+- The app offers only the proven pairs. Since amendment 2026-12-24 (b), every level is on at every preset size.
 - The generator port needs a timing task on a device. The Python numbers do not count for Hermes.
 - The history, the stats and the sync contract get a `game` field and an optional `maxRegionSize` field. Other issues of the epic decide the details.
 - Android is the device for the build. iOS is verified only in CI.

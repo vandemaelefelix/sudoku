@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import type { ComponentProps } from 'react'
-import { StyleSheet } from 'react-native'
+import { PixelRatio, StyleSheet } from 'react-native'
 import { boardEdges, sudokuBoard } from '@/gameKit/utils/boardModel.utils'
 import type { CellView } from '@/gameKit/utils/cellView.utils'
 import { BoardGrid } from './BoardGrid'
@@ -153,4 +153,20 @@ it('animates no cell of a large board', () => {
   render(<BoardGrid {...props} model={large} views={views12} width={400} pulse={wave} />)
   expect(screen.queryAllByTestId(/-wave$/)).toHaveLength(0)
   expect(screen.getAllByTestId(/-tile$/)).toHaveLength(1)
+})
+
+const narrowest = (testID: string) =>
+  Math.min(...screen.getAllByTestId(testID, { includeHiddenElements: true }).map((view) => view.props.style.width))
+
+// A display board has small cells for lack of room, not because the grid is big.
+it.each([
+  { display: false, wall: 1, line: 0.5 },
+  { display: true, wall: 2, line: 1 },
+])('draws walls of $wall points and lines of $line on small cells, display $display', ({ display, wall, line }) => {
+  jest.spyOn(PixelRatio, 'get').mockReturnValue(2)
+  mockSeen.lines = true
+  render(<BoardGrid {...props} look={{ ...look, display }} width={94} />)
+  expect(narrowest('board-line-wall')).toBe(wall)
+  expect(narrowest('board-line-thin')).toBe(line)
+  jest.restoreAllMocks()
 })

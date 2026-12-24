@@ -30,6 +30,7 @@ import {
   OPEN_DELAY_MS,
   RELEASE_DELAY_MS,
   STEP_DELAY_MS,
+  TINT_SEARCH_STEPS,
 } from './BoardPreview.constants'
 import { styles } from './BoardPreview.styles'
 import { drawBoard, makePaints, makeScene, type BoardSize, type Scene } from './drawBoard'
@@ -45,6 +46,16 @@ type BoardPreviewProps = {
 
 /** A fade keeps its duration with Reduce Motion: it moves nothing. */
 const fadeTiming = (duration: number) => ({ duration, easing: Easing.linear, reduceMotion: ReduceMotion.Never })
+
+function makeHolder<Value>(initial: Value) {
+  let value = initial
+  return {
+    read: () => value,
+    write(next: Value) {
+      value = next
+    },
+  }
+}
 
 /** x and y: how far the finger is from where it went down, in points. */
 function makeResizeGesture(on: { onStart(): void; onMove(x: number, y: number): void; onEnd(): void }) {
@@ -128,7 +139,7 @@ export function BoardPreview({ rows, cols, maxRegionSize, onResize, onDragChange
     const timer = setTimeout(() => {
       const layout = growAreas(rows, cols, maxRegionSize)
       const stagger = waveStagger(rows, cols)
-      const groups = ringGroups(layout, colourTectonicRegions(layout, TECTONIC_TINT_COUNT))
+      const groups = ringGroups(layout, colourTectonicRegions(layout, TECTONIC_TINT_COUNT, TINT_SEARCH_STEPS))
       const length = calm ? CALM_FADE_MS : waveLength(groups.at(-1)!.ring, stagger)
       const next = makeScene(rows, cols, stagger, groups)
       // The order matters: the UI thread must not draw the new areas with the old time.
@@ -171,20 +182,21 @@ export function BoardPreview({ rows, cols, maxRegionSize, onResize, onDragChange
   })
 
   // The half sizes of the board when the finger went down, and the last size that the drag gave.
-  const drag = useSharedValue({ halfRows: 0, halfCols: 0, rows, cols })
+  // A plain variable of this thread, not a shared value: on Android, get() on this thread returns the old value until the UI thread ran the set().
+  const [drag] = useState(() => makeHolder({ halfRows: 0, halfCols: 0, rows, cols }))
   const gesture = makeResizeGesture({
     onStart: () => {
-      drag.set({ halfRows: halfFor(rows, maxHalf), halfCols: halfFor(cols, maxHalf), rows, cols })
+      drag.write({ halfRows: halfFor(rows, maxHalf), halfCols: halfFor(cols, maxHalf), rows, cols })
       setDragging(true)
       onDragChange(true)
     },
     onMove: (x, y) => {
       // The board grows from its middle, so the half size grows as far as the finger moves.
-      const state = drag.get()
+      const state = drag.read()
       const nextRows = sideFor(state.halfRows + y, maxHalf)
       const nextCols = sideFor(state.halfCols + x, maxHalf)
       if (nextRows === state.rows && nextCols === state.cols) return
-      drag.set({ ...state, rows: nextRows, cols: nextCols })
+      drag.write({ ...state, rows: nextRows, cols: nextCols })
       haptics.play('tap')
       onResize({ rows: nextRows, cols: nextCols })
     },

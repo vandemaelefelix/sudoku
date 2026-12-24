@@ -183,7 +183,14 @@ export function BoardGrid({
         ))}
       {!bare && cellSize > 0 && <TapMark cols={cols} cellSize={cellSize} outer={outer} />}
       {!bare && cellSize > 0 && (
-        <BoardLines board={lines} width={side} height={rows * cellSize + 2 * outer} cell={cellSize} drawFrame={false} />
+        <BoardLines
+          board={lines}
+          width={side}
+          height={rows * cellSize + 2 * outer}
+          cell={cellSize}
+          drawFrame={false}
+          narrow={!look.display}
+        />
       )}
     </View>
   )

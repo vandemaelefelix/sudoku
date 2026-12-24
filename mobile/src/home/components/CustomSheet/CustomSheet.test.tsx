@@ -157,6 +157,19 @@ it('resizes from the drag handle and holds the sheet still while the finger is o
   expect(sheetScrolls()).toBe(true)
 })
 
+it.each(['tectonic-custom-cancel', 'tectonic-custom-start'])(
+  'lets the sheet scroll again when %s closes it during a drag',
+  (button) => {
+    render(<Harness />)
+    const gesture = screen.getByTestId('gesture-detector', { includeHiddenElements: true }).props.gesture as {
+      config: { onStart(): void }
+    }
+    act(() => gesture.config.onStart())
+    fireEvent.press(screen.getByTestId(button))
+    expect(sheetScrolls()).toBe(true)
+  },
+)
+
 it('shows the generator error message while keeping values', () => {
   render(
     <Harness

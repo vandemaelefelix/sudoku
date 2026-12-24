@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router'
+import { useFocusEffect, useNavigation, useRouter } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
 import { defaultTectonicMaxRegionSize, type GameType, type Level, type TectonicSize } from '@sudoku/core'
 import { LoadingGrid } from '@/components/LoadingGrid'
@@ -19,6 +19,14 @@ import { afterPaint } from '@/utils/frame.utils'
 import { devWarn, errorMessage } from '@/utils/log.utils'
 import { startMeasures } from '@/utils/measure.utils'
 
+/** Milliseconds. The loading grid goes by then, also when no transition event arrives: it blocks all input. */
+const COVER_MAX_MS = 1500
+
+/** The one event of the native stack that Home listens to. */
+type Transitions = {
+  addListener(type: 'transitionEnd', listener: (event: { data: { closing: boolean } }) => void): () => void
+}
+
 function draftOf(settings: CustomTectonicSettings): CustomDraft {
   return {
     rows: settings.rows,
@@ -33,6 +41,7 @@ function draftOf(settings: CustomTectonicSettings): CustomDraft {
 
 export function HomeScreen() {
   const router = useRouter()
+  const navigation = useNavigation<Transitions>()
   const intl = useIntl()
   const { puzzles, stats } = useGameStorage()
   const { includeScanned } = useIncludeScanned()
@@ -52,6 +61,23 @@ export function HomeScreen() {
   const [customDraft, setCustomDraft] = useState<CustomDraft>(() => draftOf(customSettings))
   const [customError, setCustomError] = useState<string | null>(null)
   const [loading, setLoading] = useState<{ rows: number; cols: number; level: Level } | null>(null)
+  // True from the push of a Tectonic game until its screen covers Home. Without it, Home shows for a moment.
+  const [leaving, setLeaving] = useState(false)
+  useEffect(() => {
+    if (!leaving) return
+    const uncover = () => {
+      setLeaving(false)
+      setLoading(null)
+    }
+    const unsubscribe = navigation.addListener('transitionEnd', ({ data }) => {
+      if (data.closing) uncover()
+    })
+    const timer = setTimeout(uncover, COVER_MAX_MS)
+    return () => {
+      unsubscribe()
+      clearTimeout(timer)
+    }
+  }, [leaving, navigation])
   // One entry per game, so a switch of the slider shows the numbers of its side at once.
   const [homeStats, setHomeStats] = useState<Record<GameType, HomeStats | null | undefined>>({
     sudoku: undefined,
@@ -119,7 +145,7 @@ export function HomeScreen() {
       level,
       () => {
         setPickedSize(null)
-        setLoading(null)
+        setLeaving(true)
         router.push('/tectonic')
       },
       {
@@ -144,7 +170,7 @@ export function HomeScreen() {
         setCustomSettings(chosen)
         setCustomOpen(false)
         setCustomError(null)
-        setLoading(null)
+        setLeaving(true)
         router.push('/tectonic')
       },
       {
