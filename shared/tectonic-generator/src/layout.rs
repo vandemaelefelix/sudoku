@@ -3,6 +3,7 @@
 
 use crate::grid::Grid;
 use crate::rng::Rng;
+use crate::stop::Stop;
 
 const MAX_REGION_SIZE: usize = 9;
 const NO_REGION: usize = usize::MAX;
@@ -37,7 +38,7 @@ pub fn build_layout(rows: u32, cols: u32, max_region_size: u32, seed: u32) -> Op
     let grid = Grid::new(rows as usize, cols as usize);
     let mut rng = Rng::new(seed);
     let mut work = 0;
-    (0..LAYOUT_TRIES).find_map(|_| build(&grid, max_region_size as usize, &mut rng, &mut work))
+    (0..LAYOUT_TRIES).find_map(|_| build(&grid, max_region_size as usize, &mut rng, &mut work, Stop::NEVER))
 }
 
 /// Rows and columns from 2 to 25, and a maximum region size from 4 to 9 (from 5 over 64 cells).
@@ -88,11 +89,11 @@ pub fn check_layout(rows: u32, cols: u32, filled: &Filled) -> Option<Vec<usize>>
     (!touching_equals).then(|| regions.iter().map(Vec::len).collect())
 }
 
-/// One layout from the random stream. `None` when the try fails. `work` grows by one for each cell that enters a
+/// One layout from the random stream. `None` when the try fails or `stop` ends it. `work` grows by one for each cell that enters a
 /// candidate region, each digit that a cell tries and each cell that a return to a saved state scans again.
-pub(crate) fn build(grid: &Grid, max: usize, rng: &mut Rng, work: &mut u64) -> Option<Filled> {
+pub(crate) fn build(grid: &Grid, max: usize, rng: &mut Rng, work: &mut u64, stop: Stop) -> Option<Filled> {
     let (owner, solution) =
-        if max == 4 { cut_colouring(grid, rng, work)? } else { Fill::new(grid, max, rng, work).run()? };
+        if max == 4 { cut_colouring(grid, rng, work, stop)? } else { Fill::new(grid, max, rng, work).run(stop)? };
 
     let mut ids = vec![NO_REGION; 1 + owner.iter().max()?];
     let mut sizes = Vec::new();
@@ -186,7 +187,7 @@ impl<'a> Fill<'a> {
     }
 
     /// The region of each cell and its digit.
-    fn run(mut self) -> Option<(Vec<usize>, Vec<u8>)> {
+    fn run(mut self, stop: Stop) -> Option<(Vec<usize>, Vec<u8>)> {
         let total = self.grid.cells();
         // The fewest free cells so far, and the steps and returns since then.
         let (mut best_free, mut since, mut returns) = (total, 0, 0);
@@ -194,6 +195,9 @@ impl<'a> Fill<'a> {
         for _ in 0..STEPS_PER_CELL * total {
             if self.free == 0 {
                 break;
+            }
+            if stop.hit(*self.work) {
+                return None;
             }
             if self.max <= HARD_FILL_MAX {
                 if self.free < best_free {
@@ -486,7 +490,7 @@ impl<'a> Fill<'a> {
 /// The layout for a maximum region size of 4. With 4 digits, each 2 x 2 block holds all of them. So every second
 /// row uses the same two digits, in one of two phases (or every second column). This draws such a solution first
 /// and then cuts it into regions that hold 1 to their size.
-fn cut_colouring(grid: &Grid, rng: &mut Rng, work: &mut u64) -> Option<(Vec<usize>, Vec<u8>)> {
+fn cut_colouring(grid: &Grid, rng: &mut Rng, work: &mut u64, stop: Stop) -> Option<(Vec<usize>, Vec<u8>)> {
     const COLOURINGS: u32 = 200;
     const CUTS_PER_CELL: usize = 40;
     // Many colourings cut into plain 2 x 2 blocks only, so without redraws most seeds give that one layout.
@@ -497,6 +501,9 @@ fn cut_colouring(grid: &Grid, rng: &mut Rng, work: &mut u64) -> Option<(Vec<usiz
     let order: Vec<usize> = (0..total).map(|k| if cols <= rows { k } else { (k % rows) * cols + k / rows }).collect();
     let (mut redraws, mut blocks) = (0, None);
     for _ in 0..COLOURINGS {
+        if stop.hit(*work) {
+            return None;
+        }
         let by_row = rng.below(2) == 0;
         let mut digits = [1, 2, 3, 4];
         rng.shuffle(&mut digits);
@@ -524,6 +531,7 @@ fn cut_colouring(grid: &Grid, rng: &mut Rng, work: &mut u64) -> Option<(Vec<usiz
             budget: CUTS_PER_CELL * total,
             rng,
             work,
+            stop,
         };
         if cut.from(0, 0) {
             let owner = cut.owner;
@@ -556,6 +564,7 @@ struct Cut<'a> {
     budget: usize,
     rng: &'a mut Rng,
     work: &'a mut u64,
+    stop: Stop<'a>,
 }
 
 impl Cut<'_> {
@@ -567,7 +576,7 @@ impl Cut<'_> {
         if at == self.order.len() {
             return true;
         }
-        if self.budget == 0 {
+        if self.budget == 0 || self.stop.hit(*self.work) {
             return false;
         }
         self.budget -= 1;

@@ -2,15 +2,18 @@
 //!
 //! `sweep all` runs every setting with 12 seeds and prints one CSV line for each. A setting that misses with them runs
 //! with more, up to 100. A level without a hit also runs 100 single attempts without a work limit, to see if it exists.
+//! It runs one setting on each core, so each puzzle has one thread. The thread count does not change a puzzle.
 //!
-//! `sweep time [--limit N] [--seeds N] [--per-seed] rows cols max level ...` times settings on one core, one puzzle
-//! at a time. Without settings, it reads them from the input, one on each line.
+//! `sweep time [--limit N] [--seeds N] [--threads N] [--per-seed] rows cols max level ...` times settings, one puzzle
+//! at a time, with the threads of the app. Without settings, it reads them from the input, one on each line.
 
 use std::io::BufRead;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use tectonic_generator::{generate_with_limit, step_range, Level, Puzzle, Request, MAX_ATTEMPTS, WORK_LIMIT};
+use tectonic_generator::{
+    generate_on_threads, generate_with_limit, step_range, Level, Puzzle, Request, MAX_ATTEMPTS, WORK_LIMIT,
+};
 
 const LEVELS: [Level; 4] = [Level::Easy, Level::Medium, Level::Hard, Level::Expert];
 
@@ -29,14 +32,13 @@ struct Setting {
 }
 
 impl Setting {
-    fn generate(self, seed: u32, limit: u64) -> Puzzle {
-        self.generate_with(seed, limit, MAX_ATTEMPTS)
+    fn request(self, seed: u32) -> Request {
+        let Setting { rows, cols, max, level } = self;
+        Request { seed, rows, cols, level, max_region_size: max }
     }
 
     fn generate_with(self, seed: u32, limit: u64, attempts: u32) -> Puzzle {
-        let Setting { rows, cols, max, level } = self;
-        let request = Request { seed, rows, cols, level, max_region_size: max };
-        generate_with_limit(request, limit, attempts).expect("a puzzle")
+        generate_on_threads(self.request(seed), limit, attempts, 1).expect("a puzzle")
     }
 
     fn in_range(self, puzzle: &Puzzle) -> bool {
@@ -85,11 +87,11 @@ impl Hits {
 fn measure(setting: Setting) -> String {
     let mut hits = Hits::default();
     while hits.seeds < FEW_SEEDS {
-        hits.add(setting, &setting.generate(hits.seeds, WORK_LIMIT));
+        hits.add(setting, &setting.generate_with(hits.seeds, WORK_LIMIT, MAX_ATTEMPTS));
     }
     if !hits.passes() {
         while hits.seeds < MANY_SEEDS && !(hits.seeds >= ENOUGH_SEEDS && hits.cannot_pass()) {
-            hits.add(setting, &setting.generate(hits.seeds, WORK_LIMIT));
+            hits.add(setting, &setting.generate_with(hits.seeds, WORK_LIMIT, MAX_ATTEMPTS));
         }
     }
     // One attempt without a work limit for each seed. All attempts would take hours for a level that does not exist.
@@ -155,6 +157,7 @@ fn time(mut args: Vec<String>) {
     };
     let limit = take("--limit").unwrap_or(WORK_LIMIT);
     let seeds = take("--seeds").map_or(FEW_SEEDS, |seeds| seeds as u32);
+    let threads = take("--threads");
     let per_seed = args.iter().position(|arg| arg == "--per-seed").map(|at| args.remove(at)).is_some();
     let settings = if args.is_empty() { read_settings() } else { parse(&args) };
     println!("rows,cols,max,level,seeds,levelHits,rangeHits,meanMs,worstMs,worstSeed,worstKiloWork,kiloWork");
@@ -163,7 +166,12 @@ fn time(mut args: Vec<String>) {
         let (mut total, mut worst, mut worst_seed, mut worst_work) = (0.0, 0.0, 0, 0);
         for seed in 0..seeds {
             let start = Instant::now();
-            let puzzle = setting.generate(seed, limit);
+            let request = setting.request(seed);
+            let puzzle = match threads {
+                Some(threads) => generate_on_threads(request, limit, MAX_ATTEMPTS, threads as usize),
+                None => generate_with_limit(request, limit, MAX_ATTEMPTS),
+            }
+            .expect("a puzzle");
             let ms = start.elapsed().as_secs_f64() * 1000.0;
             hits.add(setting, &puzzle);
             total += ms;
@@ -192,6 +200,6 @@ fn main() {
     match args.first().map(String::as_str) {
         Some("all") => sweep(&every_setting()),
         Some("time") => time(args.split_off(1)),
-        _ => eprintln!("usage: sweep all | sweep time [--limit N] [--seeds N] [--per-seed] rows cols max level"),
+        _ => eprintln!("usage: sweep all | sweep time [--limit N] [--seeds N] [--threads N] rows cols max level"),
     }
 }

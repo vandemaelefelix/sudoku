@@ -49,12 +49,14 @@ pub struct Request { pub seed: u32, pub rows: u32, pub cols: u32, pub level: Lev
 pub struct Puzzle { pub request: Request, pub level: Level, pub hard_steps: u32, pub region_of: Vec<u32>, pub givens: Vec<u8>, pub solution: Vec<u8>, pub work: u64 }
 pub fn generate(request: Request) -> Option<Puzzle>   // generate_with_limit(request, WORK_LIMIT, MAX_ATTEMPTS)
 pub fn generate_with_limit(request: Request, work_limit: u64, max_attempts: u32) -> Option<Puzzle>  // None: bad input, or no layout
-pub const MAX_ATTEMPTS: u32 = 200;
+pub fn generate_on_threads(request: Request, work_limit: u64, max_attempts: u32, threads: usize) -> Option<Puzzle>
+pub const MAX_ATTEMPTS: u32 = 100_000;
 pub fn to_json(puzzle: &Puzzle) -> String
 pub struct Filled { pub region_of: Vec<u32>, pub solution: Vec<u8> }
 pub fn build_layout(rows: u32, cols: u32, max_region_size: u32, seed: u32) -> Option<Filled>
 pub fn check_layout(rows: u32, cols: u32, filled: &Filled) -> Option<Vec<usize>>  // the region sizes, None if invalid
-pub const WORK_LIMIT: u64   // units of all stages together. u64::MAX until Task 6 sets it from phone times
+pub const WORK_LIMIT: u64   // units of all attempts together: 2_000_000
+pub const ATTEMPT_LIMIT: u64   // units of one attempt: 900_000
 ```
 
 ```ts
@@ -71,8 +73,9 @@ The types `TectonicGeneratedPuzzle` and `TectonicGenerateOptions` move to `share
 **Work.** One counter covers layout, carver, trial and grade. Each placed cell of a layout, each removal, each `derive`
 and each trial of the carver is one unit. Each step, trial and pass of singles of `grade` is 10 units.
 The carver checks the counter inside a removal. A removal over the budget is refused, and the board stays as it was.
-The budget keeps one fifth of the limit free, because the limit does not stop `grade`.
-The limit stops the search for a better puzzle. The first complete puzzle always finishes.
+The carve keeps one fifth of the limit of one attempt free for the grade.
+The work limit stops the search for a better puzzle. The first complete puzzle always finishes.
+ADR-038 decision 11 holds the rules for the attempts and the threads.
 
 ---
 

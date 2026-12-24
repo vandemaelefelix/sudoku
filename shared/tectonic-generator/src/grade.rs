@@ -1,6 +1,7 @@
 //! A plain solve with the six techniques of `techniques.ts`. It takes the steps of `solveByTechnique` in
 //! `grade.ts`, so both count the same hard steps.
 
+use crate::stop::Stop;
 use crate::topology::{bits, is_open, Layout};
 use crate::Level;
 
@@ -21,6 +22,11 @@ pub struct Grade {
 
 /// Grades a board of one digit or 0 for each cell. Each step, trial and pass of singles adds `GRADE_UNIT` to `work`.
 pub fn grade(layout: &Layout, givens: &[u8], work: &mut u64) -> Grade {
+    grade_until(layout, givens, work, Stop::NEVER).expect("nothing stops it")
+}
+
+/// As `grade`. `None` when `stop` ends the solve before the board is full. A cut solve has no true level.
+pub(crate) fn grade_until(layout: &Layout, givens: &[u8], work: &mut u64, stop: Stop) -> Option<Grade> {
     let mut hardest = Level::Easy;
     let mut hard_steps = 0;
     let mut solved = false;
@@ -31,7 +37,10 @@ pub fn grade(layout: &Layout, givens: &[u8], work: &mut u64) -> Grade {
                 solved = true;
                 break;
             }
-            let Some((level, eliminations)) = state.next_step(&mut trials, work) else { break };
+            if stop.hit(*work) {
+                break;
+            }
+            let Some((level, eliminations)) = state.next_step(&mut trials, work, stop) else { break };
             if !state.eliminate(&eliminations) {
                 break;
             }
@@ -40,7 +49,10 @@ pub fn grade(layout: &Layout, givens: &[u8], work: &mut u64) -> Grade {
             hardest = hardest.max(level);
         }
     }
-    Grade { level: if solved { hardest } else { Level::Expert }, solved, hard_steps }
+    if !solved && stop.hit(*work) {
+        return None;
+    }
+    Some(Grade { level: if solved { hardest } else { Level::Expert }, solved, hard_steps })
 }
 
 /// Each cell that loses digits, with the mask of those digits.
@@ -200,7 +212,7 @@ impl<'a> State<'a> {
     }
 
     /// The first step of the easiest technique that is not a single.
-    fn next_step(&self, trials: &mut Trials, work: &mut u64) -> Option<(Level, Eliminations)> {
+    fn next_step(&self, trials: &mut Trials, work: &mut u64, stop: Stop) -> Option<(Level, Eliminations)> {
         let regions = &self.layout.regions;
         if let Some(step) = regions.iter().find_map(|region| self.shared_neighbour(region)) {
             return Some((Level::Medium, step));
@@ -212,7 +224,7 @@ impl<'a> State<'a> {
         if let Some(step) = subset {
             return Some((Level::Hard, step));
         }
-        self.trial_and_error(trials, work).map(|step| (Level::Expert, step))
+        self.trial_and_error(trials, work, stop).map(|step| (Level::Expert, step))
     }
 
     /// A digit that fits only in cells of one region, and all of them touch another cell. That cell loses it.
@@ -279,7 +291,7 @@ impl<'a> State<'a> {
     }
 
     /// A digit that leads to a contradiction after the singles. The cells with the fewest digits go first.
-    fn trial_and_error(&self, trials: &mut Trials, work: &mut u64) -> Option<Eliminations> {
+    fn trial_and_error(&self, trials: &mut Trials, work: &mut u64, stop: Stop) -> Option<Eliminations> {
         trials.look(self);
         let mut open: Vec<usize> = (0..self.values.len()).filter(|&cell| self.values[cell] == 0).collect();
         // A stable sort: cells with as many digits stay in grid order.
@@ -287,7 +299,7 @@ impl<'a> State<'a> {
         open.into_iter().find_map(|cell| {
             bits(self.cands[cell])
                 .find(|&bit| {
-                    if trials.still_fails(cell, bit) {
+                    if stop.hit(*work) || trials.still_fails(cell, bit) {
                         return false;
                     }
                     *work += GRADE_UNIT;

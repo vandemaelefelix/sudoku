@@ -1,6 +1,7 @@
 //! Trial and error: a digit that leads to a contradiction after the singles is ruled out.
 
 use super::board::{add_facts, bit_of_fact, cell_of_fact, fact_count, fact_of, Board, Step};
+use crate::stop::Stop;
 use crate::topology::{bits, is_open, tally};
 
 /// Why a trial ruled out a fact.
@@ -53,15 +54,15 @@ impl Trials {
         }
     }
 
-    /// True when a digit of one of the cells leads to a contradiction. It stops at the budget of the carver.
-    pub(super) fn run(&mut self, board: &mut Board, cells: &[usize], budget: u64) -> bool {
+    /// True when a digit of one of the cells leads to a contradiction. It stops when the carver must.
+    pub(super) fn run(&mut self, board: &mut Board, cells: &[usize], stop: Stop) -> bool {
         for &cell in cells {
             let mask = board.cands[cell];
             if !is_open(mask) {
                 continue;
             }
             for bit in bits(mask) {
-                if board.work + self.work >= budget {
+                if stop.hit(board.work + self.work) {
                     return false;
                 }
                 if self.trial(board, cell, bit) {

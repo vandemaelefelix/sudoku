@@ -37,9 +37,10 @@ Every setting that the player can pick must take at most 2 s: rows and columns f
 2. The app calls the crate through the local Expo module `mobile/modules/tectonic-generator`, on its own queue.
 3. Tests on a computer load the same crate as WebAssembly. `@sudoku/core` loads no WebAssembly and no native code
    (SUD-04).
-4. The same request gives the same puzzle on Android, iOS and WebAssembly. The crate uses no clock and no hash order.
+4. The same request gives the same puzzle on Android, iOS and WebAssembly, on any number of threads. The crate uses
+   no clock and no hash order.
 5. A work limit counts work, not time. When it stops the search, the app gets the best puzzle with its real level.
-   The limit is 900 000 units. The value comes from times on the phone.
+   The limit is 2 000 000 units for all attempts, and 900 000 units for one attempt. Decision 11 gives the rules.
 6. The TypeScript solver and grader stay in `@sudoku/core`. They grade scans and give hints. A test grades the Rust
    puzzles with them, so that the two rule sets do not drift apart.
 7. The targets:
@@ -58,7 +59,28 @@ Every setting that the player can pick must take at most 2 s: rows and columns f
     least 3 times as many cells as the maximum size. At maximum size 4 with an even number of rows and of columns,
     every region has 4 cells. No other layout exists.
 
+11. The search runs attempts side by side:
+    - Each attempt has its own random sequence from the seed and its index. Attempt 0 has the sequence of the seed.
+    - Up to min(4, cores) threads run attempts. Attempt 0 runs alone first. WebAssembly runs the same search on one
+      thread.
+    - The result is the one of a loop over the indexes. The lowest index with the level and its range wins. Else the
+      first attempt of the nearest level wins, as before. A level hit comes before a level miss.
+    - The search counts the work in index order. It stops when the work reaches the limit and it has a puzzle. So it
+      can pass the limit by one attempt.
+    - A level hit outside the range does not end the search.
+    - At 900 000 units, one attempt stops its layout, carve, grade and adjustment. It drops a puzzle without a full
+      grade. Attempt 0 always finishes its layout, first pass and first grade.
+    - There are at most 100 000 attempts. This replaces the 200 attempts of
+      [ADR-036](adr-036-tectonic-second-game.md).
+
+A throwaway prototype on the reference phone showed that 4 threads make the worst time 1.2 to 1.8 times shorter.
+8 threads were not better than 1 thread on many settings. Attempt 0 runs alone, because it often has the hit. On a
+computer, 25 x 25, region size 5, Expert then took 110 ms on average, against 186 ms with all threads from the start.
+
 ## Results (2026-12-24)
+
+These results come from before decision 11: one thread, a limit of 900 000 units and at most 200 attempts. A new run
+of `sweep` and new phone times must replace them.
 
 `sweep` of the crate ran every setting. Its lines are in
 [`sweep.csv`](../../research/2026-12-23-tectonic-generator-performance/sweep.csv). The
@@ -90,6 +112,8 @@ These misses need a decision of the developer (decision 8, steps 2 to 4). Possib
 - A new clone needs Rust with the WebAssembly target. A phone build needs the targets of its platform. CI installs
   them.
 - A seed gives another puzzle than before. A saved game holds its layout and givens, so it does not change.
+- A search uses up to 4 cores, so it uses more power than one thread. WebAssembly has one thread. So a search that
+  reaches the work limit takes longer on a computer test than on a phone.
 - A change to a solving rule needs the change in Rust and in TypeScript.
 - Hard at maximum region size 4 misses the hit target.
 - A preset level is switched on only when it passes the targets on the phone. Hard is on at 8 × 7 and 11 × 9. An

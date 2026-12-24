@@ -335,7 +335,8 @@ status: DRAFT
 | Level hit | A generated Tectonic puzzle whose level is the level that the player asked for |
 | Range hit | A level hit whose hard steps per 100 cells fall inside the range for its level and maximum region size |
 | Level that exists | A level that a Tectonic setting (rows, columns, maximum region size) reaches at least once in 100 puzzles, without a work limit |
-| Work limit | The fixed amount of work after which the generator stops the search. It counts steps, not time, so the same seed gives the same puzzle on every device |
+| Attempt | One try of the Tectonic generator: a layout, a carve and an adjustment. Each has its own random sequence from the seed and its index (ADR-038) |
+| Work limit | The fixed amount of work after which the generator stops the search. It counts steps in the order of the attempts, not time. So the same seed gives the same puzzle on every device and on any number of threads |
 | Tectonic generator | The Rust code that makes a Tectonic puzzle, in `shared/tectonic-generator/`. It lays out the regions, carves the givens and grades the puzzle (ADR-038) |
 | Preset game | A generated Tectonic game with the rows, columns and maximum region size of Small, Medium or Large (maximum 5), at a real level offered for that size. The settings decide, not the button. It counts for best times and stats |
 | Custom game | A generated Tectonic game that is not a preset game. It shows in History and counts for the streak. It does not count for best times, win rate or games played |

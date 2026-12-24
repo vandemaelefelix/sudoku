@@ -2,18 +2,35 @@
 //! from ADR-036 and step 3 of `docs/research/2026-12-23-tectonic-generator-performance/report.md`.
 
 use crate::carver::Carver;
-use crate::grade::{grade, Grade};
+use crate::grade::{grade_until, Grade};
 use crate::grid::Grid;
 use crate::layout::{self, Filled};
 use crate::ranges::step_range;
 use crate::rng::Rng;
+use crate::stop::Stop;
 use crate::topology::Layout;
+use crate::walk::{walk, Outcome, HIT};
 use crate::Level;
 
-pub const MAX_ATTEMPTS: u32 = 200;
+/// The bound for settings whose attempts cost almost nothing. The work limit stops all others much sooner.
+pub const MAX_ATTEMPTS: u32 = 100_000;
 
-/// The units of all stages together that one puzzle may cost.
-pub const WORK_LIMIT: u64 = 900_000;
+/// The units of all attempts together after which the search ends with the best puzzle. The walk counts them in
+/// index order, so it can pass the limit by one attempt.
+pub const WORK_LIMIT: u64 = 2_000_000;
+
+/// The units of all stages together at which one attempt stops. It does not depend on the other attempts, so that
+/// an attempt gives the same result in every run.
+pub const ATTEMPT_LIMIT: u64 = 900_000;
+
+/// More threads than this do not shorten the worst time on a phone with 4 fast and 4 slow cores.
+const MAX_THREADS: usize = 4;
+
+/// The attempts of `generate_unadjusted`. A level that does not exist would else take all of `MAX_ATTEMPTS`.
+const UNADJUSTED_ATTEMPTS: u32 = 200;
+
+/// The times that the first attempt asks for a layout. The first puzzle must not depend on the work limit.
+const FIRST_LAYOUTS: u32 = 200;
 
 /// The most patches that one Hard or Expert carve carves again before it gives up its level.
 const PATCH_LIMIT: u32 = 100;
@@ -26,7 +43,7 @@ const PATCH_REACH: usize = 3;
 /// The most changes that may move the hard steps of one puzzle into the range.
 const ADJUST_LIMIT: u32 = 100;
 
-/// One part in this many of the work limit stays free for the grade, which the limit does not stop.
+/// One part in this many of the limit of one attempt stays free for the grade, so that the carve does not use it all.
 const GRADE_SHARE: u64 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,24 +65,46 @@ pub struct Puzzle {
     /// The digit of each given, and 0 for each other cell.
     pub givens: Vec<u8>,
     pub solution: Vec<u8>,
-    /// The units of the whole search, not only of this puzzle.
+    /// The units of all counted attempts, not only of this puzzle.
     pub work: u64,
 }
 
-/// The puzzle for a request. The same request gives the same puzzle on every target. `None` for rows or columns
+/// The puzzle for a request. The same request gives the same puzzle on every target and on every count of threads.
+/// `None` for rows or columns
 /// outside 2 to 25, a maximum region size outside 4 to 9 (from 5 over 64 cells), or when no layout is found.
 pub fn generate(request: Request) -> Option<Puzzle> {
     generate_with_limit(request, WORK_LIMIT, MAX_ATTEMPTS)
 }
 
 /// As `generate`. The work limit stops the search for a better puzzle. The first complete puzzle always finishes.
+/// A work limit of `u64::MAX` also removes the limit of one attempt.
 pub fn generate_with_limit(request: Request, work_limit: u64, max_attempts: u32) -> Option<Puzzle> {
-    Search::new(request, work_limit, true)?.run(max_attempts)
+    let cores = std::thread::available_parallelism().map_or(1, |cores| cores.get());
+    generate_on_threads(request, work_limit, max_attempts, cores.min(MAX_THREADS))
+}
+
+/// As `generate_with_limit`, on up to `threads` threads. The count changes only the time.
+pub fn generate_on_threads(request: Request, work_limit: u64, max_attempts: u32, threads: usize) -> Option<Puzzle> {
+    search(request, work_limit, max_attempts, threads, true)
 }
 
 /// The first puzzle of the level, without the adjustment. It measures the ranges, which the adjustment aims at.
 pub fn generate_unadjusted(request: Request) -> Option<Puzzle> {
-    Search::new(request, u64::MAX, false)?.run(MAX_ATTEMPTS)
+    search(request, u64::MAX, UNADJUSTED_ATTEMPTS, 1, false)
+}
+
+fn search(request: Request, work_limit: u64, attempts: u32, threads: usize, adjust: bool) -> Option<Puzzle> {
+    let Request { rows, cols, max_region_size, .. } = request;
+    if !layout::is_allowed(rows, cols, max_region_size) {
+        return None;
+    }
+    let limit = if work_limit == u64::MAX { u64::MAX } else { work_limit.min(ATTEMPT_LIMIT) };
+    let found = walk(attempts, work_limit, threads, |index, stop| {
+        let mut search = Search::new(request, index, limit, adjust, stop);
+        let puzzle = search.run().map(|puzzle| (rank(&puzzle, adjust), puzzle));
+        Outcome { puzzle, work: search.work }
+    });
+    found.map(|(puzzle, work)| Puzzle { work, ..puzzle })
 }
 
 pub fn to_json(puzzle: &Puzzle) -> String {
@@ -87,16 +126,38 @@ fn fallback_rank(graded: Level, wanted: Level) -> u32 {
     2 * (graded as u32).abs_diff(wanted as u32) + u32::from(graded > wanted)
 }
 
-struct Search {
+/// How far the hard steps are from the range, in steps times 10 000, so that the range needs no floats.
+fn range_distance(hard_steps: u32, cells: usize, (low, high): (u32, u32)) -> u64 {
+    let (steps, cells) = (u64::from(hard_steps) * 10_000, cells as u64);
+    (u64::from(low) * cells).saturating_sub(steps).max(steps.saturating_sub(u64::from(high) * cells))
+}
+
+/// `HIT` for the level in its range. Else the fallback order, where a level hit outside the range comes first.
+fn rank(puzzle: &Puzzle, adjust: bool) -> u32 {
+    let Request { level, max_region_size, .. } = puzzle.request;
+    let range = if adjust { step_range(level, max_region_size) } else { None };
+    let cells = puzzle.region_of.len();
+    let hit = puzzle.level == level && range.is_none_or(|range| range_distance(puzzle.hard_steps, cells, range) == 0);
+    if hit {
+        HIT
+    } else {
+        1 + fallback_rank(puzzle.level, level)
+    }
+}
+
+/// The state of one attempt.
+struct Search<'s> {
     request: Request,
     grid: Grid,
     rng: Rng,
     /// The units of the finished stages. A live carver counts its own.
     work: u64,
-    work_limit: u64,
-    /// Set after the first complete puzzle. That one has no budget for its first pass.
-    found: bool,
+    /// The units at which the attempt stops.
+    limit: u64,
+    /// The first attempt has no limit for its layout, its first pass and its first grade.
+    first: bool,
     adjust: bool,
+    stop: Stop<'s>,
 }
 
 /// One carved layout and the carver that holds its givens.
@@ -105,52 +166,40 @@ struct Attempt<'a> {
     carver: Carver<'a>,
 }
 
-impl Search {
-    fn new(request: Request, work_limit: u64, adjust: bool) -> Option<Self> {
-        let Request { seed, rows, cols, max_region_size, .. } = request;
-        layout::is_allowed(rows, cols, max_region_size).then(|| Search {
+impl<'s> Search<'s> {
+    /// `request` must have an allowed size.
+    fn new(request: Request, index: u32, limit: u64, adjust: bool, stop: Stop<'s>) -> Self {
+        Search {
             request,
-            grid: Grid::new(rows as usize, cols as usize),
-            rng: Rng::new(seed),
+            grid: Grid::new(request.rows as usize, request.cols as usize),
+            rng: Rng::for_attempt(request.seed, index),
             work: 0,
-            work_limit,
-            found: false,
+            limit,
+            first: index == 0,
             adjust,
-        })
+            stop,
+        }
     }
 
-    fn run(mut self, max_attempts: u32) -> Option<Puzzle> {
-        let mut best: Option<Puzzle> = None;
-        for _ in 0..max_attempts.max(1) {
-            if best.is_some() && self.work >= self.work_limit {
-                break;
-            }
-            let Some(filled) = self.fill() else { continue };
-            let Some(puzzle) = self.attempt(filled) else { continue };
-            self.found = true;
-            let rank = |puzzle: &Puzzle| fallback_rank(puzzle.level, self.request.level);
-            if puzzle.level == self.request.level {
-                best = Some(puzzle);
-                break;
-            }
-            if best.as_ref().is_none_or(|kept| rank(&puzzle) < rank(kept)) {
-                best = Some(puzzle);
-            }
-        }
-        best.map(|puzzle| Puzzle { work: self.work, ..puzzle })
+    fn run(&mut self) -> Option<Puzzle> {
+        let filled = if self.first { (0..FIRST_LAYOUTS).find_map(|_| self.fill()) } else { self.fill() };
+        filled.and_then(|filled| self.attempt(filled))
     }
 
     fn fill(&mut self) -> Option<Filled> {
         let max = self.request.max_region_size as usize;
-        (0..layout::LAYOUT_TRIES).find_map(|_| layout::build(&self.grid, max, &mut self.rng, &mut self.work))
+        let stop = if self.first { self.stop } else { self.stop.at(self.limit) };
+        (0..layout::LAYOUT_TRIES).find_map(|_| layout::build(&self.grid, max, &mut self.rng, &mut self.work, stop))
     }
 
     fn attempt(&mut self, filled: Filled) -> Option<Puzzle> {
         let Request { rows, cols, level, max_region_size, .. } = self.request;
         let layout = Layout::new(rows, cols, &filled.region_of);
         let mut attempt = Attempt { layout: &layout, carver: Carver::new(&layout, &filled.solution, level) };
+        attempt.carver.cancel_with(self.stop);
         self.carve(&mut attempt);
-        let mut graded = self.grade(&attempt);
+        let stop = if self.first { self.stop } else { self.grade_stop(&attempt) };
+        let mut graded = self.grade(&attempt, stop)?;
         if self.adjust && graded.level == level {
             if let Some(range) = step_range(level, max_region_size) {
                 graded = self.tune(&mut attempt, range, graded);
@@ -177,7 +226,7 @@ impl Search {
 
     /// The work at which the carver stops.
     fn carve_limit(&self) -> u64 {
-        self.work_limit - self.work_limit / GRADE_SHARE
+        self.limit - self.limit / GRADE_SHARE
     }
 
     /// Gives the carver the work that is left.
@@ -186,11 +235,16 @@ impl Search {
     }
 
     fn spent(&self, attempt: &Attempt) -> bool {
-        self.work + attempt.carver.work() >= self.carve_limit()
+        self.stop.at(self.carve_limit()).hit(self.work + attempt.carver.work())
     }
 
-    fn grade(&mut self, attempt: &Attempt) -> Grade {
-        grade(attempt.layout, &attempt.carver.givens(), &mut self.work)
+    /// The limit of a grade is the one of the attempt, without what the live carver used.
+    fn grade_stop(&self, attempt: &Attempt) -> Stop<'s> {
+        self.stop.at(self.limit.saturating_sub(attempt.carver.work()))
+    }
+
+    fn grade(&mut self, attempt: &Attempt, stop: Stop) -> Option<Grade> {
+        grade_until(attempt.layout, &attempt.carver.givens(), &mut self.work, stop)
     }
 
     /// Removes the givens in random order. True when one of the removals needs the requested level. The later
@@ -219,7 +273,7 @@ impl Search {
     /// One pass seldom needs a Hard or Expert technique on a large grid. For these levels, random patches get their
     /// givens back and lose them again in a new order, until a removal needs the level.
     fn carve(&mut self, attempt: &mut Attempt) {
-        if self.found {
+        if !self.first {
             self.limit_carver(attempt);
         }
         let mut reached = self.remove_all(attempt, (0..self.grid.cells()).collect());
@@ -254,13 +308,9 @@ impl Search {
     /// Too many hard steps: a few givens come back. Too few: a patch is carved again. Only a change that keeps the
     /// level and comes nearer to the range stays, so that no given comes back without a gain.
     fn tune(&mut self, attempt: &mut Attempt, range: (u32, u32), mut graded: Grade) -> Grade {
-        let cells = self.grid.cells() as u64;
-        // In steps times 10 000, so that the range needs no floats.
-        let (low, high) = (u64::from(range.0) * cells, u64::from(range.1) * cells);
-        let distance = |grade: Grade| {
-            let steps = u64::from(grade.hard_steps) * 10_000;
-            low.saturating_sub(steps).max(steps.saturating_sub(high))
-        };
+        let cells = self.grid.cells();
+        let high = u64::from(range.1) * cells as u64;
+        let distance = |grade: Grade| range_distance(grade.hard_steps, cells, range);
         for _ in 0..ADJUST_LIMIT {
             if distance(graded) == 0 || self.spent(attempt) {
                 break;
@@ -283,7 +333,11 @@ impl Search {
                 }
                 self.remove_all(attempt, patch);
             }
-            let changed = self.grade(attempt);
+            let stop = self.grade_stop(attempt);
+            let Some(changed) = self.grade(attempt, stop) else {
+                self.undo(attempt, &before);
+                break;
+            };
             if changed.level == self.request.level && distance(changed) < distance(graded) {
                 graded = changed;
             } else {
@@ -298,12 +352,12 @@ impl Search {
 mod tests {
     use super::*;
 
-    impl Search {
-        /// Before the first complete puzzle, the first pass has no budget.
+    impl Search<'_> {
+        /// The first pass of the first attempt has no budget.
         pub(super) fn assert_current_budget(&self, attempt: &Attempt) {
             let budget = attempt.carver.budget();
             let left = self.carve_limit().saturating_sub(self.work);
-            assert!(budget == left || (budget == u64::MAX && !self.found), "budget {budget}, left {left}");
+            assert!(budget == left || (budget == u64::MAX && self.first), "budget {budget}, left {left}");
         }
     }
 
@@ -319,9 +373,43 @@ mod tests {
         }
     }
 
+    fn puzzle_of(level: Level, hard_steps: u32) -> Puzzle {
+        let (region_of, givens, solution) = (vec![0; 100], Vec::new(), Vec::new());
+        Puzzle { request: request(Level::Hard), level, hard_steps, region_of, givens, solution, work: 0 }
+    }
+
+    #[test]
+    fn only_the_level_in_its_range_is_a_hit() {
+        let (low, high) = step_range(Level::Hard, 9).unwrap();
+        // 100 cells, so that the hard steps are the range in hundredths.
+        let rank_of = |level, steps: u32| rank(&puzzle_of(level, steps), true);
+        assert_eq!(rank_of(Level::Hard, low.div_ceil(100)), HIT);
+        assert_eq!(rank_of(Level::Hard, high / 100 + 1), 1);
+        assert!(rank_of(Level::Medium, low.div_ceil(100)) > 1);
+        assert!(rank_of(Level::Medium, 0) < rank_of(Level::Easy, 0));
+        assert_eq!(rank(&puzzle_of(Level::Hard, high / 100 + 1), false), HIT);
+    }
+
+    #[test]
+    fn a_stopped_grade_gives_no_grade_and_a_stopped_layout_gives_none() {
+        for (rows, cols, max) in [(8, 7, 5), (8, 8, 4)] {
+            let grid = Grid::new(rows as usize, cols as usize);
+            let filled = crate::layout::build_layout(rows, cols, max, 1).unwrap();
+            let layout = Layout::new(rows, cols, &filled.region_of);
+            let stopped = Stop::NEVER.at(0);
+            let empty = vec![0; layout.cells()];
+            assert_eq!(grade_until(&layout, &empty, &mut 0, stopped), None);
+            // A solved board needs no more work, so its grade is true.
+            assert!(grade_until(&layout, &filled.solution, &mut 0, stopped).is_some_and(|grade| grade.solved));
+            let mut work = 0;
+            assert_eq!(layout::build(&grid, max as usize, &mut Rng::new(1), &mut work, stopped), None);
+            assert_eq!(work, 0);
+        }
+    }
+
     #[test]
     fn a_grade_above_the_level_or_without_a_solution_gives_no_puzzle() {
-        let search = Search::new(request(Level::Medium), WORK_LIMIT, true).unwrap();
+        let search = Search::new(request(Level::Medium), 0, ATTEMPT_LIMIT, true, Stop::NEVER);
         let puzzle = |level, solved| {
             let filled = Filled { region_of: Vec::new(), solution: Vec::new() };
             search.puzzle(Grade { level, solved, hard_steps: 0 }, filled, Vec::new())

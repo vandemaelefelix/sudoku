@@ -150,6 +150,9 @@ work limit of 900 000 units. The time is the Rust code alone, in a command-line 
 the call through the module and the JSON. The app was not installed for this run, so the time in the app is not
 measured. The seeds are 0 to 11.
 
+The generator now runs on up to 4 threads with a work limit of 2 000 000 units (ADR-038 decision 11). The times and
+hits below are from before that change. A new phone run must replace them.
+
 Preset settings (maximum region size 5):
 
 | Size | Level | Level hits | Range hits | Slowest | Offered |

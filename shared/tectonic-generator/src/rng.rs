@@ -6,6 +6,18 @@ impl Rng {
         Rng(seed)
     }
 
+    /// Each attempt of a seed has its own sequence, so that attempts can run in any order. Attempt 0 has the sequence
+    /// of the seed. The others start at splitmix64 of the seed and the index.
+    pub(crate) fn for_attempt(seed: u32, index: u32) -> Self {
+        if index == 0 {
+            return Rng(seed);
+        }
+        let mut z = (u64::from(seed) << 32 | u64::from(index)).wrapping_add(0x9e37_79b9_7f4a_7c15);
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        Rng((z ^ (z >> 31)) as u32)
+    }
+
     fn next(&mut self) -> u32 {
         self.0 = self.0.wrapping_add(0x6d2b_79f5);
         let mut t = self.0;

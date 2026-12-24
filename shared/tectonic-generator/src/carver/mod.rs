@@ -8,6 +8,7 @@ mod board;
 mod rules;
 mod trial;
 
+use crate::stop::Stop;
 use crate::topology::{is_open, Layout};
 use crate::Level;
 use board::{bit_of_fact, cell_of_fact, Board};
@@ -27,7 +28,7 @@ pub struct Carver<'a> {
     trials: Trials,
     given: Vec<bool>,
     limit: Level,
-    budget: u64,
+    stop: Stop<'a>,
 }
 
 impl<'a> Carver<'a> {
@@ -39,32 +40,37 @@ impl<'a> Carver<'a> {
             trials: Trials::new(layout.cells()),
             given: vec![true; layout.cells()],
             limit,
-            budget: u64::MAX,
+            stop: Stop::NEVER,
         }
     }
 
     /// A removal that passes this value of `work` is refused, so that one removal cannot take too long.
     pub fn set_budget(&mut self, budget: u64) {
-        self.budget = budget;
+        self.stop = self.stop.at(budget);
+    }
+
+    /// From now on, every removal is refused when the walk does not need the attempt any more. It keeps the budget.
+    pub(crate) fn cancel_with(&mut self, stop: Stop<'a>) {
+        self.stop = stop.at(self.stop.limit);
     }
 
     /// Goes back to `before`, a clone of this carver. The work and the budget stay as they are. A clone costs far less
     /// time than the removals that the way back needs on a large grid.
     pub(crate) fn reset(&mut self, before: &Self) {
-        let (board_work, trial_work, budget) = (self.board.work, self.trials.work, self.budget);
+        let (board_work, trial_work, stop) = (self.board.work, self.trials.work, self.stop);
         self.clone_from(before);
-        (self.board.work, self.trials.work, self.budget) = (board_work, trial_work, budget);
+        (self.board.work, self.trials.work, self.stop) = (board_work, trial_work, stop);
     }
 
     #[cfg(test)]
     pub(crate) fn budget(&self) -> u64 {
-        self.budget
+        self.stop.limit
     }
 
     /// Removes the given when the techniques up to the limit still solve the board. Else the board stays as it was.
     pub fn remove(&mut self, cell: usize) -> Removal {
         let refused = Removal { removed: false, needed: Level::Easy };
-        if !self.given[cell] {
+        if !self.given[cell] || self.stop.cancelled() {
             return refused;
         }
         self.board.work += 1;
@@ -110,14 +116,14 @@ impl<'a> Carver<'a> {
                 debug_assert!(!is_open(self.board.cands[target]));
                 return Some(needed);
             }
-            if self.work() >= self.budget {
+            if self.stop.hit(self.work()) {
                 return None;
             }
             if self.limit >= Level::Medium && rules::shared_neighbours(&mut self.board) {
                 needed = needed.max(Level::Medium);
             } else if self.limit >= Level::Hard && rules::subsets(&mut self.board) {
                 needed = needed.max(Level::Hard);
-            } else if self.limit >= Level::Expert && self.trials.run(&mut self.board, open, self.budget) {
+            } else if self.limit >= Level::Expert && self.trials.run(&mut self.board, open, self.stop) {
                 needed = Level::Expert;
             } else {
                 return None;

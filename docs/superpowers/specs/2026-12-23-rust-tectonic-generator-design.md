@@ -18,6 +18,11 @@ Draft. Agent-written from a design interview. The glossary defines level hit, ra
 11. After the build and before the merge, one full run on a PC checks every setting. A fixed list of about 30 settings is timed on the phone. CI runs a small sample.
 12. iOS is required. CI builds it. The developer tests it on a Mac when the work is done. The time target applies to the reference phone only.
 
+## More than one core
+
+Added after the first sweep, as step 1 below. ADR-038 decision 11 holds the rules: up to 4 threads, one random sequence
+for each attempt, and a work limit of 2 000 000 units. The number of threads does not change a puzzle.
+
 ## When a target cannot be met
 
 Take the first step that works. Each step after the first needs the developer's approval, with numbers from the phone.

@@ -6,11 +6,14 @@ mod grid;
 mod layout;
 mod ranges;
 mod rng;
+mod stop;
 mod topology;
+mod walk;
 
 pub use carver::{Carver, Removal};
 pub use generate::{
-    generate, generate_unadjusted, generate_with_limit, to_json, Puzzle, Request, MAX_ATTEMPTS, WORK_LIMIT,
+    generate, generate_on_threads, generate_unadjusted, generate_with_limit, to_json, Puzzle, Request, ATTEMPT_LIMIT,
+    MAX_ATTEMPTS, WORK_LIMIT,
 };
 pub use grade::{grade, Grade};
 pub use layout::{build_layout, check_layout, Filled};

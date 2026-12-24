@@ -1,6 +1,6 @@
 use tectonic_generator::{
     check_layout, generate, generate_unadjusted, generate_with_limit, grade, step_range, to_json, Filled, Layout,
-    Level, Puzzle, Request, MAX_ATTEMPTS,
+    Level, Puzzle, Request, MAX_ATTEMPTS, WORK_LIMIT,
 };
 
 fn request(seed: u32, rows: u32, cols: u32, level: Level, max_region_size: u32) -> Request {
@@ -105,6 +105,23 @@ fn a_work_limit_stops_the_later_attempts() {
     assert!(limited.work < all.work / 2, "{} of {}", limited.work, all.work);
 }
 
+// The first attempt of each request has the level, but not the range.
+#[test]
+fn a_level_hit_outside_the_range_does_not_end_the_search() {
+    for wanted in [request(3, 5, 4, Level::Medium, 5), request(0, 8, 8, Level::Expert, 4)] {
+        let (low, high) = step_range(wanted.level, wanted.max_region_size).unwrap();
+        let cells = u64::from(wanted.rows * wanted.cols);
+        let in_range = |puzzle: &Puzzle| {
+            (u64::from(low) * cells..=u64::from(high) * cells).contains(&(u64::from(puzzle.hard_steps) * 10_000))
+        };
+        let first = generate_with_limit(wanted, WORK_LIMIT, 1).unwrap();
+        assert!(first.level == wanted.level && !in_range(&first), "{wanted:?}");
+        let found = generate(wanted).unwrap();
+        assert!(found.level == wanted.level && in_range(&found), "{wanted:?}");
+        assert!(found.work > first.work);
+    }
+}
+
 #[test]
 fn medium_at_8x7_hits_the_level_and_the_range() {
     let puzzles: Vec<Puzzle> = (0..12).map(|seed| generate(request(seed, 8, 7, Level::Medium, 5)).unwrap()).collect();
@@ -126,8 +143,8 @@ fn given_count(puzzle: &Puzzle) -> usize {
 #[test]
 fn a_work_limit_inside_a_patch_does_not_make_the_puzzle_worse() {
     for wanted in [request(12, 16, 16, Level::Expert, 9), request(11, 11, 9, Level::Expert, 9)] {
-        let first_pass = generate_with_limit(wanted, 1, MAX_ATTEMPTS).unwrap();
-        let limited = generate_with_limit(wanted, 30_000, MAX_ATTEMPTS).unwrap();
+        let first_pass = generate_with_limit(wanted, 1, 1).unwrap();
+        let limited = generate_with_limit(wanted, 30_000, 1).unwrap();
         assert_valid(&limited);
         assert_eq!(limited.level, first_pass.level, "{wanted:?}");
         assert_eq!(given_count(&limited), given_count(&first_pass), "{wanted:?}");
@@ -149,12 +166,16 @@ fn patches_without_the_level_leave_the_givens_of_the_first_pass() {
 fn the_adjustment_adds_no_given_that_gains_nothing() {
     let wanted = request(3, 8, 7, Level::Hard, 9);
     let (carved, adjusted) = (generate_unadjusted(wanted).unwrap(), generate(wanted).unwrap());
+    // Both are the same attempt.
+    assert_eq!(adjusted.region_of, carved.region_of);
     assert_eq!(adjusted.hard_steps, carved.hard_steps);
     assert_eq!(given_count(&adjusted), given_count(&carved));
 
     // One hard step less brings this puzzle into its range. A few givens do that.
-    let wanted = request(58, 11, 9, Level::Hard, 9);
+    let wanted = request(1, 11, 9, Level::Hard, 9);
     let (carved, adjusted) = (generate_unadjusted(wanted).unwrap(), generate(wanted).unwrap());
+    assert_eq!(adjusted.region_of, carved.region_of);
+    assert_ne!(adjusted.hard_steps, carved.hard_steps);
     assert!(given_count(&adjusted) <= given_count(&carved) + 10, "{}", given_count(&adjusted));
 }
 
