@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import { IntlProvider } from 'react-intl'
-import { StyleSheet } from 'react-native'
+import { Modal, StyleSheet } from 'react-native'
 import { CATALOGUES } from '@/i18n/messages'
 import { LoadingGrid } from './LoadingGrid'
 
@@ -38,4 +38,14 @@ it('paints the background below its own box, for a window that is first too shor
   )
   const underlay = StyleSheet.flatten(screen.getByTestId('tectonic-loading-underlay').props.style)
   expect(underlay).toMatchObject({ position: 'absolute', top: '100%', left: 0, right: 0 })
+})
+
+// With fullScreen, iOS takes Home's view out of the window, and react-native-screens holds back the push under the cover.
+it('covers the screen on iOS without taking it out of the window', () => {
+  render(
+    <IntlProvider locale="en" messages={CATALOGUES.en}>
+      <LoadingGrid target={{ rows: 8, cols: 7, level: 'expert' }} />
+    </IntlProvider>,
+  )
+  expect(screen.UNSAFE_getByType(Modal)).toHaveProp('presentationStyle', 'overFullScreen')
 })
