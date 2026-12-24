@@ -9,7 +9,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useUnistyles } from 'react-native-unistyles'
 import { pressedStyles } from '@/theme/pressed.styles'
-import { easeOut } from '@/utils/motion.utils'
+import { easeInOut } from '@/utils/motion.utils'
 import { INDICATOR_MS } from './SegmentedControl.constants'
 import { styles } from './SegmentedControl.styles'
 
@@ -86,7 +86,7 @@ export function SegmentedControl<T extends string>({
       x.set(target)
       return
     }
-    x.set(withTiming(target, { duration: INDICATOR_MS, easing: easeOut }))
+    x.set(withTiming(target, { duration: INDICATOR_MS, easing: easeInOut }))
   }, [cell, index, placeKey, x, width])
   const indicatorStyle = useAnimatedStyle(() => ({
     opacity: width.get() === 0 ? 0 : 1,

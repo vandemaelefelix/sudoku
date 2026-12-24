@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
 import * as reanimated from 'react-native-reanimated'
 import { cobalt } from '@/theme/themes/cobalt'
+import { easeInOut } from '@/utils/motion.utils'
 import { INDICATOR_MS } from './SegmentedControl.constants'
 import { SegmentedControl } from './SegmentedControl'
 
@@ -168,7 +169,7 @@ describe('the indicator is exactly the selected cell', () => {
     timing.mockClear()
     settle('c')
     expect(timing).toHaveBeenCalledTimes(1)
-    expect(timing).toHaveBeenCalledWith(200, expect.objectContaining({ duration: INDICATOR_MS }))
+    expect(timing).toHaveBeenCalledWith(200, expect.objectContaining({ duration: INDICATOR_MS, easing: easeInOut }))
     // The width of the indicator is one cell before and after, so the move is only the translation.
     expect(frame().width).toBe(100)
     timing.mockRestore()
