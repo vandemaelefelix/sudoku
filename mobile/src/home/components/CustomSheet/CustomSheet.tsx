@@ -1,20 +1,20 @@
 import { useState } from 'react'
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
-import { withUnistyles } from 'react-native-unistyles'
-import { defaultTectonicMaxRegionSize, smallestTectonicMaxRegionSize } from '@sudoku/core'
+import { ScrollView, Text, View } from 'react-native'
+import { defaultTectonicMaxRegionSize, LEVELS, smallestTectonicMaxRegionSize } from '@sudoku/core'
 import { BottomSheet } from '@/components/BottomSheet'
 import { ReplaceQuestionHost } from '@/components/ConfirmReplace'
 import { PanelButton } from '@/components/PanelButton'
+import { SectionHeading } from '@/components/SectionHeading'
+import { SegmentedControl } from '@/components/SegmentedControl'
+import { LEVEL_LABELS } from '@/constants/level.constants'
+import { BoardPreview } from '@/home/components/BoardPreview'
 import { CUSTOM_SIDE_MAX, CUSTOM_SIDE_MIN } from '@/home/constants/customTectonic.constants'
 import type { CustomTectonicSettings } from '@/home/utils/customTectonicSetting.utils'
 import { useIntl } from '@/i18n/hooks/useIntl'
-import { pressedStyles } from '@/theme/pressed.styles'
-import { DifficultyBars } from './DifficultyBars'
-import { RegionSizePicker } from './RegionSizePicker'
-import { SizeGridDrag } from './SizeGridDrag'
+import { useHaptics } from '@/preferences/hooks/useHaptics'
+import { REGION_SIZES } from './CustomSheet.constants'
+import { SideStepper } from './SideStepper'
 import { styles } from './CustomSheet.styles'
-
-const ThemedInput = withUnistyles(TextInput, (theme) => ({ placeholderTextColor: theme.colors.textMuted }))
 
 export type CustomDraft = {
   readonly rows: number
@@ -41,9 +41,11 @@ function parseSide(text: string): number | null {
   return value >= CUSTOM_SIDE_MIN && value <= CUSTOM_SIDE_MAX ? value : null
 }
 
-/** Custom Tectonic puzzle sheet: drag grid, typed dimensions, region size shape, rising difficulty bars and Start. */
+/** Custom Tectonic puzzle sheet: the board preview, the rows and columns, the area size, the difficulty and Start. */
 export function CustomSheet({ visible, draft, error, animateClose, onChange, onStart, onClose }: CustomSheetProps) {
   const intl = useIntl()
+  const haptics = useHaptics()
+  const [dragging, setDragging] = useState(false)
   const [editingSize, setEditingSize] = useState(false)
   const [rowsText, setRowsText] = useState(String(draft.rows))
   const [colsText, setColsText] = useState(String(draft.cols))
@@ -56,6 +58,22 @@ export function CustomSheet({ visible, draft, error, animateClose, onChange, onS
   const rowsInvalid = editingSize && parseSide(rowsText) === null
   const colsInvalid = editingSize && parseSide(colsText) === null
   const sizeInvalid = rowsInvalid || colsInvalid
+
+  // Each step of a button or of the drag. The typed text follows.
+  const resize = (rows: number, cols: number) => {
+    onChange({ ...draft, rows, cols })
+    setRowsText(String(rows))
+    setColsText(String(cols))
+  }
+
+  const step = (rows: number, cols: number) => {
+    haptics.play('tap')
+    resize(rows, cols)
+  }
+
+  const submitSize = () => {
+    if (!sizeInvalid) setEditingSize(false)
+  }
 
   const openSizeEdit = () => {
     setRowsText(String(draft.rows))
@@ -96,61 +114,43 @@ export function CustomSheet({ visible, draft, error, animateClose, onChange, onS
       onClose={close}
     >
       <ReplaceQuestionHost />
-      <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-        <View style={styles.gridSection}>
-          <SizeGridDrag
-            rows={draft.rows}
-            cols={draft.cols}
-            onChange={({ rows, cols }) => {
-              onChange({ ...draft, rows, cols })
-              if (editingSize) {
-                setRowsText(String(rows))
-                setColsText(String(cols))
-              }
-            }}
-          />
-          {editingSize ? (
-            <View style={styles.sizeEditRow}>
-              <ThemedInput
-                testID="tectonic-custom-rows"
-                accessibilityLabel={intl.formatMessage({ id: 'tectonic.custom.rows' })}
-                placeholder={intl.formatMessage({ id: 'tectonic.custom.rows' })}
-                keyboardType="number-pad"
-                maxLength={2}
-                value={rowsText}
-                onChangeText={updateRowsText}
-                onSubmitEditing={() => !sizeInvalid && setEditingSize(false)}
-                style={styles.sizeInput}
-              />
-              <Text style={styles.sizeText}>×</Text>
-              <ThemedInput
-                testID="tectonic-custom-cols"
-                accessibilityLabel={intl.formatMessage({ id: 'tectonic.custom.cols' })}
-                placeholder={intl.formatMessage({ id: 'tectonic.custom.cols' })}
-                keyboardType="number-pad"
-                maxLength={2}
-                value={colsText}
-                onChangeText={updateColsText}
-                onSubmitEditing={() => !sizeInvalid && setEditingSize(false)}
-                style={styles.sizeInput}
-              />
-            </View>
-          ) : (
-            <Pressable
-              testID="tectonic-custom-size-label"
-              accessibilityRole="button"
-              accessibilityLabel={intl.formatMessage(
-                { id: 'tectonic.custom.sizeLabel' },
-                { rows: draft.rows, cols: draft.cols },
-              )}
-              onPress={openSizeEdit}
-              style={({ pressed }) => [styles.sizeButton, pressed && pressedStyles.pressed]}
-            >
-              <Text style={styles.sizeText}>
-                {intl.formatMessage({ id: 'tectonic.size.dimensions' }, { rows: draft.rows, cols: draft.cols })}
-              </Text>
-            </Pressable>
-          )}
+      <ScrollView
+        bounces={false}
+        scrollEnabled={!dragging}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.body}
+      >
+        <BoardPreview
+          rows={draft.rows}
+          cols={draft.cols}
+          maxRegionSize={maxRegionSize}
+          onResize={({ rows, cols }) => resize(rows, cols)}
+          onDragChange={setDragging}
+        />
+        <View style={styles.sizeSection}>
+          <View style={styles.sizeRow}>
+            <SideStepper
+              side="rows"
+              value={draft.rows}
+              text={editingSize ? rowsText : null}
+              onStep={(rows) => step(rows, draft.cols)}
+              onEdit={openSizeEdit}
+              onText={updateRowsText}
+              onSubmit={submitSize}
+            />
+            <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.times}>
+              ×
+            </Text>
+            <SideStepper
+              side="cols"
+              value={draft.cols}
+              text={editingSize ? colsText : null}
+              onStep={(cols) => step(draft.rows, cols)}
+              onEdit={openSizeEdit}
+              onText={updateColsText}
+              onSubmit={submitSize}
+            />
+          </View>
           {/* Always in the layout, so the sheet keeps its height when the error shows. */}
           <View
             accessibilityElementsHidden={!sizeInvalid}
@@ -166,12 +166,34 @@ export function CustomSheet({ visible, draft, error, animateClose, onChange, onS
             </Text>
           </View>
         </View>
-        <RegionSizePicker
-          value={maxRegionSize}
-          min={minRegionSize}
-          onChange={(chosen) => onChange({ ...draft, maxRegionChoice: chosen })}
-        />
-        <DifficultyBars value={draft.level} onChange={(level) => onChange({ ...draft, level })} />
+        {/* No wavy rule: this sheet belongs to Home (ADR-026). */}
+        <SectionHeading title={intl.formatMessage({ id: 'tectonic.custom.regionTitle' })} rule={false}>
+          <SegmentedControl
+            testID="tectonic-custom-region"
+            options={REGION_SIZES.map((size) => ({
+              value: String(size),
+              label: String(size),
+              accessibilityLabel: intl.formatMessage({ id: 'tectonic.custom.regionOption' }, { count: size }),
+              disabled: size < minRegionSize,
+            }))}
+            value={String(maxRegionSize)}
+            onChange={(chosen) => {
+              if (Number(chosen) !== maxRegionSize) haptics.play('tick')
+              onChange({ ...draft, maxRegionChoice: Number(chosen) })
+            }}
+          />
+        </SectionHeading>
+        <SectionHeading title={intl.formatMessage({ id: 'tectonic.custom.difficultyTitle' })} rule={false}>
+          <SegmentedControl
+            testID="tectonic-custom-level"
+            options={LEVELS.map((level) => ({ value: level, label: intl.formatMessage({ id: LEVEL_LABELS[level] }) }))}
+            value={draft.level}
+            onChange={(level) => {
+              if (level !== draft.level) haptics.play('tick')
+              onChange({ ...draft, level })
+            }}
+          />
+        </SectionHeading>
         <View
           testID={error === null ? undefined : 'tectonic-custom-error'}
           accessibilityLiveRegion="polite"

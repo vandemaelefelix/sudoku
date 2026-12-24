@@ -200,9 +200,10 @@ describe('the game slider', () => {
     // Remembered settings keep asked level 'hard', not the real level returned by the generator.
     renderHome()
     await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-custom')))
-    expect(screen.getByTestId('tectonic-custom-size-label')).toHaveTextContent('5 × 4')
-    expect(screen.getByTestId('tectonic-custom-region-label')).toHaveTextContent('up to 6')
-    expect(screen.getByTestId('tectonic-custom-level-hard')).toHaveProp('accessibilityState', { selected: true })
+    expect(screen.getByTestId('tectonic-custom-size-label')).toHaveTextContent('5')
+    expect(screen.getByTestId('tectonic-custom-cols-label')).toHaveTextContent('4')
+    expect(screen.getByTestId('tectonic-custom-region-6')).toBeSelected()
+    expect(screen.getByTestId('tectonic-custom-level-hard')).toBeSelected()
   })
 
   it('asks before a new size replaces the live Tectonic game', async () => {
