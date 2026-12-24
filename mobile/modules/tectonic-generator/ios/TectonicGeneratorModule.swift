@@ -6,6 +6,10 @@ public class TectonicGeneratorModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("TectonicGenerator")
-    AsyncFunction("ping") { (n: UInt32) -> UInt32 in tectonic_ping(n) }.runOnQueue(queue)
+    AsyncFunction("generate") { (seed: UInt32, rows: UInt32, cols: UInt32, level: UInt32, maxRegionSize: UInt32) -> String? in
+      guard let text = tectonic_generate(seed, rows, cols, level, maxRegionSize) else { return nil }
+      defer { tectonic_free(text) }
+      return String(cString: text)
+    }.runOnQueue(queue)
   }
 }

@@ -8,13 +8,10 @@ fn every_layout_is_valid_and_keeps_the_region_rules() {
             let (mut cells, mut regions) = (0, 0);
             for seed in 0..20 {
                 let filled = build_layout(rows, cols, max, seed).expect("a layout");
-                let sizes = check_layout(rows, cols, &filled)
-                    .expect("connected regions, digits 1..size, no touching equals");
+                let sizes =
+                    check_layout(rows, cols, &filled).expect("connected regions, digits 1..size, no touching equals");
                 assert!(sizes.iter().all(|&s| s <= max as usize));
-                assert!(
-                    sizes.iter().any(|&s| s == (max.min(rows * cols)) as usize),
-                    "{rows}x{cols}/{max} seed {seed}"
-                );
+                assert!(sizes.iter().any(|&s| s == (max.min(rows * cols)) as usize), "{rows}x{cols}/{max} seed {seed}");
                 cells += sizes.iter().sum::<usize>();
                 regions += sizes.len();
             }
@@ -73,13 +70,8 @@ fn fixed_seeds_give_fixed_layouts() {
         // FNV-1a. The hasher of the standard library can change between releases.
         bytes.fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3))
     });
-    let pinned = [
-        17524723452571138833,
-        7704344974007802389,
-        14398508486951531652,
-        2535536352160265809,
-        18120724626903623401,
-    ];
+    let pinned =
+        [17524723452571138833, 7704344974007802389, 14398508486951531652, 2535536352160265809, 18120724626903623401];
     assert_eq!(hashes, pinned);
 }
 

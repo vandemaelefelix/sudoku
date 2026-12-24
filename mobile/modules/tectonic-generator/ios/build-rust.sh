@@ -10,7 +10,7 @@ for target in "${targets[@]}"; do
   grep -qx "$target" <<<"$installed" || { echo "A Rust target is missing. Run: rustup target add ${targets[*]}" >&2; exit 1; }
 done
 for target in "${targets[@]}"; do
-  cargo rustc --locked --release --manifest-path "$crate/Cargo.toml" --target "$target" --crate-type staticlib
+  cargo rustc --lib --locked --release --manifest-path "$crate/Cargo.toml" --target "$target" --crate-type staticlib
 done
 sim="$crate/target/sim-universal"
 mkdir -p "$sim"

@@ -176,8 +176,6 @@ pub(super) fn shared_neighbours(board: &mut Board) -> bool {
 pub(super) fn subsets(board: &mut Board) -> bool {
     while let Some(region) = board.subset_regions.pop() {
         if subset(board, region) {
-            // The region can hold one more subset.
-            board.touch_region(region);
             return true;
         }
     }

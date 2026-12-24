@@ -68,8 +68,11 @@ JSON from Rust: `{"level":2,"hardSteps":7,"regionOf":[..],"givens":[..],"solutio
 An omitted `maxRegionSize` is `defaultTectonicMaxRegionSize(rows, cols)`. `seed` is 0 to 2147483647. A bad input throws a `RangeError`.
 The types `TectonicGeneratedPuzzle` and `TectonicGenerateOptions` move to `shared/core/src/tectonic/generated.ts`. Core keeps exporting them.
 
-**Work.** One counter covers layout, carver, trial and grade. Each placed cell of a layout, each `derive` and each trial is one unit.
-The loops check the counter. The limit stops the search for a better puzzle. The first complete puzzle always finishes.
+**Work.** One counter covers layout, carver, trial and grade. Each placed cell of a layout, each removal, each `derive`
+and each trial of the carver is one unit. Each step, trial and pass of singles of `grade` is 10 units.
+The carver checks the counter inside a removal. A removal over the budget is refused, and the board stays as it was.
+The budget keeps one fifth of the limit free, because the limit does not stop `grade`.
+The limit stops the search for a better puzzle. The first complete puzzle always finishes.
 
 ---
 

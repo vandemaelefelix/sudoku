@@ -9,7 +9,7 @@ const NO_REGION: usize = usize::MAX;
 
 /// The layouts that may fail before a seed gives none. A layout fails when the repair budget runs out, or when
 /// it has no region of the maximum size.
-const LAYOUT_TRIES: u32 = 20;
+pub(crate) const LAYOUT_TRIES: u32 = 20;
 
 /// The sizes and growth orders that one region may try.
 const REGION_TRIES: u32 = 14;
@@ -31,14 +31,19 @@ pub struct Filled {
 /// A layout for a seed. `None` for rows or columns outside 2 to 25, or a maximum region size outside 4 to 9
 /// (from 5 over 64 cells). It is also `None` when no try succeeds.
 pub fn build_layout(rows: u32, cols: u32, max_region_size: u32, seed: u32) -> Option<Filled> {
-    let smallest = if u64::from(rows) * u64::from(cols) <= 64 { 4 } else { 5 };
-    if !(2..=25).contains(&rows) || !(2..=25).contains(&cols) || !(smallest..=9).contains(&max_region_size) {
+    if !is_allowed(rows, cols, max_region_size) {
         return None;
     }
     let grid = Grid::new(rows as usize, cols as usize);
     let mut rng = Rng::new(seed);
     let mut work = 0;
     (0..LAYOUT_TRIES).find_map(|_| build(&grid, max_region_size as usize, &mut rng, &mut work))
+}
+
+/// Rows and columns from 2 to 25, and a maximum region size from 4 to 9 (from 5 over 64 cells).
+pub(crate) fn is_allowed(rows: u32, cols: u32, max_region_size: u32) -> bool {
+    let smallest = if u64::from(rows) * u64::from(cols) <= 64 { 4 } else { 5 };
+    (2..=25).contains(&rows) && (2..=25).contains(&cols) && (smallest..=9).contains(&max_region_size)
 }
 
 /// The region sizes, or `None` when the layout is not valid: an id gap, a region that is not connected or has
@@ -86,7 +91,8 @@ pub fn check_layout(rows: u32, cols: u32, filled: &Filled) -> Option<Vec<usize>>
 /// One layout from the random stream. `None` when the try fails. `work` grows by one for each cell that enters a
 /// candidate region, each digit that a cell tries and each cell that a return to a saved state scans again.
 pub(crate) fn build(grid: &Grid, max: usize, rng: &mut Rng, work: &mut u64) -> Option<Filled> {
-    let (owner, solution) = if max == 4 { cut_colouring(grid, rng, work)? } else { Fill::new(grid, max, rng, work).run()? };
+    let (owner, solution) =
+        if max == 4 { cut_colouring(grid, rng, work)? } else { Fill::new(grid, max, rng, work).run()? };
 
     let mut ids = vec![NO_REGION; 1 + owner.iter().max()?];
     let mut sizes = Vec::new();
@@ -256,7 +262,8 @@ impl<'a> Fill<'a> {
             return;
         }
         self.stamp[cell] = self.clock;
-        let touches = self.owner[cell] == NO_REGION && self.grid.touching.of(cell).iter().any(|&other| self.value[other] != 0);
+        let touches =
+            self.owner[cell] == NO_REGION && self.grid.touching.of(cell).iter().any(|&other| self.value[other] != 0);
         if touches {
             self.rank[cell] = self.rank_of(cell);
         }
@@ -487,8 +494,7 @@ fn cut_colouring(grid: &Grid, rng: &mut Rng, work: &mut u64) -> Option<(Vec<usiz
     let Grid { rows, cols, .. } = *grid;
     let total = grid.cells();
     // The cells in order along the short side, so that a dead end shows early.
-    let order: Vec<usize> =
-        (0..total).map(|k| if cols <= rows { k } else { (k % rows) * cols + k / rows }).collect();
+    let order: Vec<usize> = (0..total).map(|k| if cols <= rows { k } else { (k % rows) * cols + k / rows }).collect();
     let (mut redraws, mut blocks) = (0, None);
     for _ in 0..COLOURINGS {
         let by_row = rng.below(2) == 0;

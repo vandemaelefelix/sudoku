@@ -98,8 +98,7 @@ fn a_restored_patch_goes_again_in_a_new_order() {
                 for round in 0..10 {
                     let top = random.below(rows as usize - 4);
                     let left = random.below(cols as usize - 4);
-                    let mut patch: Vec<usize> =
-                        (0..25).map(|k| (top + k / 5) * cols as usize + left + k % 5).collect();
+                    let mut patch: Vec<usize> = (0..25).map(|k| (top + k / 5) * cols as usize + left + k % 5).collect();
                     for &cell in &patch {
                         carver.restore(cell);
                         assert_eq!(carver.givens()[cell], board.solution[cell]);
@@ -143,6 +142,29 @@ fn a_removed_cell_is_not_removed_twice() {
     let again = carver.remove(0);
     assert!(!again.removed);
     assert_eq!(again.needed, Level::Easy);
+}
+
+#[test]
+fn a_removal_over_the_budget_leaves_the_board_as_it_was() {
+    let (board, _) = Board::new(11, 9, 5, 1);
+    let mut carver = Carver::new(&board.layout, &board.solution, Level::Expert);
+    let (first, rest) = board.order.split_at(50);
+    for &cell in first {
+        carver.remove(cell);
+    }
+    let mut refused = 0;
+    for &cell in rest {
+        let givens = carver.givens();
+        // Enough to start the removal, too little to finish most of them.
+        carver.set_budget(carver.work() + 3);
+        if !carver.remove(cell).removed {
+            refused += 1;
+            assert_eq!(carver.givens(), givens);
+        }
+    }
+    assert!(refused > 0);
+    carver.set_budget(u64::MAX);
+    assert_removals_match(&board, &mut carver, rest, Level::Expert, "after a stop");
 }
 
 #[test]

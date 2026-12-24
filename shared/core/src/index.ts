@@ -69,7 +69,7 @@ export { generate as generateTectonic, MIN_MAX_REGION_SIZE as TECTONIC_MIN_MAX_R
 export type {
   GeneratedPuzzle as TectonicGeneratedPuzzle,
   GenerateOptions as TectonicGenerateOptions,
-} from './tectonic/generator'
+} from './tectonic/generated'
 export {
   defaultMaxRegionSize as defaultTectonicMaxRegionSize,
   isAllowedPair as isTectonicPairAllowed,

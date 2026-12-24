@@ -4,6 +4,9 @@
 use crate::topology::{bits, is_open, Layout};
 use crate::Level;
 
+/// The work of one step, trial or pass of singles. It takes about as long as 10 units of the carver.
+const GRADE_UNIT: u64 = 10;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Grade {
     /// The hardest technique of the solve. It is `Expert` when the techniques do not finish the puzzle (ADR-036).
@@ -13,13 +16,13 @@ pub struct Grade {
     pub hard_steps: u32,
 }
 
-/// Grades a board of one digit or 0 for each cell. Each step and each trial adds one unit to `work`.
+/// Grades a board of one digit or 0 for each cell. Each step, trial and pass of singles adds `GRADE_UNIT` to `work`.
 pub fn grade(layout: &Layout, givens: &[u8], work: &mut u64) -> Grade {
     let mut hardest = Level::Easy;
     let mut hard_steps = 0;
     let mut solved = false;
     if let Some(mut state) = State::new(layout, givens) {
-        while state.propagate() {
+        while state.propagate(work) {
             if !state.values.contains(&0) {
                 solved = true;
                 break;
@@ -28,7 +31,7 @@ pub fn grade(layout: &Layout, givens: &[u8], work: &mut u64) -> Grade {
             if !state.eliminate(&eliminations) {
                 break;
             }
-            *work += 1;
+            *work += GRADE_UNIT;
             hard_steps += 1;
             hardest = hardest.max(level);
         }
@@ -100,11 +103,12 @@ impl<'a> State<'a> {
     }
 
     /// Naked and hidden singles until nothing changes. False on a contradiction.
-    fn propagate(&mut self) -> bool {
+    fn propagate(&mut self, work: &mut u64) -> bool {
         let layout = self.layout;
         let mut changed = true;
         while changed {
             changed = false;
+            *work += GRADE_UNIT;
             for cell in 0..self.cands.len() {
                 let mask = self.cands[cell];
                 if self.values[cell] == 0 && mask != 0 && !is_open(mask) {
@@ -227,9 +231,9 @@ impl<'a> State<'a> {
         open.into_iter().find_map(|cell| {
             bits(self.cands[cell])
                 .find(|&bit| {
-                    *work += 1;
+                    *work += GRADE_UNIT;
                     let mut trial = self.clone();
-                    !(trial.place(cell, bit) && trial.propagate())
+                    !(trial.place(cell, bit) && trial.propagate(work))
                 })
                 .map(|bit| vec![(cell, bit)])
         })

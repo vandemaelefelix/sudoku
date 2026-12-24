@@ -9,8 +9,14 @@ enum Cause {
     /// The trial did not rule it out: the fact held before.
     None,
     Assumption,
-    NakedSingle { cell: usize },
-    HiddenSingle { region: usize, cell: usize, bit: u16 },
+    NakedSingle {
+        cell: usize,
+    },
+    HiddenSingle {
+        region: usize,
+        cell: usize,
+        bit: u16,
+    },
 }
 
 /// A trial without a contradiction. It stays true until a cell that it changed, or a neighbour, changes.
@@ -45,12 +51,20 @@ impl Trials {
         }
     }
 
-    /// True when a digit of one of the cells leads to a contradiction.
-    pub(super) fn run(&mut self, board: &mut Board, cells: &[usize]) -> bool {
+    /// True when a digit of one of the cells leads to a contradiction. It stops at the budget of the carver.
+    pub(super) fn run(&mut self, board: &mut Board, cells: &[usize], budget: u64) -> bool {
         for &cell in cells {
             let mask = board.cands[cell];
-            if is_open(mask) && bits(mask).any(|bit| self.trial(board, cell, bit)) {
-                return true;
+            if !is_open(mask) {
+                continue;
+            }
+            for bit in bits(mask) {
+                if board.work + self.work >= budget {
+                    return false;
+                }
+                if self.trial(board, cell, bit) {
+                    return true;
+                }
             }
         }
         false

@@ -26,6 +26,7 @@ pub struct Carver<'a> {
     trials: Trials,
     given: Vec<bool>,
     limit: Level,
+    budget: u64,
 }
 
 impl<'a> Carver<'a> {
@@ -37,7 +38,13 @@ impl<'a> Carver<'a> {
             trials: Trials::new(layout.cells()),
             given: vec![true; layout.cells()],
             limit,
+            budget: u64::MAX,
         }
+    }
+
+    /// A removal that passes this value of `work` is refused, so that one removal cannot take too long.
+    pub fn set_budget(&mut self, budget: u64) {
+        self.budget = budget;
     }
 
     /// Removes the given when the techniques up to the limit still solve the board. Else the board stays as it was.
@@ -46,6 +53,7 @@ impl<'a> Carver<'a> {
         if !self.given[cell] {
             return refused;
         }
+        self.board.work += 1;
         let layout = self.board.layout;
         let facts = self.board.dependent_facts(cell);
         let previous = self.board.reasons(&facts);
@@ -73,9 +81,6 @@ impl<'a> Carver<'a> {
         // The board goes back to every cell solved. A fact that the closure did not reach keeps its old reason,
         // which is still valid: its premises do not rest on the removed given any more.
         self.board.solve_again(&facts, previous, solved.is_some());
-        for &open in &cells {
-            self.board.mark_changed(open);
-        }
 
         let Some(needed) = solved else { return refused };
         self.given[cell] = false;
@@ -83,7 +88,7 @@ impl<'a> Carver<'a> {
     }
 
     /// Applies the easiest rule first, up to the limit, until the target has one digit left. It gives the hardest
-    /// level that it used, or `None` when the rules do not find the digit.
+    /// level that it used, or `None` when the rules do not find the digit within the budget.
     fn close(&mut self, target: usize, open: &[usize]) -> Option<Level> {
         let mut needed = Level::Easy;
         loop {
@@ -91,11 +96,14 @@ impl<'a> Carver<'a> {
                 debug_assert!(!is_open(self.board.cands[target]));
                 return Some(needed);
             }
+            if self.work() >= self.budget {
+                return None;
+            }
             if self.limit >= Level::Medium && rules::shared_neighbours(&mut self.board) {
                 needed = needed.max(Level::Medium);
             } else if self.limit >= Level::Hard && rules::subsets(&mut self.board) {
                 needed = needed.max(Level::Hard);
-            } else if self.limit >= Level::Expert && self.trials.run(&mut self.board, open) {
+            } else if self.limit >= Level::Expert && self.trials.run(&mut self.board, open, self.budget) {
                 needed = Level::Expert;
             } else {
                 return None;
@@ -114,7 +122,7 @@ impl<'a> Carver<'a> {
         self.given.iter().zip(self.board.solution).map(|(&given, &digit)| if given { digit } else { 0 }).collect()
     }
 
-    /// One unit for each deduction and for each trial.
+    /// One unit for each removal, each deduction and each trial.
     pub fn work(&self) -> u64 {
         self.board.work + self.trials.work
     }
