@@ -63,8 +63,9 @@ Every setting that the player can pick must take at most 2 s: rows and columns f
     - Each attempt has its own random sequence from the seed and its index. Attempt 0 has the sequence of the seed.
     - Up to min(4, cores) threads run attempts. Attempt 0 runs alone first. WebAssembly runs the same search on one
       thread.
-    - The result is the one of a loop over the indexes. The lowest index with the level and its range wins. Else the
-      first attempt of the nearest level wins, as before. A level hit comes before a level miss.
+    - The result is the one of a loop over the indexes. The lowest index with the level and its range wins.
+    - Else a level hit comes before a level miss. Among level hits, the hard steps nearest to the range win.
+    - Else the nearest level wins, as before. At the same rank, the lowest index wins.
     - The search counts the work in index order. It stops when the work reaches the limit and it has a puzzle. So it
       can pass the limit by one attempt.
     - A level hit outside the range does not end the search.
@@ -76,6 +77,9 @@ Every setting that the player can pick must take at most 2 s: rows and columns f
 A throwaway prototype on the reference phone showed that 4 threads make the worst time 1.2 to 1.8 times shorter.
 8 threads were not better than 1 thread on many settings. Attempt 0 runs alone, because it often has the hit. On a
 computer, 25 x 25, region size 5, Expert then took 110 ms on average, against 186 ms with all threads from the start.
+
+The range order among level hits matters most where the range is narrow. At 2 x 25, region size 5, Medium, it cuts the
+mean distance of 100 seeds from 8.7 to 2.7 hard steps per 100 cells. It changes no hit count.
 
 ## Results (2026-12-24)
 

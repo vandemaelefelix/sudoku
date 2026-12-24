@@ -89,8 +89,8 @@ pub fn check_layout(rows: u32, cols: u32, filled: &Filled) -> Option<Vec<usize>>
     (!touching_equals).then(|| regions.iter().map(Vec::len).collect())
 }
 
-/// One layout from the random stream. `None` when the try fails or `stop` ends it. `work` grows by one for each cell that enters a
-/// candidate region, each digit that a cell tries and each cell that a return to a saved state scans again.
+/// One layout from the random stream. `None` when the try fails or `stop` ends it. `work` grows by one for each cell
+/// that enters a candidate region, each digit that a cell tries and each cell that a return to a saved state scans again.
 pub(crate) fn build(grid: &Grid, max: usize, rng: &mut Rng, work: &mut u64, stop: Stop) -> Option<Filled> {
     let (owner, solution) =
         if max == 4 { cut_colouring(grid, rng, work, stop)? } else { Fill::new(grid, max, rng, work).run(stop)? };

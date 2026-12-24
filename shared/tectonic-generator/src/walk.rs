@@ -84,9 +84,6 @@ pub(crate) fn walk<P: Send>(
         };
         let outcome = run(index, Stop::attempt(&end, index));
         let mut walk = walk.lock().expect("no panic");
-        if index >= end.load(Ordering::Relaxed) {
-            return true;
-        }
         if outcome.puzzle.as_ref().is_some_and(|&(rank, _)| rank == HIT) {
             end.fetch_min(index + 1, Ordering::Relaxed);
         }

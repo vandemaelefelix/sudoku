@@ -132,16 +132,23 @@ fn range_distance(hard_steps: u32, cells: usize, (low, high): (u32, u32)) -> u64
     (u64::from(low) * cells).saturating_sub(steps).max(steps.saturating_sub(u64::from(high) * cells))
 }
 
-/// `HIT` for the level in its range. Else the fallback order, where a level hit outside the range comes first.
+/// The bits of a rank that hold the distance from the range. A grid of 625 cells needs 23.
+const DISTANCE_BITS: u32 = 24;
+
+/// `HIT` for the level in its range. Else the fallback order, where a level hit outside the range comes first. Among
+/// those, the one nearer to the range ranks first.
 fn rank(puzzle: &Puzzle, adjust: bool) -> u32 {
     let Request { level, max_region_size, .. } = puzzle.request;
     let range = if adjust { step_range(level, max_region_size) } else { None };
     let cells = puzzle.region_of.len();
-    let hit = puzzle.level == level && range.is_none_or(|range| range_distance(puzzle.hard_steps, cells, range) == 0);
-    if hit {
+    let distance = match range {
+        Some(range) if puzzle.level == level => range_distance(puzzle.hard_steps, cells, range),
+        _ => 0,
+    };
+    if puzzle.level == level && distance == 0 {
         HIT
     } else {
-        1 + fallback_rank(puzzle.level, level)
+        ((1 + fallback_rank(puzzle.level, level)) << DISTANCE_BITS) + distance as u32
     }
 }
 
@@ -384,10 +391,20 @@ mod tests {
         // 100 cells, so that the hard steps are the range in hundredths.
         let rank_of = |level, steps: u32| rank(&puzzle_of(level, steps), true);
         assert_eq!(rank_of(Level::Hard, low.div_ceil(100)), HIT);
-        assert_eq!(rank_of(Level::Hard, high / 100 + 1), 1);
-        assert!(rank_of(Level::Medium, low.div_ceil(100)) > 1);
+        assert!(rank_of(Level::Hard, high / 100 + 1) > HIT);
+        assert!(rank_of(Level::Medium, low.div_ceil(100)) > rank_of(Level::Hard, 100));
         assert!(rank_of(Level::Medium, 0) < rank_of(Level::Easy, 0));
         assert_eq!(rank(&puzzle_of(Level::Hard, high / 100 + 1), false), HIT);
+    }
+
+    #[test]
+    fn a_nearer_level_hit_outside_the_range_ranks_first() {
+        let (low, high) = step_range(Level::Hard, 9).unwrap();
+        let rank_of = |steps: u32| rank(&puzzle_of(Level::Hard, steps), true);
+        assert!(rank_of(high / 100 + 1) < rank_of(high / 100 + 5));
+        assert!(rank_of(low / 100 - 1) < rank_of(0));
+        // A level hit far from the range still beats a level miss.
+        assert!(rank_of(100) < rank(&puzzle_of(Level::Medium, low.div_ceil(100)), true));
     }
 
     #[test]

@@ -200,6 +200,8 @@ fn main() {
     match args.first().map(String::as_str) {
         Some("all") => sweep(&every_setting()),
         Some("time") => time(args.split_off(1)),
-        _ => eprintln!("usage: sweep all | sweep time [--limit N] [--seeds N] [--threads N] rows cols max level"),
+        _ => eprintln!(
+            "usage: sweep all | sweep time [--limit N] [--seeds N] [--threads N] [--per-seed] rows cols max level"
+        ),
     }
 }

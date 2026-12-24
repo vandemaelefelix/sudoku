@@ -149,8 +149,8 @@ and the scanner of this ADR stay.
 - Decision 2: the same identity gives the same puzzle. The puzzles differ from those of the TypeScript generator.
 - Decision 4: the generator never carves above the requested level, so it reveals no givens. When no attempt reaches
   the level, it gives the puzzle of the nearest lower level and shows the real level.
-- Decision 4: the generator has at most 200 attempts, and at most 20 layout tries in each. It gives an error when no
-  layout succeeds.
+- Decision 4: ADR-038 decision 11 gives the attempt and work limits. Each attempt has at most 20 layout tries. The
+  generator gives an error when no layout succeeds.
 - The result of issue 311 in decision 3 is about the TypeScript generator. A new run on the phone decides the Hard
   pairs.
 
