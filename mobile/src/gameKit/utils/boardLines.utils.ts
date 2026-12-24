@@ -1,4 +1,5 @@
 import type { SharedValue } from 'react-native-reanimated'
+import { FULL_LINES_CELL_PT, MIN_LINE_SCALE } from '@/gameKit/constants/boardLines.constants'
 
 /** A line segment: x0, y0, x1, y1 in points. */
 export type Segment = readonly [number, number, number, number]
@@ -52,11 +53,35 @@ export type LineRect = { left: number; top: number; width: number; height: numbe
 type Box = { x0: number; y0: number; x1: number; y1: number }
 
 /**
- * The segments of one colour as rectangles for views. Segments that touch on one line form one run. A run ends in square caps.
- * No two rectangles overlap, so a translucent colour draws once, like a path: the runs down stop at the runs across.
- * lineWidth: in points. ratio: the pixels per point. All sides lie on whole pixels, so equal lines have equal widths.
+ * The widths of a wall and a thin line in points, for cells of cellSize points. Small cells get narrower lines, on whole
+ * pixels. A scaled thin line stays at least 2 pixels narrower than a wall where the screen allows it: rounding would
+ * otherwise make the two look alike. ratio: the pixels per point.
  */
-export function lineRects(segments: readonly Segment[], lineWidth: number, ratio: number): LineRect[] {
+export function lineWidths(
+  cellSize: number,
+  widths: { wall: number; line: number },
+  ratio: number,
+): { wall: number; line: number } {
+  const scale = Math.max(MIN_LINE_SCALE, cellSize / FULL_LINES_CELL_PT)
+  if (scale >= 1) return widths
+  const wall = Math.max(1, Math.round(widths.wall * scale * ratio))
+  const line = Math.max(1, Math.min(Math.round(widths.line * scale * ratio), wall - 2))
+  return { wall: wall / ratio, line: line / ratio }
+}
+
+/** True for a #rrggbb colour. Two layers of it look like one. */
+export function isOpaque(colour: string): boolean {
+  return /^#[0-9a-f]{6}$/i.test(colour)
+}
+
+/**
+ * The segments of one colour as rectangles for views. Segments that touch on one line form one run. A run ends in square caps.
+ * Without overlap, no two rectangles overlap, so a translucent colour draws once, like a path: the runs down stop at the
+ * runs across. With overlap, the runs down go through: under a zoom, two views that abut show a seam. Use it only for an
+ * opaque colour. lineWidth: in points. ratio: the pixels per point. All sides lie on whole pixels, so equal lines have
+ * equal widths.
+ */
+export function lineRects(segments: readonly Segment[], lineWidth: number, ratio: number, overlap = false): LineRect[] {
   const size = Math.max(1, Math.round(lineWidth * ratio))
   const start = (centre: number) => Math.round(centre * ratio - size / 2)
   const lines = new Map<string, { across: boolean; at: number; spans: [number, number][] }>()
@@ -84,7 +109,8 @@ export function lineRects(segments: readonly Segment[], lineWidth: number, ratio
     }
   }
   const boxes = [...rows]
-  for (const column of columns) {
+  if (overlap) boxes.push(...columns)
+  for (const column of overlap ? [] : columns) {
     let y0 = column.y0
     const crossing = rows.filter(
       (row) => row.x0 < column.x1 && row.x1 > column.x0 && row.y0 < column.y1 && row.y1 > column.y0,

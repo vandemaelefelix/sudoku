@@ -1,4 +1,13 @@
-import { type BoardEdges, boardSegments, lineAt, insideFrame, lineRects } from './boardLines.utils'
+import {
+  type BoardEdges,
+  boardSegments,
+  insideFrame,
+  isOpaque,
+  lineAt,
+  lineRects,
+  lineWidths,
+} from './boardLines.utils'
+import { cobalt } from '@/theme/themes/cobalt'
 
 // Two rows, three columns: the edge 0 is right of the cell 0, the edge 1 is below the cell 0, the edge 2 is right of the cell 4.
 const draft: BoardEdges = {
@@ -76,6 +85,22 @@ describe('lineRects', () => {
     ])
   })
 
+  it('runs through the crossings when the lines may overlap, so no two rectangles abut', () => {
+    const rects = lineRects(
+      [
+        [10, 0, 10, 20],
+        [0, 10, 20, 10],
+      ],
+      2,
+      1,
+      true,
+    )
+    expect(rects).toEqual([
+      { left: -1, top: 9, width: 22, height: 2 },
+      { left: 9, top: -1, width: 2, height: 22 },
+    ])
+  })
+
   it('gives equal lines at uneven positions the same whole number of pixels', () => {
     const rects = lineRects(
       [0, 1, 2, 3].map((i) => [i * 10.3, 0, i * 10.3, 5] as const),
@@ -96,5 +121,38 @@ describe('insideFrame', () => {
       { left: 0, top: 0, width: 1, height: 1 },
     ]
     expect(insideFrame(rects, 100, 100, 2, 1)).toEqual([{ left: 2, top: 10, width: 96, height: 2 }])
+  })
+})
+
+describe('lineWidths', () => {
+  const widths = { wall: 2, line: 1 }
+
+  it('keeps the widths from a cell of 30 points', () => {
+    expect(lineWidths(30, widths, 2.625)).toEqual(widths)
+    expect(lineWidths(62, widths, 2.625)).toEqual(widths)
+  })
+
+  it('scales the widths with a smaller cell, on whole pixels', () => {
+    // 27 / 30 of 2 points and of 1 point are 4.7 and 2.4 pixels.
+    expect(lineWidths(27, widths, 2.625)).toEqual({ wall: 5 / 2.625, line: 2 / 2.625 })
+  })
+
+  it('stops at a factor of 0.6, with a thin line at least 2 pixels narrower than a wall', () => {
+    expect(lineWidths(15, widths, 2.625)).toEqual({ wall: 3 / 2.625, line: 1 / 2.625 })
+    expect(lineWidths(5, widths, 2.625)).toEqual({ wall: 3 / 2.625, line: 1 / 2.625 })
+    expect(lineWidths(15, widths, 3)).toEqual({ wall: 4 / 3, line: 2 / 3 })
+  })
+
+  it('keeps a thin line of at least 1 pixel', () => {
+    expect(lineWidths(15, widths, 1)).toEqual({ wall: 1, line: 1 })
+  })
+})
+
+describe('isOpaque', () => {
+  it('is true for a #rrggbb colour only', () => {
+    const { frame } = cobalt.components.grid
+    expect(isOpaque(frame)).toBe(true)
+    expect(isOpaque(cobalt.components.finishCard.boxLine)).toBe(false)
+    expect(isOpaque(`${frame}80`)).toBe(false)
   })
 })
