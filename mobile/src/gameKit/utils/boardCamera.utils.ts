@@ -63,7 +63,7 @@ export function cellsTooSmall(fitCell: number, scale: number): boolean {
   return fitCell * scale < ZOOM_ENABLE_CELL_PT
 }
 
-/** Scale where one cell reaches 56 pt, capped at 4x. Returns 1 when fitCell is not positive. */
+/** Scale where one cell reaches 56 pt, capped at ZOOM_MAX_SCALE_CAP. Returns 1 when fitCell is not positive. */
 export function maxScale(fitCell: number): number {
   'worklet'
   if (fitCell <= 0) return 1

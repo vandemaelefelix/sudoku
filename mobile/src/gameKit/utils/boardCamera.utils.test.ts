@@ -47,11 +47,14 @@ describe('isZoomEnabled', () => {
 })
 
 describe('maxScale and comfortScale', () => {
-  it('computes maxScale as 56 / fitCell capped at 4', () => {
+  it('computes maxScale as 56 / fitCell capped at 8', () => {
     expect(maxScale(0)).toBe(1)
     expect(maxScale(18)).toBeCloseTo(56 / 18)
     expect(maxScale(14)).toBeCloseTo(4)
-    expect(maxScale(10)).toBe(4)
+    expect(maxScale(10)).toBeCloseTo(5.6)
+    // A 50 x 50 grid has cells of about 7 pt.
+    expect(maxScale(7)).toBe(8)
+    expect(maxScale(5)).toBe(8)
     expect(maxScale(30)).toBeCloseTo(56 / 30)
     expect(maxScale(60)).toBe(1)
   })
@@ -59,7 +62,7 @@ describe('maxScale and comfortScale', () => {
   it('computes comfortScale as 44 / fitCell clamped to [1, maxScale]', () => {
     expect(comfortScale(0)).toBe(1)
     expect(comfortScale(18)).toBeCloseTo(44 / 18)
-    expect(comfortScale(10)).toBe(4)
+    expect(comfortScale(10)).toBeCloseTo(4.4)
     expect(comfortScale(30)).toBeCloseTo(44 / 30)
     expect(comfortScale(50)).toBe(1)
   })

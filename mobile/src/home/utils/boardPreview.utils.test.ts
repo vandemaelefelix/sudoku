@@ -21,6 +21,10 @@ describe('the size of the board in its box', () => {
     expect(halfFor(8, MAX_HALF)).toBeGreaterThan((MAX_HALF * 8) / CUSTOM_SIDE_MAX)
   })
 
+  it('gives the default 8 rows more than half of the box', () => {
+    expect(halfFor(8, MAX_HALF)).toBeGreaterThan(MAX_HALF * 0.55)
+  })
+
   it('gives back the side of each half size, and clamps beyond the ends', () => {
     for (const side of sides) expect(sideFor(halfFor(side, MAX_HALF), MAX_HALF)).toBe(side)
     expect(sideFor(-50, MAX_HALF)).toBe(CUSTOM_SIDE_MIN)

@@ -3,7 +3,7 @@ use tectonic_generator::{build_layout, check_layout, Filled};
 
 #[test]
 fn every_layout_is_valid_and_keeps_the_region_rules() {
-    for (rows, cols) in [(2, 2), (5, 4), (8, 8), (11, 9), (2, 25), (16, 16), (25, 25)] {
+    for (rows, cols) in [(2, 2), (5, 4), (8, 8), (11, 9), (2, 25), (16, 16), (25, 25), (2, 50), (50, 50)] {
         for max in if rows * cols <= 64 { 4..=9 } else { 5..=9 } {
             let (mut cells, mut regions) = (0, 0);
             for seed in 0..20 {
@@ -32,7 +32,7 @@ fn the_same_seed_gives_the_same_layout() {
 
 #[test]
 fn a_setting_outside_the_limits_gives_no_layout() {
-    for (rows, cols, max) in [(1, 5, 5), (5, 26, 5), (5, 5, 3), (5, 5, 10), (9, 9, 4)] {
+    for (rows, cols, max) in [(1, 5, 5), (5, 51, 5), (5, 5, 3), (5, 5, 10), (9, 9, 4)] {
         assert_eq!(build_layout(rows, cols, max, 1), None, "{rows}x{cols}/{max}");
     }
 }

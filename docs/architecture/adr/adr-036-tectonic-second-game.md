@@ -185,3 +185,16 @@ approved a web mockup and asked for it in the design system. Decision 3 keeps it
    of ADR-037 uses views, but a board that changes size on each drag step is too slow with views.
 6. **Controls.** The area size and the difficulty are segmented controls. An area size below the minimum of the grid is
    disabled.
+
+## Amendment 2026-12-24 (d): custom grids up to 50 x 50
+
+The developer asked for larger custom puzzles. It replaces the upper limit of 25 in decision 3.
+
+1. **Limits.** Rows and columns are 2 to 50 on the Custom sheet and in the generator. A grid over 64 cells still starts
+   at a maximum region size of 5.
+2. **Time.** A grid with a side over 25 has no time target ([ADR-038](adr-038-rust-tectonic-generator.md)).
+3. **Preview.** The board preview fills its box at 50 cells. Its size curve changes, so that a small grid keeps about
+   the same size as before. A drag near 50 cells moves about one cell for each point.
+4. **Sync.** A history entry holds 1 to 50 rows and columns. Deploy the backend before an app with this limit. The old
+   API refuses a whole sync call that holds an entry with more than 32 rows or columns.
+5. **Zoom.** The maximum scale of the camera is now 8, so that a cell of a large grid can reach 56 pt.

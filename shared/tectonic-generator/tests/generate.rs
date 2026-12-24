@@ -198,7 +198,7 @@ fn a_level_that_does_not_exist_gives_the_nearest_one() {
 
 #[test]
 fn bad_input_gives_no_puzzle() {
-    for (rows, cols, max) in [(1, 5, 5), (26, 5, 5), (5, 26, 5), (9, 9, 4), (5, 4, 3), (5, 4, 10)] {
+    for (rows, cols, max) in [(1, 5, 5), (51, 5, 5), (5, 51, 5), (9, 9, 4), (5, 4, 3), (5, 4, 10)] {
         assert_eq!(generate(request(1, rows, cols, Level::Easy, max)), None, "{rows}x{cols}/{max}");
     }
 }

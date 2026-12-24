@@ -11,7 +11,7 @@ describe('@sudoku/sync-contract', () => {
     expect(contract.MAX_CURSOR_LENGTH).toBe(1024)
     expect(contract.MAX_SEED).toBe(4_294_967_295)
     expect(contract.MAX_ERROR_MESSAGE_LENGTH).toBe(500)
-    expect(contract.MAX_GRID_SIDE).toBe(32)
+    expect(contract.MAX_GRID_SIDE).toBe(50)
   })
 
   it('exports the history entry schemas', () => {

@@ -70,7 +70,7 @@ pub struct Puzzle {
 }
 
 /// The puzzle for a request. The same request gives the same puzzle on every target and on every count of threads.
-/// `None` for rows or columns outside 2 to 25, a maximum region size outside 4 to 9 (from 5 over 64 cells), or when
+/// `None` for rows or columns outside 2 to 50, a maximum region size outside 4 to 9 (from 5 over 64 cells), or when
 /// no layout is found.
 pub fn generate(request: Request) -> Option<Puzzle> {
     generate_with_limit(request, WORK_LIMIT, MAX_ATTEMPTS)
@@ -132,8 +132,8 @@ fn range_distance(hard_steps: u32, cells: usize, (low, high): (u32, u32)) -> u64
     (u64::from(low) * cells).saturating_sub(steps).max(steps.saturating_sub(u64::from(high) * cells))
 }
 
-/// The bits of a rank that hold the distance from the range. A grid of 625 cells needs 23.
-const DISTANCE_BITS: u32 = 24;
+/// The bits of a rank that hold the distance from the range. A grid of 2500 cells needs 25.
+const DISTANCE_BITS: u32 = 25;
 
 /// `HIT` for the level in its range. Else the fallback order, where a level hit outside the range comes first. Among
 /// those, the one nearer to the range ranks first.
@@ -405,6 +405,13 @@ mod tests {
         assert!(rank_of(low / 100 - 1) < rank_of(0));
         // A level hit far from the range still beats a level miss.
         assert!(rank_of(100) < rank(&puzzle_of(Level::Medium, low.div_ceil(100)), true));
+    }
+
+    // Else the distance spills into the rank of a level miss.
+    #[test]
+    fn the_largest_distance_of_the_largest_grid_fits_below_the_rank() {
+        let puzzle = Puzzle { region_of: vec![0; 2500], ..puzzle_of(Level::Hard, 2500) };
+        assert_eq!(rank(&puzzle, true) >> DISTANCE_BITS, 1);
     }
 
     #[test]
