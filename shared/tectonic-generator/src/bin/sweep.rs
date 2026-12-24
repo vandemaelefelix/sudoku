@@ -4,8 +4,8 @@
 //! with more, up to 100. A level without a hit also runs 100 single attempts without a work limit, to see if it exists.
 //! It runs one setting on each core, so each puzzle has one thread. The thread count does not change a puzzle.
 //!
-//! `sweep time [--limit N] [--seeds N] [--threads N] [--per-seed] rows cols max level ...` times settings, one puzzle
-//! at a time, with the threads of the app. Without settings, it reads them from the input, one on each line.
+//! `sweep time [--limit N] [--first N] [--seeds N] [--threads N] [--per-seed] rows cols max level ...` times settings,
+//! one puzzle at a time, with the threads of the app. `--first` is the first seed. Without settings, it reads them from the input, one on each line.
 
 use std::io::BufRead;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -157,6 +157,7 @@ fn time(mut args: Vec<String>) {
     };
     let limit = take("--limit").unwrap_or(WORK_LIMIT);
     let seeds = take("--seeds").map_or(FEW_SEEDS, |seeds| seeds as u32);
+    let first = take("--first").map_or(0, |first| first as u32);
     let threads = take("--threads");
     let per_seed = args.iter().position(|arg| arg == "--per-seed").map(|at| args.remove(at)).is_some();
     let settings = if args.is_empty() { read_settings() } else { parse(&args) };
@@ -164,7 +165,7 @@ fn time(mut args: Vec<String>) {
     for setting in settings {
         let mut hits = Hits::default();
         let (mut total, mut worst, mut worst_seed, mut worst_work) = (0.0, 0.0, 0, 0);
-        for seed in 0..seeds {
+        for seed in (first..=u32::MAX).take(seeds as usize) {
             let start = Instant::now();
             let request = setting.request(seed);
             let puzzle = match threads {
@@ -201,7 +202,7 @@ fn main() {
         Some("all") => sweep(&every_setting()),
         Some("time") => time(args.split_off(1)),
         _ => eprintln!(
-            "usage: sweep all | sweep time [--limit N] [--seeds N] [--threads N] [--per-seed] rows cols max level"
+            "usage: sweep all | sweep time [--limit N] [--first N] [--seeds N] [--threads N] [--per-seed] rows cols max level"
         ),
     }
 }

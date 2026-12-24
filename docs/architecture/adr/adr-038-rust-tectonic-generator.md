@@ -40,7 +40,7 @@ Every setting that the player can pick must take at most 2 s: rows and columns f
 4. The same request gives the same puzzle on Android, iOS and WebAssembly, on any number of threads. The crate uses
    no clock and no hash order.
 5. A work limit counts work, not time. When it stops the search, the app gets the best puzzle with its real level.
-   The limit is 2 000 000 units for all attempts, and 900 000 units for one attempt. Decision 11 gives the rules.
+   The limit is 1 900 000 units for all attempts, and 900 000 units for one attempt. Decision 11 gives the rules.
 6. The TypeScript solver and grader stay in `@sudoku/core`. They grade scans and give hints. A test grades the Rust
    puzzles with them, so that the two rule sets do not drift apart.
 7. The targets:
@@ -61,7 +61,7 @@ Every setting that the player can pick must take at most 2 s: rows and columns f
 
 11. The search runs attempts side by side:
     - Each attempt has its own random sequence from the seed and its index. Attempt 0 has the sequence of the seed.
-    - Up to min(4, cores) threads run attempts. Attempt 0 runs alone first. WebAssembly runs the same search on one
+    - Up to min(4, cores) threads run attempts. All threads start at once. WebAssembly runs the same search on one
       thread.
     - The result is the one of a loop over the indexes. The lowest index with the level and its range wins.
     - Else a level hit comes before a level miss. Among level hits, the hard steps nearest to the range win.
@@ -75,8 +75,15 @@ Every setting that the player can pick must take at most 2 s: rows and columns f
       [ADR-036](adr-036-tectonic-second-game.md).
 
 A throwaway prototype on the reference phone showed that 4 threads make the worst time 1.2 to 1.8 times shorter.
-8 threads were not better than 1 thread on many settings. Attempt 0 runs alone, because it often has the hit. On a
-computer, 25 x 25, region size 5, Expert then took 110 ms on average, against 186 ms with all threads from the start.
+8 threads were not better than 1 thread on many settings.
+
+A later phone run compared two starts: attempt 0 alone first, or all threads at once. All at once was 3 to 25 % faster
+on the slow searches of large grids. It was slower on average on grids where attempt 0 often has the hit:
+25 x 25, region size 5, Expert took 404 ms against 320 ms. All threads start at once, because the 2 s target is about
+the worst time. The choice does not change a puzzle.
+
+The work limit is 1 900 000 units. At 2 000 000 units, 20 x 24, region size 9, Hard, seed 0 took 1.93 to 2.25 s.
+At 1 900 000 units, it took 1.90 to 1.93 s.
 
 The range order among level hits matters most where the range is narrow. At 2 x 25, region size 5, Medium, it cuts the
 mean distance of 100 seeds from 8.7 to 2.7 hard steps per 100 cells. It changes no hit count.

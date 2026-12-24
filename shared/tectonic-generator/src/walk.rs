@@ -62,7 +62,8 @@ impl Drop for StopOnPanic<'_> {
 /// The puzzle of the lowest index with the rank `HIT`, else the first one of the best rank. It comes with the work of
 /// all counted attempts. `run` must give the same outcome for the same index, unless its `Stop` is cancelled.
 ///
-/// The first attempt runs alone, because it often hits. Then up to `threads` threads run, with this one.
+/// Up to `threads` threads run, with this one. All start at once: when the first attempt ran alone, the slowest searches
+/// took longer (ADR-038).
 pub(crate) fn walk<P: Send>(
     attempts: u32,
     work_limit: u64,
@@ -95,15 +96,13 @@ pub(crate) fn walk<P: Send>(
         true
     };
     let rest = || while step() {};
-    if step() && end.load(Ordering::Relaxed) > 1 {
-        std::thread::scope(|scope| {
-            for _ in 1..threads {
-                // A thread that does not start changes only the time.
-                let _ = std::thread::Builder::new().stack_size(STACK).spawn_scoped(scope, rest);
-            }
-            rest();
-        });
-    }
+    std::thread::scope(|scope| {
+        for _ in 1..threads.min(attempts as usize) {
+            // A thread that does not start changes only the time.
+            let _ = std::thread::Builder::new().stack_size(STACK).spawn_scoped(scope, rest);
+        }
+        rest();
+    });
     let walk = walk.into_inner().expect("no panic");
     walk.best.map(|(_, puzzle)| (puzzle, walk.work))
 }

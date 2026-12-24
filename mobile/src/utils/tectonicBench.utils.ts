@@ -25,6 +25,8 @@ const SETTINGS: readonly Setting[] = [
   [25, 25, 5],
   [25, 25, 8],
   [25, 25, 9],
+  [25, 24, 8],
+  [23, 23, 9],
 ]
 
 export type PairTiming = {

@@ -17,7 +17,7 @@ pub const MAX_ATTEMPTS: u32 = 100_000;
 
 /// The units of all attempts together after which the search ends with the best puzzle. The walk counts them in
 /// index order, so it can pass the limit by one attempt.
-pub const WORK_LIMIT: u64 = 2_000_000;
+pub const WORK_LIMIT: u64 = 1_900_000;
 
 /// The units of all stages together at which one attempt stops. It does not depend on the other attempts, so that
 /// an attempt gives the same result in every run.
