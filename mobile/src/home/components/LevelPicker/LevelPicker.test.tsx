@@ -24,8 +24,8 @@ it('shows nothing while no size is chosen', () => {
   expect(screen.queryByTestId('tectonic-level-easy')).toBeNull()
 })
 
-it('shows only Easy and Medium for Small and hides unavailable levels', () => {
-  renderPicker(SMALL)
+it('shows only the levels of the size', () => {
+  renderPicker({ ...SMALL, levels: ['easy', 'medium'] })
   expect(screen.getByTestId('tectonic-level-easy')).toBeTruthy()
   expect(screen.getByTestId('tectonic-level-medium')).toBeTruthy()
   expect(screen.queryByTestId('tectonic-level-hard')).toBeNull()

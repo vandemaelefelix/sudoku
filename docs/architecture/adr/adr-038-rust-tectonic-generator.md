@@ -127,7 +127,7 @@ These misses need a decision of the developer (decision 8, steps 2 to 4). Possib
   reaches the work limit takes longer on a computer test than on a phone.
 - A change to a solving rule needs the change in Rust and in TypeScript.
 - Hard at maximum region size 4 misses the hit target.
-- A preset level is switched on only when it passes the targets on the phone. Hard is on at 8 × 7 and 11 × 9. An
+- A preset level is switched on only when it passes the targets on the phone. Every level is on at every preset size. An
   amendment of [ADR-036](adr-036-tectonic-second-game.md) records the pairs.
 
 ## Reassessment Triggers

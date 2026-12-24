@@ -166,13 +166,13 @@ describe('the game slider', () => {
     expect(await storage.puzzles.current('tectonic')).toMatchObject({ game: { layout: { rows: 5, cols: 4 } } })
   })
 
-  it('hides unavailable levels for Small', async () => {
+  it('offers every level for Small', async () => {
     renderHome()
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
     await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-small')))
     expect(await screen.findByTestId('tectonic-level-easy')).toBeTruthy()
-    expect(screen.queryByTestId('tectonic-level-expert')).toBeNull()
-    expect(screen.queryByTestId('tectonic-level-hard')).toBeNull()
+    expect(screen.getByTestId('tectonic-level-expert')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-level-hard')).toBeTruthy()
   })
 
   it('closes the picker on Cancel and starts nothing', async () => {

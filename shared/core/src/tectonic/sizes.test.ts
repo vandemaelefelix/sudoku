@@ -28,14 +28,13 @@ describe('the maximum region size', () => {
 })
 
 describe('the allowed pairs', () => {
-  it('offers Easy and Medium at every size, and Hard and Expert at 8 x 7 and 11 x 9', () => {
-    expect(offered(5, 4)).toEqual(['easy', 'medium'])
+  it('offers every level at every size', () => {
+    expect(offered(5, 4)).toEqual(['easy', 'medium', 'hard', 'expert'])
     expect(offered(8, 7)).toEqual(['easy', 'medium', 'hard', 'expert'])
     expect(offered(11, 9)).toEqual(['easy', 'medium', 'hard', 'expert'])
   })
 
-  it('offers no Hard at 5 x 4 and nothing at an unknown size', () => {
-    expect(isAllowedPair(5, 4, 'hard')).toBe(false)
+  it('offers nothing at an unknown size', () => {
     expect(offered(7, 8)).toEqual([])
   })
 
@@ -46,9 +45,9 @@ describe('the allowed pairs', () => {
     expect(isPresetGame(11, 9, 'medium', 5)).toBe(true)
     expect(isPresetGame(5, 4, 'easy', 6)).toBe(false)
     expect(isPresetGame(5, 4, 'easy', 4)).toBe(false)
-    expect(isPresetGame(5, 4, 'expert', 5)).toBe(false)
+    expect(isPresetGame(5, 4, 'expert', 5)).toBe(true)
     expect(isPresetGame(8, 7, 'hard', 5)).toBe(true)
-    expect(isPresetGame(5, 4, 'hard', 5)).toBe(false)
+    expect(isPresetGame(5, 4, 'hard', 5)).toBe(true)
     expect(isPresetGame(6, 5, 'easy', 5)).toBe(false)
   })
 })

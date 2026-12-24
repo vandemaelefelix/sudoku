@@ -18,6 +18,8 @@ Only the removal of givens was timed: no region layout and no grading.
 
 ## Sweep of the Rust generator (2026-12-24)
 
+Outdated: these lines come from before ADR-038 decision 11. A new run must replace them.
+
 `sweep.csv` has one line for each of the 12 076 settings, with a work limit of 900 000 units. Columns: `level` is 0
 to 3, `seeds` is the number of puzzles, `kiloWork` is the largest work in thousands.
 

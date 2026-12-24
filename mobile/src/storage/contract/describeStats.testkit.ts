@@ -247,12 +247,12 @@ export function describeStats(open: StorageOpener): void {
               playedMs: 10_000,
               finishedAt: '2026-10-11T09:00:00.000Z',
             }),
-            // Custom: 5x4 Expert is not an offered pair.
+            // Custom: 5x4 Expert, but maxRegionSize 4.
             remote(3, {
               game: 'tectonic',
               rows: 5,
               cols: 4,
-              maxRegionSize: 5,
+              maxRegionSize: 4,
               level: 'expert',
               playedMs: 5_000,
               finishedAt: '2026-10-12T09:00:00.000Z',

@@ -9,7 +9,7 @@ export type TectonicSize = {
 
 /** The sizes (rows by columns) and their allowed levels. The size picker of the app reads this table. */
 export const TECTONIC_SIZES: readonly TectonicSize[] = [
-  { rows: 5, cols: 4, levels: ['easy', 'medium'] },
+  { rows: 5, cols: 4, levels: ['easy', 'medium', 'hard', 'expert'] },
   { rows: 8, cols: 7, levels: ['easy', 'medium', 'hard', 'expert'] },
   { rows: 11, cols: 9, levels: ['easy', 'medium', 'hard', 'expert'] },
 ]

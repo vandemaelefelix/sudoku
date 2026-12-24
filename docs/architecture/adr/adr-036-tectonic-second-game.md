@@ -113,9 +113,7 @@ The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 
 
 ## Reassessment Triggers
 
-- The generator does not meet the Hard hit target on the phone. Then Hard stays off at that size. This is the case at
-  5 × 4, which misses the range bar (amendment (b) of 2026-12-24). Retry when the grader changes or when a new carve is
-  found.
+- The generator does not meet the Hard hit target on the phone. Then Hard stays off at that size.
 - A Tectonic model needs its own training data. Then reconsider the upload of Tectonic scans, with a new ADR.
 - The timing on a device fails QR-12. Then reconsider the sizes or add a pool.
 
@@ -154,19 +152,19 @@ and the scanner of this ADR stay.
 - The result of issue 311 in decision 3 is about the TypeScript generator. A new run on the phone decides the Hard
   pairs.
 
-## Amendment 2026-12-24 (b): Hard at 8 × 7 and 11 × 9
+## Amendment 2026-12-24 (b): every level at every preset size
 
 The phone times of the Rust generator replace the pairs of decision 3 ([ADR-038](adr-038-rust-tectonic-generator.md)).
 
 | Size | Easy | Medium | Hard | Expert |
 | --- | --- | --- | --- | --- |
-| 5 × 4 | yes | yes | no | no |
+| 5 × 4 | yes | yes | yes | yes |
 | 8 × 7 | yes | yes | yes | yes |
 | 11 × 9 | yes | yes | yes | yes |
 
-Hard passes at 8 × 7 and 11 × 9: 12 of 12 level hits, and 11 and 12 of 12 range hits. The slowest of 12 seeds takes
-0.21 s at most. At 5 × 4, Hard hits the range 4 of 12 and Expert 2 of 12. The bar is 8 of 12.
+Each pair has 12 of 12 level hits and 12 of 12 range hits on the phone. The slowest of 12 seeds takes 1.04 s (5 × 4
+Hard). Over 100 seeds on a computer, each Hard and Expert pair has 100 level hits and at least 93 range hits.
 The [quality record](../10-quality-requirements.md#105-measurements-on-the-device) holds the times.
 
-A preset game follows from its settings and its real level (decision 3). So an existing custom Hard game at 8 × 7 or
-11 × 9, with maximum region size 5, is now a preset game. It counts for best times, win rate and games played.
+A preset game follows from its settings and its real level (decision 3). So an existing custom Hard or Expert game at a
+preset size, with maximum region size 5, is now a preset game. It counts for best times, win rate and games played.
