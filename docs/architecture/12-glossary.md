@@ -333,6 +333,8 @@ status: DRAFT
 | Maximum region size | The most cells that one region of a generated Tectonic game may have, from 4 to 9 (from 5 on a grid over 64 cells). Default: 5, or 6 when a side is over 12 |
 | Preset game | A generated Tectonic game with the rows, columns and maximum region size of Small, Medium or Large (maximum 5), at a real level offered for that size. The settings decide, not the button. It counts for best times and stats |
 | Custom game | A generated Tectonic game that is not a preset game. It shows in History and counts for the streak. It does not count for best times, win rate or games played |
+| Board preview | The board of the Custom sheet. It shows the chosen rows and columns with example areas and no digits (ADR-036) |
+| Example areas | Random areas of the board preview. They show the size of the areas. They are not the areas of the puzzle (ADR-036) |
 | Tectonic techniques | The six techniques of Tectonic: naked single, hidden single, shared neighbour, naked subset, hidden subset and trial and error. Trial and error is Expert. ADR-036 |
 | Tectonic hint | The hint of a Tectonic game. It has the four rungs of the Sudoku hint: look, technique, why and answer. Trial and error has the answer rung only. The core gives message ids with region parts, the app writes the text (ADR-032, ADR-033, TF-24, TF-25) |
 | Tectonic assists | The three shades of a Tectonic game: region, neighbours and same numbers. They have their own setting key `tectonic.assists`. The Sudoku key `game.assists` does not change (TF-22) |
