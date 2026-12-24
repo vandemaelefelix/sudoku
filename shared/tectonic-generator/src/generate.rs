@@ -240,7 +240,7 @@ impl Search {
         }
         // Patches without the level only move the givens at random, and a cut patch keeps the restored ones. A work
         // limit must not make the puzzle worse, so the carve goes back to the first pass.
-        if !reached && self.spent(attempt) {
+        if !reached {
             self.undo(attempt, &first_pass);
         }
     }

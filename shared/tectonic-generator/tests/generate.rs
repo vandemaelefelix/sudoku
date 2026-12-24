@@ -134,6 +134,17 @@ fn a_work_limit_inside_a_patch_does_not_make_the_puzzle_worse() {
     }
 }
 
+// No 5 x 4 puzzle with region size 4 is Hard here, so every patch fails.
+#[test]
+fn patches_without_the_level_leave_the_givens_of_the_first_pass() {
+    for seed in 0..8 {
+        let wanted = request(seed, 5, 4, Level::Hard, 4);
+        let first_pass = generate_with_limit(wanted, 1, 1).unwrap();
+        let patched = generate_with_limit(wanted, u64::MAX, 1).unwrap();
+        assert_eq!(patched.givens, first_pass.givens, "seed {seed}");
+    }
+}
+
 #[test]
 fn the_adjustment_adds_no_given_that_gains_nothing() {
     let wanted = request(3, 8, 7, Level::Hard, 9);
