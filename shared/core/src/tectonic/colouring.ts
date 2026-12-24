@@ -23,18 +23,23 @@ export function regionNeighbours(layout: Layout): number[][] {
 /** The steps that the exact search may take. A layout of 100 regions needs far fewer. */
 const SEARCH_STEPS = 200_000
 
-type Painting = { neighbours: number[][]; tints: number[]; used: number[][] }
+type Painting = {
+  neighbours: number[][]
+  tints: number[]
+  used: number[][]
+  /** The count of distinct tints around each region. It is kept up to date, so a pick allocates nothing. */
+  around: number[]
+}
 
 /** The uncoloured region with the most distinct tints around it, then the most neighbours. -1 when all have a tint. */
-function mostConstrained({ neighbours, tints, used }: Painting): number {
+function mostConstrained({ neighbours, tints, around }: Painting): number {
   let pick = -1
   for (let region = 0; region < tints.length; region++) {
     if (tints[region] !== -1) continue
     if (
       pick === -1 ||
-      used[region]!.filter((n) => n > 0).length > used[pick]!.filter((n) => n > 0).length ||
-      (used[region]!.filter((n) => n > 0).length === used[pick]!.filter((n) => n > 0).length &&
-        neighbours[region]!.length > neighbours[pick]!.length)
+      around[region]! > around[pick]! ||
+      (around[region] === around[pick] && neighbours[region]!.length > neighbours[pick]!.length)
     ) {
       pick = region
     }
@@ -44,15 +49,21 @@ function mostConstrained({ neighbours, tints, used }: Painting): number {
 
 function paint(painting: Painting, region: number, tint: number, delta: 1 | -1): void {
   painting.tints[region] = delta === 1 ? tint : -1
-  for (const next of painting.neighbours[region]!) painting.used[next]![tint]! += delta
+  for (const next of painting.neighbours[region]!) {
+    const count = painting.used[next]![tint]! + delta
+    painting.used[next]![tint] = count
+    // The first region with a tint adds the tint. The last one that goes removes it.
+    if (count === (delta === 1 ? 1 : 0)) painting.around[next]! += delta
+  }
 }
 
-/** DSATUR when `budget` is 0, otherwise the same order with backtracking. Null when no colouring is found. */
-function search(neighbours: number[][], tintCount: number, backtrack: boolean): number[] | null {
+/** DSATUR when `maxSteps` is null, otherwise the same order with backtracking. Null when no colouring is found. */
+function search(neighbours: number[][], tintCount: number, maxSteps: number | null): number[] | null {
   const painting: Painting = {
     neighbours,
     tints: neighbours.map(() => -1),
     used: neighbours.map(() => Array.from({ length: tintCount }, () => 0)),
+    around: neighbours.map(() => 0),
   }
   let steps = 0
   const place = (): boolean => {
@@ -60,11 +71,11 @@ function search(neighbours: number[][], tintCount: number, backtrack: boolean): 
     if (region === -1) return true
     for (let tint = 0; tint < tintCount; tint++) {
       if (painting.used[region]![tint]! > 0) continue
-      if (++steps > SEARCH_STEPS && backtrack) return false
+      if (maxSteps !== null && ++steps > maxSteps) return false
       paint(painting, region, tint, 1)
       if (place()) return true
       paint(painting, region, tint, -1)
-      if (!backtrack) return false
+      if (maxSteps === null) return false
     }
     return false
   }
@@ -87,15 +98,18 @@ function leastConflicts(neighbours: number[][], tintCount: number): number[] {
  * (TF-10). It never returns null: the board always gets a colouring. The steps are:
  * 1. Greedy DSATUR, which takes the region with the most distinct tints around it first. It fails on about 0.3 % of
  *    the layouts that tintCount tints can colour.
- * 2. An exact search with backtracking, capped at 200 000 steps. The offered sizes finish far below the cap.
+ * 2. An exact search with backtracking, capped at `searchSteps` (default 200 000). The offered sizes finish far below
+ *    the default.
  * 3. Only when both fail, each region takes the tint that fewest touching regions have. The borders still separate
- *    the regions then. This step is not reached by any layout that the tests or the generator produce.
+ *    the regions then. With the default cap, no layout that the tests or the generator produce reaches this step.
  * The same layout always gives the same tints.
  */
-export function colourRegions(layout: Layout, tintCount: number): number[] {
+export function colourRegions(layout: Layout, tintCount: number, searchSteps = SEARCH_STEPS): number[] {
   const neighbours = regionNeighbours(layout)
   return (
-    search(neighbours, tintCount, false) ?? search(neighbours, tintCount, true) ?? leastConflicts(neighbours, tintCount)
+    search(neighbours, tintCount, null) ??
+    search(neighbours, tintCount, searchSteps) ??
+    leastConflicts(neighbours, tintCount)
   )
 }
 

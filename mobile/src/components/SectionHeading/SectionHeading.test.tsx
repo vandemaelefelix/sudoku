@@ -17,6 +17,13 @@ it('shows the hint and the children under the title', () => {
   expect(screen.getByText('Picker')).toBeTruthy()
 })
 
+it('draws the wavy rule unless the screen turns it off', () => {
+  const view = render(<SectionHeading title="Assists" />)
+  expect(screen.getByTestId('decoration-opart-section-rule')).toBeTruthy()
+  view.rerender(<SectionHeading title="Assists" rule={false} />)
+  expect(screen.queryByTestId('decoration-opart-section-rule')).toBeNull()
+})
+
 it('shows no hint when it gets none', () => {
   render(<SectionHeading title="Assists" />)
   expect(screen.queryByText('Help on the grid.')).toBeNull()

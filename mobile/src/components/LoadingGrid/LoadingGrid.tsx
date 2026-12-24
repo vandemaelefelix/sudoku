@@ -116,7 +116,15 @@ export function LoadingGrid({ target }: LoadingGridProps) {
   const cellSize = target === null ? 0 : cellSizeIn(space.width, space.height, target, 2 * outer)
 
   return (
-    <Modal visible={target !== null} transparent={false} animationType="fade" onRequestClose={() => undefined}>
+    // overFullScreen: with fullScreen, iOS takes the screen below out of the window. react-native-screens then holds back
+    // the push of the game until the cover goes.
+    <Modal
+      visible={target !== null}
+      transparent={false}
+      presentationStyle="overFullScreen"
+      animationType="fade"
+      onRequestClose={() => undefined}
+    >
       {target !== null && (
         <View
           testID="tectonic-loading-grid"

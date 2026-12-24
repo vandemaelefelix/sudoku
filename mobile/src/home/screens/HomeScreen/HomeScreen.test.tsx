@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router'
+import { router, Stack } from 'expo-router'
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import { Text } from 'react-native'
 import { createGame, createTectonicGame, generate } from '@sudoku/core'
@@ -115,6 +115,13 @@ it('a double tap on a level starts one game', async () => {
   expect(start).toHaveBeenCalledTimes(1)
 })
 
+/** What the native stack sends when the next screen covers Home. */
+const coverHome = () =>
+  act(async () => {
+    const home = screen.UNSAFE_root.findAll((node) => typeof node.props.onDisappear === 'function')[0]!
+    home.props.onDisappear()
+  })
+
 describe('the game slider', () => {
   afterEach(async () => {
     // The choice lives in one store for the whole file, so each test goes back to Sudoku.
@@ -166,6 +173,35 @@ describe('the game slider', () => {
     expect(await storage.puzzles.current('tectonic')).toMatchObject({ game: { layout: { rows: 5, cols: 4 } } })
   })
 
+  const hidden = { includeHiddenElements: true }
+  it.each(['preset', 'custom'])('keeps the loading grid of a %s start until the game covers Home', async (start) => {
+    renderHome()
+    await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
+    if (start === 'preset') {
+      await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-small')))
+      fireEvent.press(await screen.findByTestId('tectonic-level-easy'))
+    } else {
+      await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-custom')))
+      fireEvent.press(await screen.findByTestId('tectonic-custom-start'))
+    }
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
+    expect(screen.getByTestId('tectonic-loading-grid', hidden)).toBeTruthy()
+    await coverHome()
+    expect(screen.queryByTestId('tectonic-loading-grid', hidden)).toBeNull()
+    await act(async () => router.back())
+    expect(screen.queryByTestId('tectonic-loading-grid', hidden)).toBeNull()
+  })
+
+  it('drops the loading grid also when no transition event arrives', async () => {
+    renderHome()
+    await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
+    await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-small')))
+    fireEvent.press(await screen.findByTestId('tectonic-level-easy'))
+    await waitFor(() => expect(screen).toHavePathname('/tectonic'))
+    await act(async () => jest.advanceTimersByTime(1500))
+    expect(screen.queryByTestId('tectonic-loading-grid', hidden)).toBeNull()
+  })
+
   it('offers every level for Small', async () => {
     renderHome()
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
@@ -201,9 +237,10 @@ describe('the game slider', () => {
     // Remembered settings keep asked level 'hard', not the real level returned by the generator.
     renderHome()
     await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-custom')))
-    expect(screen.getByTestId('tectonic-custom-size-label')).toHaveTextContent('5 × 4')
-    expect(screen.getByTestId('tectonic-custom-region-label')).toHaveTextContent('up to 6')
-    expect(screen.getByTestId('tectonic-custom-level-hard')).toHaveProp('accessibilityState', { selected: true })
+    expect(screen.getByTestId('tectonic-custom-size-label')).toHaveTextContent('5')
+    expect(screen.getByTestId('tectonic-custom-cols-label')).toHaveTextContent('4')
+    expect(screen.getByTestId('tectonic-custom-region-6')).toBeSelected()
+    expect(screen.getByTestId('tectonic-custom-level-hard')).toBeSelected()
   })
 
   it('asks before a new size replaces the live Tectonic game', async () => {
