@@ -64,14 +64,16 @@ Every setting that the player can pick must take at most 2 s: rows and columns f
 [`sweep.csv`](../../research/2026-12-23-tectonic-generator-performance/sweep.csv). The
 [quality record](../10-quality-requirements.md#105-measurements-on-the-device) holds the phone times.
 
-- **Time:** each setting that the phone run timed takes at most 1.82 s. The run timed about 100 settings, not all
-  settings.
+- **Time:** each setting that the phone run timed takes at most 1.88 s, in serial runs on an idle phone. The run timed
+  about 100 settings, not all settings. With three runs in parallel, some settings passed 2 s (worst 2.22 s). The time
+  in the app is not measured.
 - **Easy:** all 3 019 settings pass.
-- **Medium:** 2 771 pass, 192 miss. 182 of the misses have enough level hits and miss the range bar.
-- **Hard:** 1 932 pass, 712 miss.
-- **Expert:** 2 588 pass, 267 miss.
+- **Medium:** 2 771 pass, 192 miss. 182 of the misses have a level hit rate of 83 % or more and miss the range bar.
+- **Hard:** 1 937 pass, 707 miss.
+- **Expert:** 2 591 pass, 264 miss.
 - The other settings have no hit of their level.
-- Medium and Expert miss only on grids of 130 cells or less. Above that size, each Medium and Expert setting passes.
+- Medium misses only on grids of 50 cells or less, and Expert on grids of 75 cells or less. Above 75 cells, each
+  Medium and Expert setting passes.
 - At maximum region size 9, 459 of 516 Hard settings with a hit of the level miss.
 - At maximum region size 4, no Hard setting with a hit of the level passes.
 

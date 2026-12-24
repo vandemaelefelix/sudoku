@@ -113,7 +113,9 @@ The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 
 
 ## Reassessment Triggers
 
-- The improved generator does not reach 10 of 12 Hard puzzles. Then Hard stays off at that size. This is the case at 8 × 7 and 11 × 9 (issue 311). Retry when the grader changes (issue 308) or when a new carve is found.
+- The generator does not meet the Hard hit target on the phone. Then Hard stays off at that size. This is the case at
+  5 × 4, which misses the range bar (amendment (b) of 2026-12-24). Retry when the grader changes or when a new carve is
+  found.
 - A Tectonic model needs its own training data. Then reconsider the upload of Tectonic scans, with a new ADR.
 - The timing on a device fails QR-12. Then reconsider the sizes or add a pool.
 
@@ -165,3 +167,6 @@ The phone times of the Rust generator replace the pairs of decision 3 ([ADR-038]
 Hard passes at 8 × 7 and 11 × 9: 12 of 12 level hits, and 11 and 12 of 12 range hits. The slowest of 12 seeds takes
 0.21 s at most. At 5 × 4, Hard hits the range 4 of 12 and Expert 2 of 12. The bar is 8 of 12.
 The [quality record](../10-quality-requirements.md#105-measurements-on-the-device) holds the times.
+
+A preset game follows from its settings and its real level (decision 3). So an existing custom Hard game at 8 × 7 or
+11 × 9, with maximum region size 5, is now a preset game. It counts for best times, win rate and games played.

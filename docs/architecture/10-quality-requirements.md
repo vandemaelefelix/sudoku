@@ -146,8 +146,9 @@ shorten it.
 
 Measured on 2026-12-24 on the OnePlus 6T (Android 11), with [ADR-038](adr/adr-038-rust-tectonic-generator.md) and a
 work limit of 900 000 units. The time is the Rust code alone, in a command-line program that `adb shell` runs
-(`sweep time` of the crate). The time of the app adds the call through the module and the JSON. The app was not
-installed for this run, so these times are not verified in the app. The seeds are 0 to 11.
+(`sweep time` of the crate). The runs were serial, on an idle phone: one puzzle at a time. The time of the app adds
+the call through the module and the JSON. The app was not installed for this run, so the time in the app is not
+measured. The seeds are 0 to 11.
 
 Preset settings (maximum region size 5):
 
@@ -166,7 +167,7 @@ Preset settings (maximum region size 5):
 | 11 x 9 | Hard | 12/12 | 12/12 | 161 ms | yes |
 | 11 x 9 | Expert | 12/12 | 12/12 | 61 ms | yes |
 
-The slowest settings of the list, all inside 2 s:
+Slow settings of the list, all inside 2 s:
 
 | Setting (rows x cols / maximum region size) | Level | Level hits | Range hits | Slowest |
 | --- | --- | --- | --- | --- |
@@ -178,6 +179,9 @@ The slowest settings of the list, all inside 2 s:
 | 11 x 9 / 9 | Hard | 9/12 | 9/12 | 1.11 s |
 | 8 x 7 / 9 | Hard | 6/12 | 3/12 | 0.96 s |
 
+- The slowest phone time over 12 seeds is 1.85 s (25 x 24 / 8 Hard).
+- Over 60 seeds, 23 x 23 / 9 Hard took 1.88 s.
+- With three runs in parallel, some settings passed 2 s. The worst time was 2.22 s.
 - Over 40 seeds at a limit of 1 000 000 units, 25 x 24 / 9 Hard took 1.96 s. That is why the limit is 900 000.
 - Over 100 seeds without a limit, the slowest Expert puzzle took 1.67 s (25 x 25 / 5). 25 x 12 took 0.38 s and
   21 x 22 took 1.03 s, both at maximum region size 5. The first carve and the grade have no work limit.
