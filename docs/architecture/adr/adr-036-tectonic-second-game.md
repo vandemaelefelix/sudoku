@@ -168,3 +168,20 @@ The [quality record](../10-quality-requirements.md#105-measurements-on-the-devic
 
 A preset game follows from its settings and its real level (decision 3). So an existing custom Hard or Expert game at a
 preset size, with maximum region size 5, is now a preset game. It counts for best times, win rate and games played.
+
+## Amendment 2026-12-24 (c): the Custom sheet shows a board preview
+
+The first Custom sheet showed a plain box that the player dragged. It did not show what the choices give. The developer
+approved a web mockup and asked for it in the design system. Decision 3 keeps its sizes and limits.
+
+1. **Board preview.** The sheet shows the chosen rows and columns as a board with areas, without digits. It uses the
+   region tints and the grid lines of the game board. The board sits in the middle and grows from its middle.
+2. **Resize.** A square handle at the bottom-right corner resizes the board. A small grid takes more room per cell than
+   a large one. Buttons change the rows and the columns by one. A tap on a number still lets the player type it.
+3. **Example areas.** The areas are random. They are not the areas of the puzzle. The preview does not call the generator.
+4. **Wave.** After a pause, the areas appear as a wave from the middle. New background cells appear at once, with a short
+   fade. With Reduce Motion, the areas cross-fade.
+5. **One canvas.** The preview draws on one Skia canvas on the UI thread. It makes no view for a cell. The display grid
+   of ADR-037 uses views, but a board that changes size on each drag step is too slow with views.
+6. **Controls.** The area size and the difficulty are segmented controls. An area size below the minimum of the grid is
+   disabled.

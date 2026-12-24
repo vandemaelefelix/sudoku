@@ -86,6 +86,26 @@ it('reports the value of the cell that is tapped', () => {
   expect(onChange).toHaveBeenCalledWith('c')
 })
 
+it('keeps the cell of a disabled option, which does not act, and says its own accessibility label', () => {
+  const onChange = jest.fn()
+  render(
+    <SegmentedControl
+      options={[
+        { value: 'a', label: 'One', disabled: true },
+        { value: 'b', label: 'Two', accessibilityLabel: 'Up to two' },
+      ]}
+      value="b"
+      onChange={onChange}
+      testID="control"
+    />,
+  )
+  fireEvent.press(screen.getByTestId('control-a'))
+  expect(onChange).not.toHaveBeenCalled()
+  expect(screen.getByTestId('control-a')).toBeDisabled()
+  expect(flat(screen.getByTestId('control-a')).opacity).toBe(cobalt.opacity.disabled)
+  expect(screen.getByRole('button', { name: 'Up to two' })).toBeTruthy()
+})
+
 it('is a tab bar for VoiceOver when asked', () => {
   render(control('a', 'tabs'))
   expect(screen.getByRole('tab', { name: 'One', selected: true })).toBeTruthy()

@@ -14,7 +14,8 @@ import { INDICATOR_MS } from './SegmentedControl.constants'
 import { styles } from './SegmentedControl.styles'
 
 type SegmentedControlProps<T extends string> = {
-  options: readonly { value: T; label: string }[]
+  /** A disabled option keeps its cell, faded, and does not act. accessibilityLabel: when the screen reader must say more than the label. */
+  options: readonly { value: T; label: string; accessibilityLabel?: string; disabled?: boolean }[]
   value: T
   onChange(value: T): void
   /** The indicator is <testID>-indicator, the cells view <testID>-indicator-cells and each cell <testID>-<value>. */
@@ -111,17 +112,18 @@ export function SegmentedControl<T extends string>({
               />
             ))}
         <Animated.View testID={`${testID}-indicator`} pointerEvents="none" style={[styles.indicator, indicatorStyle]} />
-        {options.map(({ value: option, label }, i) => {
+        {options.map(({ value: option, label, accessibilityLabel = label, disabled = false }, i) => {
           const selected = option === value
           return (
             <Pressable
               key={option}
               testID={`${testID}-${option}`}
               accessibilityRole={kind === 'tabs' ? 'tab' : 'button'}
-              accessibilityLabel={label}
-              accessibilityState={{ selected }}
+              accessibilityLabel={accessibilityLabel}
+              accessibilityState={disabled ? { selected, disabled } : { selected }}
+              {...(disabled && { disabled: true })}
               onPress={() => onChange(option)}
-              style={({ pressed }) => [styles.segment, pressed && pressedStyles.pressed]}
+              style={({ pressed }) => [styles.segment, disabled && styles.disabled, pressed && pressedStyles.pressed]}
             >
               <Label label={label} index={i} x={x} width={width} />
             </Pressable>

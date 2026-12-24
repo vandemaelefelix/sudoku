@@ -23,18 +23,23 @@ export function regionNeighbours(layout: Layout): number[][] {
 /** The steps that the exact search may take. A layout of 100 regions needs far fewer. */
 const SEARCH_STEPS = 200_000
 
-type Painting = { neighbours: number[][]; tints: number[]; used: number[][] }
+type Painting = {
+  neighbours: number[][]
+  tints: number[]
+  used: number[][]
+  /** The count of distinct tints around each region. It is kept up to date, so a pick allocates nothing. */
+  around: number[]
+}
 
 /** The uncoloured region with the most distinct tints around it, then the most neighbours. -1 when all have a tint. */
-function mostConstrained({ neighbours, tints, used }: Painting): number {
+function mostConstrained({ neighbours, tints, around }: Painting): number {
   let pick = -1
   for (let region = 0; region < tints.length; region++) {
     if (tints[region] !== -1) continue
     if (
       pick === -1 ||
-      used[region]!.filter((n) => n > 0).length > used[pick]!.filter((n) => n > 0).length ||
-      (used[region]!.filter((n) => n > 0).length === used[pick]!.filter((n) => n > 0).length &&
-        neighbours[region]!.length > neighbours[pick]!.length)
+      around[region]! > around[pick]! ||
+      (around[region] === around[pick] && neighbours[region]!.length > neighbours[pick]!.length)
     ) {
       pick = region
     }
@@ -44,7 +49,12 @@ function mostConstrained({ neighbours, tints, used }: Painting): number {
 
 function paint(painting: Painting, region: number, tint: number, delta: 1 | -1): void {
   painting.tints[region] = delta === 1 ? tint : -1
-  for (const next of painting.neighbours[region]!) painting.used[next]![tint]! += delta
+  for (const next of painting.neighbours[region]!) {
+    const count = painting.used[next]![tint]! + delta
+    painting.used[next]![tint] = count
+    // The first region with a tint adds the tint. The last one that goes removes it.
+    if (count === (delta === 1 ? 1 : 0)) painting.around[next]! += delta
+  }
 }
 
 /** DSATUR when `budget` is 0, otherwise the same order with backtracking. Null when no colouring is found. */
@@ -53,6 +63,7 @@ function search(neighbours: number[][], tintCount: number, backtrack: boolean): 
     neighbours,
     tints: neighbours.map(() => -1),
     used: neighbours.map(() => Array.from({ length: tintCount }, () => 0)),
+    around: neighbours.map(() => 0),
   }
   let steps = 0
   const place = (): boolean => {
