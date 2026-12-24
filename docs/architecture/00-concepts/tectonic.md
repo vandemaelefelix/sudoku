@@ -23,7 +23,7 @@ The app keeps one live game for each **game type**. The home screen has a Sudoku
 flowchart LR
     Home["Home slider<br>Sudoku | Tectonic"] --> Pick["Size, level and<br>Custom picker"]
     Home --> Scan["Tectonic scanner"]
-    Pick --> Gen["Generator<br>(core)"]
+    Pick --> Gen["Generator<br>(Rust module)"]
     Gen --> Play["Play screen<br>notes, assists, hints"]
     Scan --> Fix["Correction<br>digits and walls"]
     Fix --> Gate["Play gate<br>checkPlay, four blocks"]
@@ -96,12 +96,12 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | TF-32 | Trial and error makes a puzzle Expert | A fixture that needs it grades Expert | #308 |
 | TF-33 | The preset level sheets offer only the proven (size, level) pairs. Start: Easy and Medium at every size, Expert at 8 × 7 and 11 × 9. Hard is off at every preset size until TF-38 passes. No Hard at 5 × 4. Custom accepts any pair and uses the generator miss rule (TF-35) | The level sheet (TF-08) shows no unproven pair. Custom can ask for Hard or 5 × 4 Expert | #323 |
 | TF-34 | Each generated puzzle has one solution | Spike 2: 144 of 144 sampled puzzles were unique. A TypeScript test repeats this | #310 |
-| TF-35 | If the generator misses the level, it follows the Sudoku rule (ADR-011). Too hard: reveal givens. Too easy: take the nearest lower level and show the real level. It does not fail | Force a hard miss and an easy miss. A puzzle starts each time. The finish card shows the real level | #310 |
-| TF-36 | A generated board is playable in 2 s or less (QR-12) on the reference device, for every offered pair. Until the pool exists, the time includes generation | Measure p95 for every offered pair on the device | #312 |
-| TF-37 | The generator does not block the UI | The UI thread stays within the frame budget during generation | #310 |
-| TF-38 | The generator is improved for Hard. Spike 2 hit rate for Hard: 0 of 12 at 5 × 4, 4 of 12 at 8 × 7, 6 of 12 at 11 × 9. Pass bar: at least 10 of 12 at each size that offers Hard, inside TF-36 (A: bar proposed). Result of #311: not met on a desktop with Node. Hard stays off | Run the spike again on the TypeScript generator. The table meets the bar | #311 |
-| TF-39 | The TypeScript generator is timed on a device (Hermes). The Python numbers do not count | A timing table per (size, level) from a real device | #312 |
-| TF-40 | (Should) The same seed, rows, cols, level and maximum region size give the same puzzle. No generator version exists | Two runs match | #310 |
+| TF-35 | If the generator misses the level, it gives the puzzle of the nearest lower level and shows the real level. It never carves above the requested level. It does not fail (ADR-038) | Force an easy miss. A puzzle starts. The finish card shows the real level | #310, #477 |
+| TF-36 | A generated board is playable in 2 s or less (QR-12) on the reference device, for every setting that the player can pick (ADR-038). Until the pool exists, the time includes generation | Time the list of settings of ADR-038 on the device | #312, #477 |
+| TF-37 | The generator does not block the UI. It runs off the JS thread | The loading grid moves during generation | #310, #477 |
+| TF-38 | The generator is improved for Hard. Spike 2 hit rate for Hard: 0 of 12 at 5 × 4, 4 of 12 at 8 × 7, 6 of 12 at 11 × 9. Pass bar: at least 10 of 12 level hits at each size that offers Hard, inside TF-36. The result of #311 is about the old TypeScript generator. Hard stays off until the phone run of the Rust generator passes | Run the Rust generator on the phone. The table meets the bar | #311, #477 |
+| TF-39 | The Rust generator is timed on the reference device. Times on a computer do not count | A timing table per setting from the device | #312, #477 |
+| TF-40 | (Should) The same seed, rows, cols, level and maximum region size give the same puzzle on Android, iOS and WebAssembly. No generator version exists | The hashes of 20 fixed requests match on each target | #310, #477 |
 | TF-41 | (Should) The Python and TypeScript graders agree on the parity fixtures | The parity test passes | #308, #310 |
 
 #### Scan

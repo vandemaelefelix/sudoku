@@ -1,12 +1,4 @@
 import { generateTectonic } from '@modules/tectonic-generator'
-import { native } from '@modules/tectonic-generator/native'
-import { loadGenerator } from '@modules/tectonic-generator/wasm.testkit'
-
-const generate = loadGenerator()
-
-beforeEach(() => {
-  jest.mocked(native.generate).mockImplementation(async (...request) => generate(...request))
-})
 
 it('builds the puzzle from the request and the answer of the Rust code', async () => {
   const puzzle = await generateTectonic(3, 8, 7, 'medium')

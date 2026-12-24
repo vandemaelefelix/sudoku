@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router'
-import { useCallback } from 'react'
+import { useCallback, useState, type ComponentProps } from 'react'
 import type { TectonicHintTechniqueId } from '@sudoku/core'
+import { LoadingGrid } from '@/components/LoadingGrid'
 import { useTectonicStart } from '@/tectonic/hooks/useTectonicStart'
 import { useFinishInfo } from '@/tectonic/hooks/useFinishInfo'
 import { LoadingBoard } from '@/gameKit/components/LoadingBoard'
@@ -18,6 +19,7 @@ export function PlayScreen() {
   const { progress, setProgress } = usePlayProgress('tectonic', home)
   const { finish, reload } = useFinishInfo(progress)
   const save = useSaveQueue<TectonicProgress['game']>(progress?.id)
+  const [loading, setLoading] = useState<ComponentProps<typeof LoadingGrid>['target']>(null)
 
   // Each restart is a new game in progress with a new id: save() moved a lost game to the history,
   // so the store ignores later saves under the old id. A failed start keeps the old screen.
@@ -38,7 +40,18 @@ export function PlayScreen() {
     if (progress === null) return
     // The start discards the game in progress. The win or loss must reach the history first (ADR-012).
     await save?.idle()
-    await show(await start.newPuzzle(progress))
+    // A second press gives null at once and must not close the overlay of the first.
+    let covered = false
+    const started = await start.newPuzzle(progress, {
+      beforeGenerate: async () => {
+        covered = true
+        const { rows, cols } = progress.game.layout
+        setLoading({ rows, cols, level: progress.level })
+      },
+    })
+    const shown = show(started)
+    if (covered) setLoading(null)
+    await shown
   }, [start, show, progress, save])
   const retry = useCallback(async () => {
     if (progress === null) return
@@ -61,6 +74,7 @@ export function PlayScreen() {
         onRetry={retry}
         onLearnTechnique={learn}
       />
+      <LoadingGrid target={loading} />
     </GameSaveContext>
   )
 }

@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import {
+  defaultTectonicMaxRegionSize,
+  LEVELS,
+  makeTectonicLayout,
+  type Level,
+  type TectonicGeneratedPuzzle,
+} from '@sudoku/core'
 
 type Exports = {
   tectonic_generate(seed: number, rows: number, cols: number, level: number, maxRegionSize: number): number
@@ -19,5 +26,30 @@ export function loadGenerator(): (...request: Parameters<Exports['tectonic_gener
     const text = Buffer.from(bytes.subarray(0, bytes.indexOf(0))).toString('utf8')
     wasm.tectonic_free(start)
     return text
+  }
+}
+
+let shared: ReturnType<typeof loadGenerator> | undefined
+
+/** A puzzle of the default maximum region size, without the wait of `generateTectonic`. For test fixtures. */
+export function sampleTectonic(seed: number, rows: number, cols: number, level: Level): TectonicGeneratedPuzzle {
+  const maxRegionSize = defaultTectonicMaxRegionSize(rows, cols)
+  shared ??= loadGenerator()
+  const made = JSON.parse(shared(seed, rows, cols, LEVELS.indexOf(level), maxRegionSize)!) as {
+    level: number
+    regionOf: number[]
+    givens: number[]
+    solution: number[]
+  }
+  return {
+    seed,
+    rows,
+    cols,
+    maxRegionSize,
+    requested: level,
+    level: LEVELS[made.level]!,
+    layout: makeTectonicLayout(rows, cols, made.regionOf),
+    givens: made.givens,
+    solution: made.solution,
   }
 }

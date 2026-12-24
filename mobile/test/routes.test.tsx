@@ -9,7 +9,6 @@ import { useReducedMotion } from 'react-native-reanimated'
 import {
   createGame,
   generate,
-  generateTectonic,
   grade,
   hintMessage,
   makeTectonicPuzzle,
@@ -19,6 +18,7 @@ import {
   TECTONIC_HINT_TECHNIQUE_ID,
   type Game,
 } from '@sudoku/core'
+import { sampleTectonic } from '@modules/tectonic-generator/wasm.testkit'
 import { sampleSession } from '@/tectonic/sample.testkit'
 import { createAppIntl } from '@/i18n/utils/intl.utils'
 import { hintText } from '@/utils/hintText.utils'
@@ -633,7 +633,7 @@ function TectonicCorrectRoute() {
 const play = () => fireEvent.press(screen.getByTestId('play'))
 
 describe('the Tectonic play gate after the correction screen', () => {
-  const made = generateTectonic(1, 5, 4, 'medium')
+  const made = sampleTectonic(1, 5, 4, 'medium')
 
   // The scan of the generated puzzle: a wall on each edge between two regions, the givens as printed digits.
   function scanOf(givens: readonly number[]): ScanData {

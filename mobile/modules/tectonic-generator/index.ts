@@ -1,4 +1,9 @@
-import { defaultTectonicMaxRegionSize, makeTectonicLayout, type TectonicGeneratedPuzzle } from '@sudoku/core'
+import {
+  defaultTectonicMaxRegionSize,
+  makeTectonicLayout,
+  type TectonicGeneratedPuzzle,
+  type TectonicGenerateOptions,
+} from '@sudoku/core'
 import { native } from './native'
 
 type Level = TectonicGeneratedPuzzle['level']
@@ -29,7 +34,7 @@ export async function generateTectonic(
   rows: number,
   cols: number,
   level: Level,
-  { maxRegionSize = defaultTectonicMaxRegionSize(rows, cols) }: { maxRegionSize?: number } = {},
+  { maxRegionSize = defaultTectonicMaxRegionSize(rows, cols) }: TectonicGenerateOptions = {},
 ): Promise<TectonicGeneratedPuzzle & { hardSteps: number }> {
   const refused = () =>
     new RangeError(`No Tectonic puzzle for ${seed}, ${rows} x ${cols}, ${level}, region size ${maxRegionSize}`)

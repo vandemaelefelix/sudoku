@@ -1,4 +1,5 @@
-import { generateTectonic, TECTONIC_SIZES, isTectonicPairAllowed, type Level } from '@sudoku/core'
+import { TECTONIC_SIZES, isTectonicPairAllowed, type Level } from '@sudoku/core'
+import { generateTectonic } from '@modules/tectonic-generator'
 import { isMeasuring, measureLog } from './measure.utils'
 
 const SEEDS = 12
@@ -28,9 +29,9 @@ export function isTectonicBenchOn(): boolean {
 /**
  * Times the generation of 12 puzzles for each size and level, and logs one `[measure]` line for each pair (QR-12).
  * It runs only in a development build that was bundled with EXPO_PUBLIC_TECTONIC_BENCH=1, so it needs a rebuild
- * and never runs in the production variant. The bundler replaces the variable at build time. The UI freezes while it runs.
+ * and never runs in the production variant. The bundler replaces the variable at build time.
  */
-export function runTectonicBench(): void {
+export async function runTectonicBench(): Promise<void> {
   if (!isTectonicBenchOn()) return
   for (const { rows, cols } of TECTONIC_SIZES) {
     for (const level of LEVELS) {
@@ -38,7 +39,8 @@ export function runTectonicBench(): void {
       let hits = 0
       for (let seed = 1; seed <= SEEDS; seed++) {
         const start = performance.now()
-        const puzzle = generateTectonic(seed, rows, cols, level)
+        // oxlint-disable-next-line no-await-in-loop -- the bench times one generation at a time.
+        const puzzle = await generateTectonic(seed, rows, cols, level)
         times.push(performance.now() - start)
         if (puzzle.level === level) hits++
       }

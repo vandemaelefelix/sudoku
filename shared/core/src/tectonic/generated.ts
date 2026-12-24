@@ -18,8 +18,6 @@ export type GeneratedPuzzle = {
 }
 
 export type GenerateOptions = {
-  /** The attempts for the requested level. The default is MAX_ATTEMPTS. At least 1. */
-  readonly maxAttempts?: number
   /** The most cells in one region, from 4 to 9, and from 5 on a grid over 64 cells. Defaults to 5, or 6 when a side is over 12. */
   readonly maxRegionSize?: number
 }

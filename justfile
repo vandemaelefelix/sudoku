@@ -69,10 +69,6 @@ technique-coverage:
 bench-generate:
     pnpm --filter @sudoku/core exec vitest bench --run --silent=false bench/generate.bench.ts
 
-# Time the Tectonic generation of each size and level on this machine (QR-12). It prints a table
-bench-generate-tectonic:
-    pnpm --filter @sudoku/core exec vitest bench --run --silent=false bench/generateTectonic.bench.ts
-
 # The DynamoDB Local image of the sync-api tests (ADR-027). Pin an exact tag
 dynamodb_image := "amazon/dynamodb-local:3.3.1"
 dynamodb_port := env("DYNAMODB_PORT", "8000")

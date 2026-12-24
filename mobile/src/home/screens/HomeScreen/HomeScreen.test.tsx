@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router'
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import { Text } from 'react-native'
-import { createGame, createTectonicGame, generate, generateTectonic } from '@sudoku/core'
+import { createGame, createTectonicGame, generate } from '@sudoku/core'
+import { sampleTectonic } from '@modules/tectonic-generator/wasm.testkit'
 import { ConfirmReplaceProvider } from '@/components/ConfirmReplace'
 import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { createMemoryStorage, type GameStorage } from '@/storage'
@@ -211,7 +212,7 @@ describe('the game slider', () => {
       gameType: 'tectonic',
       level: 'easy',
       source: 'generated',
-      game: { ...createTectonicGame(generateTectonic(3, 5, 4, 'easy')), playedMs: 0, hintsUsed: 0 },
+      game: { ...createTectonicGame(sampleTectonic(3, 5, 4, 'easy')), playedMs: 0, hintsUsed: 0 },
       owner: null,
     })
     renderHome(storage)
@@ -231,7 +232,7 @@ describe('the game slider', () => {
       gameType: 'tectonic',
       level: 'easy',
       source: 'generated',
-      game: { ...createTectonicGame(generateTectonic(3, 5, 4, 'easy')), playedMs: 0, hintsUsed: 0 },
+      game: { ...createTectonicGame(sampleTectonic(3, 5, 4, 'easy')), playedMs: 0, hintsUsed: 0 },
       owner: null,
     })
     renderHome(storage)

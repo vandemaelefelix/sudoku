@@ -336,6 +336,7 @@ status: DRAFT
 | Range hit | A level hit whose hard steps per 100 cells fall inside the range for its level and maximum region size |
 | Level that exists | A level that a Tectonic setting (rows, columns, maximum region size) reaches at least once in 100 puzzles, without a work limit |
 | Work limit | The fixed amount of work after which the generator stops the search. It counts steps, not time, so the same seed gives the same puzzle on every device |
+| Tectonic generator | The Rust code that makes a Tectonic puzzle, in `shared/tectonic-generator/`. It lays out the regions, carves the givens and grades the puzzle (ADR-038) |
 | Preset game | A generated Tectonic game with the rows, columns and maximum region size of Small, Medium or Large (maximum 5), at a real level offered for that size. The settings decide, not the button. It counts for best times and stats |
 | Custom game | A generated Tectonic game that is not a preset game. It shows in History and counts for the streak. It does not count for best times, win rate or games played |
 | Tectonic techniques | The six techniques of Tectonic: naked single, hidden single, shared neighbour, naked subset, hidden subset and trial and error. Trial and error is Expert. ADR-036 |

@@ -1,12 +1,12 @@
 import {
   createTectonicGame,
-  generateTectonic,
   smallestTectonicMaxRegionSize,
   type GameType,
   type Level,
   type Random,
   type TectonicSession,
 } from '@sudoku/core'
+import { generateTectonic } from '@modules/tectonic-generator'
 import { createStartRunner } from '@/gameKit/utils/puzzleStart.utils'
 import type { PuzzleRepository, TectonicProgress } from '@/storage'
 import { SEED_COUNT } from '@/tectonic/constants/start.constants'
@@ -43,7 +43,10 @@ export type TectonicStart = {
   /** A checked scan, at the level of its grade. Asks first when a Tectonic game is in progress. */
   playScan(scan: TectonicScannedStart, opened?: () => void): Promise<TectonicProgress | null>
   /** A generated puzzle of the size and level of a game that is over. */
-  newPuzzle(from: TectonicProgress): Promise<TectonicProgress | null>
+  newPuzzle(
+    from: TectonicProgress,
+    options?: Pick<NewGameOptions, 'beforeGenerate' | 'onFailed'>,
+  ): Promise<TectonicProgress | null>
   /** The puzzle of a game that is over, from its first state. It is a new game in progress with a new id and the same seed. */
   retry(from: TectonicProgress): Promise<TectonicProgress | null>
 }
@@ -69,21 +72,28 @@ export function createTectonicStart({
 }: PuzzleStartDeps): TectonicStart {
   const run = createStartRunner({ puzzles, gameType: 'tectonic', confirmReplace })
 
-  const startWith = (
-    make: () => Omit<TectonicProgress, 'id'>,
-    options: {
-      ask: boolean
-      opened?: (() => void) | undefined
-      beforeStart?: (() => Promise<void>) | undefined
-      onFailed?: ((error: unknown) => void) | undefined
-    },
-  ) => run(() => puzzles.start({ gameType: 'tectonic', ...make(), owner }), options)
+  type StartOptions = Parameters<typeof run>[1]
+
+  const startWith = (make: () => Omit<TectonicProgress, 'id'>, options: StartOptions) =>
+    run(() => puzzles.start({ gameType: 'tectonic', ...make(), owner }), options)
+
+  // The puzzle is made before the start: the runner calls opened right after it, so the game must be there.
+  const startGenerated = (make: () => Promise<Omit<TectonicProgress, 'id'>>, options: StartOptions) => {
+    let made: Omit<TectonicProgress, 'id'>
+    return startWith(() => made, {
+      ...options,
+      beforeStart: async () => {
+        await options.beforeStart?.()
+        made = await make()
+      },
+    })
+  }
 
   const generated =
     ({ rows, cols }: GridSize, requested: Level, maxRegionSize?: number) =>
-    () => {
+    async () => {
       const seed = Math.floor(random() * SEED_COUNT)
-      const made = generateTectonic(
+      const made = await generateTectonic(
         seed,
         rows,
         cols,
@@ -100,7 +110,7 @@ export function createTectonicStart({
 
   return {
     newGame: (size, level, opened, options) =>
-      startWith(generated(size, level, options?.maxRegionSize), {
+      startGenerated(generated(size, level, options?.maxRegionSize), {
         ask: true,
         opened,
         beforeStart: options?.beforeGenerate,
@@ -116,14 +126,18 @@ export function createTectonicStart({
         }),
         { ask: true, opened },
       ),
-    newPuzzle: ({ level, game }) => {
+    newPuzzle: ({ level, game }, options) => {
       const { rows, cols } = game.layout
       // A saved game can hold a size that the generator now refuses for its grid (ADR-036).
       const maxRegionSize =
         game.maxRegionSize === undefined
           ? undefined
           : Math.max(game.maxRegionSize, smallestTectonicMaxRegionSize(rows, cols))
-      return startWith(generated(game.layout, level, maxRegionSize), { ask: false })
+      return startGenerated(generated(game.layout, level, maxRegionSize), {
+        ask: false,
+        beforeStart: options?.beforeGenerate,
+        onFailed: options?.onFailed,
+      })
     },
     retry: ({ level, source, seed, game }) =>
       startWith(() => ({ level, source, seed, game: freshSession(game) }), { ask: false }),

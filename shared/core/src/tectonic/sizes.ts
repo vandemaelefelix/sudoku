@@ -17,6 +17,9 @@ export const TECTONIC_SIZES: readonly TectonicSize[] = [
 /** The maximum region size of every preset game (Small, Medium, Large). */
 export const TECTONIC_PRESET_MAX_REGION_SIZE = 5
 
+/** The smallest maximum region size of any grid. A large grid starts higher: see smallestMaxRegionSize. */
+export const MIN_MAX_REGION_SIZE = 4
+
 /**
  * The most cells of a grid that can have a maximum region size of 4. On a larger grid the generator can block the app
  * for minutes (ADR-036).
@@ -25,7 +28,7 @@ const REGION_SIZE_4_MAX_CELLS = 64
 
 /** The smallest maximum region size that the generator accepts for this grid: 4, or 5 over 64 cells. */
 export function smallestMaxRegionSize(rows: number, cols: number): number {
-  return rows * cols <= REGION_SIZE_4_MAX_CELLS ? 4 : 5
+  return rows * cols <= REGION_SIZE_4_MAX_CELLS ? MIN_MAX_REGION_SIZE : MIN_MAX_REGION_SIZE + 1
 }
 
 /** The generator default maximum region size: 5, or 6 when a side is over 12. */
