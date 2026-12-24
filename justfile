@@ -26,6 +26,10 @@ build-generator:
 build-generator-ios:
     bash mobile/modules/tectonic-generator/ios/build-rust.sh
 
+# The tests of the Tectonic generator crate, with the fixed sample of settings (ADR-038)
+test-generator:
+    cargo test --release --manifest-path shared/tectonic-generator/Cargo.toml
+
 # Start the Expo dev server
 app:
     pnpm --filter mobile start

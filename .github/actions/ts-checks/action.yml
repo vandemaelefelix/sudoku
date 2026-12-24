@@ -17,6 +17,8 @@ runs:
       shell: bash
     - run: just check-layout
       shell: bash
+    - run: just test-generator
+      shell: bash
     - run: just build-generator
       shell: bash
     - run: just test-ts
