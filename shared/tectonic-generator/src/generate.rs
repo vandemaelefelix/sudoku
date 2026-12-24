@@ -70,8 +70,8 @@ pub struct Puzzle {
 }
 
 /// The puzzle for a request. The same request gives the same puzzle on every target and on every count of threads.
-/// `None` for rows or columns
-/// outside 2 to 25, a maximum region size outside 4 to 9 (from 5 over 64 cells), or when no layout is found.
+/// `None` for rows or columns outside 2 to 25, a maximum region size outside 4 to 9 (from 5 over 64 cells), or when
+/// no layout is found.
 pub fn generate(request: Request) -> Option<Puzzle> {
     generate_with_limit(request, WORK_LIMIT, MAX_ATTEMPTS)
 }
