@@ -21,6 +21,7 @@ pub struct Removal {
     pub needed: Level,
 }
 
+#[derive(Clone)]
 pub struct Carver<'a> {
     board: Board<'a>,
     trials: Trials,
@@ -45,6 +46,14 @@ impl<'a> Carver<'a> {
     /// A removal that passes this value of `work` is refused, so that one removal cannot take too long.
     pub fn set_budget(&mut self, budget: u64) {
         self.budget = budget;
+    }
+
+    /// Goes back to `before`, a clone of this carver. The work and the budget stay as they are. A clone costs far less
+    /// time than the removals that the way back needs on a large grid.
+    pub(crate) fn reset(&mut self, before: &Self) {
+        let (board_work, trial_work, budget) = (self.board.work, self.trials.work, self.budget);
+        self.clone_from(before);
+        (self.board.work, self.trials.work, self.budget) = (board_work, trial_work, budget);
     }
 
     #[cfg(test)]

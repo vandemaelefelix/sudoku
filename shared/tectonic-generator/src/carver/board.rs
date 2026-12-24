@@ -36,6 +36,7 @@ pub(super) struct Step {
 }
 
 /// Cells or regions that a rule must look at again. Each one is in the queue at most once.
+#[derive(Clone)]
 pub(super) struct Queue {
     items: Vec<usize>,
     queued: Vec<bool>,
@@ -60,6 +61,7 @@ impl Queue {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Board<'a> {
     pub(super) layout: &'a Layout,
     pub(super) solution: &'a [u8],

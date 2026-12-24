@@ -227,7 +227,7 @@ impl Search {
         if self.request.level < Level::Hard {
             return;
         }
-        let first_pass = attempt.carver.givens();
+        let first_pass = attempt.carver.clone();
         for _ in 0..PATCH_LIMIT {
             if reached || self.spent(attempt) {
                 break;
@@ -245,10 +245,9 @@ impl Search {
         }
     }
 
-    /// Goes back to the givens of `before`. The budget does not stop this.
-    fn undo(&self, attempt: &mut Attempt, before: &[u8]) {
-        attempt.carver.set_budget(u64::MAX);
-        revert(&mut attempt.carver, before);
+    /// Goes back to the givens of `before`.
+    fn undo<'a>(&self, attempt: &mut Attempt<'a>, before: &Carver<'a>) {
+        attempt.carver.reset(before);
         self.limit_carver(attempt);
     }
 
@@ -268,9 +267,10 @@ impl Search {
             }
             // The grades since the last patch count against the budget too.
             self.limit_carver(attempt);
-            let before = attempt.carver.givens();
+            let before = attempt.carver.clone();
             if u64::from(graded.hard_steps) * 10_000 > high {
-                let mut hidden: Vec<usize> = (0..before.len()).filter(|&cell| before[cell] == 0).collect();
+                let givens = attempt.carver.givens();
+                let mut hidden: Vec<usize> = (0..givens.len()).filter(|&cell| givens[cell] == 0).collect();
                 self.rng.shuffle(&mut hidden);
                 // Many givens at once while the puzzle is far from the range.
                 for &cell in hidden.iter().take(1 + (distance(graded) / 40_000) as usize) {
@@ -291,19 +291,6 @@ impl Search {
             }
         }
         graded
-    }
-}
-
-/// Goes back to the givens of `before`. The old board was solvable, and more givens keep it solvable, so no
-/// removal on the way back can fail.
-fn revert(carver: &mut Carver, before: &[u8]) {
-    let now = carver.givens();
-    for (cell, _) in before.iter().enumerate().filter(|&(cell, &digit)| digit != 0 && now[cell] == 0) {
-        carver.restore(cell);
-    }
-    for (cell, _) in before.iter().enumerate().filter(|&(cell, &digit)| digit == 0 && now[cell] != 0) {
-        let removed = carver.remove(cell).removed;
-        debug_assert!(removed);
     }
 }
 

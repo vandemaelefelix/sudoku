@@ -20,11 +20,13 @@ enum Cause {
 }
 
 /// A trial without a contradiction. It stays true until a cell that it changed, or a neighbour, changes.
+#[derive(Clone)]
 struct Failed {
     at: u64,
     cells: Vec<usize>,
 }
 
+#[derive(Clone)]
 pub(super) struct Trials {
     failed: Vec<Option<Failed>>,
     /// The causes of the present trial, and the facts that have one.
