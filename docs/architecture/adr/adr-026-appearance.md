@@ -234,3 +234,9 @@ Equal controls showed a selected option in several ways, and their corners had s
    Stats. This extends decision 11.
 2. **The selection tile also shows on a doubtful cell** of the correction screen, so it slides from one doubtful cell to the
    next. There it takes the warning surface, which the cell drew before. This extends the amendment of 2026-10-22.
+
+## Amendment 2026-12-24: no rule on Home
+
+Home has one section heading, "New game". The menu buttons under it already frame the group, so the wavy rule adds a
+line with no task. The heading on Home keeps the eyebrow text style and has no rule. This is the one exception to point 1
+of the amendment of 2026-12-23 about section headings.

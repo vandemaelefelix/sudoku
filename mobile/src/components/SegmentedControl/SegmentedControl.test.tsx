@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
 import * as reanimated from 'react-native-reanimated'
 import { cobalt } from '@/theme/themes/cobalt'
+import { easeInOut } from '@/utils/motion.utils'
 import { INDICATOR_MS } from './SegmentedControl.constants'
 import { SegmentedControl } from './SegmentedControl'
 
@@ -86,6 +87,26 @@ it('reports the value of the cell that is tapped', () => {
   expect(onChange).toHaveBeenCalledWith('c')
 })
 
+it('keeps the cell of a disabled option, which does not act, and says its own accessibility label', () => {
+  const onChange = jest.fn()
+  render(
+    <SegmentedControl
+      options={[
+        { value: 'a', label: 'One', disabled: true },
+        { value: 'b', label: 'Two', accessibilityLabel: 'Up to two' },
+      ]}
+      value="b"
+      onChange={onChange}
+      testID="control"
+    />,
+  )
+  fireEvent.press(screen.getByTestId('control-a'))
+  expect(onChange).not.toHaveBeenCalled()
+  expect(screen.getByTestId('control-a')).toBeDisabled()
+  expect(flat(screen.getByTestId('control-a')).opacity).toBe(cobalt.opacity.disabled)
+  expect(screen.getByRole('button', { name: 'Up to two' })).toBeTruthy()
+})
+
 it('is a tab bar for VoiceOver when asked', () => {
   render(control('a', 'tabs'))
   expect(screen.getByRole('tab', { name: 'One', selected: true })).toBeTruthy()
@@ -148,7 +169,7 @@ describe('the indicator is exactly the selected cell', () => {
     timing.mockClear()
     settle('c')
     expect(timing).toHaveBeenCalledTimes(1)
-    expect(timing).toHaveBeenCalledWith(200, expect.objectContaining({ duration: INDICATOR_MS }))
+    expect(timing).toHaveBeenCalledWith(200, expect.objectContaining({ duration: INDICATOR_MS, easing: easeInOut }))
     // The width of the indicator is one cell before and after, so the move is only the translation.
     expect(frame().width).toBe(100)
     timing.mockRestore()

@@ -77,7 +77,7 @@ The other themes make the app larger and harder to keep:
     It works like a view transition: the old screen stays on top, and a moving boundary reveals the
     new screen. The boundary is the front of the cell wave, and it is not see through.
     - A choice in Settings moves the picker indicator at once. The provider takes the picture
-      when the 160 ms slide of the indicator ends, so the picture never cuts the slide.
+      when the 240 ms slide of the indicator ends, so the picture never cuts the slide.
     - The provider takes a picture of the app with Skia `makeImageFromView`. It draws the picture
       over every screen at full strength. The player sees no change at that moment.
     - The theme switches under the picture, after the first layout of the overlay and one frame.
@@ -116,7 +116,7 @@ The other themes make the app larger and harder to keep:
 - A player who saved Daylight, Midnight, Op-art or Progressive sees Cobalt at the next start.
 - The contrast test covers three themes, and all three use one builder.
 - The app has no dark mode. The iPhone setting changes nothing.
-- A theme switch takes 700 ms. A switch from Settings waits 160 ms more for the slide of the picker. A choice during the effect waits for its end, so quick choices play their waves one after the other.
+- A theme switch takes 700 ms. A switch from Settings waits 240 ms more for the slide of the picker. A choice during the effect waits for its end, so quick choices play their waves one after the other.
 - The picture of the app uses memory for one frame of the screen until the effect ends. The provider frees it then.
 - A native modal is not part of the picture, because it lives outside the app view. A switch with a modal open shows no old modal in the effect.
 - The splash cells and the picture draw for 700 ms per switch. Each frame builds one path of up to 189 rectangles and one erase. The cost on an older iPhone is not measured.

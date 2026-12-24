@@ -29,5 +29,6 @@ export const styles = StyleSheet.create((theme) => ({
     left: 0,
     backgroundColor: theme.colors.accent,
   },
+  disabled: { opacity: theme.opacity.disabled },
   label: roleSized(theme.type.label),
 }))
