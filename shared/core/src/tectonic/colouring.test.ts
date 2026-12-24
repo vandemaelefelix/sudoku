@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { colourRegions, isProperColouring, regionNeighbours, TINT_COUNT } from './colouring'
-import { layoutFromRegions, makeLayout } from './layout'
+import { layoutFromRegions, makeLayout, type Layout } from './layout'
 import { presetLayouts } from './small.fixture'
 
 // Found by a search over random partitions: the greedy DSATUR order needs a sixth tint here, but five suffice.
