@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router'
 import { useCallback, useState, type ComponentProps } from 'react'
+import { Alert } from 'react-native'
 import type { TectonicHintTechniqueId } from '@sudoku/core'
 import { LoadingGrid } from '@/components/LoadingGrid'
+import { useIntl } from '@/i18n/hooks/useIntl'
 import { useTectonicStart } from '@/tectonic/hooks/useTectonicStart'
 import { useFinishInfo } from '@/tectonic/hooks/useFinishInfo'
 import { LoadingBoard } from '@/gameKit/components/LoadingBoard'
@@ -14,6 +16,7 @@ import type { TectonicProgress } from '@/storage'
 /** The Tectonic game in progress, with its save queue. */
 export function PlayScreen() {
   const router = useRouter()
+  const intl = useIntl()
   const start = useTectonicStart()
   const home = useCallback(() => router.dismissTo('/'), [router])
   const { progress, setProgress } = usePlayProgress('tectonic', home)
@@ -48,11 +51,12 @@ export function PlayScreen() {
         const { rows, cols } = progress.game.layout
         setLoading({ rows, cols, level: progress.level })
       },
+      onFailed: () => Alert.alert(intl.formatMessage({ id: 'tectonic.custom.noGrid' })),
     })
     const shown = show(started)
     if (covered) setLoading(null)
     await shown
-  }, [start, show, progress, save])
+  }, [start, show, progress, save, intl])
   const retry = useCallback(async () => {
     if (progress === null) return
     await save?.idle()

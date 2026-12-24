@@ -8,6 +8,11 @@ it('builds the puzzle from the request and the answer of the Rust code', async (
   puzzle.givens.forEach((digit, cell) => expect([0, puzzle.solution[cell]]).toContain(digit))
 })
 
+it.each([1, 2, 7])('gives the real level of a level miss, seed %d', async (seed) => {
+  const puzzle = await generateTectonic(seed, 2, 2, 'expert', { maxRegionSize: 4 })
+  expect(puzzle).toMatchObject({ requested: 'expert', level: 'easy' })
+})
+
 it('uses the default maximum region size of the grid, and the one that the caller asks', async () => {
   expect((await generateTectonic(1, 13, 5, 'easy')).maxRegionSize).toBe(6)
   expect((await generateTectonic(1, 5, 4, 'easy', { maxRegionSize: 4 })).maxRegionSize).toBe(4)

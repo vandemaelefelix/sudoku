@@ -3,6 +3,7 @@ import { sampleTectonic } from '@modules/tectonic-generator/wasm.testkit'
 import { holdGeneration } from '@modules/tectonic-generator/hold.testkit'
 import { native } from '@modules/tectonic-generator/native'
 import { createMemoryStorage } from '@/storage'
+import { SEED_COUNT } from '@/tectonic/constants/start.constants'
 import { createTectonicStart } from './puzzleStart.utils'
 
 const size = { rows: 5, cols: 4 }
@@ -45,10 +46,14 @@ it('keeps the live game and gives null when the player cancels', async () => {
   expect((await puzzles.current('tectonic'))?.id).toBe(first?.id)
 })
 
-it('stores the real level when the generator returns another level', async () => {
-  const { start } = setup()
-  const started = await start.newGame({ rows: 8, cols: 7 }, 'expert')
-  expect(started?.level).toBe(sampleTectonic(7, 8, 7, 'expert').level)
+// A 2 x 2 grid needs no Expert technique, so every seed misses the level (TF-35).
+it.each([1, 2, 7])('stores the real level of a level miss, seed %d', async (seed) => {
+  const { puzzles } = createMemoryStorage()
+  const random = () => seed / SEED_COUNT
+  const start = createTectonicStart({ puzzles, owner: null, confirmReplace: jest.fn(), random })
+  const started = await start.newGame({ rows: 2, cols: 2 }, 'expert', undefined, { maxRegionSize: 4 })
+  expect(started).toMatchObject({ seed, level: 'easy' })
+  expect((await puzzles.current('tectonic'))?.level).toBe('easy')
 })
 
 it('asks nothing for a new puzzle or a retry', async () => {

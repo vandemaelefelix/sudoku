@@ -52,6 +52,11 @@ Every setting that the player can pick must take at most 2 s: rows and columns f
    2. A lower range bar for that setting.
    3. A new meaning of Hard, for every setting.
    4. More than 2 s for that setting, with a loading screen.
+9. The maximum region size is a ceiling. Each puzzle has at least one region of that size, or of the largest size
+   that fits.
+10. Across many puzzles, the average region has at least 70 % of the maximum size. This applies to a grid with at
+    least 3 times as many cells as the maximum size. At maximum size 4 with an even number of rows and of columns,
+    every region has 4 cells. No other layout exists.
 
 ## Consequences
 

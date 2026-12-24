@@ -1,7 +1,7 @@
-import { Stack } from 'expo-router'
+import { router, Stack } from 'expo-router'
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import type { ComponentProps } from 'react'
-import { Text } from 'react-native'
+import { Alert, Text } from 'react-native'
 import { holdGeneration } from '@modules/tectonic-generator/hold.testkit'
 import { native } from '@modules/tectonic-generator/native'
 import { createMemoryStorage, SUDOKU, type GameStorage } from '@/storage'
@@ -256,13 +256,36 @@ describe('the loading overlay of New puzzle', () => {
     expect(overlay()).toBeNull()
   })
 
-  it('closes and keeps the old game when generation fails', async () => {
+  it('keeps the old game when the screen is gone before generation ends', async () => {
+    const storage = await withGame()
+    const first = await storage.puzzles.current('tectonic')
+    const start = jest.spyOn(storage.puzzles, 'start')
+    await renderPlay(storage)
+    const release = holdGeneration()
+    let pressed: void | Promise<void>
+    await act(async () => {
+      pressed = mockProps?.onNewPuzzle()
+    })
+    await act(async () => router.dismissTo('/'))
+    await waitFor(() => expect(screen.queryByTestId('tectonic-game-screen')).toBeNull())
+    await act(async () => {
+      release()
+      await pressed
+    })
+    expect(start).not.toHaveBeenCalled()
+    expect((await storage.puzzles.current('tectonic'))?.id).toBe(first?.id)
+  })
+
+  it('closes, tells the player and keeps the old game when generation fails', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined)
     const storage = await withGame()
     const first = await storage.puzzles.current('tectonic')
     await renderPlay(storage)
     jest.mocked(native.generate).mockRejectedValueOnce(new Error('the native module failed'))
     await act(async () => mockProps?.onNewPuzzle())
     await waitFor(() => expect(overlay()).toBeNull())
+    expect(alert).toHaveBeenCalledWith('No grid could be made for these settings. Try another size or area size.')
     expect((await storage.puzzles.current('tectonic'))?.id).toBe(first?.id)
+    alert.mockRestore()
   })
 })

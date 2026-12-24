@@ -19,6 +19,8 @@ type PuzzleStartDeps = {
   /** The question before a new game ends the game in progress. It resolves true for New game. */
   confirmReplace(game: GameType): Promise<boolean>
   random?: Random
+  /** False when the screen that uses this start is gone. A generation that ends later then starts no game. */
+  wanted?: () => boolean
 }
 
 export type GridSize = { rows: number; cols: number }
@@ -69,6 +71,7 @@ export function createTectonicStart({
   owner,
   confirmReplace,
   random = Math.random,
+  wanted,
 }: PuzzleStartDeps): TectonicStart {
   const run = createStartRunner({ puzzles, gameType: 'tectonic', confirmReplace })
 
@@ -82,6 +85,7 @@ export function createTectonicStart({
     let made: Omit<TectonicProgress, 'id'>
     return startWith(() => made, {
       ...options,
+      wanted,
       beforeStart: async () => {
         await options.beforeStart?.()
         made = await make()

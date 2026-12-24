@@ -21,8 +21,9 @@ export const TECTONIC_PRESET_MAX_REGION_SIZE = 5
 export const MIN_MAX_REGION_SIZE = 4
 
 /**
- * The most cells of a grid that can have a maximum region size of 4. On a larger grid the generator can block the app
- * for minutes (ADR-036).
+ * The most cells of a grid that can have a maximum region size of 4. The limit dates from the TypeScript generator,
+ * which could block the app for minutes on a larger grid (ADR-036). The Rust generator keeps it. Nobody measured the
+ * Rust generator on a larger grid.
  */
 const REGION_SIZE_4_MAX_CELLS = 64
 
