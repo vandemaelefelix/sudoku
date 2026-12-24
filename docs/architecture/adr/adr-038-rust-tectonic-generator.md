@@ -77,8 +77,8 @@ Every setting that the player can pick must take at most 2 s: rows and columns f
 A throwaway prototype on the reference phone showed that 4 threads make the worst time 1.2 to 1.8 times shorter.
 8 threads were not better than 1 thread on many settings.
 
-A later phone run compared two starts: attempt 0 alone first, or all threads at once. All at once was 3 to 25 % faster
-on the slow searches of large grids. It was slower on average on grids where attempt 0 often has the hit:
+A later phone run compared two starts: attempt 0 alone first, or all threads at once. On the slow searches of large grids,
+attempt 0 alone first was 3 to 25 % slower. All at once was slower on average on grids where attempt 0 often has the hit:
 25 x 25, region size 5, Expert took 404 ms against 320 ms. All threads start at once, because the 2 s target is about
 the worst time. The choice does not change a puzzle.
 
@@ -91,11 +91,12 @@ mean distance of 100 seeds from 8.7 to 2.7 hard steps per 100 cells. It changes 
 ## Results (2026-12-24)
 
 These results come from before decision 11: one thread, a limit of 900 000 units and at most 200 attempts. A new run
-of `sweep` and new phone times must replace them.
+of `sweep` must replace them.
 
 `sweep` of the crate ran every setting. Its lines are in
 [`sweep.csv`](../../research/2026-12-23-tectonic-generator-performance/sweep.csv). The
-[quality record](../10-quality-requirements.md#105-measurements-on-the-device) holds the phone times.
+[quality record](../10-quality-requirements.md#105-measurements-on-the-device) now holds the phone times of the
+final generator, not the times of this run.
 
 - **Time:** each setting that the phone run timed takes at most 1.88 s, in serial runs on an idle phone. The run timed
   about 100 settings, not all settings. With three runs in parallel, some settings passed 2 s (worst 2.22 s). The time
