@@ -29,7 +29,7 @@ pub struct Filled {
     pub solution: Vec<u8>,
 }
 
-/// A layout for a seed. `None` for rows or columns outside 2 to 25, or a maximum region size outside 4 to 9
+/// A layout for a seed. `None` for rows or columns outside 2 to 50, or a maximum region size outside 4 to 9
 /// (from 5 over 64 cells). It is also `None` when no try succeeds.
 pub fn build_layout(rows: u32, cols: u32, max_region_size: u32, seed: u32) -> Option<Filled> {
     if !is_allowed(rows, cols, max_region_size) {
@@ -41,10 +41,10 @@ pub fn build_layout(rows: u32, cols: u32, max_region_size: u32, seed: u32) -> Op
     (0..LAYOUT_TRIES).find_map(|_| build(&grid, max_region_size as usize, &mut rng, &mut work, Stop::NEVER))
 }
 
-/// Rows and columns from 2 to 25, and a maximum region size from 4 to 9 (from 5 over 64 cells).
+/// Rows and columns from 2 to 50, and a maximum region size from 4 to 9 (from 5 over 64 cells).
 pub(crate) fn is_allowed(rows: u32, cols: u32, max_region_size: u32) -> bool {
     let smallest = if u64::from(rows) * u64::from(cols) <= 64 { 4 } else { 5 };
-    (2..=25).contains(&rows) && (2..=25).contains(&cols) && (smallest..=9).contains(&max_region_size)
+    (2..=50).contains(&rows) && (2..=50).contains(&cols) && (smallest..=9).contains(&max_region_size)
 }
 
 /// The region sizes, or `None` when the layout is not valid: an id gap, a region that is not connected or has

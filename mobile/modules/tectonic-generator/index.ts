@@ -27,7 +27,7 @@ const isWhole = (value: number): boolean => Number.isInteger(value) && value >= 
 /**
  * The puzzle for a seed, a size, a level and a maximum region size. The same input gives the same puzzle on every
  * device. It has one solution, but `level` can differ from the request. Rejects with a RangeError for a seed outside
- * 0 to 2147483647, rows or columns outside 2 to 25, or a maximum region size outside 4 to 9 (from 5 over 64 cells).
+ * 0 to 2147483647, rows or columns outside 2 to 50, or a maximum region size outside 4 to 9 (from 5 over 64 cells).
  */
 export async function generateTectonic(
   seed: number,

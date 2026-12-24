@@ -1,3 +1,4 @@
+import { createTectonicGame } from '@sudoku/core'
 import { generateTectonic } from '@modules/tectonic-generator'
 
 it('builds the puzzle from the request and the answer of the Rust code', async () => {
@@ -23,7 +24,7 @@ it.each([
   [1.5, 5, 4, 5],
   [2 ** 31, 5, 4, 5],
   [1, 1, 4, 5],
-  [1, 5, 26, 5],
+  [1, 5, 51, 5],
   [1, 5.5, 4, 5],
   [1, 5, 4, 10],
   [1, 9, 8, 4],
@@ -33,4 +34,10 @@ it.each([
 
 it('rejects a level that does not exist', async () => {
   await expect(generateTectonic(1, 5, 4, 'wild' as 'easy')).rejects.toThrow(RangeError)
+})
+
+// The solution passes the rules of the TypeScript core, so 2500 cells cross WebAssembly without a cut.
+it('makes the largest grid, 50 x 50', async () => {
+  const puzzle = await generateTectonic(1, 50, 50, 'easy')
+  expect(createTectonicGame(puzzle).solution).toHaveLength(2500)
 })

@@ -100,25 +100,25 @@ it('keeps the sheet below the top inset and lets it shrink, so that it scrolls',
   expect(style).toMatchObject({ flexShrink: 1, marginTop: expect.any(Number) })
 })
 
-it('refuses typed rows or cols outside 2 to 25 and disables Start', () => {
+it('refuses typed rows or cols outside 2 to 50 and disables Start', () => {
   const onStart = jest.fn()
   render(<Harness onStart={onStart} />)
   fireEvent.press(screen.getByTestId('tectonic-custom-size-label'))
   fireEvent.changeText(screen.getByTestId('tectonic-custom-rows'), '1')
   expect(screen.getByTestId('tectonic-custom-size-error')).toBeTruthy()
   expect(screen.getByTestId('tectonic-custom-start')).toBeDisabled()
-  fireEvent.changeText(screen.getByTestId('tectonic-custom-rows'), '26')
+  fireEvent.changeText(screen.getByTestId('tectonic-custom-rows'), '51')
   expect(screen.getByTestId('tectonic-custom-start')).toBeDisabled()
-  fireEvent.changeText(screen.getByTestId('tectonic-custom-rows'), '25')
+  fireEvent.changeText(screen.getByTestId('tectonic-custom-rows'), '50')
   fireEvent.changeText(screen.getByTestId('tectonic-custom-cols'), '2')
   fireEvent.press(screen.getByTestId('tectonic-custom-level-hard'))
   fireEvent.press(screen.getByTestId('tectonic-custom-start'))
-  expect(onStart).toHaveBeenCalledWith({ rows: 25, cols: 2, maxRegionSize: 6, level: 'hard' })
+  expect(onStart).toHaveBeenCalledWith({ rows: 50, cols: 2, maxRegionSize: 6, level: 'hard' })
 })
 
 it('steps the rows and columns with the buttons, with a light haptic, and stops at the limits', () => {
   const onStart = jest.fn()
-  render(<Harness initial={{ rows: 24, cols: 3, maxRegionChoice: null, level: 'medium' }} onStart={onStart} />)
+  render(<Harness initial={{ rows: 49, cols: 3, maxRegionChoice: null, level: 'medium' }} onStart={onStart} />)
   fireEvent.press(screen.getByRole('button', { name: 'One row more' }))
   fireEvent.press(screen.getByRole('button', { name: 'One column less' }))
   expect(playHaptic).toHaveBeenCalledTimes(2)
@@ -126,7 +126,7 @@ it('steps the rows and columns with the buttons, with a light haptic, and stops 
   expect(screen.getByRole('button', { name: 'One row more' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'One column less' })).toBeDisabled()
   fireEvent.press(screen.getByTestId('tectonic-custom-start'))
-  expect(onStart).toHaveBeenCalledWith({ rows: 25, cols: 2, maxRegionSize: 6, level: 'medium' })
+  expect(onStart).toHaveBeenCalledWith({ rows: 50, cols: 2, maxRegionSize: 6, level: 'medium' })
 })
 
 it('keeps the typed text equal to the size that a button gives', () => {
@@ -151,8 +151,8 @@ it('resizes from the drag handle and holds the sheet still while the finger is o
   act(() => gesture.config.onStart())
   expect(sheetScrolls()).toBe(false)
   act(() => gesture.config.onUpdate({ translationX: 500, translationY: 500 }))
-  expect(screen.getByTestId('tectonic-custom-size-label')).toHaveTextContent('25')
-  expect(screen.getByTestId('tectonic-custom-cols-label')).toHaveTextContent('25')
+  expect(screen.getByTestId('tectonic-custom-size-label')).toHaveTextContent('50')
+  expect(screen.getByTestId('tectonic-custom-cols-label')).toHaveTextContent('50')
   act(() => gesture.config.onFinalize())
   expect(sheetScrolls()).toBe(true)
 })
@@ -182,5 +182,5 @@ it('keeps the room of both errors before they show, so the sheet does not change
   expect(screen.queryByTestId('tectonic-custom-error')).toBeNull()
   expect(screen.queryByTestId('tectonic-custom-size-error')).toBeNull()
   expect(screen.getByText(/No grid could be made/, { includeHiddenElements: true })).toBeTruthy()
-  expect(screen.getByText(/2 to 25/, { includeHiddenElements: true })).toBeTruthy()
+  expect(screen.getByText(/2 to 50/, { includeHiddenElements: true })).toBeTruthy()
 })

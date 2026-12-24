@@ -1,6 +1,6 @@
 /** Limits for the Custom Tectonic sheet (ADR-036). */
 export const CUSTOM_SIDE_MIN = 2
-export const CUSTOM_SIDE_MAX = 25
+export const CUSTOM_SIDE_MAX = 50
 export const CUSTOM_REGION_MIN = 4
 export const CUSTOM_REGION_MAX = 9
 

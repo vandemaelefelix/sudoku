@@ -373,3 +373,8 @@ This change is additive. It does not change an earlier rule.
    before the API accepts it. See "Deploy the API before the app" in `backend/infra/README.md`.
 6. **An old app build loses the fields on a pull.** Its schema strips `game`, `rows` and `cols`. It shows a Tectonic entry as a
    Sudoku entry. No released build exists, so only development builds carry this risk.
+
+## Amendment 2026-12-24: grid sides up to 50
+
+A history entry holds `rows` and `cols` from 1 to 50, for the custom Tectonic grids of
+[ADR-036](adr-036-tectonic-second-game.md). Deploy the backend before the app.

@@ -88,6 +88,23 @@ At 1 900 000 units, it took 1.90 to 1.93 s.
 The range order among level hits matters most where the range is narrow. At 2 x 25, region size 5, Medium, it cuts the
 mean distance of 100 seeds from 8.7 to 2.7 hard steps per 100 cells. It changes no hit count.
 
+## Amendment 2026-12-24: grids over 25 cells a side
+
+Custom grids go up to 50 x 50 ([ADR-036](adr-036-tectonic-second-game.md)). Decision 7 keeps its 2 s target for rows and
+columns up to 25. A grid with a longer side has no time target. The work limits, the ranges and the puzzles of the
+smaller grids do not change.
+
+These times come from a PC with 12 cores, with 3 seeds and 4 threads. Nobody measured a phone.
+
+| Size | Slowest of region size 5, 7 and 9, all levels | Slowest setting |
+| --- | --- | --- |
+| 30 x 30 | 3.4 s | size 5, Expert |
+| 40 x 40 | 3.3 s | size 5, Expert |
+| 50 x 50 | 3.7 s | size 5, Expert |
+
+All 36 settings finished. 35 of them hit the level with all 3 seeds. 50 x 50, size 9, Hard hit it with 2 of 3. The peak
+memory of 50 x 50, size 5, Expert was 86 MB. The ranges of `sweep` come from smaller grids.
+
 ## Results (2026-12-24)
 
 These results come from before decision 11: one thread, a limit of 900 000 units and at most 200 attempts. A new run

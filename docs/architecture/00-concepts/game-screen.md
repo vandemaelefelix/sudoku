@@ -177,7 +177,7 @@ The Tectonic game board and the Tectonic correction grid use `ZoomableBoard` fro
 | Fit scale | `1` (the whole board fits inside the viewport) |
 | Comfort scale | Cell size of 44 pt, clamped to the maximum scale. A tap on an area never zooms out below it |
 | Tap threshold | A cell on the screen under 32 pt is too small to tap. The board takes no touch itself, and a tap focuses the area and selects the cell |
-| Maximum scale | Cell size of 56 pt, hard cap `4` |
+| Maximum scale | Cell size of 56 pt, hard cap `8` |
 | Pinch snap | A pinch that ends below scale `1.1` snaps back to fit |
 | Minimap | Shown above scale `1.15`, about 64 pt |
 | Control fade | The Fit icon and the minimap fade out after 1.5 s without a pan, a pinch or camera movement. A tap does not bring them back |

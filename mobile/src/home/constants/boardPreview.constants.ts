@@ -3,7 +3,7 @@
 /** The half size of the smallest board, as a share of the half size of the largest one. */
 export const MIN_HALF_SHARE = 34 / 166
 /** The curve of the half size over the side. Above 1, the small sides take more room per cell. */
-export const HALF_CURVE = 1.7
+export const HALF_CURVE = 2.6
 
 export const STAGGER_MAX_MS = 14
 export const STAGGER_SPAN_MS = 520
