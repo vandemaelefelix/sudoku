@@ -13,7 +13,7 @@ use crate::Level;
 pub const MAX_ATTEMPTS: u32 = 200;
 
 /// The units of all stages together that one puzzle may cost.
-pub const WORK_LIMIT: u64 = u64::MAX;
+pub const WORK_LIMIT: u64 = 900_000;
 
 /// The most patches that one Hard or Expert carve carves again before it gives up its level.
 const PATCH_LIMIT: u32 = 100;
@@ -65,7 +65,7 @@ pub fn generate_with_limit(request: Request, work_limit: u64, max_attempts: u32)
 
 /// The first puzzle of the level, without the adjustment. It measures the ranges, which the adjustment aims at.
 pub fn generate_unadjusted(request: Request) -> Option<Puzzle> {
-    Search::new(request, WORK_LIMIT, false)?.run(MAX_ATTEMPTS)
+    Search::new(request, u64::MAX, false)?.run(MAX_ATTEMPTS)
 }
 
 pub fn to_json(puzzle: &Puzzle) -> String {
