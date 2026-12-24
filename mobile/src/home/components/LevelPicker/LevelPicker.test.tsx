@@ -32,7 +32,7 @@ it('shows only Easy and Medium for Small and hides unavailable levels', () => {
   expect(screen.queryByTestId('tectonic-level-expert')).toBeNull()
 })
 
-it('shows Easy, Medium and Expert for Medium and Large, and hides Hard', () => {
+it('shows all four levels for Medium and Large', () => {
   for (const size of [MEDIUM, LARGE]) {
     const { unmount } = render(
       <IntlProvider locale="en" messages={CATALOGUES.en}>
@@ -42,7 +42,7 @@ it('shows Easy, Medium and Expert for Medium and Large, and hides Hard', () => {
     expect(screen.getByTestId('tectonic-level-easy')).toBeTruthy()
     expect(screen.getByTestId('tectonic-level-medium')).toBeTruthy()
     expect(screen.getByTestId('tectonic-level-expert')).toBeTruthy()
-    expect(screen.queryByTestId('tectonic-level-hard')).toBeNull()
+    expect(screen.getByTestId('tectonic-level-hard')).toBeTruthy()
     unmount()
   }
 })

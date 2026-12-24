@@ -94,12 +94,12 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | --- | --- | --- | --- |
 | TF-31 | The level of a puzzle is the hardest technique that the solver needs: Easy, Medium, Hard or Expert | The grader returns the expected level on fixtures | #308 |
 | TF-32 | Trial and error makes a puzzle Expert | A fixture that needs it grades Expert | #308 |
-| TF-33 | The preset level sheets offer only the proven (size, level) pairs. Start: Easy and Medium at every size, Expert at 8 × 7 and 11 × 9. Hard is off at every preset size until TF-38 passes. No Hard at 5 × 4. Custom accepts any pair and uses the generator miss rule (TF-35) | The level sheet (TF-08) shows no unproven pair. Custom can ask for Hard or 5 × 4 Expert | #323 |
+| TF-33 | The preset level sheets offer only the proven (size, level) pairs. Easy and Medium at every size, Hard and Expert at 8 × 7 and 11 × 9 (ADR-038). No Hard and no Expert at 5 × 4: the phone times miss the range bar. Custom accepts any pair and uses the generator miss rule (TF-35) | The level sheet (TF-08) shows no unproven pair. Custom can ask for Hard or 5 × 4 Expert | #323 |
 | TF-34 | Each generated puzzle has one solution | Spike 2: 144 of 144 sampled puzzles were unique. A TypeScript test repeats this | #310 |
 | TF-35 | If the generator misses the level, it gives the puzzle of the nearest lower level and shows the real level. It never carves above the requested level. A level miss is not a failure. Generation gives an error only when no layout succeeds (ADR-036) | Force an easy miss. A puzzle starts. The finish card shows the real level | #310, #477 |
 | TF-36 | A generated board is playable in 2 s or less (QR-12) on the reference device, for every setting that the player can pick (ADR-038). Until the pool exists, the time includes generation | Time the list of settings of ADR-038 on the device | #312, #477 |
 | TF-37 | The generator does not block the UI. It runs off the JS thread | The loading grid moves during generation | #310, #477 |
-| TF-38 | The generator is improved for Hard. Spike 2 hit rate for Hard: 0 of 12 at 5 × 4, 4 of 12 at 8 × 7, 6 of 12 at 11 × 9. Pass bar: at least 10 of 12 level hits at each size that offers Hard, inside TF-36. The result of #311 is about the old TypeScript generator. Hard stays off until the phone run of the Rust generator passes | Run the Rust generator on the phone. The table meets the bar | #311, #477 |
+| TF-38 | The generator is improved for Hard. Spike 2 hit rate for Hard: 0 of 12 at 5 × 4, 4 of 12 at 8 × 7, 6 of 12 at 11 × 9. Pass bar: at least 10 of 12 level hits at each size that offers Hard, inside TF-36. The result of #311 is about the old TypeScript generator. The phone run of the Rust generator passes at 8 × 7 and 11 × 9, and Hard is on there. Hard stays off at 5 × 4 | Run the Rust generator on the phone. The table meets the bar | #311, #477 |
 | TF-39 | The Rust generator is timed on the reference device. Times on a computer do not count | A timing table per setting from the device | #312, #477 |
 | TF-40 | (Should) The same seed, rows, cols, level and maximum region size give the same puzzle on Android, iOS and WebAssembly. No generator version exists | The hashes of 20 fixed requests match on each target | #310, #477 |
 | TF-41 | (Should) The Python and TypeScript graders agree on the parity fixtures | The parity test passes | #308, #310 |
@@ -194,7 +194,7 @@ Priority is MUST unless the text starts with "(Should)". The slice column names 
 | --- | --- |
 | True digit accuracy on Tectonic photos: verify the 50 draft files and label about 100 more photos | #342 |
 | Which Android device is the reference device, and how does the guide measure on it? | #304 |
-| Which sizes ship Hard? Not yet proven (TF-38). Issue 311 did not meet the bar on a desktop. Issue 312 times a swap variant on the phone | #311, #312 |
+| Which sizes ship Hard? 8 × 7 and 11 × 9 (TF-38). 5 × 4 misses the range bar: does the developer want a lower bar for it (ADR-038, decision 8)? | #477 |
 | The route name `/tectonic` (TF-09) | The developer, in #322 |
 | The app name and icon stay "Sudoku" for now | A later change in `app.json` |
 

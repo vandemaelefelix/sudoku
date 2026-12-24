@@ -151,3 +151,17 @@ and the scanner of this ADR stay.
   layout succeeds.
 - The result of issue 311 in decision 3 is about the TypeScript generator. A new run on the phone decides the Hard
   pairs.
+
+## Amendment 2026-12-24 (b): Hard at 8 × 7 and 11 × 9
+
+The phone times of the Rust generator replace the pairs of decision 3 ([ADR-038](adr-038-rust-tectonic-generator.md)).
+
+| Size | Easy | Medium | Hard | Expert |
+| --- | --- | --- | --- | --- |
+| 5 × 4 | yes | yes | no | no |
+| 8 × 7 | yes | yes | yes | yes |
+| 11 × 9 | yes | yes | yes | yes |
+
+Hard passes at 8 × 7 and 11 × 9: 12 of 12 level hits, and 11 and 12 of 12 range hits. The slowest of 12 seeds takes
+0.21 s at most. At 5 × 4, Hard hits the range 4 of 12 and Expert 2 of 12. The bar is 8 of 12.
+The [quality record](../10-quality-requirements.md#105-measurements-on-the-device) holds the times.
