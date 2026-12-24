@@ -1,6 +1,8 @@
 import { Skia, createPicture, type SkPicture } from '@shopify/react-native-skia'
 import { useMemo } from 'react'
+import { PixelRatio } from 'react-native'
 import { useUnistyles } from 'react-native-unistyles'
+import { SUDOKU_LATTICE } from '@/scan/effects/common/lattice'
 import { boardLinesMatrix, drawGridLines, gridLineStyle } from '@/scan/utils/correction.utils'
 
 /**
@@ -10,7 +12,7 @@ import { boardLinesMatrix, drawGridLines, gridLineStyle } from '@/scan/utils/cor
 export function useCorrectionBoard(side: number): { board: SkPicture; lines: SkPicture } {
   const { theme } = useUnistyles()
   return useMemo(() => {
-    const lineStyle = gridLineStyle(theme)
+    const lineStyle = gridLineStyle(theme, side, SUDOKU_LATTICE.cols, PixelRatio.get())
     // The transition canvas fills the cells with the same token, so nothing jumps at the handoff.
     const cellFill = theme.components.cell.fill
     const bounds = { x: 0, y: 0, width: side, height: side }

@@ -10,7 +10,7 @@ import type { Quad } from '@/utils/geometry.utils'
 import type { Rect } from '@/utils/geometry.utils'
 import type { CellResult } from '@/scanner'
 import type { SkCanvas, SkPaint } from '@shopify/react-native-skia'
-import { lineAt } from '@/gameKit/utils/boardLines.utils'
+import { lineAt, lineWidths } from '@/gameKit/utils/boardLines.utils'
 import { project, unitToQuad, type Homography } from '@/utils/homography.utils'
 import { insetUnit } from '@/scan/utils/transition.utils'
 import { PANEL_HEIGHT, REVIEW_CONFIDENCE } from '@/scan/constants/correction.constants'
@@ -236,7 +236,7 @@ describe('drawGridLines', () => {
 
 describe('gridLineStyle', () => {
   it('takes the grid colours and the line widths from the theme', () => {
-    expect(gridLineStyle(cobalt)).toEqual({
+    expect(gridLineStyle(cobalt, 364, 9, 2)).toEqual({
       frame: cobalt.components.grid.frame,
       box: cobalt.components.grid.boxLine,
       cell: cobalt.components.grid.cellLine,
@@ -244,6 +244,13 @@ describe('gridLineStyle', () => {
       boxWidth: cobalt.shape.gridLine.box,
       cellWidth: cobalt.shape.gridLine.cell,
     })
+  })
+
+  it('narrows the box and cell lines on small cells, as BoardLines does, and keeps the frame', () => {
+    const { box, cell: thin, outer } = cobalt.shape.gridLine
+    const { wall, line } = lineWidths(17, { wall: box, line: thin }, 2)
+    expect(wall).toBeLessThan(box)
+    expect(gridLineStyle(cobalt, 344, 20, 2)).toMatchObject({ frameWidth: outer, boxWidth: wall, cellWidth: line })
   })
 })
 

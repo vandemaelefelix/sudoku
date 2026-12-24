@@ -8,7 +8,9 @@ import {
   type BoardReveal,
   boardSegments,
   insideFrame,
+  isOpaque,
   lineRects,
+  lineWidths,
   type Segment,
 } from '@/gameKit/utils/boardLines.utils'
 
@@ -27,6 +29,8 @@ function pathOf(segments: readonly Segment[]) {
  * drawn from the top left corner. Undefined when all of them show. cell: the side of a cell, when the lines must lie on the cell
  * boundaries (the game grid). Without it they follow the transition canvas. drawFrame: the lines draw the frame, when no view does.
  * widths: the width of the frame, of a wall and of a thin line in points. The default is the theme.
+ * narrow: without widths, small cells get narrower walls and thin lines (lineWidths). False on a display board: its cells are
+ * small for lack of room, not because the grid is big.
  * colours: the colour of the thin lines and of the walls and the frame. The default is the grid tokens of the theme.
  */
 export const BoardLines = memo(function BoardLines({
@@ -36,6 +40,7 @@ export const BoardLines = memo(function BoardLines({
   reveal,
   cell,
   drawFrame = true,
+  narrow = true,
   widths,
   colours,
 }: {
@@ -45,18 +50,23 @@ export const BoardLines = memo(function BoardLines({
   reveal?: BoardReveal | undefined
   cell?: number
   drawFrame?: boolean
+  narrow?: boolean
   widths?: { frame: number; wall: number; line: number }
   colours?: { line: string; wall: string }
 }) {
   const { theme } = useUnistyles()
   const frame = widths?.frame ?? theme.shape.gridLine.outer
   const segments = useMemo(() => boardSegments(board, width, height, frame, cell), [board, width, height, frame, cell])
+  const { gridLine } = theme.shape
+  const themed = { wall: gridLine.box, line: gridLine.cell }
+  const cellSize = cell ?? (width - 2 * frame) / board.cols
+  const own = widths ?? (narrow ? lineWidths(cellSize, themed, PixelRatio.get()) : themed)
   const look: LinesLook = {
     width,
     height,
     frame,
-    wallWidth: widths?.wall ?? theme.shape.gridLine.box,
-    lineWidth: widths?.line ?? theme.shape.gridLine.cell,
+    wallWidth: own.wall,
+    lineWidth: own.line,
     lineColour: colours?.line ?? theme.components.grid.cellLine,
     wallColour: colours?.wall ?? theme.components.grid.frame,
     radius: theme.shape.radius.sm,
@@ -97,10 +107,13 @@ function SettledLines({
 }: LinesProps) {
   const ratio = PixelRatio.get()
   const thin = useMemo(
-    () => insideFrame(lineRects(segments.thin, lineWidth, ratio), width, height, frame, ratio),
-    [segments, lineWidth, width, height, frame, ratio],
+    () => insideFrame(lineRects(segments.thin, lineWidth, ratio, isOpaque(lineColour)), width, height, frame, ratio),
+    [segments, lineWidth, lineColour, width, height, frame, ratio],
   )
-  const walls = useMemo(() => lineRects(segments.walls, wallWidth, ratio), [segments, wallWidth, ratio])
+  const walls = useMemo(
+    () => lineRects(segments.walls, wallWidth, ratio, isOpaque(wallColour)),
+    [segments, wallWidth, wallColour, ratio],
+  )
   return (
     <View
       testID="tectonic-board-lines"
@@ -109,14 +122,14 @@ function SettledLines({
     >
       {thin.map((rect) => (
         <View
-          key={`${rect.left}:${rect.top}`}
+          key={`${rect.left}:${rect.top}:${rect.width}`}
           testID="board-line-thin"
           style={{ position: 'absolute', backgroundColor: lineColour, ...rect }}
         />
       ))}
       {walls.map((rect) => (
         <View
-          key={`${rect.left}:${rect.top}`}
+          key={`${rect.left}:${rect.top}:${rect.width}`}
           testID="board-line-wall"
           style={{ position: 'absolute', backgroundColor: wallColour, ...rect }}
         />
