@@ -39,7 +39,7 @@ Every setting that the player can pick must take at most 2 s: rows and columns f
    (SUD-04).
 4. The same request gives the same puzzle on Android, iOS and WebAssembly. The crate uses no clock and no hash order.
 5. A work limit counts work, not time. When it stops the search, the app gets the best puzzle with its real level.
-   Its value comes from times on the phone. Until then no limit applies.
+   The limit is 900 000 units. The value comes from times on the phone.
 6. The TypeScript solver and grader stay in `@sudoku/core`. They grade scans and give hints. A test grades the Rust
    puzzles with them, so that the two rule sets do not drift apart.
 7. The targets:
@@ -58,15 +58,40 @@ Every setting that the player can pick must take at most 2 s: rows and columns f
     least 3 times as many cells as the maximum size. At maximum size 4 with an even number of rows and of columns,
     every region has 4 cells. No other layout exists.
 
+## Results (2026-12-24)
+
+`sweep` of the crate ran every setting. Its lines are in
+[`sweep.csv`](../../research/2026-12-23-tectonic-generator-performance/sweep.csv). The
+[quality record](../10-quality-requirements.md#105-measurements-on-the-device) holds the phone times.
+
+- **Time:** each setting that the phone run timed takes at most 1.82 s. The run timed about 100 settings, not all
+  settings.
+- **Easy:** all 3 019 settings pass.
+- **Medium:** 2 771 pass, 192 miss. 182 of the misses have enough level hits and miss the range bar.
+- **Hard:** 1 932 pass, 712 miss.
+- **Expert:** 2 588 pass, 267 miss.
+- The other settings have no hit of their level.
+- Medium and Expert miss only on grids of 130 cells or less. Above that size, each Medium and Expert setting passes.
+- At maximum region size 9, 459 of 516 Hard settings with a hit of the level miss.
+- At maximum region size 4, no Hard setting with a hit of the level passes.
+
+These misses need a decision of the developer (decision 8, steps 2 to 4). Possible fixes, none of them tested:
+
+| Miss | Possible fix |
+| --- | --- |
+| Range only, mostly Medium on small grids | Step 2: a lower range bar, or wider ranges for small grids. One hard step on 20 cells is 5 per 100 cells |
+| Hard at maximum region size 9 | A faster carver and grade, so that more patches fit in the limit. Or step 4: more than 2 s |
+| Hard at maximum region size 4 | Step 3: a new meaning of Hard. Without a limit, it still misses |
+
 ## Consequences
 
 - A new clone needs Rust with the WebAssembly target. A phone build needs the targets of its platform. CI installs
   them.
 - A seed gives another puzzle than before. A saved game holds its layout and givens, so it does not change.
 - A change to a solving rule needs the change in Rust and in TypeScript.
-- On a computer, Hard at maximum region size 4 misses the hit target. The phone run decides the next step.
-- A preset level is switched on only when it passes the targets on the phone. This ADR does not change the offered
-  pairs of [ADR-036](adr-036-tectonic-second-game.md).
+- Hard at maximum region size 4 misses the hit target.
+- A preset level is switched on only when it passes the targets on the phone. Hard is on at 8 × 7 and 11 × 9. An
+  amendment of [ADR-036](adr-036-tectonic-second-game.md) records the pairs.
 
 ## Reassessment Triggers
 

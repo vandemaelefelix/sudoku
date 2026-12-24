@@ -115,6 +115,8 @@ generation. The record holds a first generation time per level, measured on a Ma
 
 ### Tectonic generation on the reference Android phone
 
+This table is the TypeScript generator, which ADR-038 removes. The next section has the Rust generator.
+
 Measured on 2026-12-15 on the OnePlus 6T (ONEPLUS_A6013, Android 11). The build is the development variant in Release, on
 Hermes, from the branch of issue 312. `generateTectonic` ran with seeds 1 to 12 for each pair. The time is the
 generation alone. The cold start of QR-12 adds the native launch and the home screen, so a pair needs a margin below 2 s.
@@ -139,3 +141,45 @@ With 12 seeds the p95 is the slowest seed. The generation of every offered pair 
 11 x 9 is outside QR-12 by the generation alone. Expert at 8 x 7 has no margin. Hard misses the bar at 8 x 7 and
 11 x 9 and hits 5 and 7 of 12, so it stays off (ADR-036). Off-thread generation (TF-37) hides the wait but does not
 shorten it.
+
+### The Rust generator on the reference Android phone
+
+Measured on 2026-12-24 on the OnePlus 6T (Android 11), with [ADR-038](adr/adr-038-rust-tectonic-generator.md) and a
+work limit of 900 000 units. The time is the Rust code alone, in a command-line program that `adb shell` runs
+(`sweep time` of the crate). The time of the app adds the call through the module and the JSON. The app was not
+installed for this run, so these times are not verified in the app. The seeds are 0 to 11.
+
+Preset settings (maximum region size 5):
+
+| Size | Level | Level hits | Range hits | Slowest | Offered |
+| --- | --- | --- | --- | --- | --- |
+| 5 x 4 | Easy | 12/12 | 12/12 | 2 ms | yes |
+| 5 x 4 | Medium | 12/12 | 10/12 | 25 ms | yes |
+| 5 x 4 | Hard | 12/12 | 4/12 | 410 ms | no, range |
+| 5 x 4 | Expert | 12/12 | 2/12 | 55 ms | no, range |
+| 8 x 7 | Easy | 12/12 | 12/12 | 2 ms | yes |
+| 8 x 7 | Medium | 12/12 | 12/12 | 6 ms | yes |
+| 8 x 7 | Hard | 12/12 | 11/12 | 210 ms | yes |
+| 8 x 7 | Expert | 12/12 | 12/12 | 35 ms | yes |
+| 11 x 9 | Easy | 12/12 | 12/12 | 4 ms | yes |
+| 11 x 9 | Medium | 12/12 | 12/12 | 4 ms | yes |
+| 11 x 9 | Hard | 12/12 | 12/12 | 161 ms | yes |
+| 11 x 9 | Expert | 12/12 | 12/12 | 61 ms | yes |
+
+The slowest settings of the list, all inside 2 s:
+
+| Setting (rows x cols / maximum region size) | Level | Level hits | Range hits | Slowest |
+| --- | --- | --- | --- | --- |
+| 25 x 25 / 9 | Hard | 9/12 | 9/12 | 1.82 s |
+| 25 x 25 / 8 | Hard | 11/12 | 11/12 | 1.69 s |
+| 25 x 25 / 7 | Hard | 12/12 | 12/12 | 1.35 s |
+| 25 x 25 / 5 | Hard | 12/12 | 12/12 | 1.16 s |
+| 16 x 16 / 9 | Hard | 12/12 | 12/12 | 1.15 s |
+| 11 x 9 / 9 | Hard | 9/12 | 9/12 | 1.11 s |
+| 8 x 7 / 9 | Hard | 6/12 | 3/12 | 0.96 s |
+
+- Over 40 seeds at a limit of 1 000 000 units, 25 x 24 / 9 Hard took 1.96 s. That is why the limit is 900 000.
+- Over 100 seeds without a limit, the slowest Expert puzzle took 1.67 s (25 x 25 / 5). 25 x 12 took 0.38 s and
+  21 x 22 took 1.03 s, both at maximum region size 5. The first carve and the grade have no work limit.
+- One work unit takes a different time for each size: from 430 to 2 000 units in 1 ms.
+- The 20 fixed requests of `hashes.json` gave the fixed puzzles on the phone. A test program of the crate ran them.
