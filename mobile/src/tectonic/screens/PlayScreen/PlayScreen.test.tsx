@@ -284,7 +284,7 @@ describe('the loading overlay of New puzzle', () => {
     jest.mocked(native.generate).mockRejectedValueOnce(new Error('the native module failed'))
     await act(async () => mockProps?.onNewPuzzle())
     await waitFor(() => expect(overlay()).toBeNull())
-    expect(alert).toHaveBeenCalledWith('No grid could be made for these settings. Try another size or area size.')
+    expect(alert).toHaveBeenCalledWith('The new puzzle could not start. Try again.')
     expect((await storage.puzzles.current('tectonic'))?.id).toBe(first?.id)
     alert.mockRestore()
   })

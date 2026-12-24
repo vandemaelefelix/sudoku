@@ -51,7 +51,7 @@ export function PlayScreen() {
         const { rows, cols } = progress.game.layout
         setLoading({ rows, cols, level: progress.level })
       },
-      onFailed: () => Alert.alert(intl.formatMessage({ id: 'tectonic.custom.noGrid' })),
+      onFailed: () => Alert.alert(intl.formatMessage({ id: 'tectonic.newPuzzle.failed' })),
     })
     const shown = show(started)
     if (covered) setLoading(null)

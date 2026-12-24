@@ -416,6 +416,7 @@ export const en = {
   'tectonic.custom.regionOption': 'Up to {count}',
   'tectonic.custom.difficultyTitle': 'Difficulty',
   'tectonic.custom.start': 'Start',
+  'tectonic.newPuzzle.failed': 'The new puzzle could not start. Try again.',
   'tectonic.custom.noGrid': 'No grid could be made for these settings. Try another size or area size.',
   'tectonic.loading.label': 'Making your {rows} by {cols} puzzle',
   'tectonic.game.caption': '{level} · {rows} by {cols}',
