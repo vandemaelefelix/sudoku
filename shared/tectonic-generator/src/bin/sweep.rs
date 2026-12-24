@@ -1,9 +1,7 @@
 //! Measures the targets of ADR-038. It needs no device, but `time` also runs on a phone.
 //!
-//! `sweep all` runs every setting with 12 seeds and prints one CSV line for each.
-//!
-//! `sweep misses` reads settings from the input. A setting that misses with 12 seeds runs with more, up to 100. A
-//! level without a hit also runs 100 single attempts without a work limit, to see if it exists.
+//! `sweep all` runs every setting with 12 seeds and prints one CSV line for each. A setting that misses with them runs
+//! with more, up to 100. A level without a hit also runs 100 single attempts without a work limit, to see if it exists.
 //!
 //! `sweep time [--limit N] [--seeds N] [--per-seed] rows cols max level ...` times settings on one core, one puzzle
 //! at a time. Without settings, it reads them from the input, one on each line.
@@ -83,22 +81,20 @@ impl Hits {
 }
 
 /// The CSV line of one setting: rows, cols, max, level, seeds, level hits, range hits, the largest work in thousands,
-/// and the result: `pass`, `miss`, or `none` for a level without a hit. With `extend`, a setting that misses with 12
-/// seeds runs with more, and a level without a hit is looked for without a work limit.
-fn measure(setting: Setting, extend: bool) -> String {
+/// and the result: `pass`, `miss`, or `none` for a level without a hit.
+fn measure(setting: Setting) -> String {
     let mut hits = Hits::default();
     while hits.seeds < FEW_SEEDS {
         hits.add(setting, &setting.generate(hits.seeds, WORK_LIMIT));
     }
-    if extend && !hits.passes() {
+    if !hits.passes() {
         while hits.seeds < MANY_SEEDS && !(hits.seeds >= ENOUGH_SEEDS && hits.cannot_pass()) {
             hits.add(setting, &setting.generate(hits.seeds, WORK_LIMIT));
         }
     }
     // One attempt without a work limit for each seed. All attempts would take hours for a level that does not exist.
-    let none = extend
-        && hits.level == 0
-        && !(0..MANY_SEEDS).any(|seed| setting.generate_with(seed, u64::MAX, 1).level == setting.level);
+    let none =
+        hits.level == 0 && !(0..MANY_SEEDS).any(|seed| setting.generate_with(seed, u64::MAX, 1).level == setting.level);
     let result = if none {
         "none"
     } else if hits.passes() {
@@ -126,14 +122,14 @@ fn every_setting() -> Vec<Setting> {
 }
 
 /// Prints each line when its setting is done, so that a long run can stop early. Sort the lines after the run.
-fn sweep(settings: &[Setting], extend: bool) {
+fn sweep(settings: &[Setting]) {
     println!("rows,cols,max,level,seeds,levelHits,rangeHits,kiloWork,result");
     let next = AtomicUsize::new(0);
     std::thread::scope(|scope| {
         for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get()) {
             scope.spawn(|| {
                 while let Some(&setting) = settings.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    println!("{}", measure(setting, extend));
+                    println!("{}", measure(setting));
                 }
             });
         }
@@ -194,11 +190,8 @@ fn time(mut args: Vec<String>) {
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        Some("all") => sweep(&every_setting(), false),
-        Some("misses") => sweep(&read_settings(), true),
+        Some("all") => sweep(&every_setting()),
         Some("time") => time(args.split_off(1)),
-        _ => eprintln!(
-            "usage: sweep all | sweep misses | sweep time [--limit N] [--seeds N] [--per-seed] rows cols max level"
-        ),
+        _ => eprintln!("usage: sweep all | sweep time [--limit N] [--seeds N] [--per-seed] rows cols max level"),
     }
 }
