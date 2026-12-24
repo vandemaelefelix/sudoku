@@ -138,3 +138,16 @@ The ADRs and constraints below got an additive amendment section of 2026-12-15, 
 | ADR-012 | One-game rule found. Decision 2 ("One game in progress") becomes one game per game type. Storage migration issue #313 amends it |
 | ADR-023 | One-game rule found. Best time and stats take a `game` argument. The stats issue #318 amends it (best time per game, level and size) |
 | ADR-028 | One-game rule found. The sync record has no `game` field. The API issue #316 amends it |
+
+## Amendment 2026-12-24: Rust generates the puzzles
+
+[ADR-038](adr-038-rust-tectonic-generator.md) moves puzzle generation to Rust. The sizes, the pairs, the preset rule
+and the scanner of this ADR stay.
+
+- Decision 2: the same identity gives the same puzzle. The puzzles differ from those of the TypeScript generator.
+- Decision 4: the generator never carves above the requested level, so it reveals no givens. When no attempt reaches
+  the level, it gives the puzzle of the nearest lower level and shows the real level.
+- Decision 4: the generator has at most 200 attempts, and at most 20 layout tries in each. It gives an error when no
+  layout succeeds.
+- The result of issue 311 in decision 3 is about the TypeScript generator. A new run on the phone decides the Hard
+  pairs.
