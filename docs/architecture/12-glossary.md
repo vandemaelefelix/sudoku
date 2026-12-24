@@ -330,7 +330,14 @@ status: DRAFT
 | Game type | Sudoku or Tectonic. Each has one live game, its own best times and its own sizes |
 | Size | The rows × columns of a Tectonic grid: Small 5 × 4, Medium 8 × 7, Large 11 × 9. ADR-036 |
 | Pair | A size and a level that the Tectonic generator offers together, such as 8 × 7 and Expert. ADR-036 |
-| Maximum region size | The most cells that one region of a generated Tectonic game may have, from 4 to 9 (from 5 on a grid over 64 cells). Default: 5, or 6 when a side is over 12 |
+| Maximum region size | The most cells that one region of a generated Tectonic game may have, from 4 to 9 (from 5 on a grid over 64 cells). Default: 5, or 6 when a side is over 12. It is a ceiling: smaller regions occur, down to 1 cell. Each puzzle has at least one region of this size, or of the largest size that fits the grid |
+| Hard step | A solving step that is not a naked single or a hidden single |
+| Level hit | A generated Tectonic puzzle whose level is the level that the player asked for |
+| Range hit | A level hit whose hard steps per 100 cells fall inside the range for its level and maximum region size |
+| Level that exists | A level that a Tectonic setting (rows, columns, maximum region size) reaches at least once in 100 puzzles, without a work limit |
+| Attempt | One try of the Tectonic generator: a layout, a carve and an adjustment. Each has its own random sequence from the seed and its index (ADR-038) |
+| Work limit | The fixed amount of work after which the generator stops the search. It counts steps in the order of the attempts, not time. So the same seed gives the same puzzle on every device and on any number of threads |
+| Tectonic generator | The Rust code that makes a Tectonic puzzle, in `shared/tectonic-generator/`. It lays out the regions, carves the givens and grades the puzzle (ADR-038) |
 | Preset game | A generated Tectonic game with the rows, columns and maximum region size of Small, Medium or Large (maximum 5), at a real level offered for that size. The settings decide, not the button. It counts for best times and stats |
 | Custom game | A generated Tectonic game that is not a preset game. It shows in History and counts for the streak. It does not count for best times, win rate or games played |
 | Tectonic techniques | The six techniques of Tectonic: naked single, hidden single, shared neighbour, naked subset, hidden subset and trial and error. Trial and error is Expert. ADR-036 |

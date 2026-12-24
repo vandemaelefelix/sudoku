@@ -1,8 +1,9 @@
-import { createTectonicGame, generateTectonic, type TectonicSession } from '@sudoku/core'
+import { createTectonicGame, type TectonicSession } from '@sudoku/core'
+import { sampleTectonic } from '@modules/tectonic-generator/wasm.testkit'
 
 /** A generated 5 x 4 puzzle of a fixed seed, with no time played. */
 export function sampleSession(seed = 1): TectonicSession {
-  return { ...createTectonicGame(generateTectonic(seed, 5, 4, 'easy')), playedMs: 0, hintsUsed: 0 }
+  return { ...createTectonicGame(sampleTectonic(seed, 5, 4, 'easy')), playedMs: 0, hintsUsed: 0 }
 }
 
 /** The first empty cell, and a digit that is not its solution but fits its region size. */

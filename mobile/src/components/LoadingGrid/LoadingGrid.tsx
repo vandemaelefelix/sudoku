@@ -53,7 +53,7 @@ function ShimmerGridCanvas({ rows, cols, cellSize }: { rows: number; cols: numbe
       return
     }
     phase.set(0)
-    // Runs on the UI thread so the shimmer keeps moving while generation blocks the JS thread.
+    // Runs on the UI thread, so the shimmer does not wait for the JS thread.
     phase.set(withRepeat(withTiming(1, { duration: SHIMMER_PERIOD * 1000, easing: Easing.linear }), -1, false))
     return () => cancelAnimation(phase)
   }, [phase, reduced])
@@ -127,7 +127,7 @@ export function LoadingGrid({ target }: LoadingGridProps) {
           )}
           style={styles.screen}
         >
-          {/* Android can lay out the Modal without the navigation area, and generation blocks the correction. */}
+          {/* Android can lay out the Modal without the navigation area. The underlay covers that gap. */}
           <View testID="tectonic-loading-underlay" style={styles.underlay} />
           <Text style={styles.caption}>
             {intl.formatMessage(

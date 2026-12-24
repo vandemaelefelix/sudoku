@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics'
 import { AccessibilityInfo } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 import { UnistylesRuntime } from 'react-native-unistyles'
-import { MAX_MISTAKES } from '@sudoku/core'
+import { MAX_MISTAKES, planTectonicHint } from '@sudoku/core'
 import { NO_PULSE } from '@/constants/pulse.constants'
 import { LOST_HOLD_MS } from '@/gameKit/components/GameOverSheet/GameOverSheet.constants'
 import { useCellPulse } from '@/hooks/usePulse'
@@ -435,7 +435,9 @@ describe('the hint (TF-24)', () => {
 const thuds = () => jest.mocked(Haptics.impactAsync).mock.calls.filter(([style]) => style === 'medium').length
 
 // The card is modal once the game is won, so a cell may be gone before the loop ends.
-const win = () => empties.forEach((cell) => screen.queryByTestId(`tectonic-cell-${cell}`) && fill(cell))
+// The same digit a second time removes it, so a caller skips a cell that is filled.
+const win = (filled?: number) =>
+  empties.forEach((cell) => cell !== filled && screen.queryByTestId(`tectonic-cell-${cell}`) && fill(cell))
 const renderFinish = (finish: Parameters<typeof GameScreen>[0]['finish']) => {
   const props = { onBack: jest.fn(), onNewPuzzle: jest.fn(), onRetry: jest.fn() }
   render(<GameScreen start={session} level="medium" finish={finish} {...props} />)
@@ -501,7 +503,8 @@ describe('the finish card (TF-18, TF-79)', () => {
     press('tectonic-tool-hint')
     press('tectonic-hint-answer')
     press('tectonic-hint-fill')
-    win()
+    const plan = planTectonicHint(session)
+    win(plan !== null && plan.kind !== 'mistake' ? plan.answer.cell : undefined)
     expect(screen.getByTestId('tectonic-finish')).toBeTruthy()
     expect(screen.queryByTestId('tectonic-finish-new-best')).toBeNull()
     expect(screen.getByTestId('tectonic-finish-best')).toHaveTextContent(/Best\s*01:00/)

@@ -23,7 +23,7 @@ sudoku/
 │   ├── src/components/      # UI that more than one feature uses: Icon, Toggle, Screen, FramedCard, CardRow, PanelButton
 │   ├── src/hooks/           # hooks that more than one feature uses: useEased, usePulse
 │   ├── src/utils/           # code that more than one feature uses: geometry, homography, logs, the final grid type
-│   ├── modules/             # local Expo modules, native code with a TypeScript entry: camera-zoom-info
+│   ├── modules/             # local Expo modules, native code with a TypeScript entry: camera-zoom-info, tectonic-generator
 │   └── assets/models/       # promoted model files + manifest.json (committed)
 ├── ml/                      # Python (uv): training, evaluation, export, promote
 │   ├── src/
@@ -42,6 +42,7 @@ sudoku/
 ├── web/                     # static site on Vercel: home page, privacy policy
 ├── shared/
 │   ├── core/                # @sudoku/core: common/, sudoku/, tectonic/. Pure TS
+│   ├── tectonic-generator/  # Rust crate: the Tectonic generator for WebAssembly, Android and iOS
 │   ├── sync-contract/       # zod schemas of the sync API, shared by the app and the Lambda
 │   ├── model-contract/      # model contract and data formats shared by ml/ and the app (plain files)
 │   └── fixtures/            # plain files that Python and TypeScript both read
@@ -80,11 +81,13 @@ flowchart TB
 
 | Block | Responsibility | Depends on | Must not depend on |
 | --- | --- | --- | --- |
-| **@sudoku/core** | Board model, rule checks, a backtracking solver (uniqueness), a technique solver (grading and hints), the generator ([ADR-011](adr/adr-011-puzzle-generation-and-hints.md)), the streak, the counted-game rule for the best time and the clock format ([ADR-023](adr/adr-023-player-stats.md)) | nothing | React Native, Expo, any I/O (SUD-04) |
+| **@sudoku/core** | Board model, rule checks, a backtracking solver (uniqueness), a technique solver (grading and hints), the Sudoku generator ([ADR-011](adr/adr-011-puzzle-generation-and-hints.md)), the streak, the counted-game rule for the best time and the clock format ([ADR-023](adr/adr-023-player-stats.md)) | nothing | React Native, Expo, any I/O (SUD-04) |
 | **Game UI** | Playing: input, notes, undo, timer, mistake highlighting, stats screens. One game session (`createGameSession`) holds the game in progress: the reducer, the clock, the pause and the saves. One puzzle start (`createPuzzleStart`) starts every game: from a level, from a scan, a new puzzle and a retry | @sudoku/core, local storage | the scanner (SUD-03), account, sync (ADR-028) |
 | **Scan UI** | Camera screen, live outline, lock-on, capture, transition animation, correction screen. The capture session holds the state from lock-on to the review. The correction session holds the state of the review | scanner module, @sudoku/core (to validate and solve the corrected grid) | scanner internals |
 | **scanner module** | Frame → corners (live). Photo + corners → 81 recognised cells (on capture). Loads the promoted model | VisionCamera, fast-opencv, fast-tflite (ADR-002), the promoted model | the game UI, local storage |
 | **Shared utils** (`src/utils/`) | Geometry types, the one homography implementation, development logs, the `FinalGrid` type. Code that more than one feature uses | nothing in the app | React, React Native, any feature folder |
+| **Tectonic generator** (`shared/tectonic-generator/`) | Rust crate. Generates Tectonic puzzles. Builds to WebAssembly for tests on a computer, and to native libraries for the phone | nothing in the app or in `shared/core/` | React Native, Expo |
+| **Tectonic generator module** (`mobile/modules/tectonic-generator/`) | Expo module that loads the native library and runs the generator on one background queue. It stops when the module is destroyed. Builds the crate with `--locked` | Tectonic generator crate, Expo Modules | the game UI |
 | **Shared components** (`src/components/`) | UI that more than one feature uses, for example `Icon`, `Screen`, `FramedCard` and `PanelButton` | the theme, `src/utils/`, `src/hooks/`, `src/preferences/` | any feature folder |
 | **Shared hooks** (`src/hooks/`) | Hooks that more than one feature uses: `useEased`, `useSystemReduceMotion` and `usePulse` | the theme, `src/utils/`, `src/constants/` | any feature folder |
 | **Preferences** (`src/preferences/`) | The saved settings: `SettingsRepository`, the setting store, `useSettingValue` and `useHaptics` ([ADR-012](adr/adr-012-local-persistence.md)) | expo-sqlite, `src/utils/` | any feature folder |

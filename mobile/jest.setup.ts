@@ -250,6 +250,20 @@ jest.mock('expo-network', () => ({
   getNetworkStateAsync: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })),
 }))
 
+// The Tectonic generator is native. Tests run the same Rust code as WebAssembly (`just build-generator`).
+jest.mock('@modules/tectonic-generator/native', () => {
+  type MockKit = typeof import('./modules/tectonic-generator/wasm.testkit')
+  let mockGenerate: ReturnType<MockKit['loadGenerator']> | undefined
+  return {
+    native: {
+      generate: jest.fn(async (...request: Parameters<ReturnType<MockKit['loadGenerator']>>) => {
+        mockGenerate ??= jest.requireActual<MockKit>('./modules/tectonic-generator/wasm.testkit').loadGenerator()
+        return mockGenerate(...request)
+      }),
+    },
+  }
+})
+
 // expo-crypto is native. Tests get a real v4 UUID from Node.
 jest.mock('expo-crypto', () => ({ randomUUID: () => require('node:crypto').randomUUID() }))
 

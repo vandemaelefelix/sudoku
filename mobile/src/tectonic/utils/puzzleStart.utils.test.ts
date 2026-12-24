@@ -1,8 +1,15 @@
-import { generateTectonic, makeTectonicPuzzle } from '@sudoku/core'
+import { makeTectonicPuzzle } from '@sudoku/core'
+import { sampleTectonic } from '@modules/tectonic-generator/wasm.testkit'
+import { holdGeneration } from '@modules/tectonic-generator/hold.testkit'
+import { native } from '@modules/tectonic-generator/native'
 import { createMemoryStorage } from '@/storage'
+import { SEED_COUNT } from '@/tectonic/constants/start.constants'
 import { createTectonicStart } from './puzzleStart.utils'
 
 const size = { rows: 5, cols: 4 }
+
+/** Lets every pending promise step run, up to the held generation. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 function setup(answer = true) {
   const { puzzles } = createMemoryStorage()
@@ -39,10 +46,14 @@ it('keeps the live game and gives null when the player cancels', async () => {
   expect((await puzzles.current('tectonic'))?.id).toBe(first?.id)
 })
 
-it('stores the real level when the generator returns another level', async () => {
-  const { start } = setup()
-  const started = await start.newGame({ rows: 8, cols: 7 }, 'expert')
-  expect(started?.level).toBe(generateTectonic(7, 8, 7, 'expert').level)
+// A 2 x 2 grid needs no Expert technique, so every seed misses the level (TF-35).
+it.each([1, 2, 7])('stores the real level of a level miss, seed %d', async (seed) => {
+  const { puzzles } = createMemoryStorage()
+  const random = () => seed / SEED_COUNT
+  const start = createTectonicStart({ puzzles, owner: null, confirmReplace: jest.fn(), random })
+  const started = await start.newGame({ rows: 2, cols: 2 }, 'expert', undefined, { maxRegionSize: 4 })
+  expect(started).toMatchObject({ seed, level: 'easy' })
+  expect((await puzzles.current('tectonic'))?.level).toBe('easy')
 })
 
 it('asks nothing for a new puzzle or a retry', async () => {
@@ -60,9 +71,47 @@ it('starts a generated game of the size and records it as the live Tectonic game
   expect(opened).toHaveBeenCalledTimes(1)
   expect(started).toMatchObject({ source: 'generated', seed: 7, game: { playedMs: 0, hintsUsed: 0 } })
   expect(started?.game.layout).toMatchObject(size)
-  expect(started?.game.givens).toEqual(generateTectonic(7, 5, 4, 'easy').givens)
+  expect(started?.game.givens).toEqual(sampleTectonic(7, 5, 4, 'easy').givens)
   expect(await puzzles.current('tectonic')).toMatchObject({ id: started?.id })
   expect(await puzzles.current('sudoku')).toBeNull()
+})
+
+it('opens the game only after generation resolves, and refuses a second start until then', async () => {
+  const { start, puzzles } = setup()
+  const release = holdGeneration()
+  const opened = jest.fn()
+  const starting = start.newGame(size, 'easy', opened)
+  await settle()
+  expect(opened).not.toHaveBeenCalled()
+  expect(await puzzles.current('tectonic')).toBeNull()
+  expect(await start.newGame(size, 'easy')).toBeNull()
+  release()
+  expect(await starting).not.toBeNull()
+  expect(opened).toHaveBeenCalledTimes(1)
+})
+
+it('gives the error to onFailed and opens nothing when generation rejects', async () => {
+  const { start, puzzles } = setup()
+  const error = new Error('the native module failed')
+  jest.mocked(native.generate).mockRejectedValueOnce(error)
+  const opened = jest.fn()
+  const onFailed = jest.fn()
+  expect(await start.newGame(size, 'easy', opened, { onFailed })).toBeNull()
+  expect(opened).not.toHaveBeenCalled()
+  expect(onFailed).toHaveBeenCalledWith(error)
+  expect(await puzzles.current('tectonic')).toBeNull()
+})
+
+it('runs the overlay hooks of a new puzzle', async () => {
+  const { start } = setup()
+  const first = await start.newGame(size, 'easy')
+  const beforeGenerate = jest.fn().mockResolvedValue(undefined)
+  const onFailed = jest.fn()
+  await start.newPuzzle(first!, { beforeGenerate, onFailed })
+  expect(beforeGenerate).toHaveBeenCalledTimes(1)
+  jest.mocked(native.generate).mockRejectedValueOnce(new Error('the native module failed'))
+  expect(await start.newPuzzle(first!, { beforeGenerate, onFailed })).toBeNull()
+  expect(onFailed).toHaveBeenCalledTimes(1)
 })
 
 it('gives null while another start runs', async () => {
@@ -109,7 +158,7 @@ it('gives a new puzzle of a large grid with maximum region size 4 a size of 5', 
 })
 
 describe('playScan', () => {
-  const made = generateTectonic(1, 5, 4, 'medium')
+  const made = sampleTectonic(1, 5, 4, 'medium')
   const scan = {
     puzzle: makeTectonicPuzzle(made.layout, made.givens),
     solution: made.solution,

@@ -65,11 +65,10 @@ export type { Layout as TectonicLayout, Puzzle as TectonicPuzzle } from './tecto
 export { findConflicts as findTectonicConflicts, isComplete as isTectonicComplete } from './tectonic/rules'
 export type { Conflict as TectonicConflict } from './tectonic/rules'
 export { colourRegions as colourTectonicRegions, TINT_COUNT as TECTONIC_TINT_COUNT } from './tectonic/colouring'
-export { generate as generateTectonic, MIN_MAX_REGION_SIZE as TECTONIC_MIN_MAX_REGION_SIZE } from './tectonic/generator'
 export type {
   GeneratedPuzzle as TectonicGeneratedPuzzle,
   GenerateOptions as TectonicGenerateOptions,
-} from './tectonic/generator'
+} from './tectonic/generated'
 export {
   defaultMaxRegionSize as defaultTectonicMaxRegionSize,
   isAllowedPair as isTectonicPairAllowed,

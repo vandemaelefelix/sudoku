@@ -1,0 +1,372 @@
+// A port of shared/core/src/tectonic/carver*.ts, for a timing experiment only.
+use std::rc::Rc;
+use std::time::Instant;
+
+const M: usize = 9;
+fn fact_of(cell: usize, bit: u32) -> usize { cell * M + bit.trailing_zeros() as usize }
+fn cell_of(f: usize) -> usize { f / M }
+fn bit_of(f: usize) -> u32 { 1 << (f % M) }
+fn is_open(m: u32) -> bool { m & m.wrapping_sub(1) != 0 }
+
+struct Step { premises: Vec<usize>, conclusions: Vec<usize> }
+struct Queue { items: Vec<usize>, queued: Vec<bool> }
+impl Queue {
+    fn new(n: usize) -> Self { Queue { items: Vec::new(), queued: vec![false; n] } }
+    fn push(&mut self, i: usize) { if !self.queued[i] { self.queued[i] = true; self.items.push(i) } }
+    fn pop(&mut self) -> Option<usize> { let i = self.items.pop(); if let Some(i) = i { self.queued[i] = false } i }
+}
+struct Input { name: String, level: usize, solution: Vec<u32>, region_of: Vec<usize>, regions: Vec<Vec<usize>>, peers: Vec<Vec<usize>>, order: Vec<usize> }
+
+struct Board<'a> {
+    inp: &'a Input,
+    full: Vec<u32>,
+    cands: Vec<u32>,
+    reason: Vec<Option<Rc<Step>>>,
+    dependents: Vec<Vec<Rc<Step>>>,
+    naked: Queue, hidden: Queue, shared: Queue, subsets: Queue,
+    changed_at: Vec<u64>,
+    clock: u64,
+    // trials
+    failed: Vec<Option<(u64, Vec<usize>)>>,
+    cause: Vec<Cause>,
+    cause_list: Vec<usize>,
+}
+#[derive(Clone, Copy)]
+enum Cause { None, Assumption, Naked(usize), Hidden(usize, usize, u32) }
+
+fn add_facts(cell: usize, out: &mut Vec<usize>, mut mask: u32) {
+    while mask != 0 { out.push(fact_of(cell, mask & mask.wrapping_neg())); mask &= mask - 1 }
+}
+
+impl<'a> Board<'a> {
+    fn ruled(&self, cell: usize) -> u32 { self.full[cell] & !self.cands[cell] }
+    fn touch_region(&mut self, r: usize) { self.hidden.push(r); self.shared.push(r); self.subsets.push(r) }
+    fn touch_cell(&mut self, c: usize) { self.naked.push(c); self.touch_region(self.inp.region_of[c]) }
+    fn mark_changed(&mut self, c: usize) {
+        self.clock += 1;
+        self.changed_at[c] = self.clock;
+        let inp = self.inp;
+        for &p in &inp.peers[c] { self.changed_at[p] = self.clock }
+    }
+    fn derive(&mut self, step: Step) {
+        let step = Rc::new(step);
+        for &f in &step.conclusions {
+            let c = cell_of(f);
+            self.cands[c] &= !bit_of(f);
+            self.reason[f] = Some(step.clone());
+            self.touch_cell(c);
+            self.mark_changed(c);
+        }
+        for &f in &step.premises { self.dependents[f].push(step.clone()) }
+    }
+    fn set_given(&mut self, c: usize) {
+        let mut concl = Vec::new();
+        add_facts(c, &mut concl, self.full[c] & !(1 << (self.inp.solution[c] - 1)));
+        let step = Rc::new(Step { premises: Vec::new(), conclusions: concl });
+        for &f in &step.conclusions { self.reason[f] = Some(step.clone()) }
+    }
+    fn new(inp: &'a Input) -> Self {
+        let n = inp.solution.len();
+        let r = inp.regions.len();
+        let mut b = Board {
+            inp,
+            full: inp.region_of.iter().map(|&id| (1u32 << inp.regions[id].len()) - 1).collect(),
+            cands: inp.solution.iter().map(|&d| 1u32 << (d - 1)).collect(),
+            reason: vec![None; n * M],
+            dependents: (0..n * M).map(|_| Vec::new()).collect(),
+            naked: Queue::new(n), hidden: Queue::new(r), shared: Queue::new(r), subsets: Queue::new(r),
+            changed_at: vec![0; n], clock: 0,
+            failed: (0..n * M).map(|_| None).collect(),
+            cause: vec![Cause::None; n * M],
+            cause_list: Vec::new(),
+        };
+        for c in 0..n { b.set_given(c) }
+        b
+    }
+
+    fn naked_single(&mut self, c: usize) {
+        let bit = self.cands[c];
+        if is_open(bit) { return }
+        let inp = self.inp;
+        let concl: Vec<usize> = inp.peers[c].iter().filter(|&&p| self.cands[p] & bit != 0).map(|&p| fact_of(p, bit)).collect();
+        if concl.is_empty() { return }
+        let mut prem = Vec::new();
+        add_facts(c, &mut prem, self.ruled(c));
+        self.derive(Step { premises: prem, conclusions: concl });
+    }
+    fn hidden_singles(&mut self, r: usize) {
+        let inp = self.inp;
+        let cells = &inp.regions[r];
+        let (mut once, mut twice) = (0u32, 0u32);
+        for &c in cells { twice |= once & self.cands[c]; once |= self.cands[c] }
+        let mut singles = once & !twice;
+        while singles != 0 {
+            let bit = singles & singles.wrapping_neg();
+            singles &= singles - 1;
+            let Some(&cell) = cells.iter().find(|&&c| self.cands[c] & bit != 0) else { continue };
+            if self.cands[cell] == bit { continue }
+            let prem = cells.iter().filter(|&&o| o != cell).map(|&o| fact_of(o, bit)).collect();
+            let mut concl = Vec::new();
+            add_facts(cell, &mut concl, self.cands[cell] & !bit);
+            self.derive(Step { premises: prem, conclusions: concl });
+        }
+    }
+    fn run_singles(&mut self, target: usize) -> bool {
+        loop {
+            if !is_open(self.cands[target]) { return true }
+            if let Some(c) = self.naked.pop() { self.naked_single(c); continue }
+            let Some(r) = self.hidden.pop() else { return false };
+            self.hidden_singles(r);
+        }
+    }
+    fn shared_neighbour(&mut self, r: usize) -> bool {
+        let inp = self.inp;
+        let cells = &inp.regions[r];
+        let mut free = 0u32;
+        for &c in cells { if is_open(self.cands[c]) { free |= self.cands[c] } }
+        let mut found = false;
+        while free != 0 {
+            let bit = free & free.wrapping_neg();
+            free &= free - 1;
+            let holders: Vec<usize> = cells.iter().copied().filter(|&c| self.cands[c] & bit != 0).collect();
+            if holders.len() < 2 { continue }
+            let concl: Vec<usize> = inp.peers[holders[0]].iter()
+                .filter(|&&o| self.cands[o] & bit != 0 && holders.iter().all(|&h| inp.peers[h].contains(&o)))
+                .map(|&o| fact_of(o, bit)).collect();
+            if concl.is_empty() { continue }
+            let prem = cells.iter().filter(|&&c| self.cands[c] & bit == 0).map(|&c| fact_of(c, bit)).collect();
+            self.derive(Step { premises: prem, conclusions: concl });
+            found = true;
+        }
+        found
+    }
+    fn naked_set(&mut self, open: &[usize], set: &[usize]) -> bool {
+        if open.len() <= set.len() { return false }
+        let union = set.iter().fold(0u32, |m, &c| m | self.cands[c]);
+        if union.count_ones() as usize != set.len() { return false }
+        let mut concl = Vec::new();
+        for &c in open { if !set.contains(&c) { add_facts(c, &mut concl, self.cands[c] & union) } }
+        if concl.is_empty() { return false }
+        let mut prem = Vec::new();
+        for &c in set { add_facts(c, &mut prem, self.ruled(c)) }
+        self.derive(Step { premises: prem, conclusions: concl });
+        true
+    }
+    fn hidden_set(&mut self, cells: &[usize], open: &[usize], set: &[u32]) -> bool {
+        if open.len() <= set.len() { return false }
+        let mask = set.iter().fold(0u32, |m, &b| m | b);
+        let holders: Vec<usize> = open.iter().copied().filter(|&c| self.cands[c] & mask != 0).collect();
+        if holders.len() != set.len() { return false }
+        let mut concl = Vec::new();
+        for &c in &holders { add_facts(c, &mut concl, self.cands[c] & !mask) }
+        if concl.is_empty() { return false }
+        let mut prem = Vec::new();
+        for &c in cells { if !holders.contains(&c) { add_facts(c, &mut prem, mask & self.full[c]) } }
+        self.derive(Step { premises: prem, conclusions: concl });
+        true
+    }
+    fn subset(&mut self, r: usize) -> bool {
+        let inp = self.inp;
+        let cells = &inp.regions[r];
+        let open: Vec<usize> = cells.iter().copied().filter(|&c| is_open(self.cands[c])).collect();
+        if open.len() < 3 { return false }
+        let n = open.len();
+        for a in 0..n {
+            for b in a + 1..n {
+                if self.naked_set(&open, &[open[a], open[b]]) { return true }
+                for c in b + 1..n { if self.naked_set(&open, &[open[a], open[b], open[c]]) { return true } }
+            }
+        }
+        let mut bits = Vec::new();
+        let mut free = open.iter().fold(0u32, |m, &c| m | self.cands[c]);
+        while free != 0 { bits.push(free & free.wrapping_neg()); free &= free - 1 }
+        let n = bits.len();
+        for a in 0..n {
+            for b in a + 1..n {
+                if self.hidden_set(cells, &open, &[bits[a], bits[b]]) { return true }
+                for c in b + 1..n { if self.hidden_set(cells, &open, &[bits[a], bits[b], bits[c]]) { return true } }
+            }
+        }
+        false
+    }
+    fn run_shared(&mut self) -> bool {
+        while let Some(r) = self.shared.pop() { if self.shared_neighbour(r) { return true } }
+        false
+    }
+    fn run_subsets(&mut self) -> bool {
+        while let Some(r) = self.subsets.pop() { if self.subset(r) { self.touch_region(r); return true } }
+        false
+    }
+
+    fn trial(&mut self, start: usize, start_bit: u32) -> bool {
+        let inp = self.inp;
+        let conclusion = fact_of(start, start_bit);
+        if let Some((at, cells)) = &self.failed[conclusion] {
+            if cells.iter().all(|&c| self.changed_at[c] <= *at) { return false }
+        }
+        let mut changed: Vec<usize> = Vec::new();
+        let mut cell_q: Vec<usize> = Vec::new();
+        let mut region_q: Vec<usize> = Vec::new();
+        macro_rules! rule {
+            ($c:expr, $bits:expr, $cause:expr) => {{
+                let c = $c; let bits: u32 = $bits;
+                let mut rest = bits;
+                while rest != 0 {
+                    let f = fact_of(c, rest & rest.wrapping_neg());
+                    if let Cause::None = self.cause[f] { self.cause_list.push(f) }
+                    self.cause[f] = $cause;
+                    rest &= rest - 1;
+                }
+                self.cands[c] &= !bits;
+                changed.push(c); cell_q.push(c); region_q.push(inp.region_of[c]);
+            }};
+        }
+        rule!(start, self.cands[start] & !start_bit, Cause::Assumption);
+        let contradiction: Option<Vec<usize>> = 'p: loop {
+            if let Some(cell) = cell_q.pop() {
+                let bit = self.cands[cell];
+                if is_open(bit) { continue }
+                for &peer in &inp.peers[cell] {
+                    if self.cands[peer] & bit == 0 { continue }
+                    rule!(peer, bit, Cause::Naked(cell));
+                    if self.cands[peer] == 0 {
+                        let mut empty = Vec::new();
+                        add_facts(peer, &mut empty, self.ruled(peer));
+                        break 'p Some(empty);
+                    }
+                }
+                continue;
+            }
+            let Some(region) = region_q.pop() else { break None };
+            let cells = &inp.regions[region];
+            let (mut once, mut twice) = (0u32, 0u32);
+            for &m in cells { twice |= once & self.cands[m]; once |= self.cands[m] }
+            let missing = ((1u32 << cells.len()) - 1) & !once;
+            if missing != 0 { break Some(cells.iter().map(|&m| fact_of(m, missing & missing.wrapping_neg())).collect()) }
+            let mut singles = once & !twice;
+            while singles != 0 {
+                let bit = singles & singles.wrapping_neg();
+                singles &= singles - 1;
+                if let Some(&h) = cells.iter().find(|&&m| self.cands[m] & bit != 0) {
+                    if self.cands[h] != bit { rule!(h, self.cands[h] & !bit, Cause::Hidden(region, h, bit)) }
+                }
+            }
+        };
+        let premises = contradiction.map(|mut todo| {
+            let mut prem = Vec::new();
+            let mut seen = vec![false; inp.solution.len() * M];
+            while let Some(f) = todo.pop() {
+                if seen[f] { continue }
+                seen[f] = true;
+                if cell_of(f) == start { continue }
+                match self.cause[f] {
+                    Cause::None => prem.push(f),
+                    Cause::Naked(c) => if c != start { add_facts(c, &mut todo, self.full[c] & !bit_of(f)) },
+                    Cause::Hidden(r, c, bit) => for &o in &inp.regions[r] { if o != c { todo.push(fact_of(o, bit)) } },
+                    Cause::Assumption => {}
+                }
+            }
+            prem
+        });
+        for f in std::mem::take(&mut self.cause_list) {
+            self.cands[cell_of(f)] |= bit_of(f);
+            self.cause[f] = Cause::None;
+        }
+        match premises {
+            None => { self.failed[conclusion] = Some((self.clock, changed)); false }
+            Some(p) => { self.derive(Step { premises: p, conclusions: vec![conclusion] }); true }
+        }
+    }
+    fn run_trials(&mut self, cells: &[usize]) -> bool {
+        for &c in cells {
+            let mask = self.cands[c];
+            if !is_open(mask) { continue }
+            let mut rest = mask;
+            while rest != 0 {
+                if self.trial(c, rest & rest.wrapping_neg()) { return true }
+                rest &= rest - 1;
+            }
+        }
+        false
+    }
+
+    fn remove(&mut self, cell: usize) -> bool {
+        let mut facts = Vec::new();
+        add_facts(cell, &mut facts, self.ruled(cell));
+        let mut found = vec![false; self.inp.solution.len() * M];
+        for &f in &facts { found[f] = true }
+        let mut k = 0;
+        while k < facts.len() {
+            let mut steps = std::mem::take(&mut self.dependents[facts[k]]);
+            steps.retain(|step| {
+                let mut used = false;
+                for &c in &step.conclusions {
+                    if !matches!(&self.reason[c], Some(r) if Rc::ptr_eq(r, step)) { continue }
+                    used = true;
+                    if !found[c] { found[c] = true; facts.push(c) }
+                }
+                used
+            });
+            self.dependents[facts[k]] = steps;
+            k += 1;
+        }
+        let previous: Vec<Option<Rc<Step>>> = facts.iter().map(|&f| self.reason[f].clone()).collect();
+        let mut cells = Vec::new();
+        let mut in_cells = vec![false; self.inp.solution.len()];
+        for &f in &facts { let c = cell_of(f); if !in_cells[c] { in_cells[c] = true; cells.push(c) } }
+        for &f in &facts { self.cands[cell_of(f)] |= bit_of(f) }
+        let inp = self.inp;
+        for &c in &cells {
+            self.mark_changed(c);
+            self.touch_cell(c);
+            for &p in &inp.peers[c] { self.touch_cell(p) }
+        }
+        let level = inp.level;
+        let solved = loop {
+            if self.run_singles(cell) { break true }
+            if level >= 1 && self.run_shared() {}
+            else if level >= 2 && self.run_subsets() {}
+            else if level >= 3 && self.run_trials(&cells) {}
+            else { break false }
+        };
+        while self.naked.pop().is_some() {}
+        while self.hidden.pop().is_some() {}
+        while self.shared.pop().is_some() {}
+        while self.subsets.pop().is_some() {}
+        for (k, &f) in facts.iter().enumerate() {
+            let c = cell_of(f);
+            if solved && self.cands[c] & bit_of(f) == 0 { continue }
+            self.reason[f] = previous[k].clone();
+            self.cands[c] &= !bit_of(f);
+        }
+        for &c in &cells { self.mark_changed(c) }
+        solved
+    }
+}
+
+fn nums<T: std::str::FromStr>(s: &str) -> Vec<T> where T::Err: std::fmt::Debug {
+    s.split(',').filter(|x| !x.is_empty()).map(|x| x.parse().unwrap()).collect()
+}
+
+fn main() {
+    let path = std::env::args().nth(1).expect("cases file");
+    for line in std::fs::read_to_string(path).unwrap().lines() {
+        let p: Vec<&str> = line.split(' ').collect();
+        let inp = Input {
+            name: p[0].into(), level: p[1].parse().unwrap(), solution: nums(p[2]), region_of: nums(p[3]),
+            regions: p[4].split(';').map(nums).collect(), peers: p[5].split(';').map(nums).collect(), order: nums(p[6]),
+        };
+        let mut best = f64::MAX;
+        let mut givens = vec![0u32; 0];
+        for _ in 0..5 {
+            let t = Instant::now();
+            let mut b = Board::new(&inp);
+            let mut g = inp.solution.clone();
+            for &c in &inp.order { if b.remove(c) { g[c] = 0 } }
+            best = best.min(t.elapsed().as_secs_f64() * 1000.0);
+            givens = g;
+        }
+        let g: Vec<String> = givens.iter().map(|d| d.to_string()).collect();
+        println!("{} {:.3} {}", inp.name, best, g.join(","));
+    }
+}

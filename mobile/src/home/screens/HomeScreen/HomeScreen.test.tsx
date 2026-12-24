@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router'
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import { Text } from 'react-native'
-import { createGame, createTectonicGame, generate, generateTectonic } from '@sudoku/core'
+import { createGame, createTectonicGame, generate } from '@sudoku/core'
+import { sampleTectonic } from '@modules/tectonic-generator/wasm.testkit'
 import { ConfirmReplaceProvider } from '@/components/ConfirmReplace'
 import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { createMemoryStorage, type GameStorage } from '@/storage'
@@ -165,13 +166,13 @@ describe('the game slider', () => {
     expect(await storage.puzzles.current('tectonic')).toMatchObject({ game: { layout: { rows: 5, cols: 4 } } })
   })
 
-  it('hides unavailable levels for Small', async () => {
+  it('offers every level for Small', async () => {
     renderHome()
     await act(async () => fireEvent.press(await screen.findByTestId('home-game-tectonic')))
     await act(async () => fireEvent.press(await screen.findByTestId('tectonic-size-small')))
     expect(await screen.findByTestId('tectonic-level-easy')).toBeTruthy()
-    expect(screen.queryByTestId('tectonic-level-expert')).toBeNull()
-    expect(screen.queryByTestId('tectonic-level-hard')).toBeNull()
+    expect(screen.getByTestId('tectonic-level-expert')).toBeTruthy()
+    expect(screen.getByTestId('tectonic-level-hard')).toBeTruthy()
   })
 
   it('closes the picker on Cancel and starts nothing', async () => {
@@ -211,7 +212,7 @@ describe('the game slider', () => {
       gameType: 'tectonic',
       level: 'easy',
       source: 'generated',
-      game: { ...createTectonicGame(generateTectonic(3, 5, 4, 'easy')), playedMs: 0, hintsUsed: 0 },
+      game: { ...createTectonicGame(sampleTectonic(3, 5, 4, 'easy')), playedMs: 0, hintsUsed: 0 },
       owner: null,
     })
     renderHome(storage)
@@ -231,7 +232,7 @@ describe('the game slider', () => {
       gameType: 'tectonic',
       level: 'easy',
       source: 'generated',
-      game: { ...createTectonicGame(generateTectonic(3, 5, 4, 'easy')), playedMs: 0, hintsUsed: 0 },
+      game: { ...createTectonicGame(sampleTectonic(3, 5, 4, 'easy')), playedMs: 0, hintsUsed: 0 },
       owner: null,
     })
     renderHome(storage)

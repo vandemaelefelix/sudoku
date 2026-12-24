@@ -115,6 +115,8 @@ generation. The record holds a first generation time per level, measured on a Ma
 
 ### Tectonic generation on the reference Android phone
 
+This table is the TypeScript generator, which ADR-038 removes. The next section has the Rust generator.
+
 Measured on 2026-12-15 on the OnePlus 6T (ONEPLUS_A6013, Android 11). The build is the development variant in Release, on
 Hermes, from the branch of issue 312. `generateTectonic` ran with seeds 1 to 12 for each pair. The time is the
 generation alone. The cold start of QR-12 adds the native launch and the home screen, so a pair needs a margin below 2 s.
@@ -139,3 +141,47 @@ With 12 seeds the p95 is the slowest seed. The generation of every offered pair 
 11 x 9 is outside QR-12 by the generation alone. Expert at 8 x 7 has no margin. Hard misses the bar at 8 x 7 and
 11 x 9 and hits 5 and 7 of 12, so it stays off (ADR-036). Off-thread generation (TF-37) hides the wait but does not
 shorten it.
+
+### The Rust generator on the reference Android phone
+
+Measured on 2026-12-24 on the OnePlus 6T (Android 11), with [ADR-038](adr/adr-038-rust-tectonic-generator.md) decision
+11: up to 4 threads and a work limit of 1 900 000 units. The time is the Rust code alone, in a command-line program that
+`adb shell` runs (`sweep time` of the crate). One puzzle ran at a time. The development app was in the foreground and
+the phone was at 27 to 34 °C. The time of the app adds the call through the module and the JSON. That time is not
+measured. The seeds are 0 to 11, where the text does not say another count.
+
+Preset settings (maximum region size 5):
+
+| Size | Level | Level hits | Range hits | Slowest | Offered |
+| --- | --- | --- | --- | --- | --- |
+| 5 x 4 | Easy | 12/12 | 12/12 | 4 ms | yes |
+| 5 x 4 | Medium | 12/12 | 12/12 | 45 ms | yes |
+| 5 x 4 | Hard | 12/12 | 12/12 | 1.04 s | yes |
+| 5 x 4 | Expert | 12/12 | 12/12 | 276 ms | yes |
+| 8 x 7 | Easy | 12/12 | 12/12 | 8 ms | yes |
+| 8 x 7 | Medium | 12/12 | 12/12 | 18 ms | yes |
+| 8 x 7 | Hard | 12/12 | 12/12 | 269 ms | yes |
+| 8 x 7 | Expert | 12/12 | 12/12 | 68 ms | yes |
+| 11 x 9 | Easy | 12/12 | 12/12 | 14 ms | yes |
+| 11 x 9 | Medium | 12/12 | 12/12 | 22 ms | yes |
+| 11 x 9 | Hard | 12/12 | 12/12 | 387 ms | yes |
+| 11 x 9 | Expert | 12/12 | 12/12 | 100 ms | yes |
+
+Slow settings of the list:
+
+| Setting (rows x cols / maximum region size) | Level | Level hits | Range hits | Slowest |
+| --- | --- | --- | --- | --- |
+| 25 x 25 / 9 | Hard | 12/12 | 12/12 | 1.07 s |
+| 25 x 25 / 8 | Hard | 12/12 | 12/12 | 0.97 s |
+| 25 x 24 / 8 | Hard | 12/12 | 12/12 | 0.86 s |
+| 23 x 23 / 9 | Hard | 12/12 | 12/12 | 1.35 s |
+| 16 x 16 / 9 | Hard | 11/12 | 11/12 | 1.75 s |
+| 11 x 9 / 9 | Hard | 11/12 | 11/12 | 1.51 s |
+| 8 x 7 / 9 | Hard | 12/12 | 12/12 | 1.24 s |
+| 8 x 8 / 4 | Hard | 1/12 | 1/12 | 0.83 s |
+
+- The slowest search of a timed setting took 1.93 s: 20 x 24 / 9 Hard, seed 0, 7 runs, 1.90 to 1.93 s.
+- Over 60 seeds, the slowest of 20 x 16, 24 x 9, 25 x 25, 23 x 23 and 25 x 24 (Hard, region size 8 or 9) took 1.84 s.
+- With a limit of 2 000 000 units, 20 x 24 / 9 Hard, seed 0 took 1.93 to 2.25 s. That is why the limit is 1 900 000.
+- The settings with the most work in the sweep are not timed. The sweep with the final generator did not run yet.
+- The fixed requests of `hashes.json` are not checked on the phone with the final generator. They pass on a computer.

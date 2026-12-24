@@ -23,17 +23,22 @@ const rank = (level: Level): number => LEVELS.indexOf(level)
 
 /**
  * Solves the state like a person: the singles in bulk, then the easiest other step, until it ends.
- * Returns the hardest level that it needed and whether the board is full at the end.
+ * Returns the hardest level that it needed, the steps that were not a single and whether the board is full at the end.
  * `skip` lists techniques that it may not use.
  */
-export function solveByTechnique(start: State, skip: readonly TechniqueId[] = []): { level: Level; complete: boolean } {
+export function solveByTechnique(
+  start: State,
+  skip: readonly TechniqueId[] = [],
+): { level: Level; complete: boolean; hardSteps: number } {
   const state = copyState(start)
   let level: Level = 'easy'
+  let hardSteps = 0
   for (;;) {
-    if (!propagate(state)) return { level, complete: false }
-    if (isFull(state)) return { level, complete: true }
+    if (!propagate(state)) return { level, complete: false, hardSteps }
+    if (isFull(state)) return { level, complete: true, hardSteps }
     const step = nextStep(state, ['nakedSingle', 'hiddenSingle', ...skip])
-    if (step === null || !applyStep(state, step)) return { level, complete: false }
+    if (step === null || !applyStep(state, step)) return { level, complete: false, hardSteps }
+    hardSteps++
     if (rank(TECHNIQUE_LEVEL[step.technique]) > rank(level)) level = TECHNIQUE_LEVEL[step.technique]
   }
 }

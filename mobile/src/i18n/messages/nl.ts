@@ -419,6 +419,7 @@ export const nl: Record<MessageId, string> = {
   'tectonic.custom.regionOption': 'Tot {count}',
   'tectonic.custom.difficultyTitle': 'Niveau',
   'tectonic.custom.start': 'Starten',
+  'tectonic.newPuzzle.failed': 'De nieuwe puzzel kon niet starten. Probeer het opnieuw.',
   'tectonic.custom.noGrid':
     'Er kon geen rooster worden gemaakt met deze instellingen. Probeer een ander formaat of een andere gebiedsgrootte.',
   'tectonic.loading.label': 'Je puzzel van {rows} bij {cols} wordt gemaakt',

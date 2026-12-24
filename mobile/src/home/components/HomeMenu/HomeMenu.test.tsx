@@ -224,11 +224,15 @@ describe('the game slider', () => {
     const { onTectonicSize, onTectonicCustom } = renderMenu(null, null, 'tectonic')
     expect(screen.queryByTestId('tectonic-level-easy')).toBeNull()
     fireEvent.press(screen.getByTestId('tectonic-size-small'))
-    expect(onTectonicSize).toHaveBeenLastCalledWith({ rows: 5, cols: 4, levels: ['easy', 'medium'] })
+    expect(onTectonicSize).toHaveBeenLastCalledWith({
+      rows: 5,
+      cols: 4,
+      levels: ['easy', 'medium', 'hard', 'expert'],
+    })
     fireEvent.press(screen.getByTestId('tectonic-size-medium'))
-    expect(onTectonicSize).toHaveBeenLastCalledWith({ rows: 8, cols: 7, levels: ['easy', 'medium', 'expert'] })
+    expect(onTectonicSize).toHaveBeenLastCalledWith({ rows: 8, cols: 7, levels: ['easy', 'medium', 'hard', 'expert'] })
     fireEvent.press(screen.getByTestId('tectonic-size-large'))
-    expect(onTectonicSize).toHaveBeenLastCalledWith({ rows: 11, cols: 9, levels: ['easy', 'medium', 'expert'] })
+    expect(onTectonicSize).toHaveBeenLastCalledWith({ rows: 11, cols: 9, levels: ['easy', 'medium', 'hard', 'expert'] })
     fireEvent.press(screen.getByTestId('tectonic-size-custom'))
     expect(onTectonicCustom).toHaveBeenCalledTimes(1)
   })

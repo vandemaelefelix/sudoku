@@ -107,3 +107,11 @@ Issue #365 adds `mobile/src/gameKit/` for components, hooks, utils and constants
 - Decision: `.gitattributes` makes every checkout use LF. `tools/layout/check-layout.mjs` lists it.
 - Consequence: an existing Windows checkout keeps CRLF until Git writes each file again.
 
+
+## Amendment 2026-12-24: a Rust crate in `shared/`
+
+[ADR-038](adr-038-rust-tectonic-generator.md) adds a Rust crate. Decisions 1 to 8 stay. The root does not change, so SUD-12 holds.
+
+- `shared/tectonic-generator/` holds the crate. It is not a pnpm package and not in the workspace.
+- `mobile/modules/tectonic-generator/` is the local Expo module that calls it.
+- The `target/` and `dist/` folders of the crate are not in git.

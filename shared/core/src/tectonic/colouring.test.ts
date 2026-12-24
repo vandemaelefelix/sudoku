@@ -1,22 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { createRandom } from '../common/random'
 import { colourRegions, isProperColouring, regionNeighbours, TINT_COUNT } from './colouring'
-import { randomFilledLayout } from './generator'
-import { layoutFromRegions, makeLayout, type Layout } from './layout'
-import { TECTONIC_SIZES } from './sizes'
-
-const SEEDS = 50
-
-function layouts(): Layout[] {
-  const result: Layout[] = []
-  for (const { rows, cols } of TECTONIC_SIZES) {
-    for (let seed = 0; seed < SEEDS; seed++) {
-      const built = randomFilledLayout(rows, cols, createRandom(seed))
-      if (built !== null) result.push(built.layout)
-    }
-  }
-  return result
-}
+import { layoutFromRegions, makeLayout } from './layout'
+import { presetLayouts } from './small.fixture'
 
 describe('regionNeighbours', () => {
   it('counts a corner contact as touching', () => {
@@ -71,9 +56,7 @@ describe('colourRegions', () => {
   })
 
   it('never gives touching regions the same tint, at every offered size', () => {
-    const all = layouts()
-    expect(all.length).toBeGreaterThan(SEEDS)
-    for (const layout of all) {
+    for (const layout of presetLayouts()) {
       const tints = colourRegions(layout, TINT_COUNT)
       const neighbours = regionNeighbours(layout)
       tints.forEach((tint, region) => {
@@ -84,7 +67,7 @@ describe('colourRegions', () => {
   })
 
   it('is the same for the same layout', () => {
-    const layout = layouts()[0]!
+    const layout = presetLayouts()[0]!
     expect(colourRegions(layout, TINT_COUNT)).toEqual(colourRegions(layout, TINT_COUNT))
   })
 })

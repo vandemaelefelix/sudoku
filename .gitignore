@@ -61,3 +61,9 @@ backend/api/.generated/
 
 # Gradle output of a local Expo module
 mobile/modules/*/android/build/
+
+# The Rust crate and its builds: WebAssembly, the Android libraries and the iOS XCFramework
+shared/tectonic-generator/target/
+shared/tectonic-generator/dist/
+jniLibs/
+*.xcframework

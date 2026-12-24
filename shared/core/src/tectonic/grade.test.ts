@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { cases } from './grade.fixture'
-import { gradePuzzle } from './grade'
+import { gradePuzzle, solveByTechnique } from './grade'
 import { makePuzzle } from './layout'
 import { smallLayout, SMALL_GIVENS } from './small.fixture'
+import { stateFromBoard } from './techniques'
 
 describe('the grader agrees with the Python grader', () => {
   it.each(cases)('$name', (item) => {
@@ -29,5 +30,13 @@ describe('gradePuzzle', () => {
       Array.from({ length: 9 }, () => 0),
     )
     expect(gradePuzzle(blank)).toEqual({ level: 'expert', solvableByTechnique: false })
+  })
+})
+
+describe('solveByTechnique', () => {
+  it('counts the steps that are not a naked or hidden single', () => {
+    const solved = cases.filter((item) => item.solvableByTechnique)
+    const withSteps = solved.filter((item) => solveByTechnique(stateFromBoard(item.layout, item.givens)!).hardSteps > 0)
+    expect(withSteps).toEqual(solved.filter((item) => item.level !== 'easy'))
   })
 })

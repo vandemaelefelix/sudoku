@@ -1,0 +1,43 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.tectonicgenerator'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.tectonicgenerator"
+  // The NDK of the app, so that cargo links with it. Without this line, AGP picks its own default NDK.
+  ndkVersion rootProject.ext.ndkVersion
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+def crate = file("$projectDir/../../../../shared/tectonic-generator")
+def targets = ['arm64-v8a': 'aarch64-linux-android', 'armeabi-v7a': 'armv7-linux-androideabi',
+               'x86': 'i686-linux-android', 'x86_64': 'x86_64-linux-android']
+def abis = (findProperty('reactNativeArchitectures') ?: targets.keySet().join(',')).split(',')
+def windows = System.getProperty('os.name').startsWith('Windows')
+def host = windows ? 'windows-x86_64' : (System.getProperty('os.name').startsWith('Mac') ? 'darwin-x86_64' : 'linux-x86_64')
+
+abis.each { abi ->
+  def target = targets[abi]
+  def clang = target == 'armv7-linux-androideabi' ? 'armv7a-linux-androideabi24-clang' : "${target}24-clang"
+  def cargo = tasks.register("cargoBuild_${abi}", Exec) {
+    workingDir crate
+    environment "CARGO_TARGET_${target.toUpperCase().replace('-', '_')}_LINKER",
+      "${android.ndkDirectory}/toolchains/llvm/prebuilt/${host}/bin/${clang}${windows ? '.cmd' : ''}"
+    // Google Play needs 16 KB pages. NDK 27 does not link for them by default.
+    environment 'RUSTFLAGS', '-C link-arg=-Wl,-z,max-page-size=16384'
+    commandLine 'cargo', 'build', '--release', '--lib', '--locked', '--target', target
+  }
+  def copy = tasks.register("cargoCopy_${abi}", Copy) {
+    dependsOn cargo
+    from "${crate}/target/${target}/release/libtectonic_generator.so"
+    into "$projectDir/src/main/jniLibs/${abi}"
+  }
+  tasks.named('preBuild') { dependsOn copy }
+}

@@ -15,6 +15,10 @@ runs:
       with:
         node-version-file: .nvmrc
     - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+    - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+      with:
+        toolchain: stable
+        targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
     # Only the app and its workspace packages. setup-ts also runs sst install, which the build does not need.
     - run: pnpm install --frozen-lockfile --filter mobile...
       shell: bash

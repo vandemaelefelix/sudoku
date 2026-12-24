@@ -1,7 +1,7 @@
 import { MAX_MISTAKES, UNDO_LIMIT } from '../common/constants'
 import { createGame, isSolved, type Game, type GameStatus } from './game'
 import { makeLayout, MAX_REGION_SIZE, regionSizeOf } from './layout'
-import { MIN_MAX_REGION_SIZE } from './generator'
+import { MIN_MAX_REGION_SIZE } from './sizes'
 
 export const TECTONIC_SAVED_GAME_VERSION = 1
 
