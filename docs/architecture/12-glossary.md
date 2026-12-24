@@ -112,7 +112,7 @@ status: DRAFT
 | Colour | The appearance where the accent is the page and the content is white or light. Also called full colour (ADR-026) |
 | Conflict hatch | The white diagonal stripes of a conflict cell in the Colour look. `ConflictHatch` draws it. Also called the hatch (ADR-026) |
 | Toggle | The boxy on and off control with a square thumb. It replaces the native switch (ADR-026) |
-| Section rule | The `sectionRule` slot: a short wavy line under a section heading of Settings (ADR-026) |
+| Section rule | The `sectionRule` slot: a short wavy line under a section heading (ADR-026) |
 | Look | One colourway in one resolved appearance, Light or Colour. The app has six looks. `Theme.appearance` holds the appearance of a look (ADR-026) |
 | Accent | The main colour of a colourway, such as `#1f3fd1` for Cobalt. The palette derives from it. In the Colour look the accent is the page (ADR-025, ADR-026) |
 | Segmented control | `SegmentedControl`: a row of square grid cells with one selected cell that slides. The Theme picker, the Appearance picker and the stats tabs use it (ADR-026) |
@@ -176,7 +176,7 @@ status: DRAFT
 | Screen | `src/components/Screen`. The page of a secondary screen: the status bar, a scroll view, the safe-area insets and the side margin |
 | Framed card | `src/components/FramedCard`. The frame of a group on a secondary screen. It draws a line between its children |
 | Card row | `src/components/CardRow`. One row of a framed card: a label, an optional description, and a control or an arrow at the end |
-| Section heading | `src/components/SectionHeading`. The heading of a group on a secondary screen, with its wavy rule and an optional hint |
+| Section heading | `src/components/SectionHeading`. The heading of a group on a screen, with its wavy rule and an optional hint. Home shows it without the rule (ADR-026) |
 | Preferences | `src/preferences/`. The folder of the saved settings: the repository, the setting store, `useSettingValue` and `useHaptics` |
 | Cell mark | The short effect of the last move on one cell: a shake for a mistake, a glow for a hint and a flash for an undo |
 | Lost hold | The 400 ms between the third mistake and the rise of the game over sheet, so the player sees the shake and the third dot |

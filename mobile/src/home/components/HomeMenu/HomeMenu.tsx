@@ -101,7 +101,7 @@ export function HomeMenu({
         <Animated.View layout={GLIDE} style={styles.menu}>
           {game === 'sudoku' ? (
             <>
-              <SectionHeading title={intl.formatMessage({ id: 'home.newGame' })} />
+              <SectionHeading title={intl.formatMessage({ id: 'home.newGame' })} rule={false} />
               {LEVELS.map((level) => (
                 <PanelButton
                   key={level}
@@ -115,7 +115,7 @@ export function HomeMenu({
             </>
           ) : (
             <>
-              <SectionHeading title={intl.formatMessage({ id: 'home.newGame' })} />
+              <SectionHeading title={intl.formatMessage({ id: 'home.newGame' })} rule={false} />
               {TECTONIC_SIZES.map((size) => {
                 const key = size.rows as keyof typeof SIZE_NAMES
                 const name = intl.formatMessage({ id: SIZE_NAMES[key] })

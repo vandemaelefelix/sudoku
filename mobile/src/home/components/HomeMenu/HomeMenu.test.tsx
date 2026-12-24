@@ -48,11 +48,14 @@ it('lists the four levels, and a tap asks for a game at that level', () => {
   expect(onNewGame).toHaveBeenCalledWith('expert')
 })
 
-it.each(['sudoku', 'tectonic'] as const)('shows New game as a section heading on the %s side', (game) => {
-  renderMenu(null, null, game)
-  expect(screen.getByRole('header', { name: 'New game' })).toBeTruthy()
-  expect(screen.getByTestId('decoration-opart-section-rule')).toBeTruthy()
-})
+it.each(['sudoku', 'tectonic'] as const)(
+  'shows New game as a section heading on the %s side, without a rule',
+  (game) => {
+    renderMenu(null, null, game)
+    expect(screen.getByRole('header', { name: 'New game' })).toBeTruthy()
+    expect(screen.queryByTestId('decoration-opart-section-rule')).toBeNull()
+  },
+)
 
 it('shows Continue only when a game is in progress', () => {
   renderMenu(null)
