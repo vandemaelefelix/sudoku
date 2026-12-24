@@ -28,7 +28,7 @@ export const HANDLE_MARK_SIZE = 16
 export const WALL_SHARE = 0.14
 
 /**
- * The steps of the exact tint search. The default of core can take seconds on Hermes. An example may show two touching
- * areas in one tint.
+ * The steps of the exact tint search. The offered sizes finish far below the default of core, but a random example
+ * layout can rarely run all of it: seconds on Hermes. An example may show two touching areas in one tint.
  */
 export const TINT_SEARCH_STEPS = 2000

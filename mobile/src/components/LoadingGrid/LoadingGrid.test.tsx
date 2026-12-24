@@ -47,5 +47,5 @@ it('covers the screen on iOS without taking it out of the window', () => {
       <LoadingGrid target={{ rows: 8, cols: 7, level: 'expert' }} />
     </IntlProvider>,
   )
-  expect(screen.UNSAFE_getByType(Modal)).toHaveProp('presentationStyle', 'overFullScreen')
+  expect(screen.UNSAFE_getByType(Modal).props.presentationStyle).toBe('overFullScreen')
 })
