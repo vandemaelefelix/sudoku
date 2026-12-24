@@ -19,7 +19,8 @@ pub const WORK_LIMIT: u64 = u64::MAX;
 const PATCH_LIMIT: u32 = 100;
 
 /// A patch is a square of 7 x 7 cells. The grid edge cuts it off. With 5 x 5 cells, fewer than two of three Hard
-/// puzzles of 8 x 7 with region size 9 came into their range.
+/// puzzles of 8 x 7 with region size 9 came into their range. With region size 4, 5 x 5 cells hit Hard less often at
+/// 8 x 8: 79 against 100 of 192 puzzles.
 const PATCH_REACH: usize = 3;
 
 /// The most changes that may move the hard steps of one puzzle into the range.
@@ -125,7 +126,7 @@ impl Search {
                 break;
             }
             let Some(filled) = self.fill() else { continue };
-            let puzzle = self.attempt(filled);
+            let Some(puzzle) = self.attempt(filled) else { continue };
             self.found = true;
             let rank = |puzzle: &Puzzle| fallback_rank(puzzle.level, self.request.level);
             if puzzle.level == self.request.level {
@@ -144,7 +145,7 @@ impl Search {
         (0..layout::LAYOUT_TRIES).find_map(|_| layout::build(&self.grid, max, &mut self.rng, &mut self.work))
     }
 
-    fn attempt(&mut self, filled: Filled) -> Puzzle {
+    fn attempt(&mut self, filled: Filled) -> Option<Puzzle> {
         let Request { rows, cols, level, max_region_size, .. } = self.request;
         let layout = Layout::new(rows, cols, &filled.region_of);
         let mut attempt = Attempt { layout: &layout, carver: Carver::new(&layout, &filled.solution, level) };
@@ -157,9 +158,13 @@ impl Search {
         }
         let givens = attempt.carver.givens();
         self.work += attempt.carver.work();
-        // The carver keeps the board solvable by the level, so no given has to come back to lower the grade.
-        debug_assert!(graded.solved && graded.level <= level);
-        Puzzle {
+        self.puzzle(graded, filled, givens)
+    }
+
+    fn puzzle(&self, graded: Grade, filled: Filled, givens: Vec<u8>) -> Option<Puzzle> {
+        // The carver keeps the board solvable by the level. A release build does not trust that: a puzzle that breaks
+        // the rule is dropped.
+        (graded.solved && graded.level <= self.request.level).then_some(Puzzle {
             request: self.request,
             level: graded.level,
             hard_steps: graded.hard_steps,
@@ -167,7 +172,7 @@ impl Search {
             givens,
             solution: filled.solution,
             work: 0,
-        }
+        })
     }
 
     /// The work at which the carver stops.
@@ -191,6 +196,8 @@ impl Search {
     /// Removes the givens in random order. True when one of the removals needs the requested level. The later
     /// removals only take givens away, so the level stays needed until a restore.
     fn remove_all(&mut self, attempt: &mut Attempt, mut cells: Vec<usize>) -> bool {
+        #[cfg(test)]
+        self.assert_current_budget(attempt);
         self.rng.shuffle(&mut cells);
         let mut needed = false;
         for cell in cells {
@@ -220,6 +227,7 @@ impl Search {
         if self.request.level < Level::Hard {
             return;
         }
+        let first_pass = attempt.carver.givens();
         for _ in 0..PATCH_LIMIT {
             if reached || self.spent(attempt) {
                 break;
@@ -230,10 +238,22 @@ impl Search {
             }
             reached = self.remove_all(attempt, patch);
         }
+        // Patches without the level only move the givens at random, and a cut patch keeps the restored ones. A work
+        // limit must not make the puzzle worse, so the carve goes back to the first pass.
+        if !reached && self.spent(attempt) {
+            self.undo(attempt, &first_pass);
+        }
     }
 
-    /// Too many hard steps: a few givens come back. Too few: a patch is carved again. A change that loses the level
-    /// or moves away from the range is undone.
+    /// Goes back to the givens of `before`. The budget does not stop this.
+    fn undo(&self, attempt: &mut Attempt, before: &[u8]) {
+        attempt.carver.set_budget(u64::MAX);
+        revert(&mut attempt.carver, before);
+        self.limit_carver(attempt);
+    }
+
+    /// Too many hard steps: a few givens come back. Too few: a patch is carved again. Only a change that keeps the
+    /// level and comes nearer to the range stays, so that no given comes back without a gain.
     fn tune(&mut self, attempt: &mut Attempt, range: (u32, u32), mut graded: Grade) -> Grade {
         let cells = self.grid.cells() as u64;
         // In steps times 10 000, so that the range needs no floats.
@@ -246,6 +266,8 @@ impl Search {
             if distance(graded) == 0 || self.spent(attempt) {
                 break;
             }
+            // The grades since the last patch count against the budget too.
+            self.limit_carver(attempt);
             let before = attempt.carver.givens();
             if u64::from(graded.hard_steps) * 10_000 > high {
                 let mut hidden: Vec<usize> = (0..before.len()).filter(|&cell| before[cell] == 0).collect();
@@ -262,12 +284,10 @@ impl Search {
                 self.remove_all(attempt, patch);
             }
             let changed = self.grade(attempt);
-            if changed.level == self.request.level && distance(changed) <= distance(graded) {
+            if changed.level == self.request.level && distance(changed) < distance(graded) {
                 graded = changed;
             } else {
-                attempt.carver.set_budget(u64::MAX);
-                revert(&mut attempt.carver, &before);
-                self.limit_carver(attempt);
+                self.undo(attempt, &before);
             }
         }
         graded
@@ -284,5 +304,43 @@ fn revert(carver: &mut Carver, before: &[u8]) {
     for (cell, _) in before.iter().enumerate().filter(|&(cell, &digit)| digit == 0 && now[cell] != 0) {
         let removed = carver.remove(cell).removed;
         debug_assert!(removed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    impl Search {
+        /// Before the first complete puzzle, the first pass has no budget.
+        pub(super) fn assert_current_budget(&self, attempt: &Attempt) {
+            let budget = attempt.carver.budget();
+            let left = self.carve_limit().saturating_sub(self.work);
+            assert!(budget == left || (budget == u64::MAX && !self.found), "budget {budget}, left {left}");
+        }
+    }
+
+    fn request(level: Level) -> Request {
+        Request { seed: 3, rows: 8, cols: 7, level, max_region_size: 9 }
+    }
+
+    // `remove_all` checks the budget of the carver. The adjustment grades between its patches.
+    #[test]
+    fn the_carver_budget_counts_the_grades_of_the_adjustment() {
+        for seed in 0..12 {
+            generate_with_limit(Request { seed, ..request(Level::Hard) }, 10_000_000, MAX_ATTEMPTS);
+        }
+    }
+
+    #[test]
+    fn a_grade_above_the_level_or_without_a_solution_gives_no_puzzle() {
+        let search = Search::new(request(Level::Medium), WORK_LIMIT, true).unwrap();
+        let puzzle = |level, solved| {
+            let filled = Filled { region_of: Vec::new(), solution: Vec::new() };
+            search.puzzle(Grade { level, solved, hard_steps: 0 }, filled, Vec::new())
+        };
+        assert!(puzzle(Level::Medium, true).is_some());
+        assert_eq!(puzzle(Level::Expert, false), None);
+        assert_eq!(puzzle(Level::Hard, true), None);
     }
 }

@@ -1,6 +1,6 @@
 use tectonic_generator::{
-    check_layout, generate, generate_with_limit, grade, step_range, to_json, Filled, Layout, Level, Puzzle, Request,
-    MAX_ATTEMPTS,
+    check_layout, generate, generate_unadjusted, generate_with_limit, grade, step_range, to_json, Filled, Layout,
+    Level, Puzzle, Request, MAX_ATTEMPTS,
 };
 
 fn request(seed: u32, rows: u32, cols: u32, level: Level, max_region_size: u32) -> Request {
@@ -116,6 +116,45 @@ fn medium_at_8x7_hits_the_level_and_the_range() {
     });
     assert!(levels.count() >= 10);
     assert!(in_range.count() >= 8);
+}
+
+fn given_count(puzzle: &Puzzle) -> usize {
+    puzzle.givens.iter().filter(|&&digit| digit != 0).count()
+}
+
+// At this work limit, the budget ends inside a patch.
+#[test]
+fn a_work_limit_inside_a_patch_does_not_make_the_puzzle_worse() {
+    for wanted in [request(12, 16, 16, Level::Expert, 9), request(11, 11, 9, Level::Expert, 9)] {
+        let first_pass = generate_with_limit(wanted, 1, MAX_ATTEMPTS).unwrap();
+        let limited = generate_with_limit(wanted, 30_000, MAX_ATTEMPTS).unwrap();
+        assert_valid(&limited);
+        assert_eq!(limited.level, first_pass.level, "{wanted:?}");
+        assert_eq!(given_count(&limited), given_count(&first_pass), "{wanted:?}");
+    }
+}
+
+#[test]
+fn the_adjustment_adds_no_given_that_gains_nothing() {
+    let wanted = request(3, 8, 7, Level::Hard, 9);
+    let (carved, adjusted) = (generate_unadjusted(wanted).unwrap(), generate(wanted).unwrap());
+    assert_eq!(adjusted.hard_steps, carved.hard_steps);
+    assert_eq!(given_count(&adjusted), given_count(&carved));
+
+    // One hard step less brings this puzzle into its range. A few givens do that.
+    let wanted = request(58, 11, 9, Level::Hard, 9);
+    let (carved, adjusted) = (generate_unadjusted(wanted).unwrap(), generate(wanted).unwrap());
+    assert!(given_count(&adjusted) <= given_count(&carved) + 10, "{}", given_count(&adjusted));
+}
+
+// A grade that runs every trial again after each step needs about 3 000 000 units for this puzzle.
+#[test]
+fn the_grade_does_not_repeat_the_trials_that_failed() {
+    let puzzle = generate_unadjusted(request(3810, 21, 22, Level::Expert, 5)).unwrap();
+    let mut work = 0;
+    let graded = grade(&Layout::new(21, 22, &puzzle.region_of), &puzzle.givens, &mut work);
+    assert_eq!((graded.level, graded.hard_steps), (puzzle.level, puzzle.hard_steps));
+    assert!(work < 1_000_000, "{work}");
 }
 
 #[test]

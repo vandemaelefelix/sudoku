@@ -7,6 +7,9 @@ use crate::Level;
 /// The work of one step, trial or pass of singles. It takes about as long as 10 units of the carver.
 const GRADE_UNIT: u64 = 10;
 
+/// The highest digit.
+const DIGITS: usize = 9;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Grade {
     /// The hardest technique of the solve. It is `Expert` when the techniques do not finish the puzzle (ADR-036).
@@ -21,13 +24,14 @@ pub fn grade(layout: &Layout, givens: &[u8], work: &mut u64) -> Grade {
     let mut hardest = Level::Easy;
     let mut hard_steps = 0;
     let mut solved = false;
+    let mut trials = Trials::new(layout);
     if let Some(mut state) = State::new(layout, givens) {
         while state.propagate(work) {
             if !state.values.contains(&0) {
                 solved = true;
                 break;
             }
-            let Some((level, eliminations)) = state.next_step(work) else { break };
+            let Some((level, eliminations)) = state.next_step(&mut trials, work) else { break };
             if !state.eliminate(&eliminations) {
                 break;
             }
@@ -41,6 +45,57 @@ pub fn grade(layout: &Layout, givens: &[u8], work: &mut u64) -> Grade {
 
 /// Each cell that loses digits, with the mask of those digits.
 type Eliminations = Vec<(usize, u16)>;
+
+/// The trials without a contradiction. A later solve step only rules out digits. Such a trial still has no
+/// contradiction, as long as no cell changes in a region that the trial changed.
+struct Trials {
+    /// The candidates at the last look, and the look at which each region last changed.
+    seen: Vec<u16>,
+    changed_at: Vec<u32>,
+    looks: u32,
+    /// For each cell and digit: the look of the failed trial and the regions that it changed.
+    failed: Vec<Option<(u32, Vec<usize>)>>,
+}
+
+impl Trials {
+    fn new(layout: &Layout) -> Self {
+        Trials {
+            seen: vec![0; layout.cells()],
+            changed_at: vec![0; layout.regions.len()],
+            looks: 0,
+            failed: vec![None; layout.cells() * DIGITS],
+        }
+    }
+
+    /// Notes the regions that changed since the last look.
+    fn look(&mut self, state: &State) {
+        self.looks += 1;
+        for (cell, (seen, &now)) in self.seen.iter_mut().zip(&state.cands).enumerate() {
+            if *seen != now {
+                *seen = now;
+                self.changed_at[state.layout.region_of[cell]] = self.looks;
+            }
+        }
+    }
+
+    fn still_fails(&self, cell: usize, bit: u16) -> bool {
+        let failed = &self.failed[cell * DIGITS + bit.trailing_zeros() as usize];
+        failed.as_ref().is_some_and(|(look, regions)| regions.iter().all(|&region| self.changed_at[region] <= *look))
+    }
+
+    /// Records a trial from `before` that ended in `after` without a contradiction.
+    fn record(&mut self, cell: usize, bit: u16, before: &State, after: &State) {
+        let mut regions: Vec<usize> = (0..before.cands.len())
+            .filter(|&at| before.cands[at] != after.cands[at])
+            .map(|at| before.layout.region_of[at])
+            .collect();
+        // The assumption changes nothing in a cell with one digit, but the trial still depends on its region.
+        regions.push(before.layout.region_of[cell]);
+        regions.sort_unstable();
+        regions.dedup();
+        self.failed[cell * DIGITS + bit.trailing_zeros() as usize] = Some((self.looks, regions));
+    }
+}
 
 /// The digits that can still go in each cell. A cell with a digit has a value over 0 and only that bit.
 #[derive(Clone)]
@@ -145,7 +200,7 @@ impl<'a> State<'a> {
     }
 
     /// The first step of the easiest technique that is not a single.
-    fn next_step(&self, work: &mut u64) -> Option<(Level, Eliminations)> {
+    fn next_step(&self, trials: &mut Trials, work: &mut u64) -> Option<(Level, Eliminations)> {
         let regions = &self.layout.regions;
         if let Some(step) = regions.iter().find_map(|region| self.shared_neighbour(region)) {
             return Some((Level::Medium, step));
@@ -157,7 +212,7 @@ impl<'a> State<'a> {
         if let Some(step) = subset {
             return Some((Level::Hard, step));
         }
-        self.trial_and_error(work).map(|step| (Level::Expert, step))
+        self.trial_and_error(trials, work).map(|step| (Level::Expert, step))
     }
 
     /// A digit that fits only in cells of one region, and all of them touch another cell. That cell loses it.
@@ -224,16 +279,24 @@ impl<'a> State<'a> {
     }
 
     /// A digit that leads to a contradiction after the singles. The cells with the fewest digits go first.
-    fn trial_and_error(&self, work: &mut u64) -> Option<Eliminations> {
+    fn trial_and_error(&self, trials: &mut Trials, work: &mut u64) -> Option<Eliminations> {
+        trials.look(self);
         let mut open: Vec<usize> = (0..self.values.len()).filter(|&cell| self.values[cell] == 0).collect();
         // A stable sort: cells with as many digits stay in grid order.
         open.sort_by_key(|&cell| self.cands[cell].count_ones());
         open.into_iter().find_map(|cell| {
             bits(self.cands[cell])
                 .find(|&bit| {
+                    if trials.still_fails(cell, bit) {
+                        return false;
+                    }
                     *work += GRADE_UNIT;
                     let mut trial = self.clone();
-                    !(trial.place(cell, bit) && trial.propagate(work))
+                    let holds = trial.place(cell, bit) && trial.propagate(work);
+                    if holds {
+                        trials.record(cell, bit, self, &trial);
+                    }
+                    !holds
                 })
                 .map(|bit| vec![(cell, bit)])
         })

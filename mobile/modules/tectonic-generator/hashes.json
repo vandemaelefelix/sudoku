@@ -93,7 +93,7 @@
     "cols": 7,
     "level": 3,
     "maxRegionSize": 5,
-    "sha256": "765d547a4aac8e5826231f33a3a5c1dd56eb14fadd1c432e3ed86020e15859f9"
+    "sha256": "5acbd2983f1a2fb70ffd3d970a17bdcc731bd34037dd7b6e1f15166ff2e623e8"
   },
   {
     "seed": 13,
@@ -117,7 +117,7 @@
     "cols": 9,
     "level": 2,
     "maxRegionSize": 9,
-    "sha256": "6d8cb34708625ab357621bd32e5910e7827b28aa7bf3bbcc8bc7dbfd260611eb"
+    "sha256": "7189ae09530a0244e162cd1505e0d16df01703de5fb316fad6e2a12279f9ef59"
   },
   {
     "seed": 16,

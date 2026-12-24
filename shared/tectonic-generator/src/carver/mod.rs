@@ -47,6 +47,11 @@ impl<'a> Carver<'a> {
         self.budget = budget;
     }
 
+    #[cfg(test)]
+    pub(crate) fn budget(&self) -> u64 {
+        self.budget
+    }
+
     /// Removes the given when the techniques up to the limit still solve the board. Else the board stays as it was.
     pub fn remove(&mut self, cell: usize) -> Removal {
         let refused = Removal { removed: false, needed: Level::Easy };
