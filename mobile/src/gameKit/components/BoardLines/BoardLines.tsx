@@ -28,8 +28,9 @@ function pathOf(segments: readonly Segment[]) {
  * board: the edges, which must keep their identity. width and height: the size of the board with its frame. reveal: the walls are
  * drawn from the top left corner. Undefined when all of them show. cell: the side of a cell, when the lines must lie on the cell
  * boundaries (the game grid). Without it they follow the transition canvas. drawFrame: the lines draw the frame, when no view does.
- * widths: the width of the frame, of a wall and of a thin line in points. The default is the theme, with narrower walls
- * and thin lines on small cells (lineWidths).
+ * widths: the width of the frame, of a wall and of a thin line in points. The default is the theme.
+ * narrow: without widths, small cells get narrower walls and thin lines (lineWidths). False on a display board: its cells are
+ * small for lack of room, not because the grid is big.
  * colours: the colour of the thin lines and of the walls and the frame. The default is the grid tokens of the theme.
  */
 export const BoardLines = memo(function BoardLines({
@@ -39,6 +40,7 @@ export const BoardLines = memo(function BoardLines({
   reveal,
   cell,
   drawFrame = true,
+  narrow = true,
   widths,
   colours,
 }: {
@@ -48,6 +50,7 @@ export const BoardLines = memo(function BoardLines({
   reveal?: BoardReveal | undefined
   cell?: number
   drawFrame?: boolean
+  narrow?: boolean
   widths?: { frame: number; wall: number; line: number }
   colours?: { line: string; wall: string }
 }) {
@@ -55,9 +58,9 @@ export const BoardLines = memo(function BoardLines({
   const frame = widths?.frame ?? theme.shape.gridLine.outer
   const segments = useMemo(() => boardSegments(board, width, height, frame, cell), [board, width, height, frame, cell])
   const { gridLine } = theme.shape
-  const own =
-    widths ??
-    lineWidths(cell ?? (width - 2 * frame) / board.cols, { wall: gridLine.box, line: gridLine.cell }, PixelRatio.get())
+  const themed = { wall: gridLine.box, line: gridLine.cell }
+  const cellSize = cell ?? (width - 2 * frame) / board.cols
+  const own = widths ?? (narrow ? lineWidths(cellSize, themed, PixelRatio.get()) : themed)
   const look: LinesLook = {
     width,
     height,

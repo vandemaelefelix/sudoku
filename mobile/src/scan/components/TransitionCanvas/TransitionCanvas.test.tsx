@@ -1,11 +1,18 @@
 import { createPicture, type SkImage } from '@shopify/react-native-skia'
 import { render, screen } from '@testing-library/react-native'
+import { PixelRatio } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import { TransitionCanvas } from './TransitionCanvas'
 import type { CaptureFrame } from '@/scan/hooks/useCaptureSession'
+import { drawGridLines } from '@/scan/utils/correction.utils'
 import { transitionAt } from '@/scan/utils/transition.utils'
 import type { Quad } from '@/utils/geometry.utils'
 import { plainLattice } from '@/scan/effects/common/lattice'
+
+jest.mock('@/scan/utils/correction.utils', () => {
+  const actual = jest.requireActual<typeof import('@/scan/utils/correction.utils')>('@/scan/utils/correction.utils')
+  return { ...actual, drawGridLines: jest.fn() }
+})
 
 const QUAD: Quad = [
   { x: 40, y: 100 },
@@ -104,4 +111,31 @@ it('draws the shimmer over the grid while the results gate holds', () => {
   // The shimmer clips to the grid and fills the bounds of the grid.
   expect(canvas.clipPath).toHaveBeenCalled()
   expect(canvas.drawRect).toHaveBeenCalled()
+})
+
+function Dense() {
+  const captureFrame = useSharedValue<CaptureFrame | null>({
+    quad: QUAD,
+    grid: QUAD,
+    channels: transitionAt(1, false),
+    crossFade: false,
+  })
+  const image = useSharedValue<SkImage | null>(null)
+  const view = useSharedValue({ width: 402, height: 874 })
+  const session = { captureFrame, image, quad: null, crossFade: false, shimmer: useSharedValue({ level: 0, phase: 0 }) }
+  // 20 columns of 17 points inside a frame of 2 points on each side.
+  return <TransitionCanvas session={session} view={view} side={344} lattice={plainLattice(20, 20)} />
+}
+
+// The correction board takes over from this canvas, so both draw the same widths (BoardLines).
+it('narrows the lines of a grid with small cells', () => {
+  jest.spyOn(PixelRatio, 'get').mockReturnValue(2)
+  jest.mocked(createPicture).mockImplementation(((draw: (c: unknown) => void) => {
+    draw({ drawPath: jest.fn() })
+    return {}
+  }) as never)
+  render(<Dense />)
+  const style = jest.mocked(drawGridLines).mock.lastCall![4]
+  expect(style).toMatchObject({ frameWidth: 2, boxWidth: 1, cellWidth: 0.5 })
+  jest.restoreAllMocks()
 })

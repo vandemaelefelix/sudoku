@@ -1,3 +1,4 @@
+import { lineWidths } from '@/gameKit/utils/boardLines.utils'
 import { correctionFrame, type Insets } from '@/gameKit/utils/correctionLayout.utils'
 import type { CorrectionLayout } from '@/gameKit/utils/correctionLayout.types'
 import type { Rect, ViewSize } from '@/utils/geometry.utils'
@@ -62,16 +63,22 @@ export type GridLineStyle = {
   cellWidth: number
 }
 
-export function gridLineStyle(theme: Theme): GridLineStyle {
+/**
+ * side: the side of the square that holds the lines, in points. cols: the columns of the grid. ratio: the pixels per point.
+ * Small cells get the narrower lines of BoardLines, so the board that takes over shows the same widths.
+ */
+export function gridLineStyle(theme: Theme, side: number, cols: number, ratio: number): GridLineStyle {
   const { grid } = theme.components
   const { gridLine } = theme.shape
+  const cellSize = (side - 2 * gridLine.outer) / cols
+  const { wall, line } = lineWidths(cellSize, { wall: gridLine.box, line: gridLine.cell }, ratio)
   return {
     frame: grid.frame,
     box: grid.boxLine,
     cell: grid.cellLine,
     frameWidth: gridLine.outer,
-    boxWidth: gridLine.box,
-    cellWidth: gridLine.cell,
+    boxWidth: wall,
+    cellWidth: line,
   }
 }
 

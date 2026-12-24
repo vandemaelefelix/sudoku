@@ -79,7 +79,8 @@ and the animations must look the same after the change.
     clips the lines. The canvas mounts with the grid, because a new Skia canvas on Android stays blank for a frame.
     At the end of the reveal, the views replace the canvas.
     Views of an opaque colour overlap, because two views that abut show a seam under a zoom. On cells below 30 pt, the
-    walls and the thin lines get narrower, down to 0.6 of the theme width. The frame keeps its width.
+    walls and the thin lines get narrower, down to 0.6 of the theme width. The frame keeps its width. A display
+    board keeps the theme widths. The scan transition uses the widths of the board that takes over.
 
 **Amendment.** ADR-015 and ADR-031 stay true for the cells. The consequence "A theme switch does not re-render the
 grid" holds for the cells only. The lines layer is the one allowed theme subscriber in the game grid.
