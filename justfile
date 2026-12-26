@@ -154,7 +154,8 @@ _prebuild platform variant:
     if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$fingerprint" ]; then exit 0; fi
     # Without EXPO_NO_GIT_STATUS a declined prompt exits 0, and the stamp would mark an old project as current.
     EXPO_NO_GIT_STATUS=1 APP_VARIANT={{variant}} pnpm exec expo prebuild --platform {{platform}} --clean
-    printf '%s\n' "$fingerprint" > "$stamp"
+    # expo prebuild exits 0 when pod install fails. Without a stamp, the next run tries again.
+    if [ "{{platform}}" != "ios" ] || [ -f ios/Podfile.lock ]; then printf '%s\n' "$fingerprint" > "$stamp"; fi
 
 # Build the development variant and install it on a device (ADR-022). Find the UDID with: xcrun devicectl list devices
 ios-dev device: build-generator-ios
