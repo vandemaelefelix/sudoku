@@ -140,36 +140,21 @@ bundle:
 icons:
     node tools/icons/render.mjs
 
-# Ensure mobile/<platform> exists for variant, cleaning only when the variant changes (ADR-022)
+# Run a clean expo prebuild only when the variant or a native input changed since the last good one (ADR-022)
 _prebuild platform variant:
     #!/usr/bin/env bash
     set -euo pipefail
     cd mobile
-    if [ "{{variant}}" = "development" ]; then
-      expected_id="com.vandemaelefelix.sudoku.dev"
-      ios_proj="ios/SudokuDev.xcodeproj/project.pbxproj"
-    else
-      expected_id="com.vandemaelefelix.sudoku"
-      ios_proj="ios/Sudoku.xcodeproj/project.pbxproj"
-    fi
-    needs_clean=0
-    if [ "{{platform}}" = "android" ]; then
-      marker="android/app/build.gradle"
-      if [ ! -f "$marker" ] || { ! grep -qF "applicationId '${expected_id}'" "$marker" && ! grep -qF "applicationId \"${expected_id}\"" "$marker"; }; then
-        needs_clean=1
-      fi
-    else
-      marker="$ios_proj"
-      if [ ! -f "$marker" ] || { ! grep -qF "PRODUCT_BUNDLE_IDENTIFIER = ${expected_id};" "$marker" && ! grep -qF "PRODUCT_BUNDLE_IDENTIFIER = \"${expected_id}\";" "$marker"; }; then
-        needs_clean=1
-      fi
-    fi
-    if [ "$needs_clean" -eq 1 ]; then
-      APP_VARIANT={{variant}} pnpm exec expo prebuild --platform {{platform}} --clean
-    elif [ -n "$(find app.json app.config.ts package.json locales assets/fonts assets/icons assets/splash modules \( -name build -o -name .gradle -o -name node_modules -o -name jniLibs -o -name '*.xcframework' \) -prune -o -newer "$marker" -print -quit 2>/dev/null || true)" ]; then
-      APP_VARIANT={{variant}} pnpm exec expo prebuild --platform {{platform}}
-      touch "$marker"
-    fi
+    # Contents, not time stamps: the generator builds recreate folders under modules/ on every run.
+    inputs=$(find app.json app.config.ts package.json ../pnpm-lock.yaml ../pnpm-workspace.yaml locales assets modules \
+      \( -name build -o -name .gradle -o -name node_modules -o -name jniLibs -o -name '*.xcframework' -o -name .DS_Store \) -prune \
+      -o -type f -print | LC_ALL=C sort)
+    fingerprint=$(printf '%s\n' "{{variant}}" "${SYNC_API_URL:-}" "${SCAN_APP_KEY:-}" "$inputs"; tr '\n' '\0' <<<"$inputs" | xargs -0 git hash-object --)
+    stamp="{{platform}}/.sudoku-variant"
+    if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$fingerprint" ]; then exit 0; fi
+    # Without EXPO_NO_GIT_STATUS a declined prompt exits 0, and the stamp would mark an old project as current.
+    EXPO_NO_GIT_STATUS=1 APP_VARIANT={{variant}} pnpm exec expo prebuild --platform {{platform}} --clean
+    printf '%s\n' "$fingerprint" > "$stamp"
 
 # Build the development variant and install it on a device (ADR-022). Find the UDID with: xcrun devicectl list devices
 ios-dev device: build-generator-ios
@@ -201,7 +186,7 @@ android-release device variant="production" arch="auto":
     fi
     target_arch="{{arch}}"
     if [ "$target_arch" = "auto" ]; then
-      serial=$(adb devices -l | tr -d '\r' | awk -v m="model:{{device}}" '$2=="device" && index($0, m) {print $1}' | head -1)
+      serial=$(adb devices -l | tr -d '\r' | awk -v m="model:{{device}}" '$2=="device" { for (i = 3; i <= NF; i++) if ($i == m) { print $1; exit } }')
       if [ -z "$serial" ]; then
         serial=$(adb devices | tr -d '\r' | awk 'NR>1 && $2=="device" {print $1}')
         if [ "$(echo "$serial" | grep -c . || true)" -ne 1 ]; then serial=""; fi
