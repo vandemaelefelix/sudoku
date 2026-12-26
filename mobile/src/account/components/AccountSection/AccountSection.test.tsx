@@ -239,7 +239,11 @@ describe('delete account', () => {
     answerAlert('Delete account')
     await press()
     expect(screen.getByText('Deleting the account…')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Delete account' }).props.accessibilityState).toEqual({ disabled: true })
+    expect(screen.getByRole('button', { name: 'Delete account' }).props.accessibilityState).toEqual({
+      disabled: true,
+      busy: true,
+    })
+    expect(screen.getByTestId('busy-wave')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Sign out' }).props.accessibilityState).toEqual({ disabled: true })
     await press()
     expect(control.deleteAccount).toHaveBeenCalledTimes(1)

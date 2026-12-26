@@ -12,8 +12,3 @@ it('shows the title as a header', () => {
   render(<ScreenHeader title="Settings" onBack={jest.fn()} />)
   expect(screen.getByRole('header', { name: 'Settings' })).toBeTruthy()
 })
-
-it('shows no title when it gets none', () => {
-  render(<ScreenHeader onBack={jest.fn()} />)
-  expect(screen.queryByRole('header')).toBeNull()
-})

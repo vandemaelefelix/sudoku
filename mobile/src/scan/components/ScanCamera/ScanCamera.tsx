@@ -181,7 +181,7 @@ export function ScanCamera({
         <>
           <Animated.View {...exit} style={styles.bottom} pointerEvents="box-none">
             <View style={styles.library}>
-              <LibraryButton onPress={() => void chooseImage()} disabled={picking} />
+              <LibraryButton onPress={() => void chooseImage()} busy={picking} />
             </View>
             <Pressable
               testID={shutterTestID}

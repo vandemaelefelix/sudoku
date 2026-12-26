@@ -1,7 +1,9 @@
-import { Stack } from 'expo-router'
+import { router, Stack } from 'expo-router'
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import type { ComponentProps } from 'react'
-import { Text } from 'react-native'
+import { Alert, Text } from 'react-native'
+import { holdGeneration } from '@modules/tectonic-generator/hold.testkit'
+import { native } from '@modules/tectonic-generator/native'
 import { createMemoryStorage, SUDOKU, type GameStorage } from '@/storage'
 import { GameStorageContext } from '@/storage/hooks/useGameStorage'
 import { OwnerContext } from '@/storage/hooks/useOwner'
@@ -81,6 +83,7 @@ it('waits for current() when the repository does not know the game yet', async (
   const storage = await withGame()
   startPlay({ ...storage, puzzles: { ...storage.puzzles, peek: () => undefined } })
   expect(screen.getByTestId('tectonic-loading')).toBeOnTheScreen()
+  expect(screen.getByTestId('loading-space')).toBeOnTheScreen()
   expect(await screen.findByTestId('tectonic-game-screen')).toBeOnTheScreen()
   await act(async () => undefined)
 })
@@ -212,5 +215,77 @@ describe('the history (TF-18, TF-76)', () => {
     const next = await storage.puzzles.current('tectonic')
     expect(next?.level).toBe('medium')
     expect(next?.game.layout).toMatchObject({ rows: 5, cols: 4 })
+  })
+})
+
+const overlay = () => screen.queryByTestId('tectonic-loading-grid')
+
+describe('the loading overlay of New puzzle', () => {
+  it('shows the grid and the level until the new puzzle is there', async () => {
+    await renderPlay(await withGame('medium'))
+    const release = holdGeneration()
+    let pressed: void | Promise<void>
+    await act(async () => {
+      pressed = mockProps?.onNewPuzzle()
+    })
+    expect(await screen.findByTestId('tectonic-loading-grid')).toHaveProp(
+      'accessibilityLabel',
+      'Making your 5 by 4 puzzle',
+    )
+    await act(async () => {
+      release()
+      await pressed
+    })
+    expect(overlay()).toBeNull()
+  })
+
+  it('stays when New puzzle is pressed again during generation', async () => {
+    await renderPlay(await withGame())
+    const release = holdGeneration()
+    let pressed: void | Promise<void>
+    await act(async () => {
+      pressed = mockProps?.onNewPuzzle()
+    })
+    expect(await screen.findByTestId('tectonic-loading-grid')).toBeTruthy()
+    await act(async () => mockProps?.onNewPuzzle())
+    expect(overlay()).not.toBeNull()
+    await act(async () => {
+      release()
+      await pressed
+    })
+    expect(overlay()).toBeNull()
+  })
+
+  it('keeps the old game when the screen is gone before generation ends', async () => {
+    const storage = await withGame()
+    const first = await storage.puzzles.current('tectonic')
+    const start = jest.spyOn(storage.puzzles, 'start')
+    await renderPlay(storage)
+    const release = holdGeneration()
+    let pressed: void | Promise<void>
+    await act(async () => {
+      pressed = mockProps?.onNewPuzzle()
+    })
+    await act(async () => router.dismissTo('/'))
+    await waitFor(() => expect(screen.queryByTestId('tectonic-game-screen')).toBeNull())
+    await act(async () => {
+      release()
+      await pressed
+    })
+    expect(start).not.toHaveBeenCalled()
+    expect((await storage.puzzles.current('tectonic'))?.id).toBe(first?.id)
+  })
+
+  it('closes, tells the player and keeps the old game when generation fails', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined)
+    const storage = await withGame()
+    const first = await storage.puzzles.current('tectonic')
+    await renderPlay(storage)
+    jest.mocked(native.generate).mockRejectedValueOnce(new Error('the native module failed'))
+    await act(async () => mockProps?.onNewPuzzle())
+    await waitFor(() => expect(overlay()).toBeNull())
+    expect(alert).toHaveBeenCalledWith('The new puzzle could not start. Try again.')
+    expect((await storage.puzzles.current('tectonic'))?.id).toBe(first?.id)
+    alert.mockRestore()
   })
 })

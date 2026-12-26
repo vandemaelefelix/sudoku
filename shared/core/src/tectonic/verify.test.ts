@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { generate } from './generator'
 import { makePuzzle } from './layout'
+import { madePuzzle } from './small.fixture'
 import { verifyTectonic } from './verify'
 
-const made = generate(1, 5, 4, 'easy')
+const made = madePuzzle()
 const puzzle = makePuzzle(made.layout, made.givens)
 const emptyGivens = makePuzzle(
   made.layout,

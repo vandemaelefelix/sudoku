@@ -10,10 +10,16 @@ const hidden = { includeHiddenElements: true }
 it('shows the name, the definition, the level and the example grid', () => {
   render(<TechniqueScreen technique="tectonic.technique.hiddenSingle" onBack={jest.fn()} />)
   expect(screen.getByRole('header', { name: 'Hidden single' })).toBeTruthy()
-  expect(screen.getByText('A digit that fits in only one cell of a region.')).toBeTruthy()
+  expect(screen.getByText('A digit that fits in only one cell of an area.')).toBeTruthy()
   expect(screen.getByText('First seen in Easy puzzles.')).toBeTruthy()
   expect(screen.getByTestId('tectonic-learn-example', hidden)).toBeTruthy()
   expect(screen.getAllByTestId(/^tectonic-cell-\d+$/, hidden)).toHaveLength(9)
+})
+
+it('shows Example as a section heading', () => {
+  render(<TechniqueScreen technique="tectonic.technique.hiddenSingle" onBack={jest.fn()} />)
+  expect(screen.getByRole('header', { name: 'Example' })).toBeTruthy()
+  expect(screen.getByTestId('decoration-opart-section-rule')).toBeTruthy()
 })
 
 it('shows the page in Dutch', () => {

@@ -2,16 +2,15 @@ import { isFull, panelState } from './correctionSession.utils'
 
 describe('panelState', () => {
   it('shows the failure whatever else is open', () => {
-    expect(panelState(true, 3, true)).toBe('failure')
+    expect(panelState(true, 3)).toBe('failure')
   })
 
   it('shows the summary without an open cell', () => {
-    expect(panelState(false, null, false)).toBe('summary')
+    expect(panelState(false, null)).toBe('summary')
   })
 
-  it('shows the check state for an open cell, and the pick state with the keypad', () => {
-    expect(panelState(false, 3, false)).toBe('check')
-    expect(panelState(false, 3, true)).toBe('pick')
+  it('shows the check state for an open cell', () => {
+    expect(panelState(false, 3)).toBe('check')
   })
 })
 

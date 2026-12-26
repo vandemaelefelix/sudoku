@@ -112,7 +112,7 @@ status: DRAFT
 | Colour | The appearance where the accent is the page and the content is white or light. Also called full colour (ADR-026) |
 | Conflict hatch | The white diagonal stripes of a conflict cell in the Colour look. `ConflictHatch` draws it. Also called the hatch (ADR-026) |
 | Toggle | The boxy on and off control with a square thumb. It replaces the native switch (ADR-026) |
-| Section rule | The `sectionRule` slot: a short wavy line under a section heading of Settings (ADR-026) |
+| Section rule | The `sectionRule` slot: a short wavy line under a section heading (ADR-026) |
 | Look | One colourway in one resolved appearance, Light or Colour. The app has six looks. `Theme.appearance` holds the appearance of a look (ADR-026) |
 | Accent | The main colour of a colourway, such as `#1f3fd1` for Cobalt. The palette derives from it. In the Colour look the accent is the page (ADR-025, ADR-026) |
 | Segmented control | `SegmentedControl`: a row of square grid cells with one selected cell that slides. The Theme picker, the Appearance picker and the stats tabs use it (ADR-026) |
@@ -176,7 +176,7 @@ status: DRAFT
 | Screen | `src/components/Screen`. The page of a secondary screen: the status bar, a scroll view, the safe-area insets and the side margin |
 | Framed card | `src/components/FramedCard`. The frame of a group on a secondary screen. It draws a line between its children |
 | Card row | `src/components/CardRow`. One row of a framed card: a label, an optional description, and a control or an arrow at the end |
-| Section heading | `src/components/SectionHeading`. The heading of a group on a secondary screen, with its wavy rule and an optional hint |
+| Section heading | `src/components/SectionHeading`. The heading of a group on a screen, with its wavy rule and an optional hint. Home shows it without the rule (ADR-026) |
 | Preferences | `src/preferences/`. The folder of the saved settings: the repository, the setting store, `useSettingValue` and `useHaptics` |
 | Cell mark | The short effect of the last move on one cell: a shake for a mistake, a glow for a hint and a flash for an undo |
 | Lost hold | The 400 ms between the third mistake and the rise of the game over sheet, so the player sees the shake and the third dot |
@@ -215,12 +215,11 @@ status: DRAFT
 | Save queue | The queue in front of `PuzzleRepository.save`. One write runs at a time, and only the newest game waits |
 | Pause layer | The layer over the grid while a game is paused. It says "Paused" and "Tap to resume". It hides every digit and note |
 | Suggested fix | The proposal of the Tectonic correction screen for walls that break a rule: the smallest set of edge flips (at most 3) that gives valid regions. The player applies it as one edit or sees the next one. `suggestFixes` |
-| Correction pad | The edit pad on the correction screen: a Given and Entry switch, the keys 1 to 9 and Clear |
-| Correction panel | The panel below the grid on the correction screen. It has three states: the summary state, the check state and the pick state |
+| Correction pad | The digit pad of the correction panel: the keys 1 to 9 and Empty. The key of the current read is highlighted. Tectonic adds Given and Mine |
+| Correction panel | The panel below the grid on the correction screen. It has three states: the failure state, the summary state and the check state |
 | Summary state | The correction panel state that shows the count of cells to check, the level, Play this puzzle and Solve |
-| Check state | The correction panel state for one uncertain cell: its crop from the photo and "Is this a N?" with No and Yes |
+| Check state | The correction panel state for one cell or edge: its crop from the photo, a question and the answers. It has no Yes or No step |
 | Check item | A cell or an edge that the Tectonic scan doubts. The panel counts both, in reading order |
-| Pick state | The correction panel state with the keypad 1–9 and Empty. It opens after No, or after a tap on a sure cell |
 | Check ring | The dashed ring around a cell that the scan doubts. The shared `BoardCell` draws it as an optional layer above the digit. Only the correction screens turn it on (ADR-037) |
 | Ring threshold | The confidence below which a cell gets a dashed ring on the correction screen: `REVIEW_CONFIDENCE`, 0.8 |
 | Dev menu | The sheet of the correction screen in a development build. It shows the debug views, the kind labels, the ring threshold slider and Save corrections |
@@ -325,15 +324,24 @@ status: DRAFT
 | Test kit | A file named `<name>.testkit.ts` or `<name>.testkit.tsx`. It holds fixtures and fakes that more than one test file uses. Jest does not collect it. Only a test or another test kit imports it |
 | Service module | A module without UI that sits at the root of a feature folder: a repository, a store, a queue or an API client. A hook never counts as one |
 | Tectonic | The second game. A grid of regions of 1 to 9 cells. A region of size n holds each digit 1 to n once. Cells that touch, also on the diagonal, never hold the same digit. ADR-036 |
-| Region | A group of 1 to 9 connected cells in a Tectonic grid. Thick walls mark its edge |
-| Wall | A thick line between two Tectonic cells that belong to different regions |
+| Region | A group of 1 to 9 connected cells in a Tectonic grid. Thick walls mark its edge. The player reads "area": the app texts never say "region". The code and these documents keep "region" |
+| Wall | A thick line between two Tectonic cells that belong to different regions. The player reads "thick line", and "thin line" for the other edges |
 | Lattice | The grid of (rows + 1) × (columns + 1) intersections that the Tectonic scanner finds. The Sudoku grid has 100 |
 | Game type | Sudoku or Tectonic. Each has one live game, its own best times and its own sizes |
 | Size | The rows × columns of a Tectonic grid: Small 5 × 4, Medium 8 × 7, Large 11 × 9. ADR-036 |
 | Pair | A size and a level that the Tectonic generator offers together, such as 8 × 7 and Expert. ADR-036 |
-| Maximum region size | The most cells that one region of a generated Tectonic game may have, from 4 to 9 (from 5 on a grid over 64 cells). Default: 5, or 6 when a side is over 12 |
+| Maximum region size | The most cells that one region of a generated Tectonic game may have, from 4 to 9 (from 5 on a grid over 64 cells). Default: 5, or 6 when a side is over 12. It is a ceiling: smaller regions occur, down to 1 cell. Each puzzle has at least one region of this size, or of the largest size that fits the grid |
+| Hard step | A solving step that is not a naked single or a hidden single |
+| Level hit | A generated Tectonic puzzle whose level is the level that the player asked for |
+| Range hit | A level hit whose hard steps per 100 cells fall inside the range for its level and maximum region size |
+| Level that exists | A level that a Tectonic setting (rows, columns, maximum region size) reaches at least once in 100 puzzles, without a work limit |
+| Attempt | One try of the Tectonic generator: a layout, a carve and an adjustment. Each has its own random sequence from the seed and its index (ADR-038) |
+| Work limit | The fixed amount of work after which the generator stops the search. It counts steps in the order of the attempts, not time. So the same seed gives the same puzzle on every device and on any number of threads |
+| Tectonic generator | The Rust code that makes a Tectonic puzzle, in `shared/tectonic-generator/`. It lays out the regions, carves the givens and grades the puzzle (ADR-038) |
 | Preset game | A generated Tectonic game with the rows, columns and maximum region size of Small, Medium or Large (maximum 5), at a real level offered for that size. The settings decide, not the button. It counts for best times and stats |
 | Custom game | A generated Tectonic game that is not a preset game. It shows in History and counts for the streak. It does not count for best times, win rate or games played |
+| Board preview | The board of the Custom sheet. It shows the chosen rows and columns with example areas and no digits (ADR-036) |
+| Example areas | Random areas of the board preview. They show the size of the areas. They are not the areas of the puzzle (ADR-036) |
 | Tectonic techniques | The six techniques of Tectonic: naked single, hidden single, shared neighbour, naked subset, hidden subset and trial and error. Trial and error is Expert. ADR-036 |
 | Tectonic hint | The hint of a Tectonic game. It has the four rungs of the Sudoku hint: look, technique, why and answer. Trial and error has the answer rung only. The core gives message ids with region parts, the app writes the text (ADR-032, ADR-033, TF-24, TF-25) |
 | Tectonic assists | The three shades of a Tectonic game: region, neighbours and same numbers. They have their own setting key `tectonic.assists`. The Sudoku key `game.assists` does not change (TF-22) |

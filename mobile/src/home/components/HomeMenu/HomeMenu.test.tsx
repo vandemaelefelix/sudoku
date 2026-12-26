@@ -1,13 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
+import { StyleSheet } from 'react-native'
 import { IntlProvider } from 'react-intl'
 import { FeatureFlagsContext } from '@/hooks/useFeatureFlags'
 import { CATALOGUES } from '@/i18n/messages'
+import { playHaptic } from '@/utils/haptics.utils'
 import { SplashContext } from '@/splash/hooks/useSplash'
 import { HomeMenu } from './HomeMenu'
 
 import type { GameType } from '@sudoku/core'
 import type { HomeStats } from '@/home/utils/homeStats.utils'
+
+jest.mock('@/utils/haptics.utils', () => ({ playHaptic: jest.fn() }))
 
 const tectonicOn = ({ children }: { children: ReactNode }) => (
   <FeatureFlagsContext value={new Set(['tectonic'] as const)}>{children}</FeatureFlagsContext>
@@ -43,6 +47,15 @@ it('lists the four levels, and a tap asks for a game at that level', () => {
   fireEvent.press(screen.getByRole('button', { name: 'Expert' }))
   expect(onNewGame).toHaveBeenCalledWith('expert')
 })
+
+it.each(['sudoku', 'tectonic'] as const)(
+  'shows New game as a section heading on the %s side, without a rule',
+  (game) => {
+    renderMenu(null, null, game)
+    expect(screen.getByRole('header', { name: 'New game' })).toBeTruthy()
+    expect(screen.queryByTestId('decoration-opart-section-rule')).toBeNull()
+  },
+)
 
 it('shows Continue only when a game is in progress', () => {
   renderMenu(null)
@@ -186,6 +199,12 @@ describe('the game slider', () => {
     expect(onGameChange).toHaveBeenCalledWith('tectonic')
   })
 
+  it('ticks on a game switch, the same as the other switches', () => {
+    renderMenu()
+    fireEvent.press(screen.getByTestId('home-game-tectonic'))
+    expect(playHaptic).toHaveBeenCalledWith('tick')
+  })
+
   it('shows the Sudoku levels, the stats card and the scan link on the Sudoku side', () => {
     renderMenu(null, { winRate: 0.5, played: 2, streak: 1 })
     expect(screen.getByTestId('new-game-easy')).toBeTruthy()
@@ -208,11 +227,15 @@ describe('the game slider', () => {
     const { onTectonicSize, onTectonicCustom } = renderMenu(null, null, 'tectonic')
     expect(screen.queryByTestId('tectonic-level-easy')).toBeNull()
     fireEvent.press(screen.getByTestId('tectonic-size-small'))
-    expect(onTectonicSize).toHaveBeenLastCalledWith({ rows: 5, cols: 4, levels: ['easy', 'medium'] })
+    expect(onTectonicSize).toHaveBeenLastCalledWith({
+      rows: 5,
+      cols: 4,
+      levels: ['easy', 'medium', 'hard', 'expert'],
+    })
     fireEvent.press(screen.getByTestId('tectonic-size-medium'))
-    expect(onTectonicSize).toHaveBeenLastCalledWith({ rows: 8, cols: 7, levels: ['easy', 'medium', 'expert'] })
+    expect(onTectonicSize).toHaveBeenLastCalledWith({ rows: 8, cols: 7, levels: ['easy', 'medium', 'hard', 'expert'] })
     fireEvent.press(screen.getByTestId('tectonic-size-large'))
-    expect(onTectonicSize).toHaveBeenLastCalledWith({ rows: 11, cols: 9, levels: ['easy', 'medium', 'expert'] })
+    expect(onTectonicSize).toHaveBeenLastCalledWith({ rows: 11, cols: 9, levels: ['easy', 'medium', 'hard', 'expert'] })
     fireEvent.press(screen.getByTestId('tectonic-size-custom'))
     expect(onTectonicCustom).toHaveBeenCalledTimes(1)
   })
@@ -248,4 +271,18 @@ it('hides the game slider while the Tectonic flag is off', () => {
   )
   expect(screen.queryByTestId('home-game')).toBeNull()
   expect(screen.getByTestId('new-game-easy')).toBeTruthy()
+})
+
+const alignOf = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style).justifyContent
+
+it('puts the text of a game button at the start, and a size at the end', () => {
+  renderMenu('medium')
+  expect(alignOf('continue')).toBe('flex-start')
+  expect(alignOf('new-game-easy')).toBe('flex-start')
+})
+
+it('puts the dimensions of a Tectonic size at the end of its button', () => {
+  renderMenu(null, null, 'tectonic')
+  expect(alignOf('tectonic-size-small')).toBe('space-between')
+  expect(alignOf('tectonic-size-custom')).toBe('flex-start')
 })

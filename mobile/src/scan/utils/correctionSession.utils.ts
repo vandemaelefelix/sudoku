@@ -4,13 +4,11 @@ import type { CorrectedGrid } from './correctionEdit.utils'
 export type PanelState = CorrectionPanelState
 
 /**
- * The state of the correction panel. failed: the scanner found no grid. open: the cell in the panel, or null. picking: the panel
- * shows the keypad.
+ * The state of the correction panel. failed: the scanner found no grid. open: the cell in the panel, or null.
  */
-export function panelState(failed: boolean, open: number | null, picking: boolean): PanelState {
+export function panelState(failed: boolean, open: number | null): PanelState {
   if (failed) return 'failure'
-  if (open === null) return 'summary'
-  return picking ? 'pick' : 'check'
+  return open === null ? 'summary' : 'check'
 }
 
 /** The grid is full when no cell is empty, with or without a conflict. */

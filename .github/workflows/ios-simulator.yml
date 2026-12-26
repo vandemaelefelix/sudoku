@@ -13,6 +13,7 @@ on:
       - mobile/app.json
       - mobile/app.config.ts
       - mobile/modules/**
+      - shared/tectonic-generator/**
       - .github/workflows/ios-simulator.yml
       - .github/actions/ios-simulator-build/**
   workflow_dispatch:
@@ -31,6 +32,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ios-simulator-build
+      # The iOS build of the generator gives the same puzzles as Android and WebAssembly (ADR-038).
+      - name: Check the fixed puzzles in the simulator
+        run: |
+          udid=$(xcrun simctl list devices available | grep -m1 'iPhone' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$udid" -b
+          CARGO_TARGET_AARCH64_APPLE_IOS_SIM_RUNNER="xcrun simctl spawn $udid" cargo test --release \
+            --manifest-path shared/tectonic-generator/Cargo.toml --target aarch64-apple-ios-sim \
+            --test generate the_fixed_requests
       # ditto keeps the permissions and symlinks of the bundle. The zip goes up as it is, without a second archive.
       - run: ditto -c -k --keepParent SudokuDev.app "$GITHUB_WORKSPACE/SudokuDev-simulator.zip"
         working-directory: mobile/DerivedData/Build/Products/Release-iphonesimulator

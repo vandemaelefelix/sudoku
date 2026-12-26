@@ -82,7 +82,7 @@ describe('openapi.yaml against the zod contracts', () => {
     ['entry without game, rows and cols', { entries: [withoutGrid], cursor: null }, true],
     ['unknown game', { entries: [{ ...entry, game: 'kakuro' }], cursor: null }, false],
     ['zero rows', { entries: [{ ...entry, game: 'tectonic', rows: 0 }], cursor: null }, false],
-    ['33 columns', { entries: [{ ...entry, game: 'tectonic', cols: 33 }], cursor: null }, false],
+    ['51 columns', { entries: [{ ...entry, game: 'tectonic', cols: 51 }], cursor: null }, false],
     ['fractional rows', { entries: [{ ...entry, game: 'tectonic', rows: 5.5 }], cursor: null }, false],
     ['wrong schema version', { entries: [{ ...entry, schemaVersion: 2 }], cursor: null }, false],
   ]

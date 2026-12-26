@@ -187,3 +187,10 @@ it('gives each button the test ID hint-<action> for the end-to-end flows', () =>
   fireEvent.press(screen.getByTestId('hint-fill'))
   expect(onLast).toHaveBeenCalledWith('hintFill')
 })
+
+it('has a square accent border', () => {
+  renderCard(at(0, 1))
+  const style = StyleSheet.flatten(screen.getByTestId('hint-card').props.style)
+  expect(style).toMatchObject({ borderWidth: 1.5, borderColor: cobalt.colors.accent })
+  expect(style.borderRadius).toBeUndefined()
+})

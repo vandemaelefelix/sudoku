@@ -18,6 +18,7 @@ it('shows the title, the labelled fields and the button', () => {
   fakeSignUp()
   renderScreen()
   expect(screen.getByRole('header', { name: 'Create an account' })).toBeTruthy()
+  expect(screen.queryByTestId('decoration-opart-section-rule')).toBeNull()
   expect(screen.getByLabelText('Email')).toBeTruthy()
   expect(screen.getByLabelText('Password').props.textContentType).toBe('newPassword')
   expect(screen.getByRole('button', { name: 'Create account' })).toBeTruthy()

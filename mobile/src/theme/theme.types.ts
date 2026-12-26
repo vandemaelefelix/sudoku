@@ -64,7 +64,7 @@ export type Theme = {
     note: TypeRole
     key: TypeRole
     keyNote: TypeRole
-    /** The question of the check state, for example "Is this a 4?". */
+    /** The question of the check state, for example "What is it?". */
     question: TypeRole
     /** The first line of the correction panel, for example "3 cells to check". */
     status: TypeRole

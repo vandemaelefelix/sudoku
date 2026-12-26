@@ -58,7 +58,7 @@ cannot read.
 - The splash image `assets/icons/splash/splash-light.png` and its line in `scripts/icons/icons.mjs`
   go away. The icon and the favicon stay.
 - The change needs a new native build, because `app.json` changes. `just ios-dev` and
-  `just ios-release` run `expo prebuild --clean`.
+  `just ios-release` run `expo prebuild` when `app.json` changes.
 - On a fast phone the intro adds about 0.9 s before the home is fully visible. The home is ready
   and takes touches earlier, because the overlay passes touches through.
 - During the intro the ground hides the home menu, but the menu already takes touches. A tap on the blank splash can start a game at a level the player did not see. This follows from decision 4.

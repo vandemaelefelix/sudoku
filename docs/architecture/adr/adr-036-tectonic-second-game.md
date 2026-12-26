@@ -105,7 +105,7 @@ The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 
 ## Consequences
 
 - The Sudoku files do not change in their behaviour. The scanner of Sudoku keeps working.
-- Hard is missing at some sizes until the generator improves. The app offers only the proven pairs.
+- The app offers only the proven pairs. Since amendment 2026-12-24 (b), every level is on at every preset size.
 - The generator port needs a timing task on a device. The Python numbers do not count for Hermes.
 - The history, the stats and the sync contract get a `game` field and an optional `maxRegionSize` field. Other issues of the epic decide the details.
 - Android is the device for the build. iOS is verified only in CI.
@@ -113,7 +113,7 @@ The [Tectonic concept](../00-concepts/tectonic.md) holds the requirements TF-01 
 
 ## Reassessment Triggers
 
-- The improved generator does not reach 10 of 12 Hard puzzles. Then Hard stays off at that size. This is the case at 8 × 7 and 11 × 9 (issue 311). Retry when the grader changes (issue 308) or when a new carve is found.
+- The generator does not meet the Hard hit target on the phone. Then Hard stays off at that size.
 - A Tectonic model needs its own training data. Then reconsider the upload of Tectonic scans, with a new ADR.
 - The timing on a device fails QR-12. Then reconsider the sizes or add a pool.
 
@@ -138,3 +138,63 @@ The ADRs and constraints below got an additive amendment section of 2026-12-15, 
 | ADR-012 | One-game rule found. Decision 2 ("One game in progress") becomes one game per game type. Storage migration issue #313 amends it |
 | ADR-023 | One-game rule found. Best time and stats take a `game` argument. The stats issue #318 amends it (best time per game, level and size) |
 | ADR-028 | One-game rule found. The sync record has no `game` field. The API issue #316 amends it |
+
+## Amendment 2026-12-24: Rust generates the puzzles
+
+[ADR-038](adr-038-rust-tectonic-generator.md) moves puzzle generation to Rust. The sizes, the pairs, the preset rule
+and the scanner of this ADR stay.
+
+- Decision 2: the same identity gives the same puzzle. The puzzles differ from those of the TypeScript generator.
+- Decision 4: the generator never carves above the requested level, so it reveals no givens. When no attempt reaches
+  the level, it gives the puzzle of the nearest lower level and shows the real level.
+- Decision 4: ADR-038 decision 11 gives the attempt and work limits. Each attempt has at most 20 layout tries. The
+  generator gives an error when no layout succeeds.
+- The result of issue 311 in decision 3 is about the TypeScript generator. A new run on the phone decides the Hard
+  pairs.
+
+## Amendment 2026-12-24 (b): every level at every preset size
+
+The phone times of the Rust generator replace the pairs of decision 3 ([ADR-038](adr-038-rust-tectonic-generator.md)).
+
+| Size | Easy | Medium | Hard | Expert |
+| --- | --- | --- | --- | --- |
+| 5 × 4 | yes | yes | yes | yes |
+| 8 × 7 | yes | yes | yes | yes |
+| 11 × 9 | yes | yes | yes | yes |
+
+Each pair has 12 of 12 level hits and 12 of 12 range hits on the phone. The slowest of 12 seeds takes 1.04 s (5 × 4
+Hard). Over 100 seeds on a computer, each Hard and Expert pair has 100 level hits and at least 93 range hits.
+The [quality record](../10-quality-requirements.md#105-measurements-on-the-device) holds the times.
+
+A preset game follows from its settings and its real level (decision 3). So an existing custom Hard or Expert game at a
+preset size, with maximum region size 5, is now a preset game. It counts for best times, win rate and games played.
+
+## Amendment 2026-12-24 (c): the Custom sheet shows a board preview
+
+The first Custom sheet showed a plain box that the player dragged. It did not show what the choices give. The developer
+approved a web mockup and asked for it in the design system. Decision 3 keeps its sizes and limits.
+
+1. **Board preview.** The sheet shows the chosen rows and columns as a board with areas, without digits. It uses the
+   region tints and the grid lines of the game board. The board sits in the middle and grows from its middle.
+2. **Resize.** A square handle at the bottom-right corner resizes the board. A small grid takes more room per cell than
+   a large one. Buttons change the rows and the columns by one. A tap on a number still lets the player type it.
+3. **Example areas.** The areas are random. They are not the areas of the puzzle. The preview does not call the generator.
+4. **Wave.** After a pause, the areas appear as a wave from the middle. New background cells appear at once, with a short
+   fade. With Reduce Motion, the areas cross-fade.
+5. **One canvas.** The preview draws on one Skia canvas on the UI thread. It makes no view for a cell. The display grid
+   of ADR-037 uses views, but a board that changes size on each drag step is too slow with views.
+6. **Controls.** The area size and the difficulty are segmented controls. An area size below the minimum of the grid is
+   disabled.
+
+## Amendment 2026-12-24 (d): custom grids up to 50 x 50
+
+The developer asked for larger custom puzzles. It replaces the upper limit of 25 in decision 3.
+
+1. **Limits.** Rows and columns are 2 to 50 on the Custom sheet and in the generator. A grid over 64 cells still starts
+   at a maximum region size of 5.
+2. **Time.** A grid with a side over 25 has no time target ([ADR-038](adr-038-rust-tectonic-generator.md)).
+3. **Preview.** The board preview fills its box at 50 cells. Its size curve changes, so that a small grid keeps about
+   the same size as before. A drag near 50 cells moves about one cell for each point.
+4. **Sync.** A history entry holds 1 to 50 rows and columns. Deploy the backend before an app with this limit. The old
+   API refuses a whole sync call that holds an entry with more than 32 rows or columns.
+5. **Zoom.** The maximum scale of the camera is now 8, so that a cell of a large grid can reach 56 pt.

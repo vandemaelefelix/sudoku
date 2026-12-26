@@ -36,7 +36,6 @@ export const styles = StyleSheet.create((theme) => {
       borderColor: theme.components.cell.hintSupport,
     }),
     ringOpen: { borderWidth: theme.shape.stroke.ring, borderStyle: 'solid' as const },
-    warn: { backgroundColor: theme.colors.warningSurface },
     overlay: { position: 'absolute' as const, inset: 0, pointerEvents: 'none' as const },
     peer: { backgroundColor: theme.components.cell.peer },
     same: { backgroundColor: theme.components.cell.same },

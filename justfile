@@ -15,6 +15,20 @@ setup:
     env -u AWS_PROFILE -u AWS_ACCESS_KEY_ID pnpm exec sst install --stage felix
     # Training packages have no Windows build (see test-ml). Windows gets the dev tools only.
     case "$OSTYPE" in msys*|cygwin*) uv sync --directory ml --only-group dev ;; *) uv sync --directory ml ;; esac
+    just build-generator
+
+# Build the Tectonic generator (Rust) as WebAssembly, for the tests on a computer
+build-generator:
+    rustup target list --installed | grep -x wasm32-unknown-unknown >/dev/null || { echo "A Rust target is missing. Run: rustup target add wasm32-unknown-unknown" >&2; exit 1; }
+    node shared/tectonic-generator/build-wasm.mjs
+
+# Build the Tectonic generator as the XCFramework that the iOS app links. It needs macOS with Xcode
+build-generator-ios:
+    bash mobile/modules/tectonic-generator/ios/build-rust.sh
+
+# The tests of the Tectonic generator crate, with the fixed sample of settings (ADR-038)
+test-generator:
+    cargo test --release --manifest-path shared/tectonic-generator/Cargo.toml
 
 # Start the Expo dev server
 app:
@@ -24,11 +38,11 @@ app:
 test: test-ts test-api test-ml
 
 # Run only the tests that the changes since a base can break. CI runs every test
-test-changed base="origin/develop":
+test-changed base="origin/develop": build-generator
     node tools/affected/test-changed.mjs "{{base}}"
 
 # Vitest (core, sync contract, the sync-api unit tests), Jest (app) and the tool tests
-test-ts: && test-tools
+test-ts: build-generator && test-tools
     pnpm -r test
 
 # The node --test files of tools/ and backend/infra/
@@ -58,10 +72,6 @@ technique-coverage:
 # Time the puzzle generation of each level on this machine (QR-12). It prints a table for the quality record
 bench-generate:
     pnpm --filter @sudoku/core exec vitest bench --run --silent=false bench/generate.bench.ts
-
-# Time the Tectonic generation of each size and level on this machine (QR-12). It prints a table
-bench-generate-tectonic:
-    pnpm --filter @sudoku/core exec vitest bench --run --silent=false bench/generateTectonic.bench.ts
 
 # The DynamoDB Local image of the sync-api tests (ADR-027). Pin an exact tag
 dynamodb_image := "amazon/dynamodb-local:3.3.1"
@@ -156,18 +166,18 @@ _prebuild platform variant:
     fi
     if [ "$needs_clean" -eq 1 ]; then
       APP_VARIANT={{variant}} pnpm exec expo prebuild --platform {{platform}} --clean
-    elif [ -n "$(find app.json app.config.ts package.json locales assets/fonts assets/icons assets/splash modules \( -name build -o -name .gradle -o -name node_modules \) -prune -o -newer "$marker" -print -quit 2>/dev/null || true)" ]; then
+    elif [ -n "$(find app.json app.config.ts package.json locales assets/fonts assets/icons assets/splash modules \( -name build -o -name .gradle -o -name node_modules -o -name jniLibs -o -name '*.xcframework' \) -prune -o -newer "$marker" -print -quit 2>/dev/null || true)" ]; then
       APP_VARIANT={{variant}} pnpm exec expo prebuild --platform {{platform}}
       touch "$marker"
     fi
 
 # Build the development variant and install it on a device (ADR-022). Find the UDID with: xcrun devicectl list devices
-ios-dev device:
+ios-dev device: build-generator-ios
     just _prebuild ios development
     cd mobile && APP_VARIANT=development pnpm exec expo run:ios --device "{{device}}"
 
 # Build the production variant in Release and install it on a device (ADR-022)
-ios-release device:
+ios-release device: build-generator-ios
     just _prebuild ios production
     cd mobile && APP_VARIANT=production pnpm exec expo run:ios --device "{{device}}" --configuration Release
 
@@ -214,7 +224,7 @@ android-release device variant="production" arch="auto":
     APP_VARIANT={{variant}} pnpm exec expo run:android --device "{{device}}" --variant release --no-bundler
 
 # Build the development variant in Release and install it on a device, to measure the quality scenarios (ADR-022). It needs no Metro
-ios-measure device:
+ios-measure device: build-generator-ios
     test -f mobile/assets/models/cell-classifier.tflite || { echo "The model is missing. Run: just install-model <run>" >&2; exit 1; }
     just _prebuild ios development
     cd mobile && APP_VARIANT=development pnpm exec expo run:ios --device "{{device}}" --configuration Release
@@ -222,6 +232,7 @@ ios-measure device:
 # Build the development variant in Release for the iOS Simulator, without code signing (ADR-010). It needs no Metro
 ios-simulator:
     test -f mobile/assets/models/cell-classifier.tflite || { echo "The model is missing. Run: just install-model <run>" >&2; exit 1; }
+    just build-generator-ios
     just _prebuild ios development
     just ios-simulator-build
 

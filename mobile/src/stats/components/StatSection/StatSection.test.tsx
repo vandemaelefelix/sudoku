@@ -8,6 +8,8 @@ it('shows a title as a header, with its note and its content', () => {
       <Text>content</Text>
     </StatSection>,
   )
-  expect(screen.getByRole('header', { name: 'Streak all levels' })).toBeTruthy()
+  expect(screen.getByRole('header', { name: 'Streak' })).toBeTruthy()
+  expect(screen.getByText('all levels')).toBeTruthy()
+  expect(screen.getByTestId('decoration-opart-section-rule')).toBeTruthy()
   expect(screen.getByText('content')).toBeTruthy()
 })

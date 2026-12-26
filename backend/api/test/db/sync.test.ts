@@ -154,8 +154,8 @@ describe('refusals', () => {
       false,
     ],
     [
-      'a Tectonic grid with 33 columns',
-      { entries: [validEntry({ game: 'tectonic', rows: 5, cols: 33 })], cursor: null },
+      'a Tectonic grid with 51 columns',
+      { entries: [validEntry({ game: 'tectonic', rows: 5, cols: 51 })], cursor: null },
       false,
     ],
   ])('answers 400 invalid_request for %s and writes no game row', async (_name, body, raw) => {

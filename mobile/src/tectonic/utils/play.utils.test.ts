@@ -1,7 +1,8 @@
-import { generateTectonic, makeTectonicPuzzle, type TectonicPuzzle } from '@sudoku/core'
+import { makeTectonicPuzzle, type TectonicPuzzle } from '@sudoku/core'
+import { sampleTectonic } from '@modules/tectonic-generator/wasm.testkit'
 import { checkTectonicPlay } from './play.utils'
 
-const made = generateTectonic(1, 5, 4, 'easy')
+const made = sampleTectonic(1, 5, 4, 'easy')
 const unique = makeTectonicPuzzle(made.layout, made.givens)
 const empties = made.givens.flatMap((digit, cell) => (digit === 0 ? [cell] : []))
 const noEntries = made.givens.map(() => 0)

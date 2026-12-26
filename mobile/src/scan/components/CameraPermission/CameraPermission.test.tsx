@@ -14,6 +14,17 @@ describe('CameraPermission', () => {
     })
   })
 
+  it('uses the app buttons, with Open Settings as the main action', () => {
+    render(<CameraPermission block="denied" onChooseImage={jest.fn()} />)
+    expect(StyleSheet.flatten(screen.getByTestId('open-settings').props.style)).toMatchObject({
+      backgroundColor: cobalt.components.button.primary,
+      minHeight: 52,
+    })
+    expect(StyleSheet.flatten(screen.getByTestId('choose-image').props.style)).toMatchObject({
+      borderColor: cobalt.components.button.outline,
+    })
+  })
+
   it.each(['denied', 'missing'] as const)('offers a photo from the library when the camera is %s', (block) => {
     const onChooseImage = jest.fn()
     render(<CameraPermission block={block} onChooseImage={onChooseImage} />)

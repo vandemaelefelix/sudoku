@@ -122,6 +122,10 @@ describe('CorrectionScreen in review', () => {
       .getByTestId('correction-screen')
       .props.children.flat(Infinity)
       .filter(Boolean)
+      // The board and its cells sit in the group that shrinks above a tall panel.
+      .flatMap((child: { props: { testID?: string; children?: unknown[] } }) =>
+        child.props.testID === 'correction-board-fit' ? child.props.children!.flat(Infinity).filter(Boolean) : [child],
+      )
       .map(
         (child: { props?: { testID?: string; looks?: unknown } }) =>
           child.props?.testID ?? (child.props?.looks ? 'cell-0' : null),
@@ -347,7 +351,6 @@ describe('CorrectionScreen cells and the transition', () => {
     const before = JSON.parse(JSON.stringify(result))
     render(ui(result))
     press('start-check')
-    press('correction-no')
     press('correction-key-2')
     expect(result).toEqual(before)
   })

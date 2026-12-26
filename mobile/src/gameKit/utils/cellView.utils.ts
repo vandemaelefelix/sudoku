@@ -15,7 +15,7 @@ export type HintFill = 'none' | 'focus' | 'pattern' | 'target'
  * of its own). undefined draws the plain fill.
  * check: a dashed ring over the cell. 'unsure': the scan doubts the cell. 'open': the same cell is open in the panel, so the ring
  * is solid. The ring only shows on the correction screens.
- * badDigit: the digit takes the conflict colour and keeps its own face. warnFill: the warning surface under the digit.
+ * badDigit: the digit takes the conflict colour and keeps its own face.
  * solutionDigit: a muted digit in an empty cell, 0 for none. cornerNote: a small note in the top right corner. badgeTag, badgeValue and
  * badgeLow: a tag in the top left and a value in the bottom right, for a dev overlay (low: the warning text colour).
  * The extras are off when they are missing: struckNotes (the note digits to strike, for example "35"), ghostDigit (a faint
@@ -36,7 +36,6 @@ export type CellView = {
   accentDigit?: boolean | undefined
   check?: 'none' | 'unsure' | 'open' | undefined
   badDigit?: boolean | undefined
-  warnFill?: boolean | undefined
   solutionDigit?: number | undefined
   cornerNote?: string | undefined
   badgeTag?: string | undefined

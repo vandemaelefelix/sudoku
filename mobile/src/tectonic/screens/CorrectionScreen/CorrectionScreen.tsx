@@ -23,6 +23,7 @@ import { styles } from './CorrectionScreen.styles'
 type CorrectionScreenProps = {
   /** The scan, as plain data. A failed scan with measured walls works too: the player adds the digits. */
   scan: ScanData
+  /** The Retake button calls it. */
   onBack(): void
   /** The scan transition reveals the screen. Undefined when the player opens the screen without a transition. */
   reveal?: Reveal | undefined
@@ -51,10 +52,18 @@ function useTiming(reveal: Reveal | undefined): SweepTiming {
 }
 
 /**
- * The correction screen before the scan has a result: the bar and an empty board place, so the transition has the screen to
- * reveal. The scan screen swaps it for the CorrectionScreen when the result arrives. The panel comes with the result.
+ * The correction screen without a board: the bar and an empty board place. The scan transition reveals it before the scan has a
+ * result. The scan screen then swaps it for the CorrectionScreen, or puts the failure panel over it. interactive: Retake takes a tap.
  */
-export function CorrectionShell({ onBack, reveal }: { onBack(): void; reveal: Reveal }) {
+export function CorrectionShell({
+  onBack,
+  reveal,
+  interactive = false,
+}: {
+  onBack(): void
+  reveal: Reveal
+  interactive?: boolean
+}) {
   const intl = useIntl()
   const layout = useBoardSpaceLayout()
   const { titleStyle } = useCorrectionMotion({
@@ -64,14 +73,14 @@ export function CorrectionShell({ onBack, reveal }: { onBack(): void; reveal: Re
     curves: reveal.curves,
   })
   return (
-    <View testID="tectonic-correct-shell" style={styles.screen} pointerEvents="none">
+    <View testID="tectonic-correct-shell" style={styles.screen} pointerEvents={interactive ? 'box-none' : 'none'}>
       <ThemeStatusBar />
       <CorrectionBar
         bar={layout.bar}
         title={layout.title}
         heading={intl.formatMessage({ id: 'tectonic.correct.title' })}
         titleStyle={titleStyle}
-        interactive={false}
+        interactive={interactive}
         onRetake={onBack}
       />
     </View>
@@ -158,7 +167,7 @@ export function CorrectionScreen({
         : null
   const correctionGrid = (
     <CorrectionGrid
-      draft={correction.shown}
+      draft={draft}
       layout={correction.layout}
       issues={correction.issues}
       conflicts={correction.conflictCells}

@@ -8,7 +8,7 @@ export const ZOOM_COMFORT_CELL_PT = 44
 export const ZOOM_MAX_CELL_PT = 56
 
 /** Hard upper bound on camera scale, even for very small fit cells. */
-export const ZOOM_MAX_SCALE_CAP = 4
+export const ZOOM_MAX_SCALE_CAP = 8
 
 /** Minimum scale delta for pinch end: scales below this snap back to fit (scale 1). */
 export const ZOOM_SNAP_FIT_THRESHOLD = 1.1

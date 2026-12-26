@@ -4,8 +4,6 @@ import type { RecogniseResult } from '@/scanner'
 import { REVIEW_CONFIDENCE } from '@/scan/constants/correction.constants'
 import { cellLook, cellsToCheck, type CellLook, type CellStyle } from '@/scan/utils/correction.utils'
 import {
-  answerNo,
-  answerYes,
   clearCell,
   closeCell,
   correctedGrid,
@@ -24,21 +22,18 @@ export type CorrectionEditActions = {
   select(cell: number): void
   startCheck(): void
   close(): void
-  yes(): void
-  no(): void
   setDigit(digit: Digit): void
   clear(): void
   setKind(style: CellStyle): void
 }
 
 /**
- * looks: the 81 cells after the edits. selected and picking: see CorrectionEdits. toCheck: the cells that still have a ring.
- * flow: the cells the scanner was unsure of, in reading order, for the progress dots of the check state.
+ * looks: the 81 cells after the edits. selected: see CorrectionEdits. toCheck: the cells that still have a ring.
+ * flow: the cells the scanner was unsure of, in reading order, for the progress dots of the check.
  */
 export type CorrectionEditState = {
   looks: readonly CellLook[]
   selected: number | null
-  picking: boolean
   conflicts: readonly boolean[]
   toCheck: number
   flow: readonly number[]
@@ -68,11 +63,9 @@ export function useCorrectionEdits(
     const update = (step: (from: CorrectionEdits) => CorrectionEdits) =>
       setOwn((previous) => ({ result, edits: step(previous?.result === result ? previous.edits : NO_EDITS) }))
     return {
-      select: (cell) => update((from) => selectCell(base, from, cell)),
+      select: (cell) => update((from) => selectCell(from, cell)),
       startCheck: () => update((from) => startCheck(base, from)),
       close: () => update(closeCell),
-      yes: () => update((from) => answerYes(base, from)),
-      no: () => update(answerNo),
       setDigit: (digit) => update((from) => setDigit(base, from, digit)),
       clear: () => update((from) => clearCell(base, from)),
       setKind: (style) => update((from) => setKind(base, from, style)),
@@ -80,15 +73,14 @@ export function useCorrectionEdits(
   }, [base, result])
 
   // Only the cell edits change the looks: opening or closing a cell keeps the same 81 looks, so no memo cell re-renders.
-  const { overrides, checked } = edits
-  const looks = useMemo(() => editedLooks(base, { ...NO_EDITS, overrides, checked }), [base, overrides, checked])
+  const { overrides } = edits
+  const looks = useMemo(() => editedLooks(base, { ...NO_EDITS, overrides }), [base, overrides])
   const conflicts = useMemo(() => givenConflicts(looks), [looks])
   const grid = useMemo(() => correctedGrid(looks), [looks])
   const flow = useMemo(() => base.flatMap((look, cell) => (look.uncertain ? [cell] : [])), [base])
   return {
     looks,
     selected: edits.selected,
-    picking: edits.picking,
     conflicts,
     toCheck: cellsToCheck(looks),
     flow,

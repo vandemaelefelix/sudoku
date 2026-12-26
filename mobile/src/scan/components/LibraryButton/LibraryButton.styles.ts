@@ -8,6 +8,8 @@ export const styles = StyleSheet.create((theme) => ({
     borderRadius: theme.size.touch / 2,
     alignItems: 'center',
     justifyContent: 'center',
+    // The busy wave is wider than the disc.
+    overflow: 'hidden',
     backgroundColor: FIXED_COLORS.closeFill,
   },
 }))

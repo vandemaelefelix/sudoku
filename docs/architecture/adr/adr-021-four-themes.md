@@ -160,3 +160,12 @@ The code on `develop` proves this decision. The status moves from Proposed to Ac
 - `mobile/src/theme/decorations/registry.ts` holds the theme decorations (#85).
 - `mobile/assets/fonts/` holds the static fonts with their OFL licences. ADR-025 removed the fonts of Progressive.
 - #188 built the amendment of 2026-10-21: typed digits in Instrument Serif Italic.
+
+## Amendment 2026-12-23: one large title, no lines between the Stats sections
+
+The screen titles had several sizes. The developer approved one rule: a title is 28 points in the top bar.
+
+1. **Only the "Check the scan" screens show the large title block.** Stats puts its title in the top bar. This replaces the
+   large title of decision 7 for every other screen. The token `size.titleBlock` stays.
+2. **The thin lines between the Stats sections are gone.** A section heading separates the sections. This replaces the thin
+   lines of point 2 of the amendment of 2026-10-14. The strong rules of the table header and the chart base stay.

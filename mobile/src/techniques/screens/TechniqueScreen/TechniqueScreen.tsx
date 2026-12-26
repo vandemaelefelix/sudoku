@@ -9,6 +9,7 @@ import {
 } from '@sudoku/core'
 import { Screen } from '@/components/Screen'
 import { ScreenHeader } from '@/components/ScreenHeader'
+import { SectionHeading } from '@/components/SectionHeading'
 import { TechniqueExample } from '@/techniques/components/TechniqueExample'
 import { exampleSpeech, levelLine } from '@/techniques/utils/techniques.utils'
 import { useIntl } from '@/i18n/hooks/useIntl'
@@ -43,14 +44,13 @@ export function TechniqueScreen({ technique, onBack }: TechniqueScreenProps) {
           <Text style={styles.body}>{techniqueExplanation(intl, hinted)}</Text>
           {example !== null && (
             <>
-              <Text accessibilityRole="header" style={styles.section}>
-                {intl.formatMessage({ id: 'techniques.example' })}
-              </Text>
-              <TechniqueExample example={example} />
-              {/* VoiceOver reads this text as the label of the board. */}
-              <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.caption}>
-                {exampleSpeech(intl, example)}
-              </Text>
+              <SectionHeading title={intl.formatMessage({ id: 'techniques.example' })}>
+                <TechniqueExample example={example} />
+                {/* VoiceOver reads this text as the label of the board. */}
+                <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.caption}>
+                  {exampleSpeech(intl, example)}
+                </Text>
+              </SectionHeading>
             </>
           )}
         </>

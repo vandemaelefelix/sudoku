@@ -1,12 +1,12 @@
 import { useCallback, useRef } from 'react'
-import { AccessibilityInfo, Pressable, Text } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { AccessibilityInfo, Text, View } from 'react-native'
+import { SheetFrame } from '@/components/BottomSheet'
+import { PanelButton } from '@/components/PanelButton'
 import { useHold } from '@/gameKit/hooks/useHold'
 import { useLeave, type LeaveCallback } from '@/gameKit/hooks/useLeave'
 import { useSheetRise } from '@/gameKit/hooks/useSheetRise'
 import { useIntl } from '@/i18n/hooks/useIntl'
-import { pressedStyles } from '@/theme/pressed.styles'
-import { GAME_OVER_RISE_OFFSET, LOST_HOLD_MS } from './GameOverSheet.constants'
+import { LOST_HOLD_MS } from './GameOverSheet.constants'
 import { styles } from './GameOverSheet.styles'
 
 export type GameOverSheetProps = {
@@ -50,43 +50,43 @@ function Sheet({
   const focusTitle = useCallback(() => {
     if (title.current) AccessibilityInfo.sendAccessibilityEvent(title.current, 'focus')
   }, [])
-  const { rise, fadeStyle, riseStyle } = useSheetRise(focusTitle, GAME_OVER_RISE_OFFSET)
+  // SheetFrame draws the rise, so this needs no offset.
+  const { rise } = useSheetRise(focusTitle, 0)
   // The sheet sinks before the new game shows. The game-screen route takes Back to home away.
   const { leaveThen, guard } = useLeave(rise)
   return (
-    <Animated.View testID={scrimTestID} style={[styles.scrim, fadeStyle]} accessibilityViewIsModal>
-      <Animated.View testID={sheetTestID} style={[styles.sheet, riseStyle]}>
-        <Text ref={title} accessibilityRole="header" style={styles.title}>
-          {intl.formatMessage({ id: 'game.over.title' })}
-        </Text>
-        <Text style={styles.body}>{intl.formatMessage({ id: 'game.over.text' }, { right, total, time })}</Text>
-        <Pressable
+    // No onDismiss: the game is over, so the player must choose.
+    <SheetFrame
+      rise={rise}
+      title={intl.formatMessage({ id: 'game.over.title' })}
+      titleRef={title}
+      testID={sheetTestID}
+      rootTestID={scrimTestID}
+      style={styles.layer}
+    >
+      <Text style={styles.body}>{intl.formatMessage({ id: 'game.over.text' }, { right, total, time })}</Text>
+      <View style={styles.actions}>
+        <PanelButton
           testID={buttonTestIDPrefix ? `${buttonTestIDPrefix}-retry` : undefined}
-          accessibilityRole="button"
+          label={intl.formatMessage({ id: 'game.over.retry' })}
+          kind="primary"
           onPress={() => leaveThen(onRetry)}
-          style={({ pressed }) => [styles.retry, pressed && pressedStyles.pressed]}
-        >
-          <Text style={styles.retryText}>{intl.formatMessage({ id: 'game.over.retry' })}</Text>
-        </Pressable>
+        />
         {onNewPuzzle && (
-          <Pressable
+          <PanelButton
             testID={buttonTestIDPrefix ? `${buttonTestIDPrefix}-new-puzzle` : undefined}
-            accessibilityRole="button"
+            label={intl.formatMessage({ id: 'game.newPuzzle' })}
+            kind="second"
             onPress={() => leaveThen(onNewPuzzle)}
-            style={({ pressed }) => [styles.newPuzzle, pressed && pressedStyles.pressed]}
-          >
-            <Text style={styles.newPuzzleText}>{intl.formatMessage({ id: 'game.newPuzzle' })}</Text>
-          </Pressable>
+          />
         )}
-        <Pressable
+        <PanelButton
           testID={buttonTestIDPrefix ? `${buttonTestIDPrefix}-home` : undefined}
-          accessibilityRole="button"
+          label={intl.formatMessage({ id: 'common.backHome' })}
+          kind="text"
           onPress={() => guard(onHome)}
-          style={({ pressed }) => [styles.home, pressed && pressedStyles.pressed]}
-        >
-          <Text style={styles.homeText}>{intl.formatMessage({ id: 'common.backHome' })}</Text>
-        </Pressable>
-      </Animated.View>
-    </Animated.View>
+        />
+      </View>
+    </SheetFrame>
   )
 }

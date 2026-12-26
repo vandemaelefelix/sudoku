@@ -62,3 +62,12 @@ export function boardSpaceLayout(
   const grid: Rect = { x: contentLeft, y: boardTop, width: contentWidth, height: Math.max(0, boardBottom - boardTop) }
   return { bar: frame.bar, title: frame.title, grid, panel: frame.panel, panelInset: frame.panelInset }
 }
+
+/**
+ * The scale of a square board that keeps every cell above the panel, about the top of the board. 1: the panel does not cover
+ * it. panelTop: the measured top of the panel, or null before it has one.
+ */
+export function boardFit(grid: Rect, panelTop: number | null): number {
+  if (panelTop === null || grid.y + grid.height <= panelTop) return 1
+  return Math.max(0, panelTop - CORRECTION_GAP - grid.y) / grid.height
+}

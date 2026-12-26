@@ -11,6 +11,7 @@ import { useSolvedPulse } from '@/gameKit/hooks/useSolvedPulse'
 import { useVerify } from '@/gameKit/hooks/useVerify'
 import { markedCells } from '@/gameKit/utils/verdict.utils'
 import type { Pulse } from '@/hooks/usePulse'
+import { useHaptics } from '@/preferences/hooks/useHaptics'
 import {
   checkDraft,
   type Draft,
@@ -22,22 +23,18 @@ import {
   setDigit,
   setGiven,
   setWall,
-  toggleWall,
   type ScanData,
 } from '@/tectonic/utils/correction.utils'
 import {
-  answerNoOnCell,
   checkItems,
   type CheckItem,
   type CheckState,
   closeFocus,
   focusCell,
   focusEdge,
-  markChecked,
   moveOn,
   needsCheck,
   NO_CHECKS,
-  remainingItems,
   startCheck,
 } from '@/tectonic/utils/correctionFlow.utils'
 import { applyFix, type Fix, suggestFixes } from '@/tectonic/utils/suggestFix.utils'
@@ -72,8 +69,6 @@ export type TectonicPlay = {
 
 export type TectonicCorrection = {
   draft: Draft
-  /** The draft with the marks of the confirmed items removed: what the grid rings. */
-  shown: Draft
   layout: TectonicLayout
   issues: DraftIssues
   /** No issue: the draft is a valid layout with digits that fit their regions. */
@@ -103,15 +98,13 @@ export type TectonicCorrection = {
   canSuggest: boolean
   actions: {
     selectCell(cell: number): void
-    /** A tap on an edge selects it, and a second tap closes it. The Wall and Line buttons set it. */
+    /** A tap on an edge selects it, and a second tap closes it. The Line and Wall buttons set it. */
     selectEdge(edge: number): void
-    /** Sets the edge in the panel to a wall (true) or a thin line (false). */
+    /** Sets the edge in the panel to a wall (true) or a thin line (false). On an edge to check, the answer moves on. */
     setWall(thick: boolean): void
     startCheck(): void
     close(): void
-    yes(): void
-    no(): void
-    /** given: the kind of the digit. Without it, the cell keeps its kind. */
+    /** 0 is Empty. The digit that the cell reads already confirms the read. given: the kind of the digit. Without it, the cell keeps its kind. */
     setDigit(digit: number, given?: boolean): void
     setGiven(given: boolean): void
     verify(): void
@@ -146,6 +139,7 @@ type State = {
  * the play gate and the solution. It is the Tectonic counterpart of `useCorrectionSession`.
  */
 export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options): TectonicCorrection {
+  const { play: haptic } = useHaptics()
   const [state, setState] = useState<State>(() => ({
     draft: draftFromScan(scan),
     checks: NO_CHECKS,
@@ -162,16 +156,7 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
   const issues = useMemo(() => checkDraft(draft), [draft])
   const clean = issues.bigRegions.length + issues.looseWalls.length + issues.badDigits.length === 0
   const flow = useMemo(() => checkItems(draftFromScan(scan)), [scan])
-  const remaining = useMemo(() => remainingItems(draft, checks), [draft, checks])
-  const shown = useMemo<Draft>(
-    () => ({
-      ...draft,
-      unsureCells: draft.unsureCells.filter((cell) => !checks.checkedCells.has(cell)),
-      unsureEdges: draft.unsureEdges.filter((edge) => !checks.checkedEdges.has(edge)),
-    }),
-    [draft, checks],
-  )
-
+  const remaining = useMemo(() => checkItems(draft), [draft])
   // The solver runs when the panel shows the summary, never per key and never while the transition clock runs.
   const summary = checks.focus === null
   const givens = useMemo(
@@ -235,8 +220,8 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
 
   // The search runs on the summary only, and only for a draft with an issue. It takes a few milliseconds.
   const suggestions = useMemo(
-    () => (gate && summary && !clean ? suggestFixes(draft, checks.checkedEdges) : []),
-    [gate, summary, clean, draft, checks.checkedEdges],
+    () => (gate && summary && !clean ? suggestFixes(draft) : []),
+    [gate, summary, clean, draft],
   )
   const fix = useMemo(
     () =>
@@ -255,26 +240,22 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
     (change: (old: State) => State) => setState((old) => ({ ...change(old), startBlock: null, fix: null })),
     [],
   )
-  const answered = useCallback((old: State, draftAfter: Draft, checksAfter: CheckState): State => {
-    const item = checksAfter.focus
-    if (item === null) return { ...old, draft: draftAfter, checks: checksAfter }
-    return {
-      ...old,
-      draft: draftAfter,
-      checks: moveOn(draftAfter, checksAfter, item, needsCheck(old.draft, old.checks, item)),
-      focusFromTap: false,
-    }
+  const answered = useCallback((old: State, draftAfter: Draft): State => {
+    const item = old.checks.focus
+    if (item === null) return { ...old, draft: draftAfter }
+    const checksAfter = moveOn(draftAfter, item, needsCheck(old.draft, item))
+    return { ...old, draft: draftAfter, checks: checksAfter, focusFromTap: false }
   }, [])
 
   // The board keeps these through every edit: a new one renders hundreds of cells or wall targets again.
   const selectCell = useCallback(
     (cell: number) =>
-      setState((old) => ({ ...old, fix: null, focusFromTap: true, checks: focusCell(old.draft, old.checks, cell) })),
+      setState((old) => ({ ...old, fix: null, focusFromTap: true, checks: focusCell(old.checks, cell) })),
     [],
   )
   const selectEdge = useCallback(
     (edge: number) =>
-      setState((old) => ({ ...old, fix: null, focusFromTap: true, checks: focusEdge(old.draft, old.checks, edge) })),
+      setState((old) => ({ ...old, fix: null, focusFromTap: true, checks: focusEdge(old.checks, edge) })),
     [],
   )
   const actions = useMemo<TectonicCorrection['actions']>(
@@ -284,32 +265,24 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
       setWall: (thick) =>
         edit((old) => {
           const item = old.checks.focus
-          return item?.kind === 'edge' ? { ...old, draft: setWall(old.draft, item.index, thick) } : old
+          if (item?.kind !== 'edge') return old
+          const draftAfter = setWall(old.draft, item.index, thick)
+          // A sure edge stays in the panel: the player chose it.
+          return needsCheck(old.draft, item) ? answered(old, draftAfter) : { ...old, draft: draftAfter }
         }),
       startCheck: () =>
         setState((old) => ({ ...old, fix: null, focusFromTap: false, checks: startCheck(old.draft, old.checks) })),
       close: () => setState((old) => ({ ...old, checks: closeFocus(old.checks) })),
-      yes: () =>
-        setState((old) => {
-          const item = old.checks.focus
-          if (item === null) return old
-          return answered(old, old.draft, markChecked(old.checks, item))
-        }),
-      // No on a cell opens the pad. No on an edge flips it: the scan was wrong about the wall.
-      no: () =>
-        edit((old) => {
-          const item = old.checks.focus
-          if (item === null) return old
-          if (item.kind === 'cell') return { ...old, checks: answerNoOnCell(old.checks) }
-          return answered(old, toggleWall(old.draft, item.index), old.checks)
-        }),
-      setDigit: (digit, given) =>
+      setDigit: (digit, given) => {
+        // As the Sudoku pad does, also when the digit confirms the read.
+        haptic('tap')
         edit((old) => {
           const item = old.checks.focus
           if (item?.kind !== 'cell') return old
           const set = setDigit(old.draft, item.index, digit)
-          return answered(old, given === undefined ? set : setGiven(set, item.index, given), old.checks)
-        }),
+          return answered(old, given === undefined ? set : setGiven(set, item.index, given))
+        })
+      },
       setGiven: (given) =>
         edit((old) => {
           const item = old.checks.focus
@@ -333,12 +306,11 @@ export function useTectonicCorrection(scan: ScanData, { gate, onDone }: Options)
           .finally(() => setState((old) => ({ ...old, checking: false })))
       },
     }),
-    [selectCell, selectEdge, edit, answered, verify, draft, clean, checking, onDone, fix],
+    [selectCell, selectEdge, edit, answered, haptic, verify, draft, clean, checking, onDone, fix],
   )
 
   return {
     draft,
-    shown,
     layout,
     issues,
     clean,

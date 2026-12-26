@@ -30,6 +30,18 @@ describe('PaperCrop', () => {
     expect(screen.getByTestId('paper-crop').children).toHaveLength(2)
   })
 
+  it('fades the paper around the clear band, on all 4 sides', () => {
+    const clear = { x: 0.375, y: 0.25, width: 0.25, height: 0.5 }
+    render(<PaperCrop image={image} cols={3} rows={2} at={{ x: 0, y: 0 }} clear={clear} side={64} label="Edge" />)
+    const shades = screen.getAllByTestId('paper-crop-shade', { includeHiddenElements: true })
+    expect(shades.map((shade) => shade.props.style[1])).toEqual([
+      { left: 0, top: 0, width: 64, height: 16 },
+      { left: 0, top: 48, width: 64, height: 16 },
+      { left: 0, top: 16, width: 24, height: 32 },
+      { left: 40, top: 16, width: 24, height: 32 },
+    ])
+  })
+
   it('jumps to a new place without animate, and when the span changes', () => {
     const { rerender } = render(<PaperCrop image={image} cols={3} rows={2} at={{ x: 0, y: 0 }} label="Cell" />)
     rerender(<PaperCrop image={image} cols={3} rows={2} at={{ x: 2, y: 1 }} label="Cell" />)

@@ -191,6 +191,7 @@ jest.mock('@shopify/react-native-skia', () => {
     makeImageFromView: jest.fn(() => Promise.resolve({ width: () => 780, height: () => 1688, dispose: jest.fn() })),
     TileMode: { Clamp: 0 },
     ClipOp: { Difference: 0, Intersect: 1 },
+    StrokeCap: { Butt: 0, Round: 1, Square: 2 },
     ColorType: { RGBA_8888: 4, BGRA_8888: 6 },
     AlphaType: { Opaque: 1, Premul: 2 },
     Skia: {
@@ -205,6 +206,7 @@ jest.mock('@shopify/react-native-skia', () => {
         setBlendMode: jest.fn(),
         setStyle: jest.fn(),
         setStrokeWidth: jest.fn(),
+        setStrokeCap: jest.fn(),
       }),
       Path: { Make: mockPath },
       RSXform: (scos: number, ssin: number, tx: number, ty: number) => ({ scos, ssin, tx, ty }),
@@ -249,6 +251,20 @@ jest.mock('expo-network', () => ({
   addNetworkStateListener: jest.fn(() => ({ remove: jest.fn() })),
   getNetworkStateAsync: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })),
 }))
+
+// The Tectonic generator is native. Tests run the same Rust code as WebAssembly (`just build-generator`).
+jest.mock('@modules/tectonic-generator/native', () => {
+  type MockKit = typeof import('./modules/tectonic-generator/wasm.testkit')
+  let mockGenerate: ReturnType<MockKit['loadGenerator']> | undefined
+  return {
+    native: {
+      generate: jest.fn(async (...request: Parameters<ReturnType<MockKit['loadGenerator']>>) => {
+        mockGenerate ??= jest.requireActual<MockKit>('./modules/tectonic-generator/wasm.testkit').loadGenerator()
+        return mockGenerate(...request)
+      }),
+    },
+  }
+})
 
 // expo-crypto is native. Tests get a real v4 UUID from Node.
 jest.mock('expo-crypto', () => ({ randomUUID: () => require('node:crypto').randomUUID() }))

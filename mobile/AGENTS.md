@@ -36,6 +36,11 @@ Run `just lint`, `just typecheck` and `just test-changed` before you say a task 
   edit or commit them. Configure native behaviour in `app.json` and config plugins.
 - Native modules need a development build, not Expo Go. Build locally with
   `pnpm exec expo run:ios`. Cloud builds (EAS) are not used yet (ADR-010).
+- A native build needs Rust for the Tectonic generator (ADR-038), with the targets of its platform. The root
+  `README.md` lists the targets.
+- On iOS, run `just build-generator-ios` before `pnpm exec expo run:ios`. Run it again after every change of the crate
+  `shared/tectonic-generator`. Without this step, the app links the old library. The recipes `just ios-dev`,
+  `just ios-release`, `just ios-measure` and `just ios-simulator` run it first. `just ios-simulator-build` does not.
 - Keep the folders: `src/app/` (routes), `src/home/` (home UI), `src/sudoku/` (Sudoku UI), `src/tectonic/` (Tectonic UI, in the same folders; it never imports `src/sudoku/`),
   `src/settings/` (the Settings UI: screens, components, hooks, utils, constants),
   `src/preferences/` (the saved settings: `SettingsRepository`, the setting store, `useSettingValue` and `useHaptics`), `src/stats/` (stats UI: screens, components, hooks, utils, constants), `src/techniques/` (the techniques screen and the technique pages: screens, components, utils, constants), `src/scan/` (scan UI), `src/i18n/` (the translations, ADR-033: the provider, the language setting, the polyfills and the catalogues in `messages/`), `src/components/` (UI that more than one feature uses, for example `Icon`, `Screen`, `FramedCard` and `PanelButton`), `src/gameKit/` (UI, hooks, utils and constants shared by `sudoku/` and `tectonic/`), `src/hooks/` (hooks that more than one feature uses, for example `useEased`), `src/scanner/` (scanner, entered only through
@@ -69,6 +74,7 @@ Android is possible but not tested in v1 (TC-1). `just android-release <device> 
 2. The Android SDK with platform-tools. Set `ANDROID_HOME` to it. Gradle downloads the platform and the NDK.
 3. On Windows, an SDK CMake of 3.31 or later, and long paths turned on. The ninja of CMake 3.22 fails on the long pnpm
    paths with "build.ninja still dirty". `just android-release` uses the newest SDK CMake.
+4. Rust with the Android targets. Gradle runs `cargo` for the generator in each build.
 
 Android needs these settings in `app.json`:
 

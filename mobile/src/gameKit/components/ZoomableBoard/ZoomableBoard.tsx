@@ -56,6 +56,7 @@ import {
 import { zoomHintStore } from '@/gameKit/zoomHintStore'
 import { useIntl } from '@/i18n/hooks/useIntl'
 import { useSettingValue } from '@/preferences/hooks/useSettingValue'
+import { pressedStyles } from '@/theme/pressed.styles'
 import { easeInOut } from '@/utils/motion.utils'
 import { styles } from './ZoomableBoard.styles'
 
@@ -714,7 +715,7 @@ export function ZoomableBoard({
                 accessibilityRole="button"
                 accessibilityLabel={intl.formatMessage({ id: 'board.zoom.hintDismiss' })}
                 onPress={dismissHint}
-                style={styles.hint}
+                style={({ pressed }) => [styles.hint, pressed && pressedStyles.pressed]}
               >
                 <Text style={styles.hintText}>{intl.formatMessage({ id: 'board.zoom.hint' })}</Text>
               </Pressable>

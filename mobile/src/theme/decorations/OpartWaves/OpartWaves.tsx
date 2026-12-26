@@ -6,6 +6,8 @@ import { contentWidth } from '@/theme/content'
 import { wavePoints } from '@/theme/decorations/geometry'
 import { useRedrawOnShow } from '@/theme/decorations/ScreenShow'
 import {
+  BUSY_WAVE_HEIGHT,
+  BUSY_WAVE_WIDTH,
   CARD_EDGE_HEIGHT,
   SECTION_RULE_HEIGHT,
   SECTION_RULE_LINES,
@@ -47,6 +49,19 @@ function Waves({
     <Canvas ref={canvas} testID={testID} pointerEvents="none" style={{ width, height }}>
       <Path path={path} style="stroke" strokeWidth={WAVE_WIDTH} strokeCap="round" color={color} />
     </Canvas>
+  )
+}
+
+/** The line of a busy control: the top wave, one period wider than its window, so it can move and still fill it. */
+export function OpartBusyWave({ color }: { color: string }) {
+  return (
+    <Waves
+      testID="decoration-opart-busy-wave"
+      width={BUSY_WAVE_WIDTH + WAVE_PERIOD}
+      height={BUSY_WAVE_HEIGHT}
+      color={color}
+      lines={1}
+    />
   )
 }
 

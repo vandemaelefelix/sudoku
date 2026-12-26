@@ -43,6 +43,12 @@ it('draws the example board with the highlight roles of its step', () => {
   expect(screen.getAllByTestId(/^note-strike-\d$/, hidden)).toHaveLength(step.eliminations.length)
 })
 
+it('shows Example as a section heading', () => {
+  render(<TechniqueScreen technique="pointing" onBack={jest.fn()} />)
+  expect(screen.getByRole('header', { name: 'Example' })).toBeTruthy()
+  expect(screen.getByTestId('decoration-opart-section-rule')).toBeTruthy()
+})
+
 it('reads the example to VoiceOver as text', () => {
   render(<TechniqueScreen technique="xWing" onBack={jest.fn()} />)
   const text = exampleSpeech(createAppIntl('en'), techniqueExample('xWing')!)
