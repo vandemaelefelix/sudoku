@@ -9,7 +9,7 @@ LINK = re.compile(r"\]\(([^)#\s]+)(#[^)]*)?\)")
 FENCE = re.compile(r"^(```|~~~).*?^\1", re.MULTILINE | re.DOTALL)
 INLINE_CODE = re.compile(r"`[^`\n]*`")
 # Folders that tools generate and git ignores. The prebuild of the app writes ios/Pods/ with third-party Markdown.
-GENERATED = {"node_modules", "ios", "android"}
+GENERATED = {"node_modules", "ios", "android", "DerivedData"}
 
 
 def broken_links(paths: list[Path]) -> list[str]:

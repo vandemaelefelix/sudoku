@@ -172,8 +172,25 @@ icons:
 _require-model:
     test -f mobile/assets/models/cell-classifier.tflite || { echo "The model is missing. Run: just install-model <run>" >&2; exit 1; }
 
+# Run a clean expo prebuild only when the variant or a native input changed since the last good one (ADR-022)
+_prebuild platform variant:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd mobile
+    # Contents, not time stamps: the generator builds recreate folders under modules/ on every run.
+    inputs=$(find app.json app.config.ts package.json ../pnpm-lock.yaml ../pnpm-workspace.yaml locales assets modules \
+      \( -name build -o -name .gradle -o -name node_modules -o -name jniLibs -o -name '*.xcframework' -o -name .DS_Store \) -prune \
+      -o -type f -print | LC_ALL=C sort)
+    fingerprint=$(printf '%s\n' "{{variant}}" "${SYNC_API_URL:-}" "${SCAN_APP_KEY:-}" "$inputs"; tr '\n' '\0' <<<"$inputs" | xargs -0 git hash-object --)
+    stamp="{{platform}}/.sudoku-variant"
+    if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$fingerprint" ]; then exit 0; fi
+    # Without EXPO_NO_GIT_STATUS a declined prompt exits 0, and the stamp would mark an old project as current.
+    EXPO_NO_GIT_STATUS=1 APP_VARIANT={{variant}} pnpm exec expo prebuild --platform {{platform}} --clean
+    # expo prebuild exits 0 when pod install fails. Without a stamp, the next run tries again.
+    if [ "{{platform}}" != "ios" ] || [ -f ios/Podfile.lock ]; then printf '%s\n' "$fingerprint" > "$stamp"; fi
+
 _ios-device variant device *flags: build-generator-ios
-    cd mobile && APP_VARIANT={{variant}} pnpm exec expo prebuild --platform ios --clean
+    just _prebuild ios "{{variant}}"
     cd mobile && APP_VARIANT={{variant}} pnpm exec expo run:ios --device "{{device}}" {{flags}}
 
 # Find the UDID with: xcrun devicectl list devices
@@ -185,11 +202,12 @@ ios-dev device: (_ios-device "development" device)
 [group('mobile')]
 ios-release device: (_ios-device "production" device "--configuration" "Release")
 
-# The device is the model: value of adb devices -l. The e2e flows need the development variant
+# The device is the model: value of adb devices -l. The e2e flows need the development variant.
+# Pass arch=all for every ABI. Without it, the build has only the ABI of the device
 # Build a variant in Release and install it on an Android device (TC-1)
 [group('mobile')]
-android-release device variant="production": _require-model
-    bash mobile/scripts/android-release.sh "{{device}}" "{{variant}}"
+android-release device variant="production" arch="auto": _require-model
+    bash mobile/scripts/android-release.sh "{{device}}" "{{variant}}" "{{arch}}"
 
 # Build the development variant in Release and install it on an iPhone, to measure quality
 [group('mobile')]
@@ -198,14 +216,14 @@ ios-measure device: _require-model (_ios-device "development" device "--configur
 # Build the development variant in Release for the iOS Simulator, without code signing (ADR-010)
 [group('mobile')]
 ios-simulator: _require-model build-generator-ios
-    cd mobile && APP_VARIANT=development pnpm exec expo prebuild --platform ios --clean
+    just _prebuild ios development
     just ios-simulator-build
 
-# The app lands in mobile/ios/DerivedData/Build/Products/Release-iphonesimulator/SudokuDev.app
+# The app lands in mobile/DerivedData/Build/Products/Release-iphonesimulator/SudokuDev.app
 # Run only xcodebuild, on the mobile/ios that just ios-simulator made
 [group('mobile')]
 ios-simulator-build:
-    cd mobile/ios && xcodebuild -workspace SudokuDev.xcworkspace -scheme SudokuDev -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet build
+    cd mobile/ios && xcodebuild -workspace SudokuDev.xcworkspace -scheme SudokuDev -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ../DerivedData ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet build
 
 # Pass one flow file, or flags such as --exclude-tags model
 # Run the Maestro flows on the app of just ios-simulator

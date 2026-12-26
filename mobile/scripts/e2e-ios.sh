@@ -3,7 +3,7 @@
 set -euo pipefail
 # The flows clear the app data, so they never run on a simulator of daily use.
 simulator="Sudoku E2E iOS 26"
-app=mobile/ios/DerivedData/Build/Products/Release-iphonesimulator/SudokuDev.app
+app=mobile/DerivedData/Build/Products/Release-iphonesimulator/SudokuDev.app
 test -d "$app" || { echo "The app is missing. Run: just ios-simulator" >&2; exit 1; }
 udid=$(xcrun simctl list devices available | grep -F "$simulator (" | grep -oE '[0-9A-F-]{36}' | head -1 || true)
 # The flows use iOS 26, like the CI runner: it has Xcode 26.6 and no iOS 27 runtime.
