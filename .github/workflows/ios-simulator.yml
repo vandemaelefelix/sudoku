@@ -42,7 +42,7 @@ jobs:
             --test generate the_fixed_requests
       # ditto keeps the permissions and symlinks of the bundle. The zip goes up as it is, without a second archive.
       - run: ditto -c -k --keepParent SudokuDev.app "$GITHUB_WORKSPACE/SudokuDev-simulator.zip"
-        working-directory: mobile/ios/DerivedData/Build/Products/Release-iphonesimulator
+        working-directory: mobile/DerivedData/Build/Products/Release-iphonesimulator
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: SudokuDev-simulator.zip
